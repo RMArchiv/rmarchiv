@@ -1,0 +1,12 @@
+# Übergabe — YYYY-MM-DD / Pxx-yy
+- Status: TODO | IN_PROGRESS | BLOCKED | DONE
+- Branch / Ausgangsrevision / Implementierungscommit:
+- Ziel und Akzeptanzkriterien:
+- Geänderte Dateien, Migrationen, Konfiguration (keine Werte von Geheimnissen):
+- Entscheidungen und ADRs:
+- Tests: exakte Befehle, Umgebung, Ergebnis, Nachweis; nicht ausgeführte Tests separat:
+- Manuelle Prüfschritte, Screenshots/HTTP-Belege:
+- Offene Risiken/Blocker und noch fehlende Kriterien:
+- Rollback/Backup (Pfad ohne sensible Inhalte):
+- Git-Status/Push-Status:
+- Nächste konkrete Aktion und nächstes Paket:
