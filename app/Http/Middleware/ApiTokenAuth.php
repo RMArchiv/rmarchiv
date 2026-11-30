@@ -19,7 +19,7 @@ class ApiTokenAuth
     {
         $token = $this->extractToken($request);
 
-        if (! $token) {
+        if ($token === null || $token === '') {
             return response()->json([
                 'status_code' => 401,
                 'message' => 'Missing API token.',
@@ -47,15 +47,19 @@ class ApiTokenAuth
     private function extractToken(Request $request): ?string
     {
         $header = $request->header('Authorization', '');
-        if ($header !== '' && Str::startsWith($header, 'Bearer ')) {
+        if (is_string($header) && Str::startsWith($header, 'Bearer ')) {
             return trim(Str::after($header, 'Bearer '));
         }
 
         $token = $request->header('X-Api-Token');
-        if ($token) {
-            return $token;
+        if ($token !== null) {
+            return is_string($token) ? trim($token) : null;
         }
 
-        return $request->query('api_token');
+        // Read the complete query array to reject array-shaped input without
+        // Symfony InputBag throwing on a non-scalar query parameter.
+        $token = $request->query()['api_token'] ?? null;
+
+        return is_string($token) ? trim($token) : null;
     }
 }

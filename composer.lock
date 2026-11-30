@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a6e5724f9e04a853817f1dca14d93754",
+    "content-hash": "a4c46a5df02937b97db3d402faede459",
     "packages": [
         {
             "name": "api-ecosystem-for-laravel/dingo-api",
@@ -1748,94 +1748,6 @@
                 "source": "https://github.com/mikebronner/laravel-pivot-events"
             },
             "time": "2024-03-14T23:24:54+00:00"
-        },
-        {
-            "name": "graham-campbell/exceptions",
-            "version": "v17.2.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/GrahamCampbell/Laravel-Exceptions.git",
-                "reference": "9bf1714e02032a79361bbc3795fe6e1113ab358c"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/GrahamCampbell/Laravel-Exceptions/zipball/9bf1714e02032a79361bbc3795fe6e1113ab358c",
-                "reference": "9bf1714e02032a79361bbc3795fe6e1113ab358c",
-                "shasum": ""
-            },
-            "require": {
-                "illuminate/contracts": "^8.75 || ^9.0 || ^10.0 || ^11.0",
-                "illuminate/support": "^8.75 || ^9.0 || ^10.0 || ^11.0",
-                "php": "^7.4.15 || ^8.0.2",
-                "psr/log": "^1.1 || ^2.0 || ^3.0",
-                "symfony/console": "^5.4 || ^6.0 || ^7.0",
-                "symfony/error-handler": "^5.4 || ^6.0 || ^7.0",
-                "symfony/http-foundation": "^5.4 || ^6.0 || ^7.0"
-            },
-            "require-dev": {
-                "composer-runtime-api": "^2.2",
-                "filp/whoops": "^2.15.4",
-                "graham-campbell/analyzer": "^4.1",
-                "graham-campbell/testbench": "^6.1",
-                "mockery/mockery": "^1.6.6",
-                "phpunit/phpunit": "^9.6.17 || ^10.5.13"
-            },
-            "suggest": {
-                "filp/whoops": "Enables use of the debug displayer."
-            },
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "providers": [
-                        "GrahamCampbell\\Exceptions\\ExceptionsServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "GrahamCampbell\\Exceptions\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Graham Campbell",
-                    "email": "hello@gjcampbell.co.uk",
-                    "homepage": "https://github.com/GrahamCampbell"
-                }
-            ],
-            "description": "Provides A Powerful Error Response System For Both Development And Production",
-            "keywords": [
-                "Graham Campbell",
-                "GrahamCampbell",
-                "Laravel Exceptions",
-                "Laravel-Exceptions",
-                "error",
-                "errors",
-                "exception",
-                "exceptions",
-                "framework",
-                "laravel",
-                "whoops"
-            ],
-            "support": {
-                "issues": "https://github.com/GrahamCampbell/Laravel-Exceptions/issues",
-                "source": "https://github.com/GrahamCampbell/Laravel-Exceptions/tree/v17.2.0"
-            },
-            "funding": [
-                {
-                    "url": "https://github.com/GrahamCampbell",
-                    "type": "github"
-                },
-                {
-                    "url": "https://tidelift.com/funding/github/packagist/graham-campbell/exceptions",
-                    "type": "tidelift"
-                }
-            ],
-            "time": "2025-03-02T23:01:12+00:00"
         },
         {
             "name": "graham-campbell/markdown",

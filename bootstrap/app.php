@@ -38,11 +38,6 @@ $app->singleton(
     App\Exceptions\Handler::class
 );
 
-$app->singleton(
-    GrahamCampbell\Exceptions\Identifier\IdentifierInterface::class,
-    GrahamCampbell\Exceptions\Identifier\HashingIdentifier::class
-);
-
 /*
 |--------------------------------------------------------------------------
 | Return The Application

@@ -216,7 +216,6 @@ return [
         TeamTNT\Scout\TNTSearchScoutServiceProvider::class,
         Eusonlito\LaravelMeta\MetaServiceProvider::class,
         Msurguy\Honeypot\HoneypotServiceProvider::class,
-        GrahamCampbell\Exceptions\ExceptionsServiceProvider::class,
         //Potsky\LaravelLocalizationHelpers\LaravelLocalizationHelpersServiceProvider::class,
         Spatie\CookieConsent\CookieConsentServiceProvider::class,
         Cog\Laravel\Ban\Providers\BanServiceProvider::class,

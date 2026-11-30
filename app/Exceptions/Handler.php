@@ -9,7 +9,7 @@ namespace App\Exceptions;
 
 use Throwable;
 use Illuminate\Auth\AuthenticationException;
-use GrahamCampbell\Exceptions\ExceptionHandler;
+use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -54,11 +54,9 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $exception): SymfonyResponse
     {
-        if ($exception instanceof AuthenticationException) {
-            return $this->unauthenticated($request, $exception);
-        } elseif ($exception instanceof NotFoundHttpException) {
+        if (!$request->expectsJson() && $exception instanceof NotFoundHttpException) {
             return response()->view('errors.404', [], 404);
-        } elseif ($exception instanceof AccessDeniedHttpException) {
+        } elseif (!$request->expectsJson() && $exception instanceof AccessDeniedHttpException) {
             return response()->view('errors.403', [], 403);
         }
 

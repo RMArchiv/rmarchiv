@@ -18,7 +18,6 @@
         "doctrine/dbal": "^3.0",
         "eusonlito/laravel-meta": "^3.0",
         "genealabs/laravel-model-caching": "^11.0",
-        "graham-campbell/exceptions": "^17.2",
         "graham-campbell/markdown": "^v15.0.0",
         "intervention/image-laravel": "^1.5",
         "irazasyed/telegram-bot-sdk": "^3.6",
