@@ -120,6 +120,7 @@ class GameController extends Controller
      */
     public function create()
     {
+        $this->authorize('create', Game::class);
         $maker = \DB::table('makers')
             ->orderBy('makers.title')
             ->get();
@@ -142,11 +143,14 @@ class GameController extends Controller
      */
     public function store(Request $request)
     {
+        $this->authorize('create', Game::class);
         $this->validate($request, [
-            'title'     => 'required',
-            'maker'     => 'required|not_in:0',
-            'language'  => 'required|not_in:0',
-            'developer' => 'required',
+            'title'     => 'required|string|max:255',
+            'maker'     => 'required|exists:makers,id',
+            'language'  => 'required|exists:languages,short',
+            'developer' => 'required|string|max:255',
+            'subtitle'  => 'nullable|string|max:255',
+            'msg'       => 'nullable|string',
         ]);
 
         $devid = DatabaseHelper::developerId_from_developerName($request->get('developer'));
@@ -160,8 +164,8 @@ class GameController extends Controller
         $g = new Game();
         $g->title = trim($request->get('title'));
         $g->subtitle = trim($request->get('subtitle', ''));
-        $g->desc_md = $request->get('msg');
-        $g->desc_html = \Markdown::convert($request->get('msg'));
+        $g->desc_md = $request->input('msg') ?? '';
+        $g->desc_html = \Markdown::convert($g->desc_md);
         $g->website_url = $request->get('websiteurl', '');
         $g->maker_id = $request->get('maker');
         $g->lang_id = $langid;
@@ -192,6 +196,7 @@ class GameController extends Controller
      */
     public function store_developer(Request $request, $id)
     {
+        $this->authorize('update', Game::findOrFail($id));
         $this->validate($request, [
             'developer' => 'required',
         ]);
@@ -243,6 +248,7 @@ class GameController extends Controller
      */
     public function edit($id)
     {
+        $this->authorize('update', Game::findOrFail($id));
         $makers = Maker::get();
 
         $langs = \DB::table('languages')
@@ -284,15 +290,17 @@ class GameController extends Controller
      */
     public function update(Request $request, $id)
     {
+        $game = Game::findOrFail($id);
+        $this->authorize('update', $game);
+        $this->validate($request, ['title' => 'required|string|max:255', 'maker' => 'required|exists:makers,id', 'language' => 'required|exists:languages,short', 'subtitle' => 'nullable|string|max:255', 'msg' => 'nullable|string']);
         $lang = Language::whereShort($request->get('language'))->first();
 
-        $game = Game::whereId($id)->first();
         $game->title = trim($request->get('title'));
-        $game->subtitle = trim($request->get('subtitle'));
+        $game->subtitle = trim($request->input('subtitle') ?? '');
         $game->maker_id = $request->get('maker');
         $game->lang_id = $lang->id;
-        $game->desc_md = $request->get('msg');
-        $game->desc_html = \Markdown::convert($request->get('msg'));
+        $game->desc_md = $request->input('msg') ?? '';
+        $game->desc_html = \Markdown::convert($game->desc_md);
         $game->website_url = $request->get('websiteurl');
         $game->youtube = $request->get('youtube');
         $game->atelier_id = $request->get('atelier_id');
@@ -313,34 +321,25 @@ class GameController extends Controller
      */
     public function destroy(Request $request, $id)
     {
-        $debug = array();
-        $validate = $request->get('confirm', '');
-        $debug['validate'] = $validate;
-        if (\Auth::check()) {
-            $debug['auth'] = 'ok';
-            if (\Auth::user()->is_admin == 1) {
-                $debug['perm'] = 'ok';
-                if ($validate == 'CONFIRM+'.$id) {
-                    $debug['validated'] = 'ok';
-                    Game::destroy($id);
-                    GamesFile::destroy($id);
-                    Screenshot::destroy($id);
-                    GamesDeveloper::destroy($id);
-                    $comment_delete = Comment::whereContentId($id)->where('content_type', '=', 'game')->delete();
-                    $tagrelation_delete = TagRelation::whereContentId($id)->where('content_type', '=', 'game')->delete();
-
-                    $debug['delete_return'] = $comment_delete;
-                } else {
-                    return redirect()->action('GameController@edit', $id);
-                }
-            }
+        $game = Game::findOrFail($id);
+        $this->authorize('delete', $game);
+        if ($request->input('confirm') !== 'CONFIRM+'.$id) {
+            return redirect()->action('GameController@edit', $id);
         }
-
+        \DB::transaction(function () use ($game, $id) {
+            GamesFile::whereGameId($id)->delete();
+            Screenshot::whereGameId($id)->delete();
+            GamesDeveloper::whereGameId($id)->delete();
+            Comment::whereContentId($id)->where('content_type', 'game')->delete();
+            TagRelation::whereContentId($id)->where('content_type', 'game')->delete();
+            $game->delete();
+        });
         return redirect()->route('home');
     }
 
     public function destroy_developer(Request $request, $id)
     {
+        $this->authorize('update', Game::findOrFail($id));
         \DB::table('games_developer')
             ->where('game_id', '=', $id)
             ->where('developer_id', '=', $request->get('devid'))
@@ -350,7 +349,9 @@ class GameController extends Controller
     }
 
     public function change_visibility(Request $request, $id){
-        $game = Game::whereId($id)->first();
+        $game = Game::findOrFail($id);
+        $this->authorize('changeVisibility', $game);
+        $this->validate($request, ['invisible' => 'required|boolean']);
         $game->invisible_on_start_page = $request->get('invisible');
         $game->save();
 

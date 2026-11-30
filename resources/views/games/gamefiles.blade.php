@@ -73,7 +73,7 @@
                                     <td>
                                         @if($gf->forbidden == 1)
                                             <span class="d-block" title="{{ $gf->reason }}">{{ trans('app.download_deleted') }}</span>
-                                            @if(Auth::check() && Auth::user()->hasRole(['admin', 'owner']))
+                                            @if(\Illuminate\Support\Facades\Gate::allows('moderate', $gf))
                                                 <a href="{{ action('GameFileController@restore', $gf->id) }}">Wiederherstellen</a>
                                             @endif
                                         @else
@@ -85,7 +85,9 @@
                                                 @if($playable->count() != 0)
                                                     <span class="mx-1">|</span><a href="{{ route('player.run', [$gf->id]) }}">{{ trans('app.play') }}</a>
                                                 @endif
-                                                <span class="mx-1">|</span><a href="{{ route('gamefiles.edit', [$game->id, $gf->id]) }}">{{ trans('app.edit') }}</a>
+                                                @can('update', $gf)
+                                                    <span class="mx-1">|</span><a href="{{ route('gamefiles.edit', [$game->id, $gf->id]) }}">{{ trans('app.edit') }}</a>
+                                                @endcan
                                             @endif
                                         @endif
                                     </td>

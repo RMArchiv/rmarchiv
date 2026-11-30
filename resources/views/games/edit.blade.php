@@ -325,7 +325,7 @@
                 </div>
             </div>
         </div>
-        @permission(('delete-games'))
+        @can('changeVisibility', $game)
         <div class="row">
             <div class="col-md-12 mt-3">
                 <div class="card">
@@ -358,6 +358,8 @@
                 </div>
             </div>
         </div>
+        @endcan
+        @can('delete', $game)
         <div class="row">
             <div class="col-md-12 mt-3">
                 <div class="card">
@@ -382,6 +384,6 @@
                 </div>
             </div>
         </div>
-        @endpermission
+        @endcan
     </div>
 @endsection

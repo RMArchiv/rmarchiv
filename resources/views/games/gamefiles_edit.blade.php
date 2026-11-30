@@ -79,7 +79,7 @@
                                 <div id="fine-uploader"></div>
                                 <span>[<span class="req">req</span>]</span>
                             </div>
-                            @if(Auth::user()->hasRole(['admin', 'owner']))
+                            @if(\Illuminate\Support\Facades\Gate::allows('moderate', $gamefile))
                                 <div class="form-group" id="row_forbidden">
                                     <label for="forbidden">{{ trans('app.delete_gamefile') }}</label>
                                     <input class="form-control" name="forbidden" id="forbidden" value="" placeholder="{{ trans('app.delete_gamefile_reason') }}" />

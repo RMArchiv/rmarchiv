@@ -85,6 +85,10 @@ class UserListsController extends Controller
     {
         \Debugbar::disable();
 
+        $validation = \Validator::make($request->all(), ['title' => 'required|string|max:255', 'desc' => 'nullable|string|max:5000']);
+        if ($validation->fails()) {
+            return response()->json(['status_code' => 422, 'message' => 'Invalid input.', 'errors' => $validation->errors()], 422);
+        }
         $title = trim((string) $request->input('title', ''));
         if ($title === '') {
             return response()->json([
@@ -121,13 +125,14 @@ class UserListsController extends Controller
             ], 404);
         }
 
-        if ((int) $list->user_id !== (int) Auth::id()) {
-            return response()->json([
-                'status_code' => 403,
-                'message' => 'Not allowed to edit this list.',
-            ], 403);
+        if (\Illuminate\Support\Facades\Gate::denies('update', $list)) {
+            return response()->json(['status_code' => 403, 'message' => 'Not allowed to modify this list.'], 403);
         }
 
+        $validation = \Validator::make($request->all(), ['title' => 'sometimes|required|string|max:255', 'desc' => 'nullable|string|max:5000']);
+        if ($validation->fails()) {
+            return response()->json(['status_code' => 422, 'message' => 'Invalid input.', 'errors' => $validation->errors()], 422);
+        }
         $title = trim((string) $request->input('title', $list->title));
         $desc = (string) $request->input('desc', $list->desc_md);
 
@@ -155,11 +160,8 @@ class UserListsController extends Controller
             ], 404);
         }
 
-        if ((int) $list->user_id !== (int) Auth::id()) {
-            return response()->json([
-                'status_code' => 403,
-                'message' => 'Not allowed to delete this list.',
-            ], 403);
+        if (\Illuminate\Support\Facades\Gate::denies('update', $list)) {
+            return response()->json(['status_code' => 403, 'message' => 'Not allowed to modify this list.'], 403);
         }
 
         UserListItem::whereListId($list->id)->delete();
@@ -183,19 +185,24 @@ class UserListsController extends Controller
             ], 404);
         }
 
-        if ((int) $list->user_id !== (int) Auth::id()) {
-            return response()->json([
-                'status_code' => 403,
-                'message' => 'Not allowed to edit this list.',
-            ], 403);
+        if (\Illuminate\Support\Facades\Gate::denies('update', $list)) {
+            return response()->json(['status_code' => 403, 'message' => 'Not allowed to modify this list.'], 403);
         }
 
+        $validation = \Validator::make($request->all(), ['game_id' => 'required|integer|min:1']);
+        if ($validation->fails()) {
+            return response()->json(['status_code' => 422, 'message' => 'Invalid input.', 'errors' => $validation->errors()], 422);
+        }
         $gameId = (int) $request->input('game_id', 0);
         if ($gameId <= 0) {
             return response()->json([
                 'status_code' => 422,
                 'message' => 'game_id is required.',
             ], 422);
+        }
+
+        if (!\App\Models\Game::whereKey($gameId)->exists()) {
+            return response()->json(['status_code' => 404, 'message' => 'Game not found.'], 404);
         }
 
         $exists = UserListItem::whereListId($list->id)
@@ -230,11 +237,8 @@ class UserListsController extends Controller
             ], 404);
         }
 
-        if ((int) $list->user_id !== (int) Auth::id()) {
-            return response()->json([
-                'status_code' => 403,
-                'message' => 'Not allowed to edit this list.',
-            ], 403);
+        if (\Illuminate\Support\Facades\Gate::denies('update', $list)) {
+            return response()->json(['status_code' => 403, 'message' => 'Not allowed to modify this list.'], 403);
         }
 
         $item = UserListItem::whereId($itemId)->whereListId($list->id)->first();

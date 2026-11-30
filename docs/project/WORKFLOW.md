@@ -21,7 +21,7 @@
 Ein Paket ist DONE nur, wenn alle paketbezogenen Kriterien und die gemeinsame DoD erfüllt sind, automatisierte Tests tatsächlich erfolgreich gelaufen sind, notwendige Browser-/Rollen-/Migrationsprüfungen dokumentiert sind, Review keine offenen kritischen Fehler enthält und keine Teilimplementierung als fertig ausgegeben wird. Fehlende Zugriffe oder gescheiterte Tests => BLOCKED bzw. IN_PROGRESS, mit Reproduktionsweg und verbleibendem Umfang. SKIPPED nur nach expliziter Entscheidung; kein heimliches Streichen.
 - STATUS.md aktualisieren (Paket, Status, Evidenz, nächster Schritt); Handoff nach Vorlage schreiben, auch bei Blockade.
 - Commit pro abgeschlossenem Paket (oder klar abgegrenztem Teilcommit bei Unterbrechung): z. B. feat(P03-02): add catalog filters. Nur eigene Änderungen stagen. Im Handoff Commit-Referenz des Implementierungsstands oder Verweis auf den gemeinsamen Paketcommit; keine selbstreferenzielle Hash-Pflicht.
-- Push ausschließlich normal auf den freigegebenen Zielbranch, wenn Nutzer dies autorisiert oder Repo-Workflow es ausdrücklich verlangt. Nicht automatisch master mergen/deployen; bei divergierendem Remote nicht force-pushen.
+- Push nach jedem geprüften Commit regulär auf origin dev (Nutzerfreigabe 01.12.2026); Remote-CI prüfen und Status dokumentieren. Nicht automatisch master mergen/deployen; bei divergierendem Remote nicht force-pushen.
 - Bei Phasenende Gate ausführen, sämtliche Pakete und Regressionen prüfen, Zustand festhalten. Erst dann Folgeschritt.
 
 ## Status und Übergabe

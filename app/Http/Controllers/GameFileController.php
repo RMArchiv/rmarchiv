@@ -144,6 +144,7 @@ class GameFileController extends Controller
      */
     public function create($id)
     {
+        $this->authorize('update', Game::findOrFail($id));
         $gamefiles = GamesFile::whereGameId($id)
             ->orderBy('release_year', 'desc')
             ->orderBy('release_month', 'desc')
@@ -167,6 +168,7 @@ class GameFileController extends Controller
      */
     public function store(Request $request, $id)
     {
+        $this->authorize('update', Game::findOrFail($id));
         $this->validate($request, [
             'uuid'              => 'required',
             'version'           => 'required',
@@ -220,7 +222,8 @@ class GameFileController extends Controller
      */
     public function destroy($id, $fileid)
     {
-        $gf = GamesFile::whereId($fileid)->first();
+        $gf = GamesFile::whereGameId($id)->findOrFail($fileid);
+        $this->authorize('delete', $gf);
         \Storage::delete($gf->filename);
 
         $gf->delete();
@@ -235,7 +238,8 @@ class GameFileController extends Controller
      */
     public function edit($id, $gamefileid)
     {
-        $gamefile = GamesFile::whereId($gamefileid)->first();
+        $gamefile = GamesFile::whereGameId($id)->findOrFail($gamefileid);
+        $this->authorize('update', $gamefile);
         $filetypes = GamesFilesType::get();
 
         return view('games.gamefiles_edit', [
@@ -250,7 +254,8 @@ class GameFileController extends Controller
      */
     public function restore($gamefileid)
     {
-        $gamefile = GamesFile::whereId($gamefileid)->first();
+        $gamefile = GamesFile::findOrFail($gamefileid);
+        $this->authorize('moderate', $gamefile);
         $gamefile->forbidden = 0;
         $gamefile->reason = '';
         $gamefile->save();
@@ -267,6 +272,12 @@ class GameFileController extends Controller
      */
     public function update(Request $request, $id, $gamefileid)
     {
+        $gamefile = GamesFile::whereGameId($id)->findOrFail($gamefileid);
+        $this->authorize('update', $gamefile);
+        if ($request->has('forbidden')) {
+            $this->authorize('moderate', $gamefile);
+            $this->validate($request, ['forbidden' => 'nullable|string|max:1000']);
+        }
         $this->validate($request, [
             //'uuid' => 'required',
             'version'           => 'required',
@@ -276,8 +287,6 @@ class GameFileController extends Controller
             'filetype'          => 'required|not_in:0',
             'notes'             => 'nullable|string|max:5000',
         ]);
-
-        $gamefile = GamesFile::whereId($gamefileid)->first();
 
         $gamefile->release_version = $request->get('version');
         $gamefile->release_day = $request->get('releasedate_day');
@@ -310,12 +319,10 @@ class GameFileController extends Controller
             }
         }
 
-        if ($request->get('forbidden') && ($request->get('forbidden') != '')) {
-            $gamefile->forbidden = 1;
-            $gamefile->reason = $request->get('forbidden');
-        } else {
-            $gamefile->forbidden = 0;
-            $gamefile->reason = '';
+        if ($request->has('forbidden')) {
+            $reason = $request->input('forbidden', '');
+            $gamefile->forbidden = $reason !== null && $reason !== '' ? 1 : 0;
+            $gamefile->reason = $reason ?? '';
         }
 
         $gamefile->save();

@@ -36,6 +36,10 @@ class AuthController extends Controller
             ], 401);
         }
 
+        if ($user->isBanned()) {
+            return response()->json(['status_code' => 403, 'message' => 'Account is suspended.'], 403);
+        }
+
         $plainToken = bin2hex(random_bytes(32));
         $user->api_token = hash('sha256', $plainToken);
         $user->api_token_created_at = now();
