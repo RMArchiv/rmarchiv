@@ -1,13 +1,13 @@
 # Projektstatus — operative Wahrheit
 
-Stand: 2026-11-30. P01-01 in Bearbeitung. Baseline: dev 051efcf9. 51 Pakete TODO, 1 IN_PROGRESS. Nächster Schritt: **P01-01 fortsetzen: Legacy-Upload-Kompatibilität, Laravel-12-Integration und CI-Verifikation**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
+Stand: 2026-11-30. P01-01 in Bearbeitung. Baseline: dev 051efcf9. 51 Pakete TODO, 1 IN_PROGRESS. Nächster Schritt: **P01-01 abschließen: Legacy-Client-Restkompatibilität und CI-Verifikation**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
 
 ## Fortschritt
 DONE 0/52; IN_PROGRESS 1; BLOCKED 0; TODO 51; SKIPPED 0. Zähler bei jeder Statusänderung aktualisieren. Statuswerte: TODO, IN_PROGRESS, BLOCKED, DONE, SKIPPED (nur explizit freigegeben). DONE nur gemäß QUALITY und Paketabnahme. Nach jedem Schritt Handoff verlinken; keine Teilerledigung als DONE.
 
 | ID | Status | Evidenz / Commit / Handoff |
 |---|---|---|
-| P01-01 | IN_PROGRESS | [Upgrade-Vorbereitung](handoffs/2026-11-30-P01-01-framework-preparation.md) |
+| P01-01 | IN_PROGRESS | [Laravel 12 live auf Dev](handoffs/2026-11-30-P01-01-laravel12-live.md) |
 | P01-02 | TODO | — |
 | P01-03 | TODO | — |
 | P01-04 | TODO | — |
@@ -61,11 +61,13 @@ DONE 0/52; IN_PROGRESS 1; BLOCKED 0; TODO 51; SKIPPED 0. Zähler bei jeder Statu
 | P08-07 | TODO | — |
 
 ## Aktuelle Blocker / offene Entscheidungen
-- P01-01: NPM-Audit erfolgreich (62 → 0); native Fehlerbehandlung und aktive Upload-Endpunkte auf Laravel-APIs umgestellt, API-Token-Regressionsprüfungen. Laravel-12.74.0-Kandidat mit 0 Composer-Advisories und 19/19 Tests isoliert nachgewiesen. Noch nicht integriert: drei alte /gameupload-Routen, bestehende Legacy-Dateien/Clientverträge, Framework-/PHPUnit-Lock-Übernahme, weitergehende Regressionen und remote CI. Aktueller Laravel-11-Lock weiterhin 6 Advisory-Einträge; keine Produktionsfreigabe.
+- P01-01: Laravel 12.74.0 und PHPUnit 11.5.58 in regulären Lock integriert, Dev-Runtime aktualisiert, Frontend neu gebaut. Beide Audits 0 bekannte Schwachstellen; 25 Tests/91 Assertions erfolgreich. Legacy-Routen durch eigenen Adapter ersetzt, Single-Part/Session/Delete und Ownership getestet; alte Chunking-/Thumbnail-/Wiederaufnahme-Semantik nicht vollständig nachgebildet. Keine Legacy-Dateien gefunden. Rest: Legacy-Client-Kompatibilität, Remote-CI und Browser-E2E. Keine Produktionsfreigabe.
 - Authentifizierte Browserprüfung bisher nicht erfolgt; Testkonten, isolierte Testdaten und Browserzugriff im ersten passenden Paket einrichten.
 - Kein Produktionsdeployment. Push der Planungsdokumentation erfolgt regulär auf dev, umfasst aufgrund des bestehenden lokalen Merge auch den zuvor abgestimmten Produktionsstand.
 
 ## Letzte Übergabe
+[Laravel 12 live auf Dev](handoffs/2026-11-30-P01-01-laravel12-live.md)
+
 [Framework-Vorbereitung](handoffs/2026-11-30-P01-01-framework-preparation.md)
 
 [P01-01 Teilimplementierung](handoffs/2026-11-30-P01-01-build-tests.md)

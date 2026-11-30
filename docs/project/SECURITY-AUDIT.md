@@ -2,7 +2,7 @@
 
 P01-01, isolierte Arbeitskopie, Composer 2.10.3, PHP 8.4.27. Initiales `composer audit --locked`: 39 Hinweise in neun Paketen; ein verlassenes Paket. Durch kompatible Updates (27 weitere Paketupdates nach Testpaketkorrektur) wurden 33 Hinweise beseitigt. Guzzle 7.17.0, CommonMark 2.10.10, Flysystem 3.36.0, Symfony HTTP Foundation/Kernel 7.4.25, Mailer/Mime/Routing 7.4.24. Die neue Lockdatei wurde erfolgreich installiert; die laufende Dev-Vendor-Installation wurde nicht ersetzt.
 
-## Verbleibende Risiken im neuen Lock
+## Historische Risiken des Laravel-11-Locks (durch Upgrade ersetzt)
 Laravel Framework v11.54.0, sechs Advisory-Einträge (teilweise doppelte Meldung zum selben Sachverhalt):
 
 | Advisory | Schwere laut Audit | Folge |
@@ -18,8 +18,11 @@ Die Advisory-Meldungen stammen aus Composer/Packagist. Betroffenheit der konkret
 ## Frontend — Aktualisierung nach zweitem Implementierungsschritt
 Die vorherigen Registry-Timeouts konnten mit expliziter Registry https://registry.npmjs.org behoben werden. NPM-Audit vor Aktualisierung: 62 betroffene Paket-Einträge (59 low, 3 high, 0 critical; transitiv mehrfach gezählte Befunde). CKEditor 47.6.0 → 47.7.6 (GHSA-v6mg-96c6-gmpq, GHSA-rh54-vffm-5fvp), Vite 8.0.16 → 8.4.0. npm ci und Vite-Build erfolgreich. Erneuter Audit: 0 bekannte Schwachstellen. Lock/Manifest im dev-Repository aktualisiert; laufende Assets nicht ersetzt. Bestehende Sass-Deprecations und Build-Warnungen bleiben Folgethemen P01-07/P02-01.
 
-## Framework-Kandidat
+## Framework-Kandidat (historischer Zwischenstand)
 Der aktuelle Laravel-11-Lock bleibt bei sechs Advisories; GrahamCampbell Exceptions wurde durch native Laravel-Fehlerbehandlung ersetzt. Eine separate Laravel-12.74.0-Kombination ist aufgelöst, installiert und mit composer audit --locked ohne bekannte Advisories geprüft. 19 Tests/57 Assertions unter PHPUnit 11.5.58 erfolgreich (keine Legacy-Upload-Tests). Noch nicht integriert: alte /gameupload-Routen; Details und exakte Constraints in [ADR-0003](decisions/0003-laravel12-upgrade.md). Kein Sicherheitsbefund als behoben darstellen, solange das Upgrade nicht im eigentlichen Lock und der Zielruntime übernommen wurde.
 
+## Aktueller Stand — Laravel 12 live in Dev
+Laravel 12.74.0 integriert, PHP 8.4.27, PHPUnit 11.5.58; ursprüngliches GeneaLabs-Paket und Optimus entfernt. Composer-Audit des identischen, per SHA-256 abgeglichenen regulären Locks: 0 bekannte Advisories; NPM-Audit direkt im Dev-Verzeichnis: 0 bekannte Schwachstellen. Dev-Vendor und Frontend tatsächlich aktualisiert, Composer-Plattformprüfung erfolgreich. Die sechs Laravel-11-Hinweise sind im neuen Lock nicht mehr gemeldet. Dies ist kein Beweis allgemeiner Anwendungssicherheit. Nachgelagerte Upload-Ownership/Dateitypprüfung, Legacy-Kompatibilität, Berechtigungsprüfung und weitere Phase-01-Themen bleiben offen.
+
 ## Freigabestatus
-P01-01 bleibt IN_PROGRESS; CI und Audits nicht vollständig grün. Keine Produktionsfreigabe. Kritische Befunde vor P01-08 zwingend beheben; nicht als behoben darstellen, solange Lock, Tests und Audit nicht verifiziert sind.
+P01-01 IN_PROGRESS wegen Legacy-Restkompatibilität und noch nicht ausgeführter GitHub-CI/Browser-E2E. Keine Produktionsfreigabe.

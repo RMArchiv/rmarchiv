@@ -202,7 +202,6 @@ return [
          */
         Barryvdh\LaravelIdeHelper\IdeHelperServiceProvider::class,
         GrahamCampbell\Markdown\MarkdownServiceProvider::class,
-        Optimus\FineuploaderServer\Provider\LaravelServiceProvider::class,
         Laratrust\LaratrustServiceProvider::class,
         Cmgmyr\Messenger\MessengerServiceProvider::class,
         Watson\Sitemap\SitemapServiceProvider::class,

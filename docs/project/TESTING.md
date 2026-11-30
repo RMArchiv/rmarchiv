@@ -1,7 +1,7 @@
 # Reproduzierbare Tests und Build (P01-01)
 
 ## Verbindliche Befehle
-Nur in einer frischen, temporären Arbeitskopie ohne .env, .env.testing und gecachte Deployment-Konfiguration. Niemals PHPUnit oder RefreshDatabase im laufenden Dev-Webroot oder mit produktiven Daten ausführen. Die PHPUnit-Konfiguration verwendet ausschließlich rmarchiv_test als Datenbank und Benutzer. Das Passwort und der APP_KEY in phpunit.xml sind fest definierte synthetische Testwerte, niemals für ein Deployment verwenden. CI nutzt einen temporären MariaDB-10.11-Service. Die lokale Testumgebung nutzt ein internes Docker-Netz ohne externe Verbindung. Keine Ports veröffentlichen, keine Live-Volumes einbinden.
+Die folgenden Installations-/Lint-/Build-Befehle können direkt im Dev-Verzeichnis ausgeführt werden. PHPUnit mit destruktiven Migrations-/Fixture-Tests benötigt dagegen eine isolierte, wiederverwendbare Arbeitsumgebung ohne .env, .env.testing und gecachte Deployment-Konfiguration. Niemals PHPUnit oder RefreshDatabase im laufenden Dev-Webroot oder mit produktiven Daten ausführen. Die PHPUnit-Konfiguration verwendet ausschließlich rmarchiv_test als Datenbank und Benutzer. Das Passwort und der APP_KEY in phpunit.xml sind fest definierte synthetische Testwerte, niemals für ein Deployment verwenden. CI nutzt einen temporären MariaDB-10.11-Service. Die lokale Testumgebung nutzt ein internes Docker-Netz ohne externe Verbindung. Keine Ports veröffentlichen, keine Live-Volumes einbinden.
 
 Voraussetzungen: PHP 8.4 mit Erweiterungen aus CI, Composer 2, Node 24, NPM 11. Die Lockdateien werden versioniert, keine Yarn-Nutzung.
 
@@ -27,7 +27,7 @@ bash scripts/smoke-test.sh
 Hostname in CI: 127.0.0.1. Die Bootstrap-Sicherung lehnt fehlendes Opt-in, andere DB-Hosts, Deploy-Env und Config-Cache ab. TestCase prüft die effektive Datenbankkonfiguration vor RefreshDatabase. HTTP, Mail, Notification und Storage werden im Test gefaket; direktes externes Networking in lokalen Tests zusätzlich durch das interne Netz unterbunden. Die Fixtures nutzen echte Migrationen und bewusst direkte DB-Inserts ohne Scout-/Event-Nebenwirkungen. Keine fiktiven Anwendungsfunktionen.
 
 ## Lokale Reproduktion auf dem Docker-Host
-Beispiel mit neuer Arbeitskopie, eindeutigen Container-/Netznamen, vorhandenem rmarchiv_dev:latest (PHP 8.4). Im echten Host-Terminal ausführen; Git-Archiv enthält nur den aktuellen Commit. Node-Build kann auf dem Host mit passenden Versionen ausgeführt werden, nicht im Webcontainer. Kein .env kopieren.
+Beispiel für den Fall, dass kein bestehendes isoliertes Test-Workspace verfügbar ist; nur für notwendige destruktive Tests. Sonst vorhandenes Workspace wiederverwenden, keine Routinekopie. Eindeutige Container-/Netznamen, vorhandenes rmarchiv_dev:latest (PHP 8.4). Im echten Host-Terminal ausführen; Git-Archiv enthält nur den aktuellen Commit. Node-Build kann auf dem Host mit passenden Versionen ausgeführt werden, nicht im Webcontainer. Kein .env kopieren.
 
 ```bash
 cd /home/docker/rmarchiv/dev/web

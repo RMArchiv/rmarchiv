@@ -85,9 +85,9 @@ Route::post('games/{gameid}/screenshot/upload/{screenid}', 'ScreenshotController
 Route::get('games/index/{orderby?}/{direction?}', 'GameController@index')->name('games.index.sorted');
 Route::get('games/restoregamefile/{gamefileid}', 'GameFileController@restore')->name('gamefiles.restore');
 
-Route::post('gameupload', '\Optimus\FineuploaderServer\Controller\LaravelController@upload')->middleware('permission:create-games');
-Route::delete('gameupload/delete/{uuid}', '\Optimus\FineuploaderServer\Controller\LaravelController@delete')->middleware('permission:create-games');
-Route::get('gameupload/session', '\Optimus\FineuploaderServer\Controller\LaravelController@session')->middleware('permission:create-games');
+Route::post('gameupload', 'LegacyUploadController@upload')->middleware('permission:create-games');
+Route::delete('gameupload/delete/{uuid}', 'LegacyUploadController@delete')->middleware('permission:create-games');
+Route::get('gameupload/session', 'LegacyUploadController@session')->middleware('permission:create-games');
 
 //History Routen
 Route::get('history/game/{id}', 'HistoryController@index')->name('history.game.index');
