@@ -8,7 +8,7 @@
     "license": "MIT",
     "type": "project",
     "require": {
-        "php": "^8.0",
+        "php": "^8.4",
         "ext-zip": "*",
         "api-ecosystem-for-laravel/dingo-api": "^4.0",
         "barryvdh/laravel-ide-helper": "^3.0",
@@ -45,7 +45,7 @@
     "require-dev": {
         "fakerphp/faker": "^1.9.1",
         "fruitcake/laravel-debugbar": "^4.2",
-        "mockery/mockery": "0.9.*",
+        "mockery/mockery": "^1.6",
         "phpunit/phpunit": "^10.0",
         "reliese/laravel": "^v1.1.6",
         "symfony/css-selector": "^7.4",
@@ -59,9 +59,9 @@
         }
     },
     "autoload-dev": {
-        "classmap": [
-            "tests/TestCase.php"
-        ]
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
     },
     "scripts": {
         "post-root-package-install": [
@@ -89,6 +89,9 @@
         "sort-packages": true,
         "allow-plugins": {
             "php-http/discovery": true
+        },
+        "platform": {
+            "php": "8.4.27"
         }
     }
 }

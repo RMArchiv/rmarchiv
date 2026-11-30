@@ -54,7 +54,9 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $exception): SymfonyResponse
     {
-        if ($exception instanceof NotFoundHttpException) {
+        if ($exception instanceof AuthenticationException) {
+            return $this->unauthenticated($request, $exception);
+        } elseif ($exception instanceof NotFoundHttpException) {
             return response()->view('errors.404', [], 404);
         } elseif ($exception instanceof AccessDeniedHttpException) {
             return response()->view('errors.403', [], 403);

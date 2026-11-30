@@ -1,13 +1,13 @@
 # Projektstatus — operative Wahrheit
 
-Stand: 2026-11-30. Planung erstellt; Implementierung dieser Roadmap noch nicht begonnen. Baseline: dev 051efcf9. Alle 52 Pakete TODO. Nächster Schritt: **P01-01 Test- und Build-Fundament**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
+Stand: 2026-11-30. P01-01 in Bearbeitung. Baseline: dev 051efcf9. 51 Pakete TODO, 1 IN_PROGRESS. Nächster Schritt: **P01-01 fortsetzen: Laravel-Sicherheitsupgrade, NPM-Audit und CI-Verifikation**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
 
 ## Fortschritt
-DONE 0/52; IN_PROGRESS 0; BLOCKED 0; TODO 52; SKIPPED 0. Zähler bei jeder Statusänderung aktualisieren. Statuswerte: TODO, IN_PROGRESS, BLOCKED, DONE, SKIPPED (nur explizit freigegeben). DONE nur gemäß QUALITY und Paketabnahme. Nach jedem Schritt Handoff verlinken; keine Teilerledigung als DONE.
+DONE 0/52; IN_PROGRESS 1; BLOCKED 0; TODO 51; SKIPPED 0. Zähler bei jeder Statusänderung aktualisieren. Statuswerte: TODO, IN_PROGRESS, BLOCKED, DONE, SKIPPED (nur explizit freigegeben). DONE nur gemäß QUALITY und Paketabnahme. Nach jedem Schritt Handoff verlinken; keine Teilerledigung als DONE.
 
 | ID | Status | Evidenz / Commit / Handoff |
 |---|---|---|
-| P01-01 | TODO | — |
+| P01-01 | IN_PROGRESS | [Teilimplementierung und Tests](handoffs/2026-11-30-P01-01-build-tests.md) |
 | P01-02 | TODO | — |
 | P01-03 | TODO | — |
 | P01-04 | TODO | — |
@@ -61,9 +61,11 @@ DONE 0/52; IN_PROGRESS 0; BLOCKED 0; TODO 52; SKIPPED 0. Zähler bei jeder Statu
 | P08-07 | TODO | — |
 
 ## Aktuelle Blocker / offene Entscheidungen
-- Noch keine Implementierung begonnen. Composer/Tests/Lockfiles sind bekannte Baseline-Probleme und Bestandteil P01-01, nicht behoben.
+- P01-01: Lockdateien, Testumgebung, Fixtures, Build und CI-Konfiguration umgesetzt. Composer-Audit 39 → 6 Hinweise (Laravel 11; darunter kritisch). Sicheres Update innerhalb ^11.0 nicht auflösbar. Framework-Kompatibilität für Laravel 12/13 und Ersatz/Upgrade nicht kompatibler Pakete prüfen; keine Audit-Sperre abschalten. NPM-Audit zweimal Timeout; GitHub-CI noch nicht ausgeführt.
 - Authentifizierte Browserprüfung bisher nicht erfolgt; Testkonten, isolierte Testdaten und Browserzugriff im ersten passenden Paket einrichten.
 - Kein Produktionsdeployment. Push der Planungsdokumentation erfolgt regulär auf dev, umfasst aufgrund des bestehenden lokalen Merge auch den zuvor abgestimmten Produktionsstand.
 
 ## Letzte Übergabe
+[P01-01 Teilimplementierung](handoffs/2026-11-30-P01-01-build-tests.md)
+
 [Planungsübergabe 2026-11-30](handoffs/2026-11-30-planning.md)

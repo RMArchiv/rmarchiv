@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+/**
+ * Synthetic fixtures matching the real migration chain.
+ * Raw inserts intentionally avoid search indexing and domain-side effects.
+ */
+final class ArchiveFixtures
+{
+    public static function account(string $name, string $role = 'member', bool $banned = false): User
+    {
+        $now = now();
+        $id = DB::table('users')->insertGetId([
+            'name' => $name, 'email' => $name.'@example.invalid',
+            'password' => Hash::make('fixture-password-not-for-deployment'),
+            'is_admin' => (int) ($role === 'admin'), 'banned_at' => $banned ? $now : null,
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $roleId = DB::table('user_roles')->where('name', $role)->value('id');
+        if (!$roleId) {
+            $roleId = DB::table('user_roles')->insertGetId([
+                'name' => $role, 'display_name' => ucfirst($role), 'description' => 'Synthetic fixture',
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+        }
+        DB::table('user_role_user')->insert([
+            'user_id' => $id, 'role_id' => $roleId, 'user_type' => User::class,
+        ]);
+        DB::table('user_settings')->insert([
+            'user_id' => $id, 'is_admin' => (int) ($role === 'admin'),
+            'is_moderator' => (int) ($role === 'moderator'),
+            'is_banned' => (int) $banned, 'avatar_path' => '', 'language' => 'en',
+            'download_template' => '', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+
+        return User::findOrFail($id);
+    }
+
+    /** @return array{game:int,file:int} */
+    public static function game(User $owner, bool $nsfw = false, bool $forbidden = false): array
+    {
+        $now = now();
+        $maker = DB::table('makers')->insertGetId([
+            'title' => 'Fixture Maker', 'short' => 'fixture', 'website_url' => '',
+            'user_id' => $owner->id, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $language = DB::table('languages')->insertGetId(['name' => 'English', 'short' => 'en']);
+        $license = DB::table('licenses')->insertGetId(['title' => 'Fixture', 'icon' => '']);
+        $type = DB::table('games_files_types')->insertGetId(['title' => 'Fixture full version', 'short' => 'full']);
+        $game = DB::table('games')->insertGetId([
+            'title' => $nsfw ? 'Synthetic Restricted Game' : 'Synthetic Public Game',
+            'subtitle' => '', 'desc_md' => 'Synthetic description', 'desc_html' => '<p>Synthetic description</p>',
+            'website_url' => '', 'user_id' => $owner->id, 'views' => 0,
+            'release_date' => '2000-01-01', 'maker_id' => $maker, 'lang_id' => $language,
+            'license_id' => $license, 'is_banned' => 0, 'is_banned_reason' => '',
+            'is_banned_at' => '2000-01-01 00:00:00', 'invisible_on_start_page' => 0,
+            'client_visible' => 1, 'nsfw' => (int) $nsfw, 'comments' => 0,
+            'voteup' => 0, 'votedown' => 0, 'avg' => '0',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $file = DB::table('games_files')->insertGetId([
+            'game_id' => $game, 'filesize' => 12, 'extension' => 'zip', 'release_type' => $type,
+            'release_version' => '1.0', 'release_year' => 2000, 'release_month' => 1, 'release_day' => 1,
+            'user_id' => $owner->id, 'filename' => 'fixtures/synthetic-'.$game.'.zip',
+            'downloadcount' => 0, 'forbidden' => (int) $forbidden,
+            'reason' => $forbidden ? 'Synthetic restriction' : null,
+            'language_id' => $language, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+
+        return ['game' => $game, 'file' => $file];
+    }
+
+    public static function report(User $reporter, int $game): int
+    {
+        return DB::table('user_reports')->insertGetId([
+            'user_id' => $reporter->id, 'content_id' => $game, 'content_type' => 'game',
+            'reason' => 'Synthetic report', 'closed' => 0, 'closed_at' => now(),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    public static function savegame(User $owner, int $file, int $slot = 1): int
+    {
+        return DB::table('games_savegames')->insertGetId([
+            'user_id' => $owner->id, 'gamefile_id' => $file, 'slot_id' => $slot,
+            'save_data' => 'synthetic-save-data', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+}

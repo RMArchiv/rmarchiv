@@ -1,0 +1,66 @@
+name: RMArchiv CI
+
+on:
+  push:
+    branches: [dev, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: rmarchiv_test
+          MARIADB_USER: rmarchiv_test
+          MARIADB_PASSWORD: rmarchiv-test-only
+          MARIADB_RANDOM_ROOT_PASSWORD: 1
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      APP_ENV: testing
+      RMARCHIV_TEST_ISOLATED: "1"
+      DB_HOST: 127.0.0.1
+      DB_TEST_HOST: 127.0.0.1
+      DB_DATABASE: rmarchiv_test
+      DB_USERNAME: rmarchiv_test
+      DB_PASSWORD: rmarchiv-test-only
+      DB_CONNECTION: mysql
+      CACHE_DRIVER: array
+      SESSION_DRIVER: array
+      QUEUE_DRIVER: sync
+      SCOUT_DRIVER: "null"
+      NIGHTWATCH_ENABLED: "false"
+      OIDC_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: bcmath, curl, dom, gd, intl, mbstring, pdo_mysql, pdo_sqlite, zip
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: composer validate --strict --no-check-publish
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+      - run: composer check-platform-reqs
+      - run: find app config routes database tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: npm ci
+      - run: npm run build
+      - run: vendor/bin/phpunit
+      - name: Composer security audit
+        if: always()
+        run: composer audit --locked
+      - name: NPM security audit
+        if: always()
+        run: npm audit --audit-level=high
