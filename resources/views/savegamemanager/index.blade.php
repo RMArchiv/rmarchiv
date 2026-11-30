@@ -21,7 +21,7 @@
                             <li class="list-group-item">
                                 <div class="float-end">
                                 <span class="badge">
-                                    {{ \App\Models\GamesSavegame::whereUserId(Auth::id())->where('gamefile_id', '=', $g->gamefile_id)->get()->count() }} {{ trans('app.savegames') }}
+                                    {{ $g->save_count }} {{ trans('app.savegames') }}
                                 </span>
                                 </div>
                                 <a href="{{ action('SavegameManagerController@show', [$g->gamefile->id]) }}">

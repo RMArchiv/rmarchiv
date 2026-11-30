@@ -38,7 +38,7 @@ class SetLocaleMiddleware
         }
 
         if (Auth::check()) {
-            if (Auth::user()->settings->language == '') {
+            if (empty(Auth::user()->settings?->language)) {
                 \App::setLocale($userLangs);
             } else {
                 \App::setLocale(\Auth::user()->settings->language);

@@ -22,78 +22,50 @@ class SavegameController extends Controller
 
     public function api_load($gamefileid)
     {
-        //Load Savegame Data from Database
+        \App\Models\GamesFile::findOrFail($gamefileid);
         $savegames = GamesSavegame::whereGamefileId($gamefileid)
-            ->where('user_id', '=', \Auth::id())
-            ->get();
+            ->where('user_id', \Auth::id())->get();
 
         $ret = [];
-
         foreach ($savegames as $s) {
             $ret[$s->slot_id] = $s->save_data;
         }
-
         return response()->json($ret);
     }
 
     public function api_save(Request $request, $gamefileid)
     {
-        $payLoad = json_decode(request()->getContent(), true);
-
-        \Log::info('savegamecount: '.count($payLoad));
-
-        foreach ($payLoad as $key=>$value) {
-            \Log::info('slot: '.$key);
-            \Log::info('data: '.$value);
-            $save = GamesSavegame::where([
-                'user_id'     => $user = \Auth::id(),
-                'gamefile_id' => $gamefileid,
-                'slot_id'     => $key,
-                ])
-                ->first();
-
-            if (! $save) {
-                $s = new GamesSavegame();
-                $s->save_data = $value;
-                $s->slot_id = $key;
-                $s->gamefile_id = $gamefileid;
-                $s->user_id = \Auth::id();
-                $s->save();
-                \Log::info('created');
-            } else {
-                $save->save_data = $value;
-                $save->save();
-                \Log::info('updated');
-            }
+        \App\Models\GamesFile::findOrFail($gamefileid);
+        $payload = json_decode($request->getContent(), true);
+        if (!\App\Services\SavegamePayload::validBatch($payload)) {
+            return response()->json(['message' => 'Invalid savegame data.'], 422);
         }
+
+        \DB::transaction(function () use ($gamefileid, $payload) {
+            foreach ($payload as $slot => $data) {
+                $this->persist($gamefileid, $slot, $data);
+            }
+        });
+        return response('', 200);
     }
 
     public function api_save_slot(Request $request, $gamefileid, $slot)
     {
-        $value = request()->getContent();
-        $key = $slot;
-
-        \Log::info('slot: '.$key);
-        \Log::info('data: '.$value);
-        $save = GamesSavegame::where([
-            'user_id'     => $user = \Auth::id(),
-            'gamefile_id' => $gamefileid,
-            'slot_id'     => $key,
-            ])
-            ->first();
-
-        if (! $save) {
-            $s = new GamesSavegame();
-            $s->save_data = $value;
-            $s->slot_id = $key;
-            $s->gamefile_id = $gamefileid;
-            $s->user_id = \Auth::id();
-            $s->save();
-            \Log::info('created');
-        } else {
-            $save->save_data = $value;
-            $save->save();
-            \Log::info('updated');
+        \App\Models\GamesFile::findOrFail($gamefileid);
+        $data = $request->getContent();
+        if (!\App\Services\SavegamePayload::validSlot($slot) || !\App\Services\SavegamePayload::validData($data)) {
+            return response()->json(['message' => 'Invalid savegame data.'], 422);
         }
+        $this->persist($gamefileid, $slot, $data);
+        return response('', 200);
+    }
+
+    private function persist($gamefileid, $slot, string $data): void
+    {
+        GamesSavegame::updateOrCreate([
+            'user_id' => \Auth::id(),
+            'gamefile_id' => $gamefileid,
+            'slot_id' => (int) $slot,
+        ], ['save_data' => $data]);
     }
 }

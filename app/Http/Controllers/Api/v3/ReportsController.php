@@ -52,16 +52,30 @@ class ReportsController extends Controller
     {
         \Debugbar::disable();
 
-        $type = (string) $request->input('type', '');
-        $contentId = (int) $request->input('id', 0);
-        $reason = trim((string) $request->input('reason', ''));
-        $allowed = ['game', 'comment', 'news', 'resource', 'event'];
-
-        if ($contentId <= 0 || ! in_array($type, $allowed, true) || $reason === '') {
-            return response()->json([
-                'status_code' => 422,
-                'message' => 'type, id and reason are required.',
-            ], 422);
+        $models = [
+            'game' => \App\Models\Game::class,
+            'comment' => \App\Models\Comment::class,
+            'news' => \App\Models\News::class,
+            'resource' => \App\Models\Resource::class,
+            'event' => \App\Models\Event::class,
+            'board_post' => \App\Models\BoardPost::class,
+        ];
+        $validator = \Validator::make($request->all(), [
+            'type' => ['required', \Illuminate\Validation\Rule::in(array_keys($models))],
+            'id' => 'required|integer|min:1',
+            'reason' => 'required|string|max:5000',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['status_code' => 422, 'message' => 'Invalid report.', 'errors' => $validator->errors()], 422);
+        }
+        $type = $request->input('type');
+        $contentId = (int) $request->input('id');
+        $reason = trim($request->input('reason'));
+        if ($reason === '') {
+            return response()->json(['status_code' => 422, 'message' => 'Reason is required.'], 422);
+        }
+        if (!$models[$type]::whereKey($contentId)->exists()) {
+            return response()->json(['status_code' => 404, 'message' => 'Reported content not found.'], 404);
         }
 
         $report = UserReport::create([

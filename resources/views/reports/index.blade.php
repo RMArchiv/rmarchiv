@@ -22,25 +22,25 @@
                     @foreach($reports as $r)
                         <tr>
                             <td>
-                                <a href="{{ url('/user', $r->user_id) }}" class="usera" title="{{ $r->user->name }}">
-                                    <img src="//{{ config('app.avatar_path') }}?gender=male&amp;id={{ $r->user_id }}" alt="{{ $r->user->name }}" class="avatar">
-                                </a> <a href="{{ url('/user', $r->user_id) }}" class="user">{{ $r->user->name }}</a>
+                                <a href="{{ url('/user', $r->user_id) }}" class="usera" title="{{ ($r->user?->name ?? '#'.$r->user_id) }}">
+                                    <img src="//{{ config('app.avatar_path') }}?gender=male&amp;id={{ $r->user_id }}" alt="{{ ($r->user?->name ?? '#'.$r->user_id) }}" class="avatar">
+                                </a> <a href="{{ url('/user', $r->user_id) }}" class="user">{{ ($r->user?->name ?? '#'.$r->user_id) }}</a>
                             </td>
                             <td><time datetime='{{ $r->created_at }}' title='{{ $r->created_at }}'>{{ \Carbon\Carbon::parse($r->created_at)->diffForHumans() }}</time></td>
-                            <td>{{ @$r->game->title }}</td>
+                            <td>{{ $r->reportedSubject() }}</td>
                             <td>{{ $r->reason }}</td>
                             <td>{{ $r->closed }}</td>
-                            <td>{{ $r->remarks }}</td>
+                            <td>{{ $r->closed_remarks }}</td>
                             <td><time datetime='{{ $r->closed_at }}' title='{{ $r->closed_at }}'>{{ \Carbon\Carbon::parse($r->closed_at)->diffForHumans() }}</time></td>
                             <td>
-                                @if($r->closed == 1)
+                                @if($r->closed == 1 && $r->user_closed)
                                     <a href="{{ url('/user', $r->user_closed->id) }}" class="usera" title="{{ $r->user_closed->name }}">
                                         <img src="//{{ config('app.avatar_path') }}?gender=male&amp;id={{ $r->user_closed->id }}" alt="{{ $r->user_closed->name }}" class="avatar">
                                     </a> <a href="{{ url('/user', $r->user_closed->id) }}" class="user">{{ $r->user_closed->name }}</a>
                                 @endif
                             </td>
                             <td>
-                                @if(Auth::user()->can('admin-games'))
+                                @if($r->content_type === 'game' && \Illuminate\Support\Facades\Gate::allows('moderate', $r))
                                     @if($r->closed == 1)
                                         [<a href="{{ action('ReportController@open_ticket', $r->id) }}">öffnen</a>]
                                     @else

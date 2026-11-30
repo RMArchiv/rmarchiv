@@ -18,9 +18,10 @@ class SavegameManagerController extends Controller
     public function index()
     {
         $savegames = GamesSavegame::whereUserId(\Auth::id())
-            ->groupBy('gamefile_id')
-            ->orderBy('updated_at', 'desc')
-            ->get();
+            ->whereHas('gamefile.game')
+            ->with(['gamefile.game.maker', 'gamefile.gamefiletype'])
+            ->select('gamefile_id')->selectRaw('MAX(updated_at) as updated_at, COUNT(*) as save_count')
+            ->groupBy('gamefile_id')->orderByDesc('updated_at')->get();
 
         return view('savegamemanager.index', [
             'games' => $savegames,
@@ -35,14 +36,19 @@ class SavegameManagerController extends Controller
                 ->orderBy('slot_id', 'asc')
                 ->get();
 
-            $gamefile = GamesFile::whereId($gamefile_id)->first();
+            $gamefile = GamesFile::whereHas('game')->findOrFail($gamefile_id);
 
             $array = [];
 
             foreach ($savegames as $savegame) {
                 $t['id'] = $savegame->id;
                 $t['slot'] = $savegame->slot_id;
-                $t['data'] = $this->get_lsd_headerdata($savegame->save_data, $gamefile_id);
+                // MV saves and damaged/old LSD saves must remain downloadable.
+                try {
+                    $t['data'] = $this->get_lsd_headerdata($savegame->save_data, $gamefile_id);
+                } catch (\Throwable $e) {
+                    $t['data'] = [];
+                }
                 $t['date'] = $savegame->updated_at;
 
                 $array[] = $t;
@@ -60,7 +66,10 @@ class SavegameManagerController extends Controller
 
     public function get_lsd_headerdata($data, $gamefile_id)
     {
-        $data = base64_decode($data);
+        $data = base64_decode($data, true);
+        if ($data === false || !str_starts_with($data, "\x0bLcfSaveData")) {
+            return [];
+        }
 
         $br = new BinaryReader($data);
 
@@ -101,7 +110,11 @@ class SavegameManagerController extends Controller
             $pc = new Player2kController();
             $files = json_decode($pc->deliver_indexjson($gamefile_id), true);
 
-            $file = $files['faceset/'.strtolower($array[$cat]['char1_face']['data'])];
+            $file = $files['faceset/'.strtolower($array[$cat]['char1_face']['data'])] ?? null;
+            if ($file === null) {
+                $array[$cat]['char1_face']['url'] = '';
+                return $array;
+            }
 
             $file = action('Player2kController@deliver_files', [$gamefile_id, $file]);
 
@@ -116,8 +129,9 @@ class SavegameManagerController extends Controller
     public function delete($savegame_id)
     {
         if (\Auth::check()) {
-            $save = GamesSavegame::whereId($savegame_id)->where('user_id', '=', \Auth::id())->first();
-            $save->forceDelete();
+            $save = GamesSavegame::whereUserId(\Auth::id())->findOrFail($savegame_id);
+            $this->authorize('delete', $save);
+            $save->delete();
         }
 
         return redirect()->back();
@@ -126,13 +140,18 @@ class SavegameManagerController extends Controller
     public function download($savegame_id)
     {
         if (\Auth::check()) {
-            $save = GamesSavegame::whereId($savegame_id)->where('user_id', '=', \Auth::id())->first();
-            $data = base64_decode($save->save_data);
+            $save = GamesSavegame::whereUserId(\Auth::id())->findOrFail($savegame_id);
+            $this->authorize('view', $save);
+            $decoded = base64_decode($save->save_data, true);
+            $isLsd = $decoded !== false && str_starts_with($decoded, "\x0bLcfSaveData");
+            $data = $isLsd ? $decoded : $save->save_data;
 
-            $filename = 'Save'.str_pad($save->slot_id, 2, '0', STR_PAD_LEFT).'.lsd';
+            $filename = 'Save'.str_pad($save->slot_id, 2, '0', STR_PAD_LEFT).($isLsd ? '.lsd' : '.save');
             $headers = [
                 'Content-type'        => 'application/octet-stream',
                 'Content-Disposition' => sprintf('attachment; filename="%s"', $filename),
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
                 ];
 
             return \Response::make($data, 200, $headers);
@@ -143,12 +162,16 @@ class SavegameManagerController extends Controller
     {
         if (\Auth::check()) {
             $this->validate($request, [
-                'slot'        => 'required',
-                'file'        => 'required',
-                'gamefile_id' => 'required',
+                'slot'        => 'required|integer|min:1|max:15',
+                'file'        => 'required|file|max:47',
+                'gamefile_id' => 'required|integer',
             ]);
 
+            GamesFile::findOrFail($request->input('gamefile_id'));
             $data = file_get_contents($request->file('file')->getRealPath());
+            if (!is_string($data) || !str_starts_with($data, "\x0bLcfSaveData") || !\App\Services\SavegamePayload::validData(base64_encode($data))) {
+                return redirect()->back()->withErrors(['file' => __('app.invalid_savegame')]);
+            }
 
             if (PlayerHelper::getSavegameValidation($data) == true) {
                 $check = GamesSavegame::whereGamefileId($request->get('gamefile_id'))

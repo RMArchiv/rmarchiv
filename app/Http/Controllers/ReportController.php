@@ -19,7 +19,8 @@ class ReportController extends Controller
 {
     public function index()
     {
-        $r = UserReport::all();
+        abort_unless(\Auth::user()?->hasPermission('admin-games'), 403);
+        $r = UserReport::where('content_type', 'game')->get();
 
         return view('reports.index', [
             'reports' => $r,
@@ -28,7 +29,8 @@ class ReportController extends Controller
 
     public function create_game_report($gameid)
     {
-        $g = Game::whereId($gameid)->first();
+        $this->authorize('create', UserReport::class);
+        $g = Game::findOrFail($gameid);
 
         return view('reports.create', [
             'game' => $g,
@@ -37,11 +39,15 @@ class ReportController extends Controller
 
     public function store_game_report(Request $request, $gameid)
     {
+        $this->authorize('create', UserReport::class);
+        Game::findOrFail($gameid);
+        $request->validate(['msg' => 'required|string|max:5000']);
         $r = new UserReport();
         $r->content_id = $gameid;
         $r->content_type = 'game';
         $r->reason = $request->get('msg');
         $r->user_id = \Auth::id();
+        $r->closed = 0;
         $r->save();
 
         return redirect()->action('ReportController@index_user');
@@ -50,13 +56,15 @@ class ReportController extends Controller
     public function index_user()
     {
         if (\Auth::check()) {
-            if (\Auth::user()->can('admin-games')) {
-                $ur = UserReport::all();
+            if (\Auth::user()->hasPermission('admin-games')) {
+                $ur = UserReport::where(function ($query) {
+                    $query->where('content_type', 'game')->orWhere('user_id', \Auth::id());
+                })->get();
             } else {
                 $ur = UserReport::whereUserId(\Auth::id())->get();
             }
         } else {
-            $ur = null;
+            $ur = collect();
         }
 
         return view('reports.index', [
@@ -66,7 +74,8 @@ class ReportController extends Controller
 
     public function close_ticket($id)
     {
-        $t = UserReport::whereId($id)->first();
+        $t = UserReport::where('content_type', 'game')->findOrFail($id);
+        $this->authorize('moderate', $t);
         $t->closed = 1;
         $t->closed_at = Carbon::now();
         $t->closed_user_id = \Auth::id();
@@ -77,7 +86,8 @@ class ReportController extends Controller
 
     public function open_ticket($id)
     {
-        $t = UserReport::whereId($id)->first();
+        $t = UserReport::where('content_type', 'game')->findOrFail($id);
+        $this->authorize('moderate', $t);
         $t->closed = 0;
         $t->closed_at = Carbon::now();
         $t->closed_user_id = \Auth::id();
@@ -88,10 +98,14 @@ class ReportController extends Controller
 
     public function remark_ticket($id)
     {
+        $report = UserReport::where('content_type', 'game')->findOrFail($id);
+        $this->authorize('moderate', $report);
+        return redirect()->action('ReportController@index_user');
     }
 
     public function store_content_report(Request $request)
     {
+        $this->authorize('create', UserReport::class);
         $data = $request->validate([
             'content_type' => ['required', Rule::in(['comment', 'board_post'])],
             'content_id' => ['required', 'integer'],
@@ -166,7 +180,7 @@ class ReportController extends Controller
         ]);
 
         $report = UserReport::whereIn('content_type', $this->visibleReportTypes())->findOrFail($id);
-        $report->closed_remarks = $data['closed_remarks'];
+        $report->closed_remarks = $data['closed_remarks'] ?? null;
         $report->closed_at = Carbon::now();
         $report->closed_user_id = \Auth::id();
         $report->save();
@@ -176,31 +190,12 @@ class ReportController extends Controller
 
     protected function canModerateReports()
     {
-        if (! \Auth::check()) {
-            return false;
-        }
-
-        return \Auth::user()->hasRole(['admin', 'owner', 'moderator'])
-            || \Auth::user()->can('admin-comments')
-            || \Auth::user()->can('mod-threads');
+        return count($this->visibleReportTypes()) > 0;
     }
 
     protected function visibleReportTypes()
     {
-        if (\Auth::user()->hasRole(['admin', 'owner', 'moderator'])) {
-            return ['comment', 'board_post'];
-        }
-
-        $types = [];
-
-        if (\Auth::user()->can('admin-comments')) {
-            $types[] = 'comment';
-        }
-
-        if (\Auth::user()->can('mod-threads')) {
-            $types[] = 'board_post';
-        }
-
-        return $types;
+        $user = \Auth::user();
+        return $user ? array_values(array_intersect(['comment', 'board_post'], app(\App\Policies\UserReportPolicy::class)->moderationTypes($user))) : [];
     }
 }

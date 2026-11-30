@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'invalid_savegame' => 'Invalid or oversized savegame.',
+    'account_suspended' => 'Your account is suspended.',
+    'account_suspended_description' => 'You cannot use RMArchiv with this account at present. Contact the archive team if you have questions.',
     'profile_views' => 'Profile views',
 
   //============================== New strings to translate ==============================//

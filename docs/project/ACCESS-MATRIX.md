@@ -17,7 +17,7 @@ Status: IN_PROGRESS. Runtime-Inventar aus dev.rmarchiv.de-Container (artisan rou
 | Spieldatei löschen | nein | nein | nein ohne admin-games | nein ohne admin-games | admin-games; Datei gehört zum Spiel |
 | Legacy-Upload lesen/löschen | nein | nein ohne create-games | ja mit create-games | nur eigene | nur eigene |
 
-Gebannte Benutzer werden in neuen Policies und API-v3-Token-Middleware/Token-Ausgabe abgewiesen. Die globale Web-Sperre, ältere API-Versionen und alle übrigen Controller werden noch geprüft. Bestehende GET-Schreibaktionen bleiben bis P01-03 erhalten; keine Aussage über CSRF-Sicherheit dieser Aktionen.
+Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Locale (Logout ausgenommen), beim OIDC-Login und in API-v3-Token-Middleware/Token-Ausgabe abgewiesen. Ältere API-Versionen und übrige Controller bleiben zu prüfen. Bestehende GET-Schreibaktionen bleiben bis P01-03 erhalten; keine Aussage über CSRF-Sicherheit dieser Aktionen.
 
 ## Nächste Review-Blöcke
 
@@ -212,16 +212,16 @@ Gebannte Benutzer werden in neuen Policies und API-v3-Token-Middleware/Token-Aus
 | GET\|HEAD | `reference` | `Closure` | web, permission:admin-user | REVIEW_PENDING |
 | GET\|HEAD | `register` | `Auth\RegisterController@showRegistrationForm` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
 | POST | `register` | `Auth\RegisterController@register` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
-| GET\|HEAD | `reported/comments` | `ReportController@reported_comments` | web, auth | REVIEW_PENDING |
-| POST | `reported/comments/{id}/note` | `ReportController@update_report_note` | web, auth | REVIEW_PENDING |
-| POST | `reported/comments/{id}/status` | `ReportController@update_report_status` | web, auth | REVIEW_PENDING |
-| GET\|HEAD | `reports` | `ReportController@index_user` | web | REVIEW_PENDING |
-| GET\|HEAD | `reports/add/game/{gameid}` | `ReportController@create_game_report` | web | REVIEW_PENDING |
-| POST | `reports/add/game/{gameid}` | `ReportController@store_game_report` | web | REVIEW_PENDING |
-| GET\|HEAD | `reports/close/{id}` | `ReportController@close_ticket` | web | REVIEW_PENDING |
-| POST | `reports/content` | `ReportController@store_content_report` | web, auth | REVIEW_PENDING |
-| GET\|HEAD | `reports/open/{id}` | `ReportController@open_ticket` | web | REVIEW_PENDING |
-| GET\|HEAD | `reports/remark/{id}` | `ReportController@remark_ticket` | web | REVIEW_PENDING |
+| GET\|HEAD | `reported/comments` | `ReportController@reported_comments` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
+| POST | `reported/comments/{id}/note` | `ReportController@update_report_note` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
+| POST | `reported/comments/{id}/status` | `ReportController@update_report_status` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
+| GET\|HEAD | `reports` | `ReportController@index_user` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
+| GET\|HEAD | `reports/add/game/{gameid}` | `ReportController@create_game_report` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
+| POST | `reports/add/game/{gameid}` | `ReportController@store_game_report` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
+| GET\|HEAD | `reports/close/{id}` | `ReportController@close_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
+| POST | `reports/content` | `ReportController@store_content_report` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
+| GET\|HEAD | `reports/open/{id}` | `ReportController@open_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
+| GET\|HEAD | `reports/remark/{id}` | `ReportController@remark_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
 | GET\|HEAD | `resources` | `ResourceController@index` | web | REVIEW_PENDING |
 | POST | `resources/create` | `ResourceController@create_steps` | web, permission:create-games | REVIEW_PENDING |
 | GET\|HEAD | `resources/create` | `ResourceController@create` | web, permission:create-games | REVIEW_PENDING |
@@ -236,14 +236,14 @@ Gebannte Benutzer werden in neuen Policies und API-v3-Token-Middleware/Token-Aus
 | GET\|HEAD | `resources/tools/{cat}` | `ResourceController@index_tools_cat` | web | REVIEW_PENDING |
 | POST | `resources/upload` | `FineUploaderController@endpoint` | web, permission:create-games | REVIEW_PENDING |
 | GET\|HEAD | `resources/{type}/{cat}/{id}` | `ResourceController@show` | web | REVIEW_PENDING |
-| POST | `savegame/manager/save/upload` | `SavegameManagerController@store` | web, auth | REVIEW_PENDING |
-| GET\|HEAD | `savegames/manager` | `SavegameManagerController@index` | web, auth | REVIEW_PENDING |
-| GET\|HEAD | `savegames/manager/game/{gamefile_id}` | `SavegameManagerController@show` | web, auth | REVIEW_PENDING |
-| GET\|HEAD | `savegames/manager/save/{savegame_id}/delete` | `SavegameManagerController@delete` | web, auth | REVIEW_PENDING |
-| GET\|HEAD | `savegames/manager/save/{savegame_id}/download` | `SavegameManagerController@download` | web, auth | REVIEW_PENDING |
-| GET\|HEAD | `savegames/{gamefileid}` | `SavegameController@api_load` | web, auth | REVIEW_PENDING |
-| POST | `savegames/{gamefileid}` | `SavegameController@api_save` | web, auth | REVIEW_PENDING |
-| POST | `savegames/{gamefileid}/{slot}` | `SavegameController@api_save_slot` | web, auth | REVIEW_PENDING |
+| POST | `savegame/manager/save/upload` | `SavegameManagerController@store` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
+| GET\|HEAD | `savegames/manager` | `SavegameManagerController@index` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
+| GET\|HEAD | `savegames/manager/game/{gamefile_id}` | `SavegameManagerController@show` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
+| GET\|HEAD | `savegames/manager/save/{savegame_id}/delete` | `SavegameManagerController@delete` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
+| GET\|HEAD | `savegames/manager/save/{savegame_id}/download` | `SavegameManagerController@download` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
+| GET\|HEAD | `savegames/{gamefileid}` | `SavegameController@api_load` | web, auth | auth; own slots only; file exists; payload validation |
+| POST | `savegames/{gamefileid}` | `SavegameController@api_save` | web, auth | auth; own slots only; file exists; payload validation |
+| POST | `savegames/{gamefileid}/{slot}` | `SavegameController@api_save_slot` | web, auth | auth; own slots only; file exists; payload validation |
 | GET\|HEAD | `screenshot/upload/success/{gameid}` | `MsgBoxController@screenshot_add` | web | REVIEW_PENDING |
 | GET\|HEAD | `search` | `SearchController@index` | web | REVIEW_PENDING |
 | POST | `search` | `SearchController@search` | web | REVIEW_PENDING |
@@ -324,9 +324,9 @@ Gebannte Benutzer werden in neuen Policies und API-v3-Token-Middleware/Token-Aus
 | GET\|HEAD | `api/v3/games/{id}/awards` | `Api\v3\AwardsController@gameAwards` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/games/{id}/cdcs` | `Api\v3\AwardsController@gameCdcs` | [] | REVIEW_PENDING |
 | POST | `api/v3/games/{id}/ratings` | `Api\v3\RatingsController@store` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/v3/gamefiles/{gamefileId}/savegames` | `Api\v3\SavegamesController@index` | [] | REVIEW_PENDING |
-| PUT | `api/v3/gamefiles/{gamefileId}/savegames` | `Api\v3\SavegamesController@store` | [] | REVIEW_PENDING |
-| PUT | `api/v3/gamefiles/{gamefileId}/savegames/{slotId}` | `Api\v3\SavegamesController@storeSlot` | [] | REVIEW_PENDING |
+| GET\|HEAD | `api/v3/gamefiles/{gamefileId}/savegames` | `Api\v3\SavegamesController@index` | [] | api.token; own slots only; file exists; payload validation |
+| PUT | `api/v3/gamefiles/{gamefileId}/savegames` | `Api\v3\SavegamesController@store` | [] | api.token; own slots only; file exists; payload validation |
+| PUT | `api/v3/gamefiles/{gamefileId}/savegames/{slotId}` | `Api\v3\SavegamesController@storeSlot` | [] | api.token; own slots only; file exists; payload validation |
 | GET\|HEAD | `api/v3/users` | `Api\v3\UsersController@index` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/users/me` | `Api\v3\UsersController@me` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/users/online` | `Api\v3\UsersController@online` | [] | REVIEW_PENDING |
@@ -365,7 +365,13 @@ Gebannte Benutzer werden in neuen Policies und API-v3-Token-Middleware/Token-Aus
 | GET\|HEAD | `api/v3/messages/threads` | `Api\v3\MessagesController@threads` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/messages/threads/{id}` | `Api\v3\MessagesController@thread` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/messages/threads/{id}/messages` | `Api\v3\MessagesController@messages` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/v3/reports` | `Api\v3\ReportsController@index` | [] | REVIEW_PENDING |
-| POST | `api/v3/reports` | `Api\v3\ReportsController@store` | [] | REVIEW_PENDING |
+| GET\|HEAD | `api/v3/reports` | `Api\v3\ReportsController@index` | [] | api.token; own reports only; target and reason validated |
+| POST | `api/v3/reports` | `Api\v3\ReportsController@store` | [] | api.token; own reports only; target and reason validated |
 | GET\|HEAD | `api/v3/logos` | `Api\v3\LogosController@index` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/logos/{id}` | `Api\v3\LogosController@show` | [] | REVIEW_PENDING |
+
+## Nachtrag: Meldungen und Spielstände (01.12.2026)
+- Web-Meldungen: Anmeldung erforderlich; eigene Meldungen lesbar, admin-games darf Spielmeldungen aller Nutzer lesen/moderieren. Kommentar-/Forenmeldungen über separate, inhaltstypspezifisch eingeschränkte Moderation. API v3 nur eigene Meldungen; erlaubte Typen mit existierender Ziel-ID. Andere Moderationsrechte verleihen keine Spielmoderationsrechte. Legacy GET-Schreibaktionen verbleiben bis P01-03.
+- Spielstände: ausschließlich Eigentümer, auch Admins haben keinen Fremdzugriff. Fremde/fehlende konkrete Save-ID 404; Web/API schreiben nur eigene Slots für existierende Dateien. Slots 0–99, maximal 65.535 Bytes je gespeicherter String (BLOB-Schema), Batch maximal 100 Slots, atomar validiert. Bestehende Daten unverändert; weitere Formate/Sichtbarkeit P01-05/P08. Kein Payload-Logging mehr. Nicht interpretierbare Save-Daten können als .save heruntergeladen werden, erkannte LSD-Dateien als .lsd; bestehendes LSD-Uploadformular weiterhin Slots 1–15.
+- Globale Web-Sperre mit eigener 403-Seite in de/en/es und POST-Logout, OIDC lehnt gebannte Konten ab. API-v3-Sperre aus vorigem Schritt. Lokaler Login kann weiterhin eine gesperrte Sitzung erzeugen, die keinerlei Web-Controller außer Logout erreicht. Keine Änderung an Passwort-Hashes oder Tokens.
+- Verifiziert: 38 Tests/224 Assertions. CI des Vorgängercommits db1ea6b0 erfolgreich (46538060704). Authentifizierte Browserprüfung ausstehend.

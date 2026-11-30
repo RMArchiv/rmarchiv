@@ -39,6 +39,7 @@ class Kernel extends HttpKernel
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\LangMiddleware::class,
             \App\Http\Middleware\SetLocaleMiddleware::class,
+            \App\Http\Middleware\RejectBannedWebUser::class,
 
         ],
 

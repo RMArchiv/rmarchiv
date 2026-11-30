@@ -71,13 +71,14 @@ class SavegamesController extends Controller
             $slots = is_array($decoded) ? $decoded : [];
         }
 
-        if (! is_array($slots) || count($slots) === 0) {
+        if (!\App\Services\SavegamePayload::validBatch($slots)) {
             return response()->json([
                 'status_code' => 422,
-                'message' => 'No savegame data provided.',
+                'message' => 'Invalid savegame data.',
             ], 422);
         }
 
+        $savedCount = \DB::transaction(function () use ($slots, $gamefileId) {
         $savedCount = 0;
         foreach ($slots as $slotId => $saveData) {
             GamesSavegame::updateOrCreate([
@@ -89,6 +90,8 @@ class SavegamesController extends Controller
             ]);
             $savedCount++;
         }
+        return $savedCount;
+        });
 
         return response()->json([
             'status_code' => 200,
@@ -116,10 +119,10 @@ class SavegamesController extends Controller
             $saveData = $request->getContent();
         }
 
-        if ($saveData === null || $saveData === '') {
+        if (!\App\Services\SavegamePayload::validSlot($slotId) || !\App\Services\SavegamePayload::validData($saveData)) {
             return response()->json([
                 'status_code' => 422,
-                'message' => 'No savegame data provided.',
+                'message' => 'Invalid savegame data.',
             ], 422);
         }
 

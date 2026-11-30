@@ -79,6 +79,9 @@ class OidcController extends Controller
             return $this->loginError('OIDC Login ist fehlgeschlagen.');
         }
 
+        if ($user->isBanned()) {
+            return $this->loginError(__('app.account_suspended'));
+        }
         Auth::login($user);
         $request->session()->regenerate();
 
