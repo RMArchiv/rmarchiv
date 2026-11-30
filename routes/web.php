@@ -88,6 +88,7 @@ Route::get('games/restoregamefile/{gamefileid}', 'GameFileController@restore')->
 Route::post('gameupload', 'LegacyUploadController@upload')->middleware('permission:create-games');
 Route::delete('gameupload/delete/{uuid}', 'LegacyUploadController@delete')->middleware('permission:create-games');
 Route::get('gameupload/session', 'LegacyUploadController@session')->middleware('permission:create-games');
+Route::get('gameupload/thumbnail/{uuid}', 'LegacyUploadController@thumbnail')->middleware('permission:create-games')->name('legacy-upload.thumbnail');
 
 //History Routen
 Route::get('history/game/{id}', 'HistoryController@index')->name('history.game.index');
