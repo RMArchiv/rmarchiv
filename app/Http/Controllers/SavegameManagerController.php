@@ -18,8 +18,8 @@ class SavegameManagerController extends Controller
     public function index()
     {
         $savegames = GamesSavegame::whereUserId(\Auth::id())
-            ->whereHas('gamefile.game')
-            ->with(['gamefile.game.maker', 'gamefile.gamefiletype'])
+            ->whereHas('exportGamefile.game')
+            ->with(['exportGamefile.game.maker', 'exportGamefile.gamefiletype'])
             ->select('gamefile_id')->selectRaw('MAX(updated_at) as updated_at, COUNT(*) as save_count')
             ->groupBy('gamefile_id')->orderByDesc('updated_at')->get();
 
@@ -36,7 +36,10 @@ class SavegameManagerController extends Controller
                 ->orderBy('slot_id', 'asc')
                 ->get();
 
-            $gamefile = GamesFile::whereHas('game')->findOrFail($gamefile_id);
+            $gamefile = GamesFile::withTrashed()->whereHas('game')->findOrFail($gamefile_id);
+            if ($gamefile->trashed()) {
+                abort_unless($savegames->isNotEmpty(), 404);
+            }
 
             $array = [];
 
@@ -45,7 +48,7 @@ class SavegameManagerController extends Controller
                 $t['slot'] = $savegame->slot_id;
                 // MV saves and damaged/old LSD saves must remain downloadable.
                 try {
-                    $t['data'] = $this->get_lsd_headerdata($savegame->save_data, $gamefile_id);
+                    $t['data'] = $gamefile->trashed() ? [] : $this->get_lsd_headerdata($savegame->save_data, $gamefile_id);
                 } catch (\Throwable $e) {
                     $t['data'] = [];
                 }
@@ -133,7 +136,8 @@ class SavegameManagerController extends Controller
         $gamefileId = $save->gamefile_id;
         $save->delete();
 
-        return GamesFile::whereHas('game')->whereKey($gamefileId)->exists()
+        $file = GamesFile::withTrashed()->whereHas('game')->find($gamefileId);
+        return $file && (!$file->trashed() || GamesSavegame::whereUserId(\Auth::id())->whereGamefileId($gamefileId)->exists())
             ? redirect()->action('SavegameManagerController@show', $gamefileId)
             : redirect()->action('SavegameManagerController@index');
     }

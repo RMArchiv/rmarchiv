@@ -32,4 +32,9 @@ class GamesFilePolicy
     {
         return !$user->isBanned() && $user->hasPermission('admin-games');
     }
+
+    public function restoreWithdrawn(User $user, GamesFile $file): bool
+    {
+        return $this->delete($user, $file) && $file->trashed();
+    }
 }

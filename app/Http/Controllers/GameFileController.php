@@ -108,10 +108,21 @@ class GameFileController extends Controller
             ->orderBy('release_day', 'desc')
             ->get();
         $game = Game::whereId($id)->first();
+        $withdrawn = collect();
+        $restorable = [];
+        if (\Auth::user()?->hasPermission('admin-games') && !\Auth::user()->isBanned()) {
+            $withdrawn = GamesFile::onlyTrashed()->whereGameId($id)->orderByDesc('deleted_at')->get();
+            $lifecycle = app(\App\Services\ArchiveLifecycle::class);
+            foreach ($withdrawn as $file) {
+                $restorable[$file->id] = $lifecycle->available($file);
+            }
+        }
         $filetypes = GamesFilesType::get();
 
         return view('games.gamefiles', [
             'gamefiles' => $gamefiles,
+            'withdrawn' => $withdrawn,
+            'restorable' => $restorable,
             'game'      => $game,
             'filetypes' => $filetypes,
         ]);
@@ -171,13 +182,9 @@ class GameFileController extends Controller
      */
     public function destroy($id, $fileid)
     {
-        $gf = GamesFile::whereGameId($id)->findOrFail($fileid);
-        $this->authorize('delete', $gf);
-        \Storage::delete($gf->filename);
+        app(\App\Services\ArchiveLifecycle::class)->withdraw(\Auth::user(), (int) $id, (int) $fileid);
 
-        $gf->delete();
-
-        return redirect()->route('gamefiles.index', [$id]);
+        return redirect()->route('gamefiles.index', [$id])->with('archive_status', __('app.archive_withdrawn_success'));
     }
 
     /**
@@ -201,13 +208,24 @@ class GameFileController extends Controller
      * @param $gamefileid
      * @return \Illuminate\Http\RedirectResponse
      */
+    public function restoreWithdrawn($id, $fileid)
+    {
+        app(\App\Services\ArchiveLifecycle::class)->restore(\Auth::user(), (int) $id, (int) $fileid);
+        return redirect()->route('gamefiles.index', [$id])->with('archive_status', __('app.archive_restored_success'));
+    }
+
     public function restore($gamefileid)
     {
-        $gamefile = GamesFile::findOrFail($gamefileid);
-        $this->authorize('moderate', $gamefile);
-        $gamefile->forbidden = 0;
-        $gamefile->reason = '';
-        $gamefile->save();
+        $gamefile = \DB::transaction(function () use ($gamefileid) {
+            $file = GamesFile::lockForUpdate()->findOrFail($gamefileid);
+            $this->authorize('moderate', $file);
+            $file->forbidden = 0;
+            $file->reason = '';
+            if (!$file->save()) {
+                throw new \RuntimeException('Archive moderation could not be persisted.');
+            }
+            return $file;
+        });
 
         return redirect()->route('gamefiles.index', [$gamefile->game_id]);
     }
@@ -259,14 +277,24 @@ class GameFileController extends Controller
         if ($request->filled('uuid')) {
             // Keep the previous archive file and commit the replacement relation
             // before consuming the private staged upload.
-            app(\App\Services\StagedUpload::class)->publish($request, (int) $id, function ($upload) use ($gamefile) {
-                $gamefile->filesize = $upload['size'];
-                $gamefile->extension = $upload['extension'];
-                $gamefile->filename = $upload['filename'];
-                return $gamefile->save();
+            app(\App\Services\StagedUpload::class)->publish($request, (int) $id, function ($upload) use ($gamefile, $id) {
+                $active = GamesFile::whereGameId($id)->lockForUpdate()->findOrFail($gamefile->id);
+                $this->authorize('update', $active);
+                $active->forceFill($gamefile->getDirty());
+                $active->filesize = $upload['size'];
+                $active->extension = $upload['extension'];
+                $active->filename = $upload['filename'];
+                return $active->save();
             });
         } else {
-            $gamefile->save();
+            \DB::transaction(function () use ($gamefile, $id) {
+                $active = GamesFile::whereGameId($id)->lockForUpdate()->findOrFail($gamefile->id);
+                $this->authorize('update', $active);
+                $active->forceFill($gamefile->getDirty());
+                if (!$active->save()) {
+                    throw new \RuntimeException('Archive metadata could not be persisted.');
+                }
+            });
         }
 
         DatabaseHelper::setReleaseInfos($id);

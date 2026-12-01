@@ -24,12 +24,17 @@
                     </div>
                 @endif
 
+                @if ($gamefile->trashed())
+                    <div class="alert alert-warning" role="status">{{ trans('app.archive_save_export_notice') }}</div>
+                @endif
                 <div class="card">
                     <div class="card-header">
                         {{ trans('app.savegames') }}
-                        <div class="float-end">
-                            <button type="button" class="btn btn-secondary btn-xs" data-bs-toggle="modal" data-bs-target=".savegame-upload">{{ trans('app.upload.action') }}</button>
-                        </div>
+                        @unless($gamefile->trashed())
+                            <div class="float-end">
+                                <button type="button" class="btn btn-secondary btn-xs" data-bs-toggle="modal" data-bs-target=".savegame-upload">{{ trans('app.upload.action') }}</button>
+                            </div>
+                        @endunless
                     </div>
                     <ul class="media-list">
                         @foreach($savegames as $s)
@@ -44,7 +49,9 @@
                                         <div class="btn-group float-end img-rounded" role="group">
                                             <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target=".savegame-delete-{{ $s['id'] }}">{{ trans('app.delete') }}</button>
                                             <a href="{{ action('SavegameManagerController@download', $s['id']) }}" class="btn btn-secondary btn-sm">{{ trans('app.download') }}</a>
-                                            <a href="{{ action('Player2kController@index', $gamefile_id).'?load-game-id='.$s['slot'] }}" class="btn btn-primary btn-sm">{{ trans('app.play_in_browser') }}</a>
+                                            @can('play', $gamefile)
+                                                <a href="{{ action('Player2kController@index', $gamefile_id).'?load-game-id='.$s['slot'] }}" class="btn btn-primary btn-sm">{{ trans('app.play_in_browser') }}</a>
+                                            @endcan
                                         </div>
                                         <div class="media-body">
                                             Slot: {{ $s['slot'] }}<br>
@@ -84,6 +91,7 @@
         </div>
     </div>
 
+    @unless($gamefile->trashed())
     <div class="modal fade savegame-upload" tabindex="-1" role="dialog" aria-labelledby="myLargeModalLabel">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
@@ -114,4 +122,5 @@
             </div>
         </div>
     </div>
+    @endunless
 @endsection

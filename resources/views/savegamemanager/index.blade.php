@@ -24,22 +24,25 @@
                                     {{ $g->save_count }} {{ trans('app.savegames') }}
                                 </span>
                                 </div>
-                                <a href="{{ action('SavegameManagerController@show', [$g->gamefile->id]) }}">
+                                <a href="{{ action('SavegameManagerController@show', [$g->exportGamefile->id]) }}">
                                 <span class="typeiconlist">
-                                    <span class="typei type_{{ $g->gamefile->gamefiletype->short }}" title="{{$g->gamefile->gamefiletype->title}}">{{ $g->gamefile->gamefiletype->title }}</span>
+                                    <span class="typei type_{{ $g->exportGamefile->gamefiletype->short }}" title="{{$g->exportGamefile->gamefiletype->title}}">{{ $g->exportGamefile->gamefiletype->title }}</span>
                                 </span>
                                     <span class="platformiconlist">
-                                    <span class="typei type_{{ $g->gamefile->game->maker->short }}" title="{{ $g->gamefile->game->maker->title }}">
-                                        {{ $g->gamefile->game->maker->title }}
+                                    <span class="typei type_{{ $g->exportGamefile->game->maker->short }}" title="{{ $g->exportGamefile->game->maker->title }}">
+                                        {{ $g->exportGamefile->game->maker->title }}
                                     </span>
                                 </span>
-                                    {{ $g->gamefile->game->title }}
-                                    @if($g->gamefile->game->subtitle)
+                                    {{ $g->exportGamefile->game->title }}
+                                    @if($g->exportGamefile->game->subtitle)
                                         -
-                                        <small>{{ $g->gamefile->game->subtitle }}</small>
+                                        <small>{{ $g->exportGamefile->game->subtitle }}</small>
                                     @endif
                                     -
-                                    {{ $g->gamefile->release_version }}
+                                    {{ $g->exportGamefile->release_version }}
+                                    @if ($g->exportGamefile->trashed())
+                                        <span class="text-muted">({{ trans('app.archive_withdrawn_heading') }})</span>
+                                    @endif
                                 </a>
 
                                 <span class="text-muted"> :: {{ trans('app.last_savegame') }} {{ \Carbon\Carbon::parse($g->updated_at)->diffForHumans() }}</span>

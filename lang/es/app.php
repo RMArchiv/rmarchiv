@@ -1,6 +1,18 @@
 <?php
 
 return [
+    'archive_withdraw' => 'Retirar versión',
+    'archive_withdraw_confirm' => '¿Retirar esta versión del acceso público? Se conserva el fichero original.',
+    'archive_withdrawn_heading' => 'Versiones retiradas',
+    'archive_withdrawn_help' => 'Las versiones retiradas no se pueden descargar ni jugar. Se conservan los ficheros originales existentes.',
+    'archive_withdrawn_at' => 'Retirada el',
+    'archive_still_blocked' => 'Sigue bloqueada',
+    'archive_restore' => 'Restaurar versión',
+    'archive_restore_confirm' => '¿Restaurar esta versión? Las restricciones existentes se mantienen.',
+    'archive_restore_unavailable' => 'El fichero original no está disponible. No se puede restaurar.',
+    'archive_withdrawn_success' => 'Versión retirada. Se conserva el fichero original.',
+    'archive_restored_success' => 'Versión restaurada.',
+    'archive_save_export_notice' => 'Esta versión está retirada. Puedes descargar tus partidas guardadas.',
     'player_mv_unavailable' => 'El reproductor MV no está disponible temporalmente hasta que se apruebe el entorno aislado. Tus partidas guardadas se conservan.',
     'player_loading' => 'Cargando juego …',
     'player_save_error' => 'No se pudo guardar la partida.',

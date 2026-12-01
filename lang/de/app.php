@@ -1,6 +1,18 @@
 <?php
 
 return [
+    'archive_withdraw' => 'Version ausblenden',
+    'archive_withdraw_confirm' => 'Diese Archivversion aus dem öffentlichen Angebot entfernen? Die Originaldatei bleibt erhalten.',
+    'archive_withdrawn_heading' => 'Ausgeblendete Archivversionen',
+    'archive_withdrawn_help' => 'Ausgeblendete Versionen sind nicht herunterladbar oder spielbar. Die Originaldateien bleiben erhalten, sofern sie vorhanden sind.',
+    'archive_withdrawn_at' => 'Ausgeblendet am',
+    'archive_still_blocked' => 'Weiterhin gesperrt',
+    'archive_restore' => 'Version wiederherstellen',
+    'archive_restore_confirm' => 'Diese Archivversion wiederherstellen? Eine bestehende Sperre bleibt bestehen.',
+    'archive_restore_unavailable' => 'Originaldatei fehlt oder ist nicht verfügbar. Wiederherstellung nicht möglich.',
+    'archive_withdrawn_success' => 'Archivversion wurde ausgeblendet. Originaldatei bleibt erhalten.',
+    'archive_restored_success' => 'Archivversion wurde wiederhergestellt.',
+    'archive_save_export_notice' => 'Diese Archivversion ist ausgeblendet. Du kannst deine gespeicherten Spielstände weiterhin herunterladen.',
     'player_mv_unavailable' => 'Der MV-Browser-Player ist bis zur Freigabe der isolierten Laufzeit vorübergehend nicht verfügbar. Deine gespeicherten Spielstände bleiben erhalten.',
     'player_loading' => 'Spiel wird geladen …',
     'player_save_error' => 'Spielstand konnte nicht gespeichert werden.',

@@ -77,6 +77,8 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-04.07 | [#466](https://github.com/RMArchiv/rmarchiv/issues/466) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Kontrollierte Auslieferung von Anhängen und Ressourcen |
 | P01-04.08 | [#468](https://github.com/RMArchiv/rmarchiv/issues/468) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | MV-Laufzeit im Dev-Deployment sicher freigeben |
 | P01-04.09 | [#469](https://github.com/RMArchiv/rmarchiv/issues/469) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Historische Upload-Formate und Betriebsgrenzen abnehmen |
+| P01-04.10 | [#470](https://github.com/RMArchiv/rmarchiv/issues/470) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Historische Archivkonvertierung mit Originalerhalt |
+| P01-04.11 | [#471](https://github.com/RMArchiv/rmarchiv/issues/471) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Altbestand zurückgezogener Archivversionen prüfen |
 | P01-05.01 | [#453](https://github.com/RMArchiv/rmarchiv/issues/453) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Provider- und Session-Abnahme |
 | P01-05.02 | [#454](https://github.com/RMArchiv/rmarchiv/issues/454) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Konsistente Sichtbarkeit und private Caches |
 | P01-05.03 | [#467](https://github.com/RMArchiv/rmarchiv/issues/467) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Kontextbezogene Sichtbarkeit von Medien prüfen |

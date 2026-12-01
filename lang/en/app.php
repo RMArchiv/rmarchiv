@@ -1,6 +1,18 @@
 <?php
 
 return [
+    'archive_withdraw' => 'Withdraw version',
+    'archive_withdraw_confirm' => 'Withdraw this archive version from public access? The original file is retained.',
+    'archive_withdrawn_heading' => 'Withdrawn archive versions',
+    'archive_withdrawn_help' => 'Withdrawn versions cannot be downloaded or played. Existing original files are retained.',
+    'archive_withdrawn_at' => 'Withdrawn at',
+    'archive_still_blocked' => 'Still blocked',
+    'archive_restore' => 'Restore version',
+    'archive_restore_confirm' => 'Restore this archive version? Existing restrictions remain in effect.',
+    'archive_restore_unavailable' => 'Original file is missing or unavailable. Restoration is not possible.',
+    'archive_withdrawn_success' => 'Archive version withdrawn. The original file is retained.',
+    'archive_restored_success' => 'Archive version restored.',
+    'archive_save_export_notice' => 'This archive version is withdrawn. You can still download your saved games.',
     'player_mv_unavailable' => 'The MV browser player is temporarily unavailable pending approval of the isolated runtime. Your saved games remain intact.',
     'player_loading' => 'Loading game …',
     'player_save_error' => 'Save could not be stored.',

@@ -10,6 +10,9 @@
                 </div>
             </div>
         </div>
+        @if (session('archive_status'))
+            <div class="alert alert-success" role="status">{{ session('archive_status') }}</div>
+        @endif
         @if (count($errors) > 0)
             <div class="row">
                 <h2>{{ trans('app.add_gamefiles') }}</h2>
@@ -93,6 +96,13 @@
                                                 @endcan
                                             @endif
                                         @endif
+                                        @can('delete', $gf)
+                                            <form method="POST" action="{{ route('gamefiles.delete', [$game->id, $gf->id]) }}" class="mt-2"
+                                                onsubmit="return confirm(this.dataset.confirm)" data-confirm="{{ trans('app.archive_withdraw_confirm') }}">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">{{ trans('app.archive_withdraw') }}</button>
+                                            </form>
+                                        @endcan
                                     </td>
                                 </tr>
                             @endforeach
@@ -103,6 +113,38 @@
             </div>
 
         </div>
+        @if ($withdrawn->isNotEmpty())
+            <section class="card mb-3" aria-labelledby="withdrawn-archives-title">
+                <h2 class="card-header h5 mb-0" id="withdrawn-archives-title">{{ trans('app.archive_withdrawn_heading') }}</h2>
+                <div class="card-body">
+                    <p class="text-muted">{{ trans('app.archive_withdrawn_help') }}</p>
+                    <ul class="list-group">
+                        @foreach ($withdrawn as $file)
+                            <li class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                                <div class="text-break">
+                                    <strong>#{{ $file->id }} – {{ $file->release_version }}</strong>
+                                    <div class="small text-muted">{{ trans('app.archive_withdrawn_at') }}: {{ $file->deleted_at->format('Y-m-d H:i') }}</div>
+                                    @if ($file->forbidden)
+                                        <span class="text-warning">{{ trans('app.archive_still_blocked') }}</span>
+                                    @endif
+                                </div>
+                                @can('restoreWithdrawn', $file)
+                                    @if ($restorable[$file->id] ?? false)
+                                        <form method="POST" action="{{ route('gamefiles.restore-withdrawn', [$game->id, $file->id]) }}"
+                                            onsubmit="return confirm(this.dataset.confirm)" data-confirm="{{ trans('app.archive_restore_confirm') }}">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-primary">{{ trans('app.archive_restore') }}</button>
+                                        </form>
+                                    @else
+                                        <span class="text-danger">{{ trans('app.archive_restore_unavailable') }}</span>
+                                    @endif
+                                @endcan
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </section>
+        @endif
         @if (Auth::check())
             <div class="row">
                 <div class="col-md-12 mb-3">

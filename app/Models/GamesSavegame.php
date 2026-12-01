@@ -49,4 +49,10 @@ class GamesSavegame extends Model
     {
         return $this->hasOne('App\Models\GamesFile', 'id', 'gamefile_id');
     }
+
+    /** For the owner's save export only; not a playable archive relation. */
+    public function exportGamefile()
+    {
+        return $this->gamefile()->withTrashed();
+    }
 }

@@ -75,7 +75,8 @@ Route::delete('games/{id}/delete', 'GameController@destroy')->name('games.destro
 Route::get('games/{id}/gamefiles', 'GameFileController@create')->name('gamefiles.index');
 Route::post('games/{id}/gamefiles', 'GameFileController@store')->name('gamefiles.store')->middleware('permission:create-games');
 Route::post('games/{id}/gamefiles/upload', 'FineUploaderController@endpoint')->name('gamefiles.upload')->middleware('permission:create-games')->middleware('throttle:10,1,staged-upload');
-Route::post('games/{id}/gamefiles/delete/{fileid}', 'GameFileController@destroy')->name('gamefiles.delete')->middleware('permission:admin-games');
+Route::post('games/{id}/gamefiles/delete/{fileid}', 'GameFileController@destroy')->name('gamefiles.delete')->whereNumber(['id', 'fileid'])->middleware('permission:admin-games');
+Route::post('games/{id}/gamefiles/restore/{fileid}', 'GameFileController@restoreWithdrawn')->name('gamefiles.restore-withdrawn')->whereNumber(['id', 'fileid'])->middleware('permission:admin-games');
 Route::get('games/{id}/gamefiles/edit/{gamefileid}', 'GameFileController@edit')->name('gamefiles.edit')->middleware('permission:create-games');
 Route::post('games/{id}/gamefiles/edit/{gamefileid}/update', 'GameFileController@update')->name('gamefiles.update')->middleware('permission:create-games');
 Route::get('games/download/{id}/{ts?}', 'GameFileController@download')->name('gamefiles.download');

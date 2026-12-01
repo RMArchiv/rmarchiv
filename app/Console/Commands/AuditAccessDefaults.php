@@ -40,6 +40,16 @@ class AuditAccessDefaults extends Command
             'max_archive_bytes' => (clone $files)->max('filesize'),
         ], JSON_THROW_ON_ERROR));
 
+        $withdrawn = ['withdrawn_archives' => 0, 'original_available' => 0, 'original_unavailable' => 0];
+        $lifecycle = app(\App\Services\ArchiveLifecycle::class);
+        \App\Models\GamesFile::onlyTrashed()->chunkById(200, function ($files) use (&$withdrawn, $lifecycle) {
+            foreach ($files as $file) {
+                $withdrawn['withdrawn_archives']++;
+                $withdrawn[$lifecycle->available($file) ? 'original_available' : 'original_unavailable']++;
+            }
+        });
+        $this->line(json_encode($withdrawn, JSON_THROW_ON_ERROR));
+
         return self::SUCCESS;
     }
 }
