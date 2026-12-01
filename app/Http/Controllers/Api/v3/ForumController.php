@@ -176,15 +176,21 @@ class ForumController extends Controller
     {
         \Debugbar::disable();
 
-        $catId = (int) $request->input('cat_id', 0);
-        $title = trim((string) $request->input('title', ''));
-        $message = trim((string) $request->input('message', ''));
-
-        if ($catId <= 0 || $title === '' || $message === '') {
-            return response()->json([
-                'status_code' => 422,
-                'message' => 'cat_id, title and message are required.',
-            ], 422);
+        if (\Gate::denies('create', BoardThread::class)) {
+            return response()->json(['status_code' => 403, 'message' => 'Not allowed to create threads.'], 403);
+        }
+        $validator = \Validator::make($request->all(), [
+            'cat_id' => 'required|integer|min:1', 'title' => 'required|string|max:255', 'message' => 'required|string|max:8000',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['status_code' => 422, 'message' => 'Invalid thread.'], 422);
+        }
+        $catId = (int) $request->input('cat_id');
+        $title = trim($request->input('title'));
+        $message = trim($request->input('message'));
+        $html = (string) Markdown::convert($message);
+        if ($title === '' || $message === '' || mb_strlen($html) > 9000) {
+            return response()->json(['status_code' => 422, 'message' => 'Invalid thread content.'], 422);
         }
 
         $cat = BoardCat::whereId($catId)->first();
@@ -197,6 +203,7 @@ class ForumController extends Controller
 
         $date = Carbon::now();
 
+        [$thread, $post] = \DB::transaction(function () use ($catId, $title, $message, $date, $html) {
         $thread = new BoardThread();
         $thread->cat_id = $catId;
         $thread->user_id = Auth::id();
@@ -213,7 +220,7 @@ class ForumController extends Controller
         $post->thread_id = $thread->id;
         $post->user_id = Auth::id();
         $post->content_md = $message;
-        $post->content_html = Markdown::convert($message);
+        $post->content_html = $html;
         $post->created_at = $date;
         $post->save();
 
@@ -222,6 +229,8 @@ class ForumController extends Controller
             'last_user_id' => Auth::id(),
         ]);
 
+        return [$thread, $post];
+        });
         event(new Obyx('thread-add', Auth::id()));
         event(new Obyx('post-add', Auth::id()));
         DatabaseHelper::setThreadViewDate($thread->id);
@@ -255,16 +264,26 @@ class ForumController extends Controller
             ], 409);
         }
 
-        $message = trim((string) $request->input('message', ''));
-        if ($message === '') {
-            return response()->json([
-                'status_code' => 422,
-                'message' => 'message is required.',
-            ], 422);
+        if (\Gate::denies('reply', $thread)) {
+            return response()->json(['status_code' => 403, 'message' => 'Not allowed to reply.'], 403);
+        }
+        $validator = \Validator::make($request->all(), ['message' => 'required|string|max:8000']);
+        if ($validator->fails()) {
+            return response()->json(['status_code' => 422, 'message' => 'Invalid message.'], 422);
+        }
+        $message = trim($request->input('message'));
+        $html = (string) Markdown::convert($message);
+        if ($message === '' || mb_strlen($html) > 9000) {
+            return response()->json(['status_code' => 422, 'message' => 'Invalid message.'], 422);
         }
 
         $date = Carbon::now();
 
+        $post = \DB::transaction(function () use ($threadId, $message, $html, $date) {
+        $thread = BoardThread::lockForUpdate()->find($threadId);
+        if (!$thread || \Gate::denies('reply', $thread)) {
+            return null;
+        }
         $post = new BoardPost();
         $post->cat_id = $thread->cat_id;
         $post->thread_id = $thread->id;
@@ -284,6 +303,11 @@ class ForumController extends Controller
             'last_user_id' => Auth::id(),
         ]);
 
+        return $post;
+        });
+        if (!$post) {
+            return response()->json(['status_code' => 409, 'message' => 'Thread is unavailable.'], 409);
+        }
         event(new Obyx('post-add', Auth::id()));
 
         return response()->json([

@@ -62,16 +62,16 @@
 
                         <div class="form-check" id="row_reg_allowed">
                             <label for="reg_allowed" class="form-check-label">anmeldung geöffnet:</label>
-                            <input type="checkbox" name="reg_allowed" id="reg_allowed" @if($event->settings->allowed == 1) checked @endif class="form-check-input" />
+                            <input type="checkbox" name="reg_allowed" id="reg_allowed" @if($event->settings->reg_allowed == 1) checked @endif class="form-check-input" />
                             wenn deaktiviert, werden untere zeiten ignoriert!
                         </div>
                         <div class="row mb-2" id="row_reg_start">
                             <label for="reg_start">beginn des nnmeldezeitraumes:</label>
-                            <input class="reg_start form-control form-control-sm" name="reg_start" id="reg_start" value="{{ $event->settings->reg_start_date }}" type="date"/>
+                            <input class="reg_start form-control form-control-sm" name="reg_start" id="reg_start" value="{{ \Carbon\Carbon::parse($event->settings->reg_start_date)->toDateString() }}" type="date"/>
                         </div>
                         <div class="row mb-2" id="row_reg_end">
                             <label for="reg_end">ende des anmeldezeitraumes:</label>
-                            <input class="reg_end form-control form-control-sm" name="reg_end" id="reg_end" value="{{ $event->settings->reg_end_date }}" type="date"/>
+                            <input class="reg_end form-control form-control-sm" name="reg_end" id="reg_end" value="{{ \Carbon\Carbon::parse($event->settings->reg_end_date)->toDateString() }}" type="date"/>
                         </div>
                     </div>
                 </div>

@@ -287,23 +287,9 @@ Route::group(['prefix' => 'events', 'middleware' => ['permission:admin-user']], 
     Route::get('register/{eventid}', ['as' => 'events.register', 'uses' => 'EventController@register']);
     Route::post('register/{eventid}', ['as' => 'events.register.store', 'uses' => 'EventController@register_store']);
 
-    Route::group(['prefix' => 'meetings'], function () {
-        Route::get('/', ['as' => 'meetings', 'uses' => 'EventController@meeting_index']);
-        Route::get('create', ['as' => 'meetings.create', 'uses' => 'EventController@meeting_create']);
-        Route::post('/', ['as' => 'meetings.store', 'uses' => 'EventController@meeting_store']);
-        Route::get('{id}', ['as' => 'meetings.show', 'uses' => 'EventController@meeting_show']);
-        Route::get('{id}/edit', ['as' => 'meetings.edit', 'uses' => 'EventController@meeting_edit']);
-        Route::put('{id}', ['as' => 'meetings.update', 'uses' => 'EventController@meeting_update']);
-    });
 
-    Route::group(['prefix' => 'pictures'], function () {
-        Route::get('/', ['as' => 'pictures', 'uses' => 'EventController@picture_index']);
-        Route::get('create', ['as' => 'pictures.create', 'uses' => 'EventController@picture_create']);
-        Route::post('/', ['as' => 'pictures.store', 'uses' => 'EventController@picture_store']);
-        Route::get('{id}', ['as' => 'pictures.show', 'uses' => 'EventController@picture_show']);
-        Route::get('{id}/edit', ['as' => 'pictures.edit', 'uses' => 'EventController@picture_edit']);
-        Route::put('{id}', ['as' => 'pictures.update', 'uses' => 'EventController@picture_update']);
-    });
+
+
 });
 
 // TODO check for auth to reduce harm
@@ -363,6 +349,6 @@ Route::get('playtime/game/{game_id}/add', [\App\Http\Controllers\PlaytimeControl
 Route::get('playtime/game/{game_id}/store', [\App\Http\Controllers\PlaytimeController::class, 'store'])->middleware('auth')->name('playtime.store');
 
 //Test Routen
-Route::get('data/on', 'TestController@on');
-Route::get('data/off', 'TestController@off');
-Route::get('data/onoff', 'TestController@onoff');
+Route::get('data/on', 'TestController@on')->middleware('permission:admin-user');
+Route::get('data/off', 'TestController@off')->middleware('permission:admin-user');
+Route::get('data/onoff', 'TestController@onoff')->middleware('permission:admin-user');

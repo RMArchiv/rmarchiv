@@ -25,6 +25,9 @@ final class CommentTarget
             return null;
         }
         $target = $model::find($id);
+        if ($target instanceof Event && \Gate::denies('view', $target)) {
+            return null;
+        }
         if ($target instanceof News && ($publicNewsOnly
             ? (int) $target->approved !== 1
             : \Gate::denies('view', $target))) {

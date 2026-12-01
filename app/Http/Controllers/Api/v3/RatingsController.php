@@ -44,28 +44,34 @@ class RatingsController extends Controller
             ], 422);
         }
 
-        $allowedToRate = CheckRateableHelper::checkRateable('game', $gameId, Auth::id());
-        if (! $allowedToRate) {
-            return response()->json([
-                'status_code' => 409,
-                'message' => 'User has already rated this game.',
-            ], 409);
+        if (\Gate::denies('create', [Comment::class, 'game'])) {
+            return response()->json(['status_code' => 403, 'message' => 'Not allowed to rate.'], 403);
         }
-
-        $commentText = (string) $request->input('comment', '');
-
-        $comment = new Comment();
-        $comment->user_id = Auth::id();
-        $comment->content_id = $gameId;
-        $comment->content_type = 'game';
-        $comment->comment_md = $commentText;
-        $comment->comment_html = $commentText !== '' ? Markdown::convert($commentText) : '';
-        $comment->vote_up = $rating === 'up' ? 1 : 0;
-        $comment->vote_down = $rating === 'down' ? 1 : 0;
-        $comment->deleted = 0;
-        $comment->save();
-
-        DatabaseHelper::setVotesAndComments($gameId);
+        $validator = \Validator::make($request->all(), ['comment' => 'nullable|string|max:5000']);
+        if ($validator->fails()) {
+            return response()->json(['status_code' => 422, 'message' => 'Invalid comment.'], 422);
+        }
+        $commentText = $request->input('comment') ?? '';
+        $html = $commentText !== '' ? (string) Markdown::convert($commentText) : '';
+        if (mb_strlen($html) > 6000) {
+            return response()->json(['status_code' => 422, 'message' => 'Rendered comment too long.'], 422);
+        }
+        $saved = \DB::transaction(function () use ($gameId, $rating, $commentText, $html) {
+            if (!Game::lockForUpdate()->find($gameId) || !CheckRateableHelper::checkRateable('game', $gameId, Auth::id())) {
+                return false;
+            }
+            Comment::create([
+                'user_id' => Auth::id(), 'content_id' => $gameId, 'content_type' => 'game',
+                'comment_md' => $commentText, 'comment_html' => $html,
+                'vote_up' => (int) ($rating === 'up'), 'vote_down' => (int) ($rating === 'down'),
+                'deleted' => 0, 'delete_reason' => '',
+            ]);
+            DatabaseHelper::setVotesAndComments($gameId);
+            return true;
+        });
+        if (!$saved) {
+            return response()->json(['status_code' => 409, 'message' => 'Rating unavailable or already submitted.'], 409);
+        }
         event(new Obyx('rating', Auth::id()));
 
         $game->refresh();

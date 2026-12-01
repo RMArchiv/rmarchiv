@@ -69,6 +69,16 @@ class Event extends Model
 
     protected $guarded = [];
 
+    public function registrationOpen(): bool
+    {
+        $settings = $this->settings;
+        return $settings && (bool) $settings->reg_allowed
+            && $settings->reg_start_date && $settings->reg_end_date
+            && now()->between(\Carbon\Carbon::parse($settings->reg_start_date), \Carbon\Carbon::parse($settings->reg_end_date)->endOfDay())
+            && now()->lte(\Carbon\Carbon::parse($this->end_date))
+            && ((int) $settings->slots === 0 || $this->users_registered()->count() < (int) $settings->slots);
+    }
+
     public function user()
     {
         return $this->hasOne('App\Models\User', 'id', 'user_id');

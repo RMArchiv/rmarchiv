@@ -16,6 +16,6 @@ class AuthenticationController extends Controller
 {
     public function login(Request $request)
     {
-
+        return response()->json(['status_code' => 501, 'message' => 'Legacy login was never implemented. Use /api/v3/auth/login.'], 501);
     }
 }

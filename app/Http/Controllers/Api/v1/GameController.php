@@ -33,6 +33,9 @@ class GameController extends Controller
     {
         //Lade Spielinformationen
         $game = Game::whereId($id)->first();
+        if (!$game) {
+            return response()->json(['message' => 'Game not found.'], 404);
+        }
 
         //Fülle Array
         $array = [
@@ -46,8 +49,8 @@ class GameController extends Controller
                 'release_date'     => $game->release_date,
                 'description_md'   => $game->desc_md,
                 'description_html' => $game->desc_html,
-                'language'         => $game->language->short,
-                'engine'           => $game->maker->short,
+                'language'         => $game->language?->short,
+                'engine'           => $game->maker?->short,
                 'website'          => $game->website_url,
             ],
         ];
@@ -56,24 +59,24 @@ class GameController extends Controller
         $developer = GamesDeveloper::whereGameId($id)->get();
         $t = [];
         foreach ($developer as $dev) {
-            $t[$dev->developer->id] = $dev->developer->name;
+            if ($dev->developer) { $t[$dev->developer->id] = $dev->developer->name; }
         }
         $array['game']['developers'] = $t;
 
         //Lade Tags
         $t_tag = [];
         foreach($game->tags as $tag){
-            $t_tag[$tag->tag_id] = $tag->tag->title;
+            if ($tag->tag) { $t_tag[$tag->tag_id] = $tag->tag->title; }
         }
         $array['game']['tags'] = $t_tag;
 
         //Lade Gamefiles
         $t_files = [];
-        foreach($game->gamefiles as $gf){
-            $t_files[$gf->id]['release_type'] = $gf->gamefiletype->title;
+        foreach($game->gamefiles()->where('forbidden', 0)->get() as $gf){
+            $t_files[$gf->id]['release_type'] = $gf->gamefiletype?->title;
             $t_files[$gf->id]['release_version'] = $gf->release_version;
             $t_files[$gf->id]['release_date'] = $gf->release_year.'-'.str_pad($gf->release_month,2,0,STR_PAD_LEFT).'-'.str_pad($gf->release_day,2,0,STR_PAD_LEFT);
-            $t_files[$gf->id]['release_language'] = $gf->language->name;
+            $t_files[$gf->id]['release_language'] = $gf->language?->name;
         }
         $array['game']['gamefiles'] = $t_files;
 

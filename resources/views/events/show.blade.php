@@ -31,7 +31,7 @@
                                         <tr>
                                             <td>
                                                 Slots: {{ $event->users_registered->count() }}/{{ $event->settings->slots }}
-                                                @if($event->settings->reg_allowed == 1 && $event->settings->slots > $event->users_registered->count())
+                                                @if($event->registrationOpen())
                                                     @if($reg_user->count() == 0)
                                                         [<a href="{{ action('EventController@register', $event->id) }}">anmelden</a>]
                                                     @else

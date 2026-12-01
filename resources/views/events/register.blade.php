@@ -16,7 +16,7 @@
                             <th style="width: 50%;">
                                 <a href="{{ action('EventController@show', $event->id) }}">abbrechen</a>
                             </th>
-                            @if($event->settings->reg_allowed == 1 && $event->settings->slots > $event->users_registered->count())
+                            @if($event->registrationOpen())
                                 <form id="formreg" action="{{ action('EventController@register_store', $event->id) }}" method="post" enctype="multipart/form-data">
                                     {{ csrf_field() }}
                                     <th style="text-align: right">

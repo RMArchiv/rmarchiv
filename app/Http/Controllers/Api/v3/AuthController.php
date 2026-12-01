@@ -18,10 +18,10 @@ class AuthController extends Controller
     {
         \Debugbar::disable();
 
-        $email = (string) $request->input('email', '');
-        $password = (string) $request->input('password', '');
+        $email = $request->input('email', '');
+        $password = $request->input('password', '');
 
-        if ($email === '' || $password === '') {
+        if (!is_string($email) || !is_string($password) || $email === '' || $password === '' || strlen($email) > 255 || strlen($password) > 4096) {
             return response()->json([
                 'status_code' => 422,
                 'message' => 'Email and password are required.',

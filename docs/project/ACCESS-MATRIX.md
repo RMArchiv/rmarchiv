@@ -1,6 +1,6 @@
 # P01-02 — Routeninventar und Zugriffsmatrix (2026-12-01)
 
-Status: IN_PROGRESS. Runtime-Inventar aus dev.rmarchiv.de-Container (artisan route:list --json; artisan api:routes --json): 256 Web-/Framework-Routen und 70 Dingo-API-Routen (neun nicht implementierte Developer-/CDC-Routen entfernt). Die Middleware-Spalte gibt registrierte Routen-Middleware wieder, nicht sämtliche Controller-/Gate-Prüfungen; Dingo zeigt Controller-Middleware nicht zuverlässig an. REVIEW_PENDING bedeutet ausdrücklich nicht sicher/freigegeben. Keine Produktionsdaten.
+Status: IN_PROGRESS. Runtime-Inventar aus dev.rmarchiv.de-Container (artisan route:list --json; artisan api:routes --json): 244 Web-/Framework-Routen und 70 Dingo-API-Routen (neun nicht implementierte Developer-/CDC- sowie zwölf leere Event-Routen entfernt). Die Middleware-Spalte gibt registrierte Routen-Middleware wieder, nicht sämtliche Controller-/Gate-Prüfungen; Dingo zeigt Controller-Middleware nicht zuverlässig an. REVIEW_PENDING bedeutet ausdrücklich nicht sicher/freigegeben. Keine Produktionsdaten.
 
 ## Zielregeln für die ersten umgesetzten Bereiche
 
@@ -81,9 +81,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `comment/delete/{comment_id}` | `CommentController@delete` | web, permission:admin-comments | admin-comments; validated reason; hide and recalc game counters |
 | POST | `comment/restore/{comment_id}` | `CommentController@restore` | web, permission:admin-comments | admin-comments; restore and recalc game counters |
 | GET\|HEAD | `comment/success/{type}/{id}` | `MsgBoxController@comment_add` | web | REVIEW_PENDING |
-| GET\|HEAD | `data/off` | `TestController@off` | web | REVIEW_PENDING |
-| GET\|HEAD | `data/on` | `TestController@on` | web | REVIEW_PENDING |
-| GET\|HEAD | `data/onoff` | `TestController@onoff` | web | REVIEW_PENDING |
+| GET\|HEAD | `data/off` | `TestController@off` | web, permission:admin-user | admin-user; existing feedback record; GET P01-03 |
+| GET\|HEAD | `data/on` | `TestController@on` | web, permission:admin-user | admin-user; existing feedback record; GET P01-03 |
+| GET\|HEAD | `data/onoff` | `TestController@onoff` | web, permission:admin-user | admin-user; existing feedback record |
 | GET\|HEAD | `datenschutz` | `Closure` | web | REVIEW_PENDING |
 | GET\|HEAD | `developer` | `DeveloperController@index` | web | public read; sorting/legacy scope pending P01-05/06 |
 | GET\|HEAD | `developer/index/{orderby?}/{direction?}` | `DeveloperController@index` | web | public read; sorting/legacy scope pending P01-05/06 |
@@ -91,26 +91,14 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `developer/{id}/{orderby?}/{direction?}` | `DeveloperController@show` | web | public; existing non-deleted developer; sorting/visibility P01-05/06 |
 | GET\|HEAD | `easyrpg/download/{hash}` | `Closure` | web | REVIEW_PENDING |
 | POST | `easyticket/storeconsole` | `EasyTicketController@store_consolelog` | web, auth | REVIEW_PENDING |
-| GET\|HEAD | `events` | `EventController@index` | web, permission:admin-user | REVIEW_PENDING |
-| POST | `events` | `EventController@store` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `events/create` | `EventController@create` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `events/meetings` | `EventController@meeting_index` | web, permission:admin-user | REVIEW_PENDING |
-| POST | `events/meetings` | `EventController@meeting_store` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `events/meetings/create` | `EventController@meeting_create` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `events/meetings/{id}` | `EventController@meeting_show` | web, permission:admin-user | REVIEW_PENDING |
-| PUT | `events/meetings/{id}` | `EventController@meeting_update` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `events/meetings/{id}/edit` | `EventController@meeting_edit` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `events/pictures` | `EventController@picture_index` | web, permission:admin-user | REVIEW_PENDING |
-| POST | `events/pictures` | `EventController@picture_store` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `events/pictures/create` | `EventController@picture_create` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `events/pictures/{id}` | `EventController@picture_show` | web, permission:admin-user | REVIEW_PENDING |
-| PUT | `events/pictures/{id}` | `EventController@picture_update` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `events/pictures/{id}/edit` | `EventController@picture_edit` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `events/register/{eventid}` | `EventController@register` | web, permission:admin-user | REVIEW_PENDING |
-| POST | `events/register/{eventid}` | `EventController@register_store` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `events/{id}` | `EventController@show` | web, permission:admin-user | REVIEW_PENDING |
-| PUT | `events/{id}` | `EventController@update` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `events/{id}/edit` | `EventController@edit` | web, permission:admin-user | REVIEW_PENDING |
+| GET\|HEAD | `events` | `EventController@index` | web, permission:admin-user | admin-user; EventPolicy viewAny |
+| POST | `events` | `EventController@store` | web, permission:admin-user | admin-user; EventPolicy create; validation and transaction |
+| GET\|HEAD | `events/create` | `EventController@create` | web, permission:admin-user | admin-user; EventPolicy create |
+| GET\|HEAD | `events/register/{eventid}` | `EventController@register` | web, permission:admin-user | admin-user; own registration |
+| POST | `events/register/{eventid}` | `EventController@register_store` | web, permission:admin-user | admin-user; own registration; time window and capacity; lock and dedup |
+| GET\|HEAD | `events/{id}` | `EventController@show` | web, permission:admin-user | admin-user; EventPolicy view; valid event/settings |
+| PUT | `events/{id}` | `EventController@update` | web, permission:admin-user | admin-user; EventPolicy update; valid dates/capacity; transaction |
+| GET\|HEAD | `events/{id}/edit` | `EventController@edit` | web, permission:admin-user | admin-user; EventPolicy update |
 | GET\|HEAD | `faq` | `FaqController@index` | web | REVIEW_PENDING |
 | POST | `faq` | `FaqController@store` | web, permission:create-faq | REVIEW_PENDING |
 | GET\|HEAD | `faq/create` | `FaqController@create` | web, permission:create-faq | REVIEW_PENDING |
@@ -258,8 +246,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `tags/game/{id}/{orderby?}/{direction?}` | `TaggingController@showGames` | web | REVIEW_PENDING |
 | GET\|HEAD | `tags/{orderby?}/{direction?}` | `TaggingController@index` | web | REVIEW_PENDING |
 | POST | `tako/downlbla` | `GameFileController@download_wo_count` | web | GamesFilePolicy (update/moderate/delete); GamePolicy on create/store; downloads pending |
-| GET\|HEAD | `test` | `TestController@index` | web, permission:admin-user | REVIEW_PENDING |
-| POST | `tlg/webhook` | `TestController@webhook` | web | REVIEW_PENDING |
+| GET\|HEAD | `test` | `TestController@index` | web, permission:admin-user | admin-user; minimal status, no phpinfo |
+| POST | `tlg/webhook` | `TestController@webhook` | web | configured Telegram secret header required; fail closed; authenticated acknowledgment only |
 | POST | `user_Settings/change_download_template` | `UserSettingsController@change_download_template` | web, auth | auth; own settings; string max 255; download filename safety P01-04 |
 | GET\|HEAD | `user_settings` | `UserSettingsController@index` | web, auth | auth; own settings |
 | GET\|HEAD | `user_settings/change/{setting}/{value}` | `UserSettingsController@change_setting` | web, auth | auth; own settings; explicit widget allowlist and 0/1; GET P01-03 |
@@ -290,22 +278,22 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 
 | Methode | URI | Controller/Aktion | Registrierte Middleware | Aktueller Review |
 |---|---|---|---|---|
-| GET\|HEAD | `api/games` | `Api\v1\GameController@index` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/games/{id}` | `Api\v1\GameController@show` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/games_app` | `Api\v1\GameController@show_app` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/developer/{id}` | `Api\v1\DeveloperController@show` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/tako/filelist` | `Api\v1\TakoController@filelist` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/tako/filelist2` | `Api\v1\TakoController@filelist2` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/tako/makers` | `Api\v1\TakoController@getMakers` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/tako/dev/{gameid}` | `Api\v1\TakoController@getdevelopers` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/client/games/{datetime}` | `Api\Client\GamesController@index` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/client/screenshots/{id}` | `Api\Client\ScreenshotsController@get_screens` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/client/developers` | `Api\Client\DeveloperController@index` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/easyrpg` | `Api\v1\EasyRPGController@index` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/easyrpg/{ldbhash}` | `Api\v1\EasyRPGController@show` | [] | REVIEW_PENDING |
+| GET\|HEAD | `api/games` | `Api\v1\GameController@index` | [] | public metadata; NSFW P01-05 |
+| GET\|HEAD | `api/games/{id}` | `Api\v1\GameController@show` | [] | public metadata; missing ID 404; forbidden files excluded; NSFW P01-05 |
+| GET\|HEAD | `api/games_app` | `Api\v1\GameController@show_app` | [] | public static legacy format; no writes |
+| GET\|HEAD | `api/developer/{id}` | `Api\v1\DeveloperController@show` | [] | public; existing developer and games |
+| GET\|HEAD | `api/tako/filelist` | `Api\v1\TakoController@filelist` | [] | public legacy metadata; forbidden/deleted files excluded; download auth P01-04, NSFW P01-05 |
+| GET\|HEAD | `api/tako/filelist2` | `Api\v1\TakoController@filelist2` | [] | public legacy metadata; forbidden/deleted files excluded; download auth P01-04, NSFW P01-05 |
+| GET\|HEAD | `api/tako/makers` | `Api\v1\TakoController@getMakers` | [] | public metadata |
+| GET\|HEAD | `api/tako/dev/{gameid}` | `Api\v1\TakoController@getdevelopers` | [] | public; existing game; null-safe developer |
+| GET\|HEAD | `api/client/games/{datetime}` | `Api\Client\GamesController@index` | [] | public incremental metadata; validated timestamp; NSFW P01-05 |
+| GET\|HEAD | `api/client/screenshots/{id}` | `Api\Client\ScreenshotsController@get_screens` | [] | public metadata; existing game; NSFW P01-05 |
+| GET\|HEAD | `api/client/developers` | `Api\Client\DeveloperController@index` | [] | public metadata; exclude deleted; empty-safe |
+| GET\|HEAD | `api/easyrpg` | `Api\v1\EasyRPGController@index` | [] | public hash metadata; forbidden/deleted gamefiles excluded; actual download P01-04 |
+| GET\|HEAD | `api/easyrpg/{ldbhash}` | `Api\v1\EasyRPGController@show` | [] | public hash metadata; valid existing allowed gamefile; actual download P01-04 |
 | GET\|HEAD | `api/v2/test` | `Api\v2\TestController@show` | [] | REVIEW_PENDING |
-| POST | `api/v2/auth/login` | `Api\v2\AuthenticationController@login` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/v2/games` | `Api\v2\GamesController@index` | [] | REVIEW_PENDING |
+| POST | `api/v2/auth/login` | `Api\v2\AuthenticationController@login` | [] | previous empty handler; explicit 501; use v3 |
+| GET\|HEAD | `api/v2/games` | `Api\v2\GamesController@index` | [] | public game metadata; NSFW P01-05 |
 | POST | `api/v3/auth/login` | `Api\v3\AuthController@login` | [] | login credentials; ban guard before token issuance |
 | GET\|HEAD | `api/v3/games` | `Api\v3\GamesController@index` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/games/search` | `Api\v3\GamesController@search` | [] | REVIEW_PENDING |
@@ -314,7 +302,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `api/v3/games/{id}/gamefiles` | `Api\v3\GamefilesController@index` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/games/{id}/awards` | `Api\v3\AwardsController@gameAwards` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/games/{id}/cdcs` | `Api\v3\AwardsController@gameCdcs` | [] | REVIEW_PENDING |
-| POST | `api/v3/games/{id}/ratings` | `Api\v3\RatingsController@store` | [] | REVIEW_PENDING |
+| POST | `api/v3/games/{id}/ratings` | `Api\v3\RatingsController@store` | [] | api.token + CommentPolicy; valid rating/payload; one active vote under game lock |
 | GET\|HEAD | `api/v3/gamefiles/{gamefileId}/savegames` | `Api\v3\SavegamesController@index` | [] | api.token; own slots only; file exists; payload validation |
 | PUT | `api/v3/gamefiles/{gamefileId}/savegames` | `Api\v3\SavegamesController@store` | [] | api.token; own slots only; file exists; payload validation |
 | PUT | `api/v3/gamefiles/{gamefileId}/savegames/{slotId}` | `Api\v3\SavegamesController@storeSlot` | [] | api.token; own slots only; file exists; payload validation |
@@ -336,8 +324,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `api/v3/forum/threads` | `Api\v3\ForumController@threads` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/forum/threads/{id}` | `Api\v3\ForumController@thread` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/forum/threads/{id}/posts` | `Api\v3\ForumController@posts` | [] | REVIEW_PENDING |
-| POST | `api/v3/forum/threads` | `Api\v3\ForumController@storeThread` | [] | REVIEW_PENDING |
-| POST | `api/v3/forum/threads/{id}/posts` | `Api\v3\ForumController@storePost` | [] | REVIEW_PENDING |
+| POST | `api/v3/forum/threads` | `Api\v3\ForumController@storeThread` | [] | api.token + create-threads; valid category and payload; transaction |
+| POST | `api/v3/forum/threads/{id}/posts` | `Api\v3\ForumController@storePost` | [] | api.token + create-posts; open thread; parent lock; validation |
 | GET\|HEAD | `api/v3/news` | `Api\v3\NewsController@index` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/news/{id}` | `Api\v3\NewsController@show` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/resources` | `Api\v3\ResourcesController@index` | [] | REVIEW_PENDING |
@@ -351,11 +339,11 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `api/v3/awards/pages` | `Api\v3\AwardsController@pages` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/awards/cats` | `Api\v3\AwardsController@cats` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/awards/subcats` | `Api\v3\AwardsController@subcats` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/v3/events` | `Api\v3\EventsController@index` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/v3/events/{id}` | `Api\v3\EventsController@show` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/v3/messages/threads` | `Api\v3\MessagesController@threads` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/v3/messages/threads/{id}` | `Api\v3\MessagesController@thread` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/v3/messages/threads/{id}/messages` | `Api\v3\MessagesController@messages` | [] | REVIEW_PENDING |
+| GET\|HEAD | `api/v3/events` | `Api\v3\EventsController@index` | [] | api.token + admin-user; EventPolicy; actual settings |
+| GET\|HEAD | `api/v3/events/{id}` | `Api\v3\EventsController@show` | [] | api.token + admin-user; EventPolicy; actual settings |
+| GET\|HEAD | `api/v3/messages/threads` | `Api\v3\MessagesController@threads` | [] | api.token; active participants and non-deleted threads only; no-store |
+| GET\|HEAD | `api/v3/messages/threads/{id}` | `Api\v3\MessagesController@thread` | [] | api.token; MessengerThreadPolicy; non-deleted thread; no-store |
+| GET\|HEAD | `api/v3/messages/threads/{id}/messages` | `Api\v3\MessagesController@messages` | [] | api.token; MessengerThreadPolicy; active messages; no-store |
 | GET\|HEAD | `api/v3/reports` | `Api\v3\ReportsController@index` | [] | api.token; own reports only; target and reason validated |
 | POST | `api/v3/reports` | `Api\v3\ReportsController@store` | [] | api.token; own reports only; target and reason validated |
 | GET\|HEAD | `api/v3/logos` | `Api\v3\LogosController@index` | [] | REVIEW_PENDING |
@@ -385,3 +373,10 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 - Persönliche Einstellungen: ausschließlich 14 bekannte disable_widget-Felder und 0/1, keine frei wählbaren DB-Spalten. Sprache de/en/es, Seitenumfang bisherige UI-Werte (inkl. 9999, Performance in P01-07), Downloadvorlage max 255, eigener Benutzername eindeutig. Passwortänderung erfordert gültiges bisheriges Passwort und übereinstimmendes neues (8–72 Zeichen, max 72 Bytes); Hash bleibt bei Fehlern unverändert, erfolgreiche Änderung über Hash::make. Keine Passwortfelder in Validation-Flash; neue User-Revisionen schließen Passwort/Token-Hashes aus; bestehende Revisionen/Logs nicht pauschal gelöscht. Keine Token-Revocation- oder Hashmigration in diesem Schritt. Widget-GET-Mutation bleibt P01-03.
 - MessengerThreadPolicy: aktive Teilnehmer ausschließlich (auch Admin ohne Teilnahme kein Zugriff), 404 bei fremden/fehlenden/inaktiven Threads, Autorisierung vor Nachricht/Einladung/ActivateAllParticipants und unter Thread-Lock. Neue Nachrichten/Einladungen prüfen Empfänger, keine Selbstadressierung, max 50, keine gebannten/neuen unbekannten Nutzer. Teilnehmer können weiterhin weitere Personen einladen, die wie bisher den bisherigen Verlauf lesen; bewusst keine Änderung dieses bestehenden Gruppenchat-Modells. Reply benötigt nicht länger das im Formular fehlende subject. Private Seiten no-store, korrekter Nachrichten-Permalink. Online-Tracking und öffentliche Web/API-v3-Ausgabe zeigen nur allowlist öffentlicher Pfade; private/administrative URLs auf Startseite generalisiert, Altbestand nicht überschrieben.
 - Verifiziert: 55 Tests/416 Assertions, Vorgänger-CI 46544257430 erfolgreich. Live-Gast-Smoke /users und /users/online 200, /messages und /user_settings 302, Admin-/Ban-Routen 403. Keine authentifizierte Live-Browserprüfung.
+
+## Nachtrag: Events, Webhooks und API (01.12.2026)
+- EventPolicy übernimmt bestehende Web-Grenze admin-user für Verwaltung, Lesen und Registrierung; API v3 jetzt ebenfalls api.token + admin-user, Event-Kommentar-Zielprüfung berücksichtigt Policy. Event/Settings atomar gespeichert; Titel, Daten, Preis, Slots und Anmeldezeitraum validiert; 0 Slots wie UI unbegrenzt, Anmeldezeitraum/Kapazität unter Event-Lock, eigene Anmeldung idempotent. Zwölf bisher leere Meetings-/Pictures-Actions und Routen entfernt. Tatsächliche Settings in API statt entfernter Event-Spalten; Checkbox und Datumsfelder korrigiert. API-Event-Lesen war bisher öffentlich, jetzt bewusst Web-Regel angepasst; externe Clientprüfung offen.
+- Telegram /tlg/webhook akzeptiert ausschließlich konfiguriertes TELEGRAM_WEBHOOK_SECRET via X-Telegram-Bot-Api-Secret-Token und hash_equals; ohne Konfiguration 403. Vorher kein Verarbeitungscode, authentifizierte Zustellung jetzt 204; keine neue Bot-Funktion behauptet. Möglicher historischer Zugangswert in TestController-Kommentar entfernt, historische Git-Revisionen unverändert; Betreiber muss Gültigkeit prüfen und ggf. rotieren. Keine .env-Änderung. phpinfo durch minimale Statusantwort ersetzt; öffentliche Test-Schreibpfade jetzt admin-user, GET-Verben P01-03.
+- API v3: aktive Teilnehmer und SoftDeletes wie Web bei Nachrichten, 404 bei fremden/inaktiven Threads, private no-store; Forum create-threads/create-posts, geschlossene Threads blockiert, Eingaben und atomare Anlage; Ratings CommentPolicy, Payload-Validierung und Game-Lock für einmalige aktive Stimme. Login weist nichtskalare Eingaben ab. v2-Login war leer, explizite 501 statt stiller Erfolg, keine neue Legacy-Authentifizierung.
+- Legacy v1/Client: fehlende IDs kontrolliert, null-sichere Beziehungen, Timestamp validiert, Client-Developer-Liste repariert. Forbidden/SoftDeleted gamefiles aus geprüften Tako-/EasyRPG-Listen und v1-Spieldetails ausgeschlossen; tatsächliche Datei-Auslieferung, NSFW, alte Rohmodell-Metadaten und Clientverträge P01-04/P01-05. Keine vollständige externe Clientprüfung.
+- 60 Tests/459 Assertions, Vorgänger-CI 46546258805 erfolgreich. Dev public /, /login, /games, /board, /api/client/developers 200; Gast /events /data/on /data/off /data/onoff 403; /api/v3/events /api/v3/messages/threads 401; fehlendes v1-Spiel 404. Keine authentifizierte Live-Browserprüfung.

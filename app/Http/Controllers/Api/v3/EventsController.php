@@ -13,9 +13,17 @@ use Illuminate\Http\Request;
 
 class EventsController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('api.token');
+    }
+
     public function index(Request $request)
     {
         \Debugbar::disable();
+        if (\Gate::denies('viewAny', Event::class)) {
+            return response()->json(['status_code' => 403, 'message' => 'Not allowed to access events.'], 403);
+        }
 
         $perPage = (int) $request->query('per_page', 20);
         if ($perPage < 1) {
@@ -25,7 +33,7 @@ class EventsController extends Controller
             $perPage = 100;
         }
 
-        $events = Event::orderBy('start_date', 'desc')->paginate($perPage);
+        $events = Event::with('settings')->orderBy('start_date', 'desc')->paginate($perPage);
 
         $data = collect($events->items())->map(function (Event $event) {
             return [
@@ -34,8 +42,8 @@ class EventsController extends Controller
                 'description' => $event->description,
                 'start_date' => $event->start_date,
                 'end_date' => $event->end_date,
-                'reg_allowed' => (int) $event->reg_allowed,
-                'slots' => $event->slots,
+                'reg_allowed' => (int) ($event->settings?->reg_allowed ?? 0),
+                'slots' => $event->settings?->slots,
                 'created_at' => $event->created_at,
             ];
         });
@@ -56,8 +64,11 @@ class EventsController extends Controller
     public function show($id)
     {
         \Debugbar::disable();
+        if (\Gate::denies('viewAny', Event::class)) {
+            return response()->json(['status_code' => 403, 'message' => 'Not allowed to access events.'], 403);
+        }
 
-        $event = Event::whereId($id)->first();
+        $event = Event::with('settings')->whereId($id)->first();
         if (! $event) {
             return response()->json([
                 'status_code' => 404,
@@ -74,10 +85,10 @@ class EventsController extends Controller
                 'description' => $event->description,
                 'start_date' => $event->start_date,
                 'end_date' => $event->end_date,
-                'reg_start_date' => $event->reg_start_date,
-                'reg_end_date' => $event->reg_end_date,
-                'reg_allowed' => (int) $event->reg_allowed,
-                'slots' => $event->slots,
+                'reg_start_date' => $event->settings?->reg_start_date,
+                'reg_end_date' => $event->settings?->reg_end_date,
+                'reg_allowed' => (int) ($event->settings?->reg_allowed ?? 0),
+                'slots' => $event->settings?->slots,
                 'user_id' => $event->user_id,
                 'created_at' => $event->created_at,
             ],

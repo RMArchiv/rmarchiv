@@ -8,9 +8,7 @@
 namespace App\Http\Controllers\Api\v3;
 
 use App\Http\Controllers\Controller;
-use App\Models\MessengerMessage;
-use App\Models\MessengerParticipant;
-use App\Models\MessengerThread;
+use Cmgmyr\Messenger\Models\Thread;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -33,12 +31,7 @@ class MessagesController extends Controller
             $perPage = 200;
         }
 
-        $participantThreadIds = MessengerParticipant::where('user_id', '=', Auth::id())
-            ->pluck('thread_id');
-
-        $threads = MessengerThread::whereIn('id', $participantThreadIds)
-            ->orderBy('updated_at', 'desc')
-            ->paginate($perPage);
+        $threads = Thread::forUser(Auth::id())->orderBy('updated_at', 'desc')->paginate($perPage);
 
         return response()->json([
             'status_code' => 200,
@@ -50,54 +43,32 @@ class MessagesController extends Controller
                 'total' => $threads->total(),
                 'last_page' => $threads->lastPage(),
             ],
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function thread($id)
     {
         \Debugbar::disable();
 
-        $participant = MessengerParticipant::where('thread_id', '=', $id)
-            ->where('user_id', '=', Auth::id())
-            ->first();
-
-        if (! $participant) {
-            return response()->json([
-                'status_code' => 403,
-                'message' => 'Not allowed to access this thread.',
-            ], 403);
+        $thread = Thread::find($id);
+        if (!$thread || \Gate::denies('view', $thread)) {
+            return response()->json(['status_code' => 404, 'message' => 'Thread not found.'], 404);
         }
-
-        $thread = MessengerThread::whereId($id)->first();
-        if (! $thread) {
-            return response()->json([
-                'status_code' => 404,
-                'message' => 'Thread not found',
-            ], 404);
-        }
-
         return response()->json([
             'status_code' => 200,
             'message' => 'Message thread',
             'data' => $thread,
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function messages(Request $request, $threadId)
     {
         \Debugbar::disable();
 
-        $participant = MessengerParticipant::where('thread_id', '=', $threadId)
-            ->where('user_id', '=', Auth::id())
-            ->first();
-
-        if (! $participant) {
-            return response()->json([
-                'status_code' => 403,
-                'message' => 'Not allowed to access this thread.',
-            ], 403);
+        $thread = Thread::find($threadId);
+        if (!$thread || \Gate::denies('view', $thread)) {
+            return response()->json(['status_code' => 404, 'message' => 'Thread not found.'], 404);
         }
-
         $perPage = (int) $request->query('per_page', 50);
         if ($perPage < 1) {
             $perPage = 1;
@@ -106,7 +77,7 @@ class MessagesController extends Controller
             $perPage = 200;
         }
 
-        $messages = MessengerMessage::where('thread_id', '=', $threadId)
+        $messages = $thread->messages()
             ->orderBy('created_at', 'asc')
             ->paginate($perPage);
 
@@ -120,6 +91,6 @@ class MessagesController extends Controller
                 'total' => $messages->total(),
                 'last_page' => $messages->lastPage(),
             ],
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 }

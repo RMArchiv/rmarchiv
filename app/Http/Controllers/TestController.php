@@ -13,18 +13,21 @@ class TestController extends Controller
 {
     public function index()
     {
-        //'token' => 'MjgzOTU3MzExMDYyNTQwMjg4.C48pjA._BS4vqj6a-DFIFOntDAkSx1A-GM',
-        return phpinfo();
+        return response()->json(['status' => 'ok']);
     }
 
-    public function webhook()
+    public function webhook(\Illuminate\Http\Request $request)
     {
-        $updates = \Telegram::getWebhookUpdates();
+        $secret = config('services.telegram.webhook_secret');
+        $provided = $request->header('X-Telegram-Bot-Api-Secret-Token');
+        abort_unless(is_string($secret) && $secret !== '' && is_string($provided) && hash_equals($secret, $provided), 403);
+        // Existing handler had no processing logic. Acknowledge authenticated delivery only.
+        return response()->noContent();
     }
 
     public function on()
     {
-        $dat = PlayerFeedback::whereId(1)->first();
+        $dat = PlayerFeedback::findOrFail(1);
         $dat->savegame_slot = 1;
         $dat->save();
 
@@ -33,7 +36,7 @@ class TestController extends Controller
 
     public function off()
     {
-        $dat = PlayerFeedback::whereId(1)->first();
+        $dat = PlayerFeedback::findOrFail(1);
         $dat->savegame_slot = 0;
         $dat->save();
 
@@ -42,7 +45,7 @@ class TestController extends Controller
 
     public function onoff()
     {
-        $dat = PlayerFeedback::whereId(1)->first();
+        $dat = PlayerFeedback::findOrFail(1);
 
         return $dat->savegame_slot;
     }

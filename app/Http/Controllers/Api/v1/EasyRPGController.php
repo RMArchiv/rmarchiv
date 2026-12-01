@@ -30,6 +30,8 @@ class EasyRPGController extends Controller
     public function index()
     {
         $hashes = PlayerFileGamefileRel::where('orig_filename', 'like', '%rpg_rt.ldb%')
+            ->join('games_files', 'games_files.id', '=', 'player_file_gamefile_rel.gamefile_id')
+            ->where('games_files.forbidden', 0)->whereNull('games_files.deleted_at')
             ->join('player_file_hashes', 'player_file_hashes.id', 'player_file_gamefile_rel.file_hash_id')
             ->select([
                 'player_file_gamefile_rel.gamefile_id',
@@ -53,12 +55,15 @@ class EasyRPGController extends Controller
      */
     public function show($ldbhash)
     {
-        $hashid = PlayerFileHash::whereFilehash($ldbhash)->first()->id;
-        $gamefileid = PlayerFileGamefileRel::whereFileHashId($hashid)->first()->gamefile_id;
-        $gamefile = GamesFile::whereId($gamefileid)->first();
+        $hash = PlayerFileHash::whereFilehash($ldbhash)->first();
+        $rel = $hash ? PlayerFileGamefileRel::whereFileHashId($hash->id)->whereIn('gamefile_id', GamesFile::where('forbidden', 0)->select('id'))->first() : null;
+        $gamefile = $rel ? GamesFile::where('forbidden', 0)->find($rel->gamefile_id) : null;
+        if (!$gamefile) { return response()->json(['message' => 'Hash not found.'], 404); }
+        $gamefileid = $gamefile->id;
 
         //Lade Spielinformationen
         $game = Game::whereId($gamefile->game_id)->first();
+        if (!$game) { return response()->json(['message' => 'Game not found.'], 404); }
 
         //Fülle Array
         $array = [
@@ -71,9 +76,9 @@ class EasyRPGController extends Controller
                 'subtitle'     => $game->subtitle,
                 'release_date' => Carbon::create($gamefile->release_year, $gamefile->release_month, $gamefile->release_day)->toDateString(),
                 'developers'   => '',
-                'language'     => $game->language->short,
-                'engine'       => $game->maker->short,
-                'release_type' => $gamefile->gamefiletype->short,
+                'language'     => $game->language?->short,
+                'engine'       => $game->maker?->short,
+                'release_type' => $gamefile->gamefiletype?->short,
                 'files'        => '',
             ],
         ];
@@ -82,7 +87,7 @@ class EasyRPGController extends Controller
         $developer = GamesDeveloper::whereGameId($game->id)->get();
         $t = [];
         foreach ($developer as $dev) {
-            $t[] = $dev->developer->name;
+            if ($dev->developer) { $t[] = $dev->developer->name; }
         }
         $array['data']['developers'] = $t;
 
