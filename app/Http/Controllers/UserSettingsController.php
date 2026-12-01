@@ -91,7 +91,7 @@ class UserSettingsController extends Controller
         $set = $this->settings();
         $set->language = $data['language'];
         $set->save();
-        return redirect()->back();
+        return redirect()->route('user-settings');
     }
 
     public function change_download_template(Request $request)
@@ -100,6 +100,6 @@ class UserSettingsController extends Controller
         $set = $this->settings();
         $set->download_template = $data['download_template'] ?? '';
         $set->save();
-        return redirect()->back();
+        return redirect()->route('user-settings');
     }
 }

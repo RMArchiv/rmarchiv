@@ -19,7 +19,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        if (!$this->app->environment(['local', 'testing'])) {
+        // The public URL determines the scheme, not APP_ENV (Dev also uses HTTPS).
+        if (parse_url((string) config('app.url'), PHP_URL_SCHEME) === 'https'
+            || !$this->app->environment(['local', 'testing'])) {
             URL::forceScheme('https');
         }
     }

@@ -32,7 +32,7 @@
                                             <span class="fa fa-list"></span></a>
                                         @permission(('create-games'))
                                         <a href="{{ route('history.game.index', ['id' => $game->id]) }}" role='button' class='btn btn-primary'><span class="fa fa-history"></span></a>
-                                        <a href="{{ action('GameController@edit', [ 'id' => $game->id]) }}" role="button" class="btn btn-primary"><span class="fa fa-edit"></span></a>
+                                        <a href="{{ route('games.edit', ['game' => $game->id]) }}" role="button" class="btn btn-primary"><span class="fa fa-edit"></span></a>
                                         @endpermission
                                     @endif
 
@@ -145,7 +145,7 @@
                                                     @endif
 
                                                     @if(Auth::check() && (!isset($game->youtube) || strlen($game->youtube) == 0))
-                                                        <a href="{{ action('GameController@edit', [ 'id' => $game->id]) }}#trailer" title={{trans('app.upload.titlescreen')}} style="width:{{ $thumbnailWidth }}" class=" position-relative d-flex align-items-center justify-content-center btn btn-secondary">
+                                                        <a href="{{ route('games.edit', ['game' => $game->id]) }}#trailer" title={{trans('app.upload.titlescreen')}} style="width:{{ $thumbnailWidth }}" class=" position-relative d-flex align-items-center justify-content-center btn btn-secondary">
                                                         <i class="fa fa-video fs-4"></i>
                                                             <div class="w-100 h-100 position-absolute top-0">
                                                             <div style="width:12px; height:13px" class="me-1 end-0 bg-black fs-4 position-absolute">

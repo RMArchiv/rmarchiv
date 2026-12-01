@@ -1,35 +1,7 @@
-{{--
- Dieses Template wird auf folgendem Weg includiert:
-
- @include('_partials.markdown_editor', ['edit_text' => $variable])
- --}}
- @vite('resources/assets/js/ckeditorSetup.js') <!-- Only load js on included pages to save bandwidth-->
- @csrf
- {{-- <div id="row_message">
-    <textarea style="display:none;" name="msg" id="msg">@if(isset($edit_text)){{ $edit_text}}@endif</textarea>
-</div> --}}
+@once
+    @vite('resources/assets/js/ckeditorSetup.js')
+@endonce
+@csrf
 <div class="mt-2 editor-container__editor">
-    <div>
-        <textarea class="editor" style="display:none;" name="msg" id="msg">@if(isset($edit_text)){{ $edit_text}}@endif</textarea>
-    </div>
+    <textarea class="editor form-control" name="msg" id="msg" rows="6" data-rmarchiv-editor data-upload-url="/attachment/upload" data-csrf-token="{{ csrf_token() }}">{{ old('msg', $edit_text ?? '') }}</textarea>
 </div>
-
-<script type="module">
-    window.addEventListener("load",function(event) {
-        ClassicEditor.create(document.querySelector('.editor'), {...ckEditorConfig,
-            simpleUpload: {
-                uploadUrl: '/attachment/upload',
-                withCredentials: true,
-                headers: {
-                    'X-CSRF-TOKEN': @json(csrf_token())
-                }
-            },
-            initialData:`{{ $edit_text ?? "" }}`})
-            .then(editor => {
-                window.rmarchivEditors = window.rmarchivEditors || {};
-                if (editor.sourceElement && editor.sourceElement.id) {
-                    window.rmarchivEditors[editor.sourceElement.id] = editor;
-                }
-            });
-    });
-</script>

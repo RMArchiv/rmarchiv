@@ -26,3 +26,6 @@ Laravel 12.74.0 integriert, PHP 8.4.27, PHPUnit 11.5.58; ursprüngliches GeneaLa
 
 ## Freigabestatus
 P01-01 DONE: GitHub CI #46536042319 auf ecb56da8 vollständig erfolgreich, einschließlich beider Audits. Browser-/Legacy-Client-E2E nicht ausgeführt, funktionsbezogene Prüfungen P01-04/P01-08; keine Produktionsfreigabe. P01-02 in Umsetzung.
+
+## Korrektur CKEditor (01.12.2026)
+Das frühere Update auf 47.7.6 (LTS) verursachte trotz grünem Audit einen reproduzierbaren Browserfehler `license-key-lts-not-allowed` mit dem bestehenden GPL-Schlüssel. Reguläre Ausgabe 49.1.0 exakt gepinnt, Lock und Dev-Assets aktualisiert. npm audit --audit-level=high --json meldet 0 bekannte Schwachstellen. Chromium-Test der gebauten Editor-Assets (Texteingabe, tatsächliches Formular-POST und nativer Textarea-Fallback) bestanden. Keine Umgehung der Lizenzprüfung.
