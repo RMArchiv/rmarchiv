@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import struct
 import tempfile
 import uuid
 import time
@@ -17,11 +18,15 @@ import unittest
 import zipfile
 
 import supervisor
-from test_convert import rar5
+from test_convert import block4, rar4, rar5
 
 
 PRODUCTION = os.environ.get("RMARCHIV_SUPERVISOR_IMAGE")
 FAILING = os.environ.get("RMARCHIV_SUPERVISOR_TEST_IMAGE")
+SOLID = os.environ.get("RMARCHIV_SUPERVISOR_SOLID_IMAGE")
+SOLID_FIXTURE = os.environ.get("RMARCHIV_SUPERVISOR_SOLID_FIXTURE")
+SOLID_SOURCE_SHA = "0944932546b994f282cdb3ac724112c312d406b4c1aecfe1eaf9e734e8f96aa2"
+SOLID_MEMBER_SHA = "2eaebb4c18cdef7f20089f8a2fa3475bc59c2a193f66e2f1513609a4bef13e22"
 
 
 class HostSupervisorTest(unittest.TestCase):
@@ -29,10 +34,11 @@ class HostSupervisorTest(unittest.TestCase):
     def setUpClass(cls):
         if (os.environ.get("RMARCHIV_DISPOSABLE_CI") != "1"
                 or os.geteuid() != 0 or not PRODUCTION or not FAILING
-                or PRODUCTION == FAILING):
+                or not SOLID or not SOLID_FIXTURE or len({PRODUCTION, FAILING, SOLID}) != 3):
             raise RuntimeError("Only a dedicated synthetic CI runner is allowed")
         supervisor.verify_image(PRODUCTION)
         supervisor.verify_image(FAILING)
+        supervisor.verify_image(SOLID, solid_candidate=True)
         os.umask(0o077)
 
     def setUp(self):
@@ -74,6 +80,80 @@ class HostSupervisorTest(unittest.TestCase):
         token = job.name
         self.assertEqual(supervisor.docker("ps", "-aq", "--filter",
                          "label=rmarchiv.rar.run=" + token), "")
+
+    def solid_fixture(self):
+        with Path(SOLID_FIXTURE).open("rb") as stream:
+            raw = stream.read(222)
+        self.assertEqual(len(raw), 221)
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), SOLID_SOURCE_SHA)
+        return raw
+
+    def test_solid_profile_refuses_wrong_image_before_allocating_job(self):
+        self.prepare(self.solid_fixture())
+        with self.bounded_disk():
+            with self.assertRaises(supervisor.Refused):
+                supervisor.supervise(SOLID, self.source, self.scratch)
+            with self.assertRaises(supervisor.Refused):
+                supervisor.supervise(PRODUCTION, self.source, self.scratch, solid_candidate=True)
+            self.assertEqual(self.jobs(), [])
+
+    def test_solid_reference_via_host_supervisor(self):
+        original = self.solid_fixture()
+        self.prepare(original)
+        with self.bounded_disk():
+            job = supervisor.supervise(SOLID, self.source, self.scratch, solid_candidate=True)
+            self.assertEqual(self.jobs(), [job])
+            self.assert_removed(job)
+            self.assertEqual(self.source.read_bytes(), original)
+            marker = json.loads((job / "accepted.json").read_text())
+            self.assertEqual(marker["image"], SOLID)
+            self.assertEqual(marker["receipt"]["source_sha256"], SOLID_SOURCE_SHA)
+            self.assertEqual(marker["receipt"]["expanded_bytes"], 4096)
+            self.assertEqual(marker["receipt"]["files"], 2)
+            archive_path = job / "output" / "result" / "derived.zip"
+            self.assertEqual(supervisor.hash_file(archive_path), marker["receipt"]["derived_sha256"])
+            with zipfile.ZipFile(archive_path) as archive:
+                self.assertEqual(archive.namelist(), ["stest1.txt", "stest2.txt"])
+                for member in archive.namelist():
+                    self.assertEqual(hashlib.sha256(archive.read(member)).hexdigest(), SOLID_MEMBER_SHA)
+            self.assertEqual((job / "accepted.json").stat().st_mode & 0o777, 0o600)
+            with self.assertRaises(supervisor.Refused):
+                supervisor.abort_run(self.scratch, job.name)
+
+    def test_corrupted_solid_never_approved(self):
+        raw = self.solid_fixture()
+        member = 7 + struct.unpack_from("<H", raw, 12)[0]
+        offset = member + struct.unpack_from("<H", raw, member+5)[0] + 30
+        original = raw[:offset] + bytes([raw[offset] ^ 255]) + raw[offset+1:]
+        self.prepare(original)
+        with self.bounded_disk():
+            with self.assertRaises(supervisor.WorkerExit) as failure:
+                supervisor.supervise(SOLID, self.source, self.scratch, solid_candidate=True)
+            self.assertEqual(failure.exception.code, 1)
+            self.assertEqual(len(self.jobs()), 1)
+            job = self.jobs()[0]
+            self.assert_removed(job)
+            self.assertFalse((job / "accepted.json").exists())
+            self.assertFalse((job / "output" / "result").exists())
+            self.assertEqual(self.source.read_bytes(), original)
+
+    def test_solid_candidate_bounded_scratch_refuses_large_inert_fixture(self):
+        # Stored deterministic incompressible bytes, larger than the entire
+        # disposable scratch filesystem. No host paths in the archive.
+        data = hashlib.shake_256(b"rmarchiv synthetic solid quota").digest(34 * 1024 * 1024)
+        raw = rar4([("fixture.bin", data)])
+        original = raw[:7] + block4(0x73, 8, bytes(6)) + raw[20:]
+        self.prepare(original)
+        with self.bounded_disk():
+            with self.assertRaises(supervisor.WorkerExit) as failure:
+                supervisor.supervise(SOLID, self.source, self.scratch, solid_candidate=True)
+            self.assertEqual(failure.exception.code, 1)
+            self.assertEqual(len(self.jobs()), 1)
+            job = self.jobs()[0]
+            self.assert_removed(job)
+            self.assertFalse((job / "accepted.json").exists())
+            self.assertFalse((job / "output" / "result").exists())
+            self.assertEqual(self.source.read_bytes(), original)
 
     def test_real_conversion(self):
         data = b"synthetic game data"

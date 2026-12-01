@@ -146,14 +146,17 @@ def docker(*args, timeout=15):
     return process.stdout.strip()
 
 
-def verify_image(image):
+def verify_image(image, *, solid_candidate=False):
+    # Explicit profile, never infer a runnable command from image metadata.
+    entrypoint = ["/usr/bin/python3", "/worker/solid_reader.py" if solid_candidate else "/worker/convert.py"]
     require(IMAGE_ID.fullmatch(image), "Use an approved immutable local image ID")
     images = json.loads(docker("image", "inspect", image))
     require(len(images) == 1 and images[0]["Id"] == image
             and images[0]["Config"]["User"] == "65534:65534"
-            and images[0]["Config"]["Entrypoint"] == ["/usr/bin/python3", "/worker/convert.py"]
+            and images[0]["Config"]["Entrypoint"] == entrypoint
             and not images[0]["Config"].get("Volumes"),
             "Unexpected worker image metadata")
+    return entrypoint
 
 
 def exact_entries(path, names):
@@ -231,10 +234,10 @@ def write_marker(path, value):
     sync_directory(path.parent)
 
 
-def supervise(image, source, scratch, *, deadline=DEADLINE):
+def supervise(image, source, scratch, *, deadline=DEADLINE, solid_candidate=False):
     require(os.geteuid() == 0, "Trusted root operator required")
     require(0 < deadline <= DEADLINE, "Invalid deadline")
-    verify_image(image)
+    entrypoint = verify_image(image, solid_candidate=solid_candidate)
     identity = source_identity(source)
     source = identity[0]
     scratch = verify_scratch(scratch)
@@ -267,7 +270,7 @@ def supervise(image, source, scratch, *, deadline=DEADLINE):
                          "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=16m",
                          "--mount", f"type=bind,src={source},dst=/input/source.rar,readonly",
                          "--mount", f"type=bind,src={output},dst=/output",
-                         "--entrypoint", "/usr/bin/python3", image, "/worker/convert.py")
+                         "--entrypoint", entrypoint[0], image, entrypoint[1])
             require(CONTAINER_ID.fullmatch(cid), "Invalid container identity")
             ends = time.monotonic() + deadline
             docker("start", cid, timeout=min(15, deadline))
@@ -372,12 +375,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image")
     parser.add_argument("--source", type=Path)
+    parser.add_argument("--solid-candidate", action="store_true",
+                        help="Explicit experimental worker profile; requires separately approved image")
     parser.add_argument("--scratch", required=True, type=Path)
     parser.add_argument("--abort-run", help="Explicitly discard an existing verified orphan; never approve output")
     args = parser.parse_args()
     if args.abort_run:
-        if args.image is not None or args.source is not None:
-            parser.error("--abort-run cannot be combined with --image or --source")
+        if args.image is not None or args.source is not None or args.solid_candidate:
+            parser.error("--abort-run cannot be combined with conversion options")
     elif args.image is None or args.source is None:
         parser.error("--image and --source are required for conversion")
     signal.signal(signal.SIGTERM, interrupt)
@@ -387,7 +392,7 @@ def main():
         if args.abort_run:
             job = abort_run(args.scratch, args.abort_run)
         else:
-            job = supervise(args.image, args.source, args.scratch)
+            job = supervise(args.image, args.source, args.scratch, solid_candidate=args.solid_candidate)
     except Exception:
         # Never print archive-controlled names, JSON, Docker stderr or host paths.
         print("Worker run not approved. Inspect private run directory and reconcile container.", flush=True)

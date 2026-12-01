@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import supervisor
 
@@ -40,6 +41,28 @@ class SupervisorReceiptTest(unittest.TestCase):
             self.receipt.unlink()
         self.receipt.write_text(json.dumps(value))
         self.receipt.chmod(0o440)
+
+    def test_image_profiles_require_exact_metadata(self):
+        image = "sha256:" + "a" * 64
+        default = ["/usr/bin/python3", "/worker/convert.py"]
+        solid = ["/usr/bin/python3", "/worker/solid_reader.py"]
+        for entrypoint, profile in ((default, False), (solid, True)):
+            config = {"User": "65534:65534", "Entrypoint": entrypoint, "Volumes": None}
+            with patch.object(supervisor, "docker", return_value=json.dumps([{"Id": image, "Config": config}])) as docker:
+                self.assertEqual(supervisor.verify_image(image, solid_candidate=profile), entrypoint)
+                docker.assert_called_once_with("image", "inspect", image)
+                with self.assertRaises(supervisor.Refused):
+                    supervisor.verify_image(image, solid_candidate=not profile)
+            for change in ({"User": "0"}, {"Volumes": {"/output": {}}},
+                           {"Entrypoint": entrypoint + ["extra"]}, {"Entrypoint": ["/bin/sh"]}):
+                with patch.object(supervisor, "docker", return_value=json.dumps(
+                        [{"Id": image, "Config": {**config, **change}}])):
+                    with self.assertRaises(supervisor.Refused):
+                        supervisor.verify_image(image, solid_candidate=profile)
+        with patch.object(supervisor, "docker") as docker:
+            with self.assertRaises(supervisor.Refused):
+                supervisor.verify_image("latest", solid_candidate=True)
+            docker.assert_not_called()
 
     def test_exact_receipt(self):
         self.assertEqual(supervisor.validate_result(self.output, self.identity), self.expected)
