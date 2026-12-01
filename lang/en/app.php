@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'player_mv_unavailable' => 'The MV browser player is temporarily unavailable pending approval of the isolated runtime. Your saved games remain intact.',
+    'player_loading' => 'Loading game …',
+    'player_save_error' => 'Save could not be stored.',
+    'player_load_error' => 'Saved games could not be loaded.',
     'category_move_up' => 'Move category up',
     'category_move_down' => 'Move category down',
     'thread_close' => 'Close topic',

@@ -82,4 +82,46 @@ foreach (['image' => 'png', 'archive' => 'zip'] as $type => $extension) {
         'created_at' => now(), 'updated_at' => now(),
     ]);
 }
-echo json_encode(['resources' => $resource, 'users' => array_map(fn ($user) => $user->id, $roles), 'game' => $game, 'forbidden' => $forbidden, 'list' => $list, 'report' => $report, 'save' => $save, 'role' => $role, 'permission' => $permission, 'cat' => $cat, 'thread' => $thread, 'news' => $news, 'tag' => $tag, 'credit' => $credit, 'logo' => $logo], JSON_THROW_ON_ERROR).PHP_EOL;
+
+$mv = ArchiveFixtures::game($roles['user']);
+$mvPath = 'games/browser-mv-fixture.zip';
+$zip = new ZipArchive();
+if ($zip->open(Storage::disk('local')->path($mvPath), ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+    throw new RuntimeException('Unable to build synthetic MV fixture.');
+}
+$zip->addFromString('www/index.html', '<!doctype html><html><head><link rel="stylesheet" href="css/fixture.css"></head><body><p id="fixture-state">loading</p><p id="fixture-save"></p><button id="fixture-save-button">Save</button><script src="js/engine.js"></script></body></html>');
+$zip->addFromString('www/css/fixture.css', '#fixture-state { color: rgb(0, 100, 0); }');
+$zip->addFromString('www/data/fixture.json', '{"value":"synthetic"}');
+$zip->addFromString('www/js/engine.js', <<<'JS'
+window.StorageManager = {};
+window.LZString = {compressToBase64: btoa, decompressFromBase64: atob};
+window.DataManager = {
+    makeSavefileInfo: () => ({title:'Synthetic fixture'}),
+    saveGlobalInfo: value => StorageManager.saveToWebStorage(0, JSON.stringify(value)),
+};
+window.onload = async () => {
+    const checks = {};
+    for (const [key, fn] of Object.entries({
+        parent: () => window.parent.document.body,
+        cookie: () => document.cookie,
+        storage: () => localStorage.length,
+    })) {
+        try { fn(); checks[key] = 'accessible'; } catch (_) { checks[key] = 'blocked'; }
+    }
+    try { await fetch('/user_settings'); checks.network = 'accessible'; } catch (_) { checks.network = 'blocked'; }
+    const asset = await (await fetch('data/fixture.json')).json();
+    document.getElementById('fixture-state').textContent = JSON.stringify({checks, asset});
+    document.getElementById('fixture-save').textContent = StorageManager.loadFromWebStorage(2) || 'empty';
+    document.getElementById('fixture-save-button').addEventListener('click', () => {
+        StorageManager.backup(2);
+        StorageManager.saveToWebStorage(2, '{"fixture":"new save"}');
+        document.getElementById('fixture-save').textContent = StorageManager.loadFromWebStorage(2);
+    });
+};
+JS);
+if (!$zip->close()) {
+    throw new RuntimeException('Unable to close synthetic MV fixture.');
+}
+DB::table('games_files')->where('id', $mv['file'])->update(['filename'=>$mvPath]);
+DB::table('player_indexjson')->insert(['gamefile_id'=>$mv['file'], 'key'=>'mv', 'value'=>'www/', 'filename'=>null]);
+echo json_encode(['mv' => $mv, 'resources' => $resource, 'users' => array_map(fn ($user) => $user->id, $roles), 'game' => $game, 'forbidden' => $forbidden, 'list' => $list, 'report' => $report, 'save' => $save, 'role' => $role, 'permission' => $permission, 'cat' => $cat, 'thread' => $thread, 'news' => $news, 'tag' => $tag, 'credit' => $credit, 'logo' => $logo], JSON_THROW_ON_ERROR).PHP_EOL;

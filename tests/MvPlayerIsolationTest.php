@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Models\GamesFile;
+use App\Services\MvPlayerSession;
+use App\Http\Middleware\VerifyCsrfToken;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\ArchiveFixtures;
+use ZipArchive;
+
+final class MvPlayerIsolationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function fixture(): array
+    {
+        $user = ArchiveFixtures::account('mv-isolation-owner');
+        $other = ArchiveFixtures::account('mv-isolation-other');
+        $game = ArchiveFixtures::game($user);
+        $foreign = ArchiveFixtures::game($other);
+        $disk = Storage::disk('local');
+        $disk->makeDirectory('games');
+        $path = 'games/mv-isolation.zip';
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($disk->path($path), ZipArchive::CREATE | ZipArchive::OVERWRITE));
+        $zip->addFromString('www/index.html', '<p id="untrusted-fixture">Synthetic MV frame</p>');
+        $zip->addFromString('www/js/fixture.js', '/* fixture script */');
+        $zip->addFromString('www/data/fixture.json', '{"fixture":true}');
+        $zip->addFromString('www/other.html', '<p>Non-entry HTML fixture</p>');
+        $this->assertTrue($zip->close());
+        DB::table('games_files')->where('id', $game['file'])->update(['filename' => $path]);
+        DB::table('player_indexjson')->insert(['gamefile_id' => $game['file'], 'key' => 'mv', 'value' => 'www/', 'filename' => null]);
+        return [$user, $other, $game, $foreign];
+    }
+
+    private function sessionFor($user, string $id): void
+    {
+        DB::table('sessions')->updateOrInsert(['id' => $id], [
+            'user_id' => $user->id, 'payload' => '', 'last_activity' => now()->timestamp,
+        ]);
+    }
+
+    public function test_runtime_is_disabled_by_default_and_legacy_download_is_inert(): void
+    {
+        [$user, , $game] = $this->fixture();
+        $this->actingAs($user)->get('/playermv/'.$game['file'].'/play')
+            ->assertStatus(503)->assertDontSee('untrusted-fixture')->assertDontSee('mv-frame');
+        $this->get('/playermv/'.$game['file'].'/index.html')->assertOk()
+            ->assertHeader('Content-Type', 'application/octet-stream')
+            ->assertHeader('Content-Disposition', 'attachment');
+        $this->getJson('/mv-runtime/'.$game['file'].'/'.str_repeat('a',64).'/index.html')->assertNotFound();
+    }
+
+    public function test_runtime_capability_is_read_only_scoped_expiring_and_revocable(): void
+    {
+        [$user, $other, $game, $foreign] = $this->fixture();
+        config(['player.mv_runtime_enabled' => true, 'session.driver' => 'database']);
+        $sessionId = str_repeat('s',40);
+        $this->sessionFor($user, $sessionId);
+        $service = app(MvPlayerSession::class);
+        $cap = $service->create($user, GamesFile::findOrFail($game['file']), $sessionId);
+        $base = '/mv-runtime/'.$game['file'].'/'.$cap['ticket'];
+        $res = $this->get($base.'/index.html')->assertOk()->assertSee('Synthetic MV frame')
+            ->assertHeader('Cache-Control','no-store, private')
+            ->assertHeader('Access-Control-Allow-Origin','*')
+            ->assertHeaderMissing('Access-Control-Allow-Credentials')
+            ->assertHeaderMissing('Set-Cookie');
+        $this->assertStringContainsString('sandbox allow-scripts;', $res->headers->get('Content-Security-Policy'));
+        $this->assertStringNotContainsString('allow-same-origin', $res->headers->get('Content-Security-Policy'));
+        $this->assertStringContainsString('connect-src ', $res->headers->get('Content-Security-Policy'));
+        $this->get($base.'/js/fixture.js')->assertOk()->assertHeader('Content-Type','application/javascript');
+        $this->get($base.'/data/fixture.json')->assertOk()->assertJson(['fixture'=>true]);
+        $this->get($base.'/other.html')->assertOk()->assertHeader('Content-Disposition','attachment');
+        $this->getJson('/mv-runtime/'.$foreign['file'].'/'.$cap['ticket'].'/index.html')->assertNotFound();
+        $this->getJson($base.'/missing.js')->assertNotFound();
+        $this->postJson($base.'/index.html')->assertStatus(405);
+
+        DB::table('games_files')->where('id',$game['file'])->update(['forbidden'=>1]);
+        $this->getJson($base.'/index.html')->assertForbidden();
+        DB::table('games_files')->where('id',$game['file'])->update(['forbidden'=>0]);
+        DB::table('sessions')->where('id',$sessionId)->delete();
+        $this->getJson($base.'/index.html')->assertNotFound();
+        $this->sessionFor($user,$sessionId);
+        $this->travel(121)->minutes();
+        $this->sessionFor($user,$sessionId);
+        $this->getJson($base.'/index.html')->assertNotFound();
+        $this->travelBack();
+    }
+
+    public function test_save_bridge_requires_current_account_session_csrf_and_file(): void
+    {
+        [$user, $other, $game, $foreign] = $this->fixture();
+        config(['player.mv_runtime_enabled' => true, 'session.driver' => 'database']);
+        $this->actingAs($user)->withSession(['_token'=>'fixture-csrf-token']);
+        // StartSession persists the authenticated session after the launch page.
+        $launch = $this->get('/playermv/'.$game['file'].'/play')->assertOk()
+            ->assertDontSee('untrusted-fixture')->assertSee('sandbox="allow-scripts"',false);
+        $cookie = $launch->getCookie(config('session.cookie'));
+        $this->assertNotNull($cookie);
+        $this->withCookie(config('session.cookie'), $cookie->getValue())->withCredentials();
+        $ticket = $launch->viewData('ticket');
+        $bridge = $launch->viewData('bridge');
+        $url = '/mv-player/'.$game['file'].'/saves';
+        $headers = ['X-MV-Ticket'=>$ticket,'X-MV-Bridge'=>$bridge];
+        $this->app->instance(VerifyCsrfToken::class, new class($this->app,$this->app['encrypter']) extends VerifyCsrfToken {
+            protected function runningUnitTests() { return false; }
+        });
+        $this->postJson($url, [], $headers)->assertStatus(419);
+        $headers['X-CSRF-TOKEN'] = 'fixture-csrf-token';
+        $this->postJson($url, [], $headers)->assertOk()->assertExactJson([]);
+        $payload = ['global'=>'{}','save'=>'fixture-save'];
+        $this->postJson($url.'/1',$payload,$headers)->assertOk();
+        $this->postJson($url, [], $headers)->assertOk()->assertJsonPath('1',json_encode($payload));
+        $this->assertDatabaseHas('games_savegames',['user_id'=>$user->id,'gamefile_id'=>$game['file'],'slot_id'=>1]);
+        $this->postJson($url.'/0',$payload,$headers)->assertUnprocessable();
+        $this->postJson($url.'/2',['save'=>['invalid']],$headers)->assertUnprocessable();
+        $this->assertDatabaseMissing('games_savegames',['user_id'=>$user->id,'gamefile_id'=>$game['file'],'slot_id'=>2]);
+        $this->postJson('/mv-player/'.$foreign['file'].'/saves/1',$payload,$headers)->assertNotFound();
+        $this->postJson($url.'/1',$payload,array_replace($headers,['X-MV-Bridge'=>'wrong']))->assertForbidden();
+        $this->actingAs($other)->postJson($url,[],$headers)->assertForbidden();
+        $this->assertDatabaseMissing('games_savegames',['user_id'=>$other->id,'gamefile_id'=>$game['file']]);
+    }
+}

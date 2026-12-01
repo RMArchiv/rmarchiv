@@ -30,7 +30,7 @@ class SavegameController extends Controller
         foreach ($savegames as $s) {
             $ret[$s->slot_id] = $s->save_data;
         }
-        return response()->json($ret);
+        return response()->json($ret)->header('Cache-Control', 'private, no-store');
     }
 
     public function api_save(Request $request, $gamefileid)

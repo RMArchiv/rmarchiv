@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'player_mv_unavailable' => 'Der MV-Browser-Player ist bis zur Freigabe der isolierten Laufzeit vorübergehend nicht verfügbar. Deine gespeicherten Spielstände bleiben erhalten.',
+    'player_loading' => 'Spiel wird geladen …',
+    'player_save_error' => 'Spielstand konnte nicht gespeichert werden.',
+    'player_load_error' => 'Spielstände konnten nicht geladen werden.',
     'category_move_up' => 'Kategorie nach oben verschieben',
     'category_move_down' => 'Kategorie nach unten verschieben',
     'thread_close' => 'Thema schließen',

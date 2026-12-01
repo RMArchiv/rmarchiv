@@ -61,9 +61,9 @@ final class PlayerArchiveTest extends TestCase
         $this->getJson($mv.'/js/fixture.js')->assertNotFound();
         DB::table('player_indexjson')->insert(['gamefile_id' => $game['file'], 'key' => 'mv', 'value' => 'www/', 'filename' => null]);
         $this->get($mv.'/js/fixture.js')->assertOk()->assertContent('/* synthetic fixture */')
-            ->assertHeader('Content-Type', 'application/javascript')->assertHeader('Cache-Control', 'no-store, private');
+            ->assertHeader('Content-Type', 'application/octet-stream')->assertHeader('Content-Disposition', 'attachment')->assertHeader('Cache-Control', 'no-store, private');
         $this->get($mv.'/css/fixture.css')->assertOk()->assertContent('/* fixture stylesheet */');
-        $this->get($mv.'/play')->assertOk()->assertSee('Synthetic MV index')->assertHeader('Cache-Control', 'no-store, private');
+        $this->get($mv.'/play')->assertStatus(503)->assertDontSee('Synthetic MV index')->assertHeader('Cache-Control', 'no-store, private');
         $this->getJson($mv.'/missing.js')->assertNotFound();
         DB::table('player_indexjson')->where('gamefile_id', $game['file'])->update(['value' => '../']);
         $this->getJson($mv.'/js/fixture.js')->assertNotFound();

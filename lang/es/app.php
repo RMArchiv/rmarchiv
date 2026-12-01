@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'player_mv_unavailable' => 'El reproductor MV no está disponible temporalmente hasta que se apruebe el entorno aislado. Tus partidas guardadas se conservan.',
+    'player_loading' => 'Cargando juego …',
+    'player_save_error' => 'No se pudo guardar la partida.',
+    'player_load_error' => 'No se pudieron cargar las partidas.',
     'category_move_up' => 'Subir categoría',
     'category_move_down' => 'Bajar categoría',
     'thread_close' => 'Cerrar tema',
