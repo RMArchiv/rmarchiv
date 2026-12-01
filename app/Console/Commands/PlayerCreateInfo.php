@@ -16,7 +16,7 @@ use Illuminate\Console\Command;
 
 class PlayerCreateInfo extends Command
 {
-    protected $signature = 'player:createinfo {file? : Explicit gamefile ID} {--apply : Publish a new validated index} {--review : Report aggregate legacy index differences without writing} {--reconcile : Preview narrowly scoped EasyRPG index reconciliation} {--retain-native : Preserve verified legacy root EXE/DLL rows during reconciliation} {--confirm-reconcile= : Apply exactly the previewed reconciliation token}';
+    protected $signature = 'player:createinfo {file? : Explicit gamefile ID} {--apply : Publish a new validated index} {--review : Report aggregate legacy index differences without writing} {--reconcile : Preview narrowly scoped EasyRPG index reconciliation} {--retain-native : Preserve verified legacy root EXE/DLL rows during reconciliation} {--retain-collision-choice : Keep only an exact existing choice for each colliding key} {--confirm-reconcile= : Apply exactly the previewed reconciliation token}';
     protected $description = 'Inspect a single ZIP player index; preview by default';
 
     public function handle(PlayerIndexBuilder $builder, PlayerIndexReconcile $reconcile): int
@@ -30,12 +30,13 @@ class PlayerCreateInfo extends Command
             $repair = (bool) $this->option('reconcile');
             $confirmation = $this->option('confirm-reconcile');
             $retainNative = (bool) $this->option('retain-native');
+            $retainCollisionChoice = (bool) $this->option('retain-collision-choice');
             if (($repair && ($this->option('apply') || $this->option('review')))
-                || (!$repair && ($confirmation !== null || $retainNative))) {
+                || (!$repair && ($confirmation !== null || $retainNative || $retainCollisionChoice))) {
                 throw new PlayerIndexRejected('Reconciliation requires its own preview or confirmed mode.');
             }
             $result = $repair
-                ? $reconcile->reconcile((int) $file, $confirmation, $retainNative)
+                ? $reconcile->reconcile((int) $file, $confirmation, $retainNative, $retainCollisionChoice)
                 : $builder->build((int) $file, (bool) $this->option('apply'), (bool) $this->option('review'));
         } catch (PlayerIndexRejected $e) {
             // Only fixed, application-authored validation messages.

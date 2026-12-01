@@ -14,13 +14,13 @@ final class PlayerIndexReconcile
     {
     }
 
-    public function reconcile(int $id, ?string $confirmation = null, bool $retainNative = false): array
+    public function reconcile(int $id, ?string $confirmation = null, bool $retainNative = false, bool $retainCollisionChoice = false): array
     {
         if ($confirmation !== null && !preg_match('/\A[0-9a-f]{64}\z/', $confirmation)) {
             throw new PlayerIndexRejected('Invalid reconciliation confirmation.');
         }
 
-        return $this->builder->withValidatedIndex($id, function ($file, string $path, array $expected, string $digest, array $inventory) use ($id, $confirmation, $retainNative) {
+        return $this->builder->withValidatedIndex($id, function ($file, string $path, array $expected, string $digest, array $inventory) use ($id, $confirmation, $retainNative, $retainCollisionChoice) {
             if ((int) $file->game->maker_id === 6) {
                 throw new PlayerIndexRejected('MV indexes require separate root review.');
             }
@@ -31,6 +31,17 @@ final class PlayerIndexReconcile
                 throw new PlayerIndexRejected('An existing bounded index is required; use new-index apply otherwise.');
             }
 
+            $collisionCount = 0;
+            if ($retainCollisionChoice) {
+                [$expected, $collisionCount, $unresolved, $collisionReasons] = $this->retainCollisionChoices($expected,$existing);
+                if ($unresolved > 0) {
+                    if ($confirmation !== null) {
+                        throw new PlayerIndexRejected('Existing collision choice is missing or ambiguous.');
+                    }
+                    return ['state'=>'reconcile-blocked','existing'=>count($existing),
+                        'collision_keys'=>$collisionCount,'unresolved_collisions'=>$unresolved,'collision_reasons'=>$collisionReasons];
+                }
+            }
             $plan = $this->plan($expected, $existing, $retainNative ? $inventory : []);
             if (count($existing)+count($plan['inserts']) > 20000) {
                 throw new PlayerIndexRejected('Reconciled index exceeds entry limit.');
@@ -40,19 +51,19 @@ final class PlayerIndexReconcile
                     throw new PlayerIndexRejected('Index is ambiguous; no reconciliation permitted.');
                 }
                 return ['state'=>'reconcile-blocked', 'entries'=>count($expected),
-                    'existing'=>count($existing), 'blocked'=>$plan['blocked']];
+                    'existing'=>count($existing), 'blocked'=>$plan['blocked'], 'collision_keys'=>$collisionCount];
             }
 
             // Include the complete original bytes and exact ordered rows/IDs
             // in the token. No filenames or paths are returned to the caller.
             $token = hash('sha256', json_encode([
-                'version'=>2, 'retain_native'=>$retainNative, 'file'=>$id, 'game'=>(int) $file->game_id,
+                'version'=>3, 'retain_native'=>$retainNative, 'retain_collision_choice'=>$retainCollisionChoice, 'file'=>$id, 'game'=>(int) $file->game_id,
                 'maker'=>(int) $file->game->maker_id, 'archive'=>$digest,
                 'existing'=>$existing, 'expected'=>$expected,
             ], JSON_THROW_ON_ERROR));
             $result = ['state'=>'reconcile-ready', 'entries'=>count($expected),
                 'existing'=>count($existing), 'update_values'=>count($plan['updates']),
-                'insert_missing'=>count($plan['inserts']), 'retained_native'=>$plan['retained_native'], 'confirmation'=>$token];
+                'insert_missing'=>count($plan['inserts']), 'retained_native'=>$plan['retained_native'], 'collision_keys'=>$collisionCount, 'confirmation'=>$token];
 
             if ($confirmation === null) {
                 return $result;
@@ -75,7 +86,52 @@ final class PlayerIndexReconcile
             unset($result['confirmation']);
             $result['state'] = $plan['updates'] || $plan['inserts'] ? 'reconciled' : 'unchanged';
             return $result;
-        }, true, $retainNative);
+        }, true, $retainNative, $retainCollisionChoice);
+    }
+
+    /**
+     * No preference based on extension, ordering or content similarity.
+     * Each conflicting key must already have exactly one historical row
+     * referring to one of the independently validated exact candidates.
+     */
+    private function retainCollisionChoices(array $candidates, array $existing): array
+    {
+        $groups = [];
+        foreach ($candidates as $row) {
+            $groups[$row['key']][] = $row;
+        }
+        $old = [];
+        foreach ($existing as $row) {
+            $old[$this->normalized($row['key'])][] = $row;
+        }
+        $selected = [];
+        $count = $unresolved = 0;
+        $reasons = ['missing_row'=>0,'multiple_rows'=>0,'key_variant'=>0,'member_or_value_mismatch'=>0];
+        foreach ($groups as $key=>$group) {
+            if (count($group) === 1) {
+                $selected[] = $group[0];
+                continue;
+            }
+            $count++;
+            $choices = $old[$this->normalized($key)] ?? [];
+            if (count($choices) !== 1 || $choices[0]['key'] !== $key) {
+                $unresolved++;
+                $reason = count($choices) === 0 ? 'missing_row' : (count($choices) > 1 ? 'multiple_rows' : 'key_variant');
+                $reasons[$reason]++;
+                continue;
+            }
+            $choice = $choices[0];
+            $matches = array_values(array_filter($group, fn ($row) =>
+                $row['filename'] === $choice['filename']
+                && $this->normalized($row['value']) === $this->normalized($choice['value'])));
+            if (count($matches) !== 1) {
+                $unresolved++;
+                $reasons['member_or_value_mismatch']++;
+                continue;
+            }
+            $selected[] = $matches[0];
+        }
+        return [$selected,$count,$unresolved,$reasons];
     }
 
     private function plan(array $expected, array $existing, array $inventory): array

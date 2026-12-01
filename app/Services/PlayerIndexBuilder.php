@@ -68,7 +68,7 @@ final class PlayerIndexBuilder
     }
 
     /** Share the validated archive manifest and lock with derivative builders. */
-    public function withValidatedIndex(int $id, callable $callback, bool $verifyContent = false, bool $includeInventory = false): mixed
+    public function withValidatedIndex(int $id, callable $callback, bool $verifyContent = false, bool $includeInventory = false, bool $collectCollisions = false): mixed
     {
         $file = $this->eligible($id);
         $path = $this->archive->path($file->filename, 'games');
@@ -77,7 +77,7 @@ final class PlayerIndexBuilder
             throw new PlayerIndexRejected('Archive exceeds input limits.');
         }
         $digest = $verifyContent ? $this->archiveHash($path) : null;
-        ['rows'=>$rows, 'inventory'=>$inventory] = $this->inspectZip($path, (int) $file->game->maker_id, $includeInventory);
+        ['rows'=>$rows, 'inventory'=>$inventory] = $this->inspectZip($path, (int) $file->game->maker_id, $includeInventory, $collectCollisions);
         $fingerprint = fn (array $stat) => array_intersect_key($stat, array_flip(['dev','ino','size','mtime','ctime']));
         clearstatcache(true, $path);
         $after = stat($path);
@@ -133,7 +133,7 @@ final class PlayerIndexBuilder
         return $this->inspectZip($path,$maker,false)['rows'];
     }
 
-    private function inspectZip(string $path, int $maker, bool $includeInventory): array
+    private function inspectZip(string $path, int $maker, bool $includeInventory, bool $collectCollisions = false): array
     {
         $zip = new ZipArchive();
         if (@$zip->open($path, ZipArchive::RDONLY | ZipArchive::CHECKCONS) !== true) {
@@ -184,7 +184,7 @@ final class PlayerIndexBuilder
                 }
             }
 
-            return ['rows'=>$maker === 6 ? $this->mv($members) : $this->easyRpg($members), 'inventory'=>$inventory];
+            return ['rows'=>$maker === 6 ? $this->mv($members) : $this->easyRpg($members, $collectCollisions), 'inventory'=>$inventory];
         } finally {
             $zip->close();
         }
@@ -214,7 +214,7 @@ final class PlayerIndexBuilder
         return [['key'=>'www','value'=>$prefix,'filename'=>$prefix]];
     }
 
-    private function easyRpg(array $members): array
+    private function easyRpg(array $members, bool $collectCollisions = false): array
     {
         $roots = [];
         $lower = [];
@@ -239,6 +239,7 @@ final class PlayerIndexBuilder
         }
 
         $rows = [];
+        $keys = [];
         $prefix = $roots[0];
         foreach ($lower as $name => $original) {
             if (!str_starts_with($name,$prefix)) {
@@ -259,7 +260,7 @@ final class PlayerIndexBuilder
             }
             $key = str_replace('/','\/',$key);
             $value = str_replace('/','\/',$value);
-            if (isset($rows[$key])) {
+            if (isset($keys[$key]) && !$collectCollisions) {
                 throw new PlayerIndexRejected('Ambiguous or oversized player entry.', 1);
             }
             if (strlen($key) > self::MAX_PATH_BYTES || strlen($value) > self::MAX_PATH_BYTES) {
@@ -268,7 +269,8 @@ final class PlayerIndexBuilder
             if ($members[$original] > self::MAX_MEMBER_BYTES) {
                 throw new PlayerIndexRejected('Ambiguous or oversized player entry.', 3);
             }
-            $rows[$key] = ['key'=>$key,'value'=>$value,'filename'=>$original];
+            $keys[$key] = true;
+            $rows[] = ['key'=>$key,'value'=>$value,'filename'=>$original];
         }
         return array_values($rows);
     }

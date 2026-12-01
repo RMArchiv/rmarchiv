@@ -486,6 +486,71 @@ final class PlayerIndexBuilderTest extends TestCase
         $this->assertEquals($before,DB::table('player_indexjson')->orderBy('id')->get());
     }
 
+    public function test_confirmed_collision_retention_never_switches_existing_member(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members()+['Game/Picture/Fixture.bmp'=>'alternate inert fixture']);
+        $id = $game['file'];
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--apply'=>true])->assertExitCode(1);
+        $this->assertDatabaseCount('player_indexjson',0);
+        $rowId = DB::table('player_indexjson')->insertGetId([
+            'gamefile_id'=>$id,'key'=>'picture\\/fixture','value'=>'Picture\\/Fixture.bmp',
+            'filename'=>'Game/Picture/Fixture.bmp',
+        ]);
+        $repair = app(PlayerIndexReconcile::class);
+        $preview = $repair->reconcile($id,null,false,true);
+        $this->assertSame('reconcile-ready',$preview['state']);
+        $this->assertSame(1,$preview['collision_keys']);
+        $this->assertSame(3,$preview['insert_missing']);
+        $this->assertSame(1,$preview['update_values']);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--retain-collision-choice'=>true])->assertExitCode(1);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,'--retain-collision-choice'=>true])
+            ->expectsOutput(json_encode($preview,JSON_THROW_ON_ERROR))->assertExitCode(0);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,'--retain-collision-choice'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(0);
+        $this->assertDatabaseCount('player_indexjson',4);
+        $this->assertDatabaseHas('player_indexjson',['id'=>$rowId,'filename'=>'Game/Picture/Fixture.bmp']);
+        $this->assertDatabaseMissing('player_indexjson',['filename'=>'Game/Picture/Fixture.png']);
+        $this->actingAs($user)->get('/player/'.$id.'/games/default/'.$rowId)->assertOk()->assertContent('alternate inert fixture');
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+        $fresh = $repair->reconcile($id,null,false,true);
+        $this->assertSame('unchanged',$repair->reconcile($id,$fresh['confirmation'],false,true)['state']);
+    }
+
+    public function test_collision_retention_refuses_missing_or_ambiguous_historical_choice(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members()+['Game/Picture/Fixture.bmp'=>'alternate inert fixture']);
+        $id = $game['file'];
+        $repair = app(PlayerIndexReconcile::class);
+        $table = DB::table('player_indexjson');
+        $row = ['gamefile_id'=>$id,'key'=>'picture\\/fixture','value'=>'picture\\/fixture.png','filename'=>'Game/Picture/Fixture.png'];
+        $other = $table->insertGetId(['gamefile_id'=>$id,'key'=>'.\\/rpg_rt.ldb','value'=>'.\\/rpg_rt.ldb','filename'=>'Game/RPG_RT.ldb']);
+        $blocked = $repair->reconcile($id,null,false,true);
+        $this->assertSame(1,$blocked['unresolved_collisions']);
+        $this->assertArrayNotHasKey('confirmation',$blocked);
+        $rowId = $table->insertGetId($row);
+        $preview = $repair->reconcile($id,null,false,true);
+        foreach ([
+            ['filename'=>'Game/Picture/fixture.png'],
+            ['value'=>'picture\\/fixture.bmp'],
+            ['key'=>'Picture/Fixture'],
+        ] as $change) {
+            DB::table('player_indexjson')->where('id',$rowId)->update($change);
+            $before = DB::table('player_indexjson')->orderBy('id')->get();
+            $blocked = $repair->reconcile($id,null,false,true);
+            $this->assertSame('reconcile-blocked',$blocked['state']);
+            $this->assertSame(1,$blocked['unresolved_collisions']);
+            $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,'--retain-collision-choice'=>true,
+                '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+            $this->assertEquals($before,DB::table('player_indexjson')->orderBy('id')->get());
+            DB::table('player_indexjson')->where('id',$rowId)->update($row);
+        }
+        $table->insert(array_replace($row,['key'=>'picture/fixture','value'=>'picture/fixture.bmp','filename'=>'Game/Picture/Fixture.bmp']));
+        $this->assertSame(1,$repair->reconcile($id,null,false,true)['unresolved_collisions']);
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+    }
+
     public function test_sample_reports_key_collision_without_exposing_member_names(): void
     {
         [$user,$game,$path,$bytes] = $this->fixture($this->members()+['Game/Picture/Fixture.bmp'=>'inert fixture']);
