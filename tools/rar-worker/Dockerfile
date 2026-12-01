@@ -36,11 +36,31 @@ COPY test_supervisor_worker.py /worker/convert.py
 # Not the default, not an approved supervisor image.
 FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS solid-build
 RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends golang-1.26-go ca-certificates \
-    && dpkg-query -W golang-1.26-go golang-1.26-src > /solid-toolchain.tsv \
+    && DEBIAN_FRONTEND=noninteractive apt-get -o APT::Get::Always-Include-Phased-Updates=true dist-upgrade -y --no-remove --no-install-recommends \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl \
+    && remaining="$(LC_ALL=C apt-get -o APT::Get::Always-Include-Phased-Updates=true -s dist-upgrade)" \
+    && printf '%s\n' "$remaining" \
+    && printf '%s\n' "$remaining" | grep -Fx '0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.' \
+    && dpkg-query -W -f='${binary:Package}\t${Version}\n' > /solid-build-packages.tsv \
     && rm -rf /var/lib/apt/lists/*
+# Ubuntu's current 1.26.8 package trails upstream security fixes.
+# Pin the official release archive AND its published SHA256, fail closed on
+# other architectures. This toolchain is build-only, not installed on the host.
+RUN arch="$(dpkg --print-architecture)" \
+    && case "$arch" in \
+       amd64) sha=9849f4e04ee35303714e34fbc3ac8ab44ea3e448a95aa182f91e3b9b79c710ec ;; \
+       arm64) sha=6c2f29b458b5add0835f18b776f69c8881a6d88428f1484a6da55755e620757e ;; \
+       *) exit 1 ;; \
+       esac \
+    && curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+        --max-time 120 --max-filesize 100000000 --output /tmp/go.tar.gz "https://go.dev/dl/go1.26.11.linux-$arch.tar.gz" \
+    && printf '%s  /tmp/go.tar.gz\n' "$sha" | sha256sum -c - \
+    && tar -C /usr/local -xzf /tmp/go.tar.gz \
+    && rm /tmp/go.tar.gz \
+    && /usr/local/go/bin/go version \
+    && printf 'go1.26.11\t%s\t%s\n' "$arch" "$sha" > /solid-toolchain.tsv
 WORKDIR /solid
-ENV PATH=/usr/lib/go-1.26/bin:$PATH CGO_ENABLED=0 GOTOOLCHAIN=local
+ENV PATH=/usr/local/go/bin:$PATH CGO_ENABLED=0 GOTOOLCHAIN=local
 COPY solid/go.mod solid/go.sum ./
 RUN go mod download && go mod verify
 COPY solid/main.go ./
@@ -50,8 +70,9 @@ RUN GOPROXY=off go build -mod=readonly -trimpath -o /solid-reader . \
 
 FROM worker AS solid-candidate
 COPY --from=solid-build /solid-reader /usr/local/bin/rmarchiv-solid-reader
-COPY --from=solid-build /solid-toolchain.tsv /solid-buildinfo.txt /solid-license.txt /
-COPY --from=solid-build /usr/share/doc/golang-1.26-src/copyright /solid-go-copyright.txt
+COPY --from=solid-build /solid-toolchain.tsv /solid-build-packages.tsv /solid-buildinfo.txt /solid-license.txt /
+COPY --from=solid-build /usr/local/go/LICENSE /solid-go-copyright.txt
+COPY --from=solid-build /usr/local/go/PATENTS /solid-go-patents.txt
 COPY solid_reader.py /worker/
 ENV GOMAXPROCS=1 GOMEMLIMIT=128MiB
 ENTRYPOINT ["/usr/bin/python3", "/worker/solid_reader.py"]
@@ -63,6 +84,13 @@ COPY test_solid.py test_reference.py /worker/
 FROM solid-candidate AS solid-supervisor-test
 COPY --chmod=0555 test_solid_blocking_helper.py /usr/local/bin/rmarchiv-solid-reader
 COPY test_solid_lifecycle.py /worker/
+
+# Networked dependency review only; never included in the conversion image.
+FROM solid-build AS solid-security-review
+RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends govulncheck \
+    && rm -rf /var/lib/apt/lists/*
+ENTRYPOINT ["/usr/bin/govulncheck", "-mode=binary", "/solid-reader"]
 
 # Default build remains the actual worker with no runtime test input.
 FROM worker AS production

@@ -85,6 +85,13 @@ jobs:
           -m unittest -v test_reference
       - name: Build separate experimental RAR4 solid candidate
         run: docker build --target solid-runtime-test --tag rmarchiv-rar-solid-ci tools/rar-worker
+      - name: Review exact Solid decoder binary against Go vulnerability database
+        run: |
+          docker build --target solid-security-review --tag rmarchiv-rar-solid-security-ci tools/rar-worker
+          scanned=$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --entrypoint /usr/bin/sha256sum rmarchiv-rar-solid-security-ci /solid-reader)
+          tested=$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /usr/bin/sha256sum rmarchiv-rar-solid-ci /usr/local/bin/rmarchiv-solid-reader)
+          test "${scanned%% *}" = "${tested%% *}"
+          timeout 90s docker run --rm --init --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --memory 384m --memory-swap 384m --cpus 1 --pids-limit 32 --entrypoint /usr/bin/govulncheck rmarchiv-rar-solid-security-ci -show verbose -mode=binary /solid-reader
       - name: Offline solid candidate and existing decoder regression tests
         run: >-
           docker run --rm --init --network none --read-only
