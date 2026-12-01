@@ -337,6 +337,75 @@ final class PlayerIndexBuilderTest extends TestCase
         $this->assertSame($bytes,Storage::disk('local')->get($path));
     }
 
+    public function test_confirmed_native_retention_preserves_exact_legacy_ids(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members()+['Game/Harmony.dll'=>'inert fixture']);
+        $id = $game['file'];
+        app(PlayerIndexBuilder::class)->build($id,true);
+        $repair = app(PlayerIndexReconcile::class);
+        $table = DB::table('player_indexjson')->where('gamefile_id',$id);
+        $ldb = (clone $table)->where('filename','Game/RPG_RT.ldb')->first();
+        (clone $table)->where('id',$ldb->id)->update(['value'=>'.\\/RPG_RT.LDB']);
+        (clone $table)->where('filename','Game/Map4444.lmu')->delete();
+        $native = DB::table('player_indexjson')->insertGetId([
+            'gamefile_id'=>$id,'key'=>'.\\/rpg_rt.exe','value'=>'.\\/RPG_RT.exe','filename'=>'Game/RPG_RT.exe',
+        ]);
+        $dll = DB::table('player_indexjson')->insertGetId([
+            'gamefile_id'=>$id,'key'=>'harmony.dll','value'=>'Harmony.dll','filename'=>'Game/Harmony.dll',
+        ]);
+        $old = (clone $table)->whereIn('id',[$native,$dll])->orderBy('id')->get();
+        $save = ArchiveFixtures::savegame($user,$id);
+        $saved = DB::table('games_savegames')->where('id',$save)->first();
+        $this->assertSame('reconcile-blocked',$repair->reconcile($id)['state']);
+        $preview = $repair->reconcile($id,null,true);
+        $this->assertSame('reconcile-ready',$preview['state']);
+        $this->assertSame(2,$preview['retained_native']);
+        $this->assertSame(1,$preview['insert_missing']);
+        $this->assertSame(1,$preview['update_values']);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--retain-native'=>true])->assertExitCode(1);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,'--retain-native'=>true])
+            ->expectsOutput(json_encode($preview,JSON_THROW_ON_ERROR))->assertExitCode(0);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,'--retain-native'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(0);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,'--retain-native'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+        $fresh = $repair->reconcile($id,null,true);
+        $this->assertSame('unchanged',$repair->reconcile($id,$fresh['confirmation'],true)['state']);
+        $this->assertEquals($old,(clone $table)->whereIn('id',[$native,$dll])->orderBy('id')->get());
+        $this->assertEquals($saved,DB::table('games_savegames')->where('id',$save)->first());
+        $this->actingAs($user)->get('/player/'.$id.'/games/default/'.$ldb->id)->assertOk()->assertContent('synthetic database');
+        $this->assertDatabaseHas('player_indexjson',['id'=>$ldb->id,'value'=>'.\\/rpg_rt.ldb']);
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+    }
+
+    public function test_native_retention_refuses_unrelated_or_ambiguous_rows(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members()+['Other/RPG_RT.exe'=>'inert fixture']);
+        $id = $game['file'];
+        app(PlayerIndexBuilder::class)->build($id,true);
+        $repair = app(PlayerIndexReconcile::class);
+        $native = DB::table('player_indexjson')->insertGetId([
+            'gamefile_id'=>$id,'key'=>'.\\/rpg_rt.exe','value'=>'.\\/RPG_RT.exe','filename'=>'Game/RPG_RT.exe',
+        ]);
+        $token = $repair->reconcile($id,null,true)['confirmation'];
+        foreach (['Other/RPG_RT.exe','Game/rpg_rt.exe','Game/Save01.lsd'] as $member) {
+            DB::table('player_indexjson')->where('id',$native)->update(['filename'=>$member]);
+            $before = DB::table('player_indexjson')->orderBy('id')->get();
+            $this->assertSame('reconcile-blocked',$repair->reconcile($id,null,true)['state']);
+            $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,'--retain-native'=>true,
+                '--confirm-reconcile'=>$token])->assertExitCode(1);
+            $this->assertEquals($before,DB::table('player_indexjson')->orderBy('id')->get());
+        }
+        DB::table('player_indexjson')->where('id',$native)->update(['filename'=>'Game/RPG_RT.exe']);
+        DB::table('player_indexjson')->insert([
+            'gamefile_id'=>$id,'key'=>'./RPG_RT.EXE','value'=>'./RPG_RT.EXE','filename'=>'Game/RPG_RT.exe',
+        ]);
+        $this->assertSame('reconcile-blocked',$repair->reconcile($id,null,true)['state']);
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+    }
+
     public function test_extra_inventory_classifies_exact_excluded_members_without_changes(): void
     {
         [$user,$game,$path,$bytes] = $this->fixture($this->members(),2,fn (ZipArchive $zip) => $zip->addEmptyDir('Other/Empty'));
@@ -354,6 +423,7 @@ final class PlayerIndexBuilderTest extends TestCase
         $before = DB::table('player_indexjson')->orderBy('id')->get();
         $review = $builder->build($id,false,true);
         $this->assertSame(7,$review['review']['extra_rows']);
+        $this->assertSame(1,$review['review']['other_detail']['outside_root']);
         $this->assertSame([
             'missing_reference'=>2,'missing_member'=>1,'directory'=>1,
             'native_binary'=>1,'savegame'=>1,'oversized'=>0,'other_excluded_member'=>1,
@@ -392,14 +462,14 @@ final class PlayerIndexBuilderTest extends TestCase
             ->expectsOutput(json_encode([
                 'maker'=>2,'requested'=>1,'selected'=>1,'reviewed'=>1,'unchanged'=>1,'different'=>0,
                 'rejected'=>0,'unexpected_errors'=>0,'expected_rows'=>4,'existing_rows'=>4,
-                'review'=>$result['review'],'next_after'=>$game['file'],'complete_sample'=>true,
+                'review'=>$result['review'],'rejection_reasons'=>[],'next_after'=>$game['file'],'complete_sample'=>true,
             ],JSON_THROW_ON_ERROR))->assertExitCode(0);
         $result = $builder->build($second['file'],false,true);
         $this->artisan('player:review-index-sample',['--maker'=>'2','--limit'=>'5','--after'=>(string)$game['file']])
             ->expectsOutput(json_encode([
                 'maker'=>2,'requested'=>5,'selected'=>1,'reviewed'=>1,'unchanged'=>0,'different'=>1,
                 'rejected'=>0,'unexpected_errors'=>0,'expected_rows'=>4,'existing_rows'=>5,
-                'review'=>$result['review'],'next_after'=>$second['file'],'complete_sample'=>true,
+                'review'=>$result['review'],'rejection_reasons'=>[],'next_after'=>$second['file'],'complete_sample'=>true,
             ],JSON_THROW_ON_ERROR))->assertExitCode(1);
         $this->assertEquals($before,DB::table('player_indexjson')->orderBy('id')->get());
         $this->assertSame($bytes,Storage::disk('local')->get($path));
@@ -411,9 +481,27 @@ final class PlayerIndexBuilderTest extends TestCase
             ->expectsOutput(json_encode([
                 'maker'=>2,'requested'=>5,'selected'=>1,'reviewed'=>0,'unchanged'=>0,'different'=>0,
                 'rejected'=>1,'unexpected_errors'=>0,'expected_rows'=>0,'existing_rows'=>0,
-                'review'=>[],'next_after'=>$second['file'],'complete_sample'=>true,
+                'review'=>[],'rejection_reasons'=>['path_or_access'=>1],'next_after'=>$second['file'],'complete_sample'=>true,
             ],JSON_THROW_ON_ERROR))->assertExitCode(1);
         $this->assertEquals($before,DB::table('player_indexjson')->orderBy('id')->get());
+    }
+
+    public function test_sample_reports_key_collision_without_exposing_member_names(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members()+['Game/Picture/Fixture.bmp'=>'inert fixture']);
+        $id = $game['file'];
+        DB::table('player_indexjson')->insert([
+            'gamefile_id'=>$id,'key'=>'legacy','value'=>'legacy','filename'=>'Game/Picture/Fixture.png',
+        ]);
+        $this->artisan('player:review-index-sample',['--maker'=>'2','--limit'=>'1'])
+            ->expectsOutput(json_encode([
+                'maker'=>2,'requested'=>1,'selected'=>1,'reviewed'=>0,'unchanged'=>0,'different'=>0,
+                'rejected'=>1,'unexpected_errors'=>0,'expected_rows'=>0,'existing_rows'=>0,
+                'review'=>[],'rejection_reasons'=>['player_key_collision'=>1],
+                'next_after'=>$id,'complete_sample'=>true,
+            ],JSON_THROW_ON_ERROR))->assertExitCode(1);
+        $this->assertDatabaseCount('player_indexjson',1);
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
     }
 
     public function test_extra_inventory_classifies_oversized_excluded_metadata(): void
@@ -457,6 +545,7 @@ final class PlayerIndexBuilderTest extends TestCase
             'value_case_or_separator_only_rows'=>0,
             'extra_detail'=>['missing_reference'=>1,'missing_member'=>0,'directory'=>0,
                 'native_binary'=>0,'savegame'=>0,'oversized'=>0,'other_excluded_member'=>0],
+            'other_detail'=>['outside_root'=>0,'root_file'=>0,'one_directory'=>0,'nested'=>0,'unknown_root'=>0],
         ],$result['review']);
         $this->artisan('player:createinfo',['file'=>(string)$id,'--review'=>true])
             ->expectsOutput(json_encode($result,JSON_THROW_ON_ERROR))->assertExitCode(1);

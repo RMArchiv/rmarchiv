@@ -13,10 +13,14 @@ final class PlayerIndexReview
         $byKey = [];
         $byMember = [];
         $byNormalizedKey = [];
+        $root = null;
         foreach ($expected as $row) {
             $byKey[$row['key']] = $row;
             $byMember[$row['filename']] = true;
             $byNormalizedKey[$this->normalized($row['key'])] = true;
+            if ($row['key'] === '.\\/rpg_rt.ldb') {
+                $root = substr($row['filename'],0,-strlen('rpg_rt.ldb'));
+            }
         }
 
         $counts = [
@@ -29,6 +33,7 @@ final class PlayerIndexReview
                 'missing_reference'=>0, 'missing_member'=>0, 'directory'=>0,
                 'native_binary'=>0, 'savegame'=>0, 'oversized'=>0, 'other_excluded_member'=>0,
             ],
+            'other_detail'=>['outside_root'=>0,'root_file'=>0,'one_directory'=>0,'nested'=>0,'unknown_root'=>0],
         ];
         $seen = [];
         foreach ($existing as $row) {
@@ -45,7 +50,19 @@ final class PlayerIndexReview
                     $counts['other_key_same_member_rows']++;
                 } else {
                     $counts['extra_rows']++;
-                    $counts['extra_detail'][$this->extraCategory($row['filename'], $inventory)]++;
+                    $category = $this->extraCategory($row['filename'], $inventory);
+                    $counts['extra_detail'][$category]++;
+                    if ($category === 'other_excluded_member') {
+                        $member = $row['filename'];
+                        $location = match (true) {
+                            $root === null => 'unknown_root',
+                            !str_starts_with($member,$root) => 'outside_root',
+                            default => match (substr_count(substr($member,strlen($root)),'/')) {
+                                0 => 'root_file', 1 => 'one_directory', default => 'nested',
+                            },
+                        };
+                        $counts['other_detail'][$location]++;
+                    }
                 }
                 continue;
             }

@@ -14,13 +14,13 @@ final class PlayerIndexReconcile
     {
     }
 
-    public function reconcile(int $id, ?string $confirmation = null): array
+    public function reconcile(int $id, ?string $confirmation = null, bool $retainNative = false): array
     {
         if ($confirmation !== null && !preg_match('/\A[0-9a-f]{64}\z/', $confirmation)) {
             throw new PlayerIndexRejected('Invalid reconciliation confirmation.');
         }
 
-        return $this->builder->withValidatedIndex($id, function ($file, string $path, array $expected, string $digest) use ($id, $confirmation) {
+        return $this->builder->withValidatedIndex($id, function ($file, string $path, array $expected, string $digest, array $inventory) use ($id, $confirmation, $retainNative) {
             if ((int) $file->game->maker_id === 6) {
                 throw new PlayerIndexRejected('MV indexes require separate root review.');
             }
@@ -31,7 +31,10 @@ final class PlayerIndexReconcile
                 throw new PlayerIndexRejected('An existing bounded index is required; use new-index apply otherwise.');
             }
 
-            $plan = $this->plan($expected, $existing);
+            $plan = $this->plan($expected, $existing, $retainNative ? $inventory : []);
+            if (count($existing)+count($plan['inserts']) > 20000) {
+                throw new PlayerIndexRejected('Reconciled index exceeds entry limit.');
+            }
             if ($plan['blocked'] > 0) {
                 if ($confirmation !== null) {
                     throw new PlayerIndexRejected('Index is ambiguous; no reconciliation permitted.');
@@ -43,13 +46,13 @@ final class PlayerIndexReconcile
             // Include the complete original bytes and exact ordered rows/IDs
             // in the token. No filenames or paths are returned to the caller.
             $token = hash('sha256', json_encode([
-                'version'=>1, 'file'=>$id, 'game'=>(int) $file->game_id,
+                'version'=>2, 'retain_native'=>$retainNative, 'file'=>$id, 'game'=>(int) $file->game_id,
                 'maker'=>(int) $file->game->maker_id, 'archive'=>$digest,
                 'existing'=>$existing, 'expected'=>$expected,
             ], JSON_THROW_ON_ERROR));
             $result = ['state'=>'reconcile-ready', 'entries'=>count($expected),
                 'existing'=>count($existing), 'update_values'=>count($plan['updates']),
-                'insert_missing'=>count($plan['inserts']), 'confirmation'=>$token];
+                'insert_missing'=>count($plan['inserts']), 'retained_native'=>$plan['retained_native'], 'confirmation'=>$token];
 
             if ($confirmation === null) {
                 return $result;
@@ -72,25 +75,61 @@ final class PlayerIndexReconcile
             unset($result['confirmation']);
             $result['state'] = $plan['updates'] || $plan['inserts'] ? 'reconciled' : 'unchanged';
             return $result;
-        }, true);
+        }, true, $retainNative);
     }
 
-    private function plan(array $expected, array $existing): array
+    private function plan(array $expected, array $existing, array $inventory): array
     {
         $byKey = [];
         foreach ($expected as $row) {
             $byKey[$row['key']] = $row;
         }
+        $native = [];
+        if ($inventory) {
+            // Derive the exact, case-sensitive root from the canonical LDB
+            // member, never from an untrusted legacy key or path.
+            foreach ($expected as $row) {
+                if ($row['key'] === '.\\/rpg_rt.ldb') {
+                    $prefix = substr($row['filename'],0,-strlen('rpg_rt.ldb'));
+                    foreach ($inventory as $member=>$entry) {
+                        if (!$entry['directory'] && $entry['size'] <= 64 * 1024 * 1024
+                            && str_starts_with((string) $member,$prefix)
+                            && in_array(strtolower(substr((string) $member,strlen($prefix))),['rpg_rt.exe','harmony.dll'],true)) {
+                            $native[$member] = strtolower(substr((string) $member,strlen($prefix)));
+                        }
+                    }
+                    break;
+                }
+            }
+        }
         $seen = [];
+        $seenNative = [];
         $updates = [];
+        $retained = 0;
         $blocked = 0;
         foreach ($existing as $row) {
             $key = $row['key'];
-            if (isset($seen[$key]) || !isset($byKey[$key])) {
+            if (isset($seen[$key])) {
                 $blocked++;
                 continue;
             }
             $seen[$key] = true;
+            if (!isset($byKey[$key])) {
+                $member = $row['filename'];
+                $basename = is_string($member) ? ($native[$member] ?? null) : null;
+                // The old harmony.dll array_search(0) bug omitted "./".
+                $normalizedKey = $this->normalized($key);
+                $allowedKeys = $basename === 'harmony.dll' ? ['harmony.dll','./harmony.dll'] : ['./rpg_rt.exe'];
+                if ($basename === null || isset($seenNative[$basename])
+                    || !in_array($normalizedKey,$allowedKeys,true)
+                    || $this->normalized($row['value']) !== $normalizedKey) {
+                    $blocked++;
+                    continue;
+                }
+                $seenNative[$basename] = true;
+                $retained++;
+                continue;
+            }
             $target = $byKey[$key];
             // Existing numeric IDs must continue to refer to the exact same
             // original ZIP member. Key variants, aliases and extras are never
@@ -116,7 +155,7 @@ final class PlayerIndexReconcile
                 $inserts[] = $row;
             }
         }
-        return ['blocked'=>$blocked, 'updates'=>$updates, 'inserts'=>$inserts];
+        return ['blocked'=>$blocked, 'updates'=>$updates, 'inserts'=>$inserts, 'retained_native'=>$retained];
     }
 
     private function normalized(string $value): string

@@ -30,7 +30,7 @@ final class PlayerReviewIndexSample extends Command
             ->whereHas('playerIndex')->orderBy('id')->limit((int)$limit)->pluck('id');
         $result = ['maker'=>(int)$maker,'requested'=>(int)$limit,'selected'=>$files->count(),
             'reviewed'=>0,'unchanged'=>0,'different'=>0,'rejected'=>0,'unexpected_errors'=>0,
-            'expected_rows'=>0,'existing_rows'=>0,'review'=>[],'next_after'=>(int)$after];
+            'expected_rows'=>0,'existing_rows'=>0,'review'=>[],'rejection_reasons'=>[],'next_after'=>(int)$after];
         $started = hrtime(true);
         foreach ($files as $id) {
             // Metadata only; a cooperative bound between archives, not an
@@ -53,8 +53,31 @@ final class PlayerReviewIndexSample extends Command
                         $result['review'][$key] = ($result['review'][$key] ?? 0)+$value;
                     }
                 }
-            } catch (PlayerIndexRejected | ModelNotFoundException | HttpExceptionInterface) {
+            } catch (PlayerIndexRejected | ModelNotFoundException | HttpExceptionInterface $e) {
                 $result['rejected']++;
+                // Only fixed application-authored categories, never exception
+                // text, paths, titles or individual IDs in the aggregate.
+                $reason = match (true) {
+                    $e instanceof ModelNotFoundException => 'ineligible',
+                    $e instanceof HttpExceptionInterface => 'path_or_access',
+                    default => match ($e->getMessage()) {
+                        'Missing or ambiguous EasyRPG root.' => 'engine_root',
+                        'Ambiguous case-insensitive ZIP path.' => 'case_collision',
+                        'Ambiguous or oversized player entry.' => match ($e->getCode()) {
+                            1 => 'player_key_collision',
+                            2 => 'player_key_length',
+                            3 => 'player_member_size',
+                            default => 'player_entry',
+                        },
+                        'Invalid ZIP directory.' => 'zip_directory',
+                        'Invalid or ambiguous ZIP path.' => 'zip_path',
+                        'Nonregular ZIP entry.' => 'nonregular_entry',
+                        'Archive exceeds entry count limit.', 'Existing index exceeds review limit.',
+                        'Archive exceeds input limits.', 'Unsupported ZIP entry or expanded size limit.' => 'limits_or_unsupported',
+                        default => 'other_validation',
+                    },
+                };
+                $result['rejection_reasons'][$reason] = ($result['rejection_reasons'][$reason] ?? 0)+1;
             } catch (\Throwable) {
                 $result['unexpected_errors']++;
                 // Do not continue after an unexpected infrastructure error.

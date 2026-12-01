@@ -259,9 +259,14 @@ final class PlayerIndexBuilder
             }
             $key = str_replace('/','\/',$key);
             $value = str_replace('/','\/',$value);
-            if (isset($rows[$key]) || strlen($key) > self::MAX_PATH_BYTES || strlen($value) > self::MAX_PATH_BYTES
-                || $members[$original] > self::MAX_MEMBER_BYTES) {
-                throw new PlayerIndexRejected('Ambiguous or oversized player entry.');
+            if (isset($rows[$key])) {
+                throw new PlayerIndexRejected('Ambiguous or oversized player entry.', 1);
+            }
+            if (strlen($key) > self::MAX_PATH_BYTES || strlen($value) > self::MAX_PATH_BYTES) {
+                throw new PlayerIndexRejected('Ambiguous or oversized player entry.', 2);
+            }
+            if ($members[$original] > self::MAX_MEMBER_BYTES) {
+                throw new PlayerIndexRejected('Ambiguous or oversized player entry.', 3);
             }
             $rows[$key] = ['key'=>$key,'value'=>$value,'filename'=>$original];
         }
