@@ -39,7 +39,7 @@
             <div class="col-md-12 mb-3">
                 <div class="card">
                     <div class="card-header">{{ $news->title }}</div>
-                    <div class="card-body">{!! \App\Helpers\InlineBoxHelper::GameBox($news->news_html) !!}</div>
+                    <div class="card-body">{!! \App\Helpers\InlineBoxHelper::renderMarkdown($news->news_md, $news->news_html) !!}</div>
                     <div class="card-footer">
                         {{ trans('app.submitted_by') }}
                         <a href='{{ url('users', $news->user_id) }}'>{{ $news->user->name }}</a> ::
@@ -95,7 +95,7 @@
                                         </div>
                                         <a href='{{ url('user', $comment->user_id) }}'
                                            class='user'>{{ $comment->name }}</a>
-                                        {!! \App\Helpers\InlineBoxHelper::GameBox($comment->comment_html) !!}
+                                        {!! \App\Helpers\InlineBoxHelper::renderMarkdown($comment->comment_md, $comment->comment_html) !!}
                                     </div>
                                 </div>
                             @endforeach

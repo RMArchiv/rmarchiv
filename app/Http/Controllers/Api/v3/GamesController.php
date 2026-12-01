@@ -151,7 +151,7 @@ class GamesController extends Controller
             'subtitle' => $game->subtitle,
             'release_date' => $game->release_date,
             'description_md' => $game->desc_md,
-            'description_html' => $game->desc_html,
+            'description_html' => \App\Helpers\InlineBoxHelper::markdownHtml($game->desc_md, $game->desc_html),
             'website_url' => $game->website_url,
             'youtube' => $game->youtube,
             'maker' => $game->maker ? [

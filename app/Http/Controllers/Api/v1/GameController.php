@@ -48,7 +48,7 @@ class GameController extends Controller
                 'subtitle'         => $game->subtitle,
                 'release_date'     => $game->release_date,
                 'description_md'   => $game->desc_md,
-                'description_html' => $game->desc_html,
+                'description_html' => \App\Helpers\InlineBoxHelper::markdownHtml($game->desc_md, $game->desc_html),
                 'language'         => $game->language?->short,
                 'engine'           => $game->maker?->short,
                 'website'          => $game->website_url,

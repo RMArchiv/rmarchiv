@@ -84,7 +84,7 @@
                         @foreach($event->comments->where('deleted', 0) as $comment)
                             <div class='comment cite-{{ $comment->user_id }}' id='c{{ $comment->id }}'>
                                 <div class='content'>
-                                    {!! $comment->comment_html !!}
+                                    {!! \App\Helpers\InlineBoxHelper::renderMarkdown($comment->comment_md, $comment->comment_html) !!}
                                 </div>
                                 <div class='foot'>
                                     @if($comment->vote_up == 1 and $comment->vote_down == 0)

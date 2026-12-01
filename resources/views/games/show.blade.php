@@ -362,7 +362,7 @@
                                                     </div>
                                                     <a href='{{ url('user', $comment->user_id) }}'
                                                        class='user'>{{ $comment->name }}</a>
-                                                    {!! \App\Helpers\InlineBoxHelper::GameBox($comment->comment_html) !!}
+                                                    {!! \App\Helpers\InlineBoxHelper::renderMarkdown($comment->comment_md, $comment->comment_html) !!}
                                                 </div>
 
 

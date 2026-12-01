@@ -34,7 +34,7 @@
                                     <div class="card-body">
                                         <h5><span class="label label-primary">Answer</span></h5>
                                         <p>
-                                            {!! $f->desc_html ?: Markdown::convertToHtml($f->desc_md) !!}
+                                            {!! \App\Helpers\InlineBoxHelper::markdownHtml($f->desc_md, $f->desc_html) !!}
                                         </p>
                                     </div>
                                 </div>

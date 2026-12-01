@@ -45,7 +45,11 @@ class ApiTokenAuth
 
         Auth::setUser($user);
 
-        return $next($request);
+        $response = $next($request);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->headers->remove('ETag');
+        $response->headers->remove('Last-Modified');
+        return $response;
     }
 
     private function extractToken(Request $request): ?string

@@ -154,7 +154,7 @@ class ForumController extends Controller
                     'name' => $post->user->name,
                 ] : null,
                 'content_md' => $post->content_md,
-                'content_html' => $post->content_html,
+                'content_html' => \App\Helpers\InlineBoxHelper::markdownHtml($post->content_md, $post->content_html),
                 'created_at' => $post->created_at,
             ];
         });

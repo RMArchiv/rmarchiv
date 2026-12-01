@@ -173,11 +173,11 @@
                                         <div class="media-heading">
                                             <a href='{{ url('users', $comment->user_id) }}' title="{{ $comment->user->name }}">{{ $comment->user->name }}</a> -
                                             {{ trans('app.posted_at') }} {{ $comment->created_at }}<br>
-                                            {!! $comment->shout_html !!}
+                                            {!! \App\Helpers\InlineBoxHelper::renderMarkdown($comment->shout_md, $comment->shout_html, false) !!}
                                         </div>
                                         <a href='{{ url('user', $comment->user_id) }}'
                                            class='user'>{{ $comment->name }}</a>
-                                        {!! \App\Helpers\InlineBoxHelper::GameBox($comment->comment_html) !!}
+
                                     </div>
                                 </div>
                             @endforeach
@@ -257,7 +257,7 @@
                                     </div>
                                     <a href='{{ url('user', $comment->user_id) }}'
                                        class='user'>{{ $comment->name }}</a>
-                                    {!! \App\Helpers\InlineBoxHelper::GameBox($comment->comment_html) !!}
+                                    {!! \App\Helpers\InlineBoxHelper::renderMarkdown($comment->comment_md, $comment->comment_html) !!}
                                 </div>
                             </div>
                         @endforeach

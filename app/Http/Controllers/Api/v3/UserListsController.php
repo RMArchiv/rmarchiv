@@ -27,7 +27,11 @@ class UserListsController extends Controller
 
         $lists = UserList::whereUserId($userId)
             ->orderBy('created_at', 'desc')
-            ->get(['id', 'user_id', 'title', 'desc_md', 'desc_html', 'created_at', 'updated_at']);
+            ->get(['id', 'user_id', 'title', 'desc_md', 'desc_html', 'created_at', 'updated_at'])
+            ->map(function (UserList $list) {
+                $list->desc_html = \App\Helpers\InlineBoxHelper::markdownHtml($list->desc_md, $list->desc_html);
+                return $list;
+            });
 
         return response()->json([
             'status_code' => 200,
@@ -73,7 +77,7 @@ class UserListsController extends Controller
                 'user_id' => $list->user_id,
                 'title' => $list->title,
                 'desc_md' => $list->desc_md,
-                'desc_html' => $list->desc_html,
+                'desc_html' => \App\Helpers\InlineBoxHelper::markdownHtml($list->desc_md, $list->desc_html),
                 'created_at' => $list->created_at,
                 'updated_at' => $list->updated_at,
                 'items' => $items,

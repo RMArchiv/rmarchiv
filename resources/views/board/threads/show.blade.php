@@ -195,7 +195,7 @@
                                                         </small>
                                                     </div>
                                                     <div class="board-post-content">
-                                                        {!! \App\Helpers\InlineBoxHelper::GameBox($post->content_html) !!}
+                                                        {!! \App\Helpers\InlineBoxHelper::renderMarkdown($post->content_md, $post->content_html) !!}
                                                     </div>
                                                     @if(Auth::check())
                                                         <div class="d-flex justify-content-end gap-2 mt-4">

@@ -8,7 +8,7 @@ DONE 1/52; IN_PROGRESS 1; BLOCKED 0; TODO 50; SKIPPED 0. Zähler bei jeder Statu
 | ID | Status | Evidenz / Commit / Handoff |
 |---|---|---|
 | P01-01 | DONE | [CI #46536042319](https://github.com/RMArchiv/rmarchiv/actions/runs/46536042319), [Abnahme](handoffs/2026-12-01-P01-01-ci-acceptance.md) |
-| P01-02 | IN_PROGRESS | [Zugriffsmatrix](ACCESS-MATRIX.md), [Registrierung und Profile](handoffs/2026-12-01-P01-02-registration-profile.md), [Download und Staging](handoffs/2026-12-01-P01-02-archive-boundaries.md) |
+| P01-02 | IN_PROGRESS | [Zugriffsmatrix](ACCESS-MATRIX.md), [Ausgabe und API-Cache](handoffs/2026-12-01-P01-02-content-boundaries.md), [Registrierung und Profile](handoffs/2026-12-01-P01-02-registration-profile.md), [Download und Staging](handoffs/2026-12-01-P01-02-archive-boundaries.md) |
 | P01-03 | TODO | — |
 | P01-04 | TODO | — |
 | P01-05 | TODO | — |
@@ -62,12 +62,14 @@ DONE 1/52; IN_PROGRESS 1; BLOCKED 0; TODO 50; SKIPPED 0. Zähler bei jeder Statu
 
 ## Aktuelle Blocker / offene Entscheidungen
 - P01-01: GitHub CI für ecb56da8 vollständig grün; Paket-Abnahmekriterien erfüllt. Externe Legacy-Client- und Browser-E2E-Prüfungen nicht ausgeführt; als funktionsbezogene Prüfpunkte in P01-04 bzw. P01-08 festgehalten. Kein Produktionsrelease.
-- P01-02: 314 Runtime-Routen (244 Web, 70 Dingo). Private Upload-Staging-Bindung an Benutzer/Ziel/Endung und einmaliger Verbrauch; DownloadPolicy für Archiv/Player, Backup-Token und Hash-Relation; v3 eigene Downloadhistorie no-store. Registrierung mit erlaubter Standardrolle und Transaktion, Legacy-Auth repariert, OIDC-Identitätsbindung gehärtet, öffentliche Profil-Kommentare gefiltert, Tagcloud escaped; 79 weitere Routen klassifiziert. 80 Tests/691 Assertions erfolgreich. Keine DB-Migration. Live-Gast-Smoke erfolgreich. Vorgänger-CI [#46582850357](https://github.com/RMArchiv/rmarchiv/actions/runs/46582850357) grün. Noch offen: authentifizierte Rollen-/Browserabnahme, externe Backup-Client-Konfiguration und Kompatibilitätsprüfung, abschließender Review; echte OIDC-Provider-Abnahme in P01-05. Neue Remote-CI nach Push prüfen. GET/CSRF P01-03, Dateiinhalte/Download/ZIP-Pfade und DB/Storage-Atomarität P01-04, Sichtbarkeit/NSFW P01-05. Externen Telegram-Webhook erst nach Secret-Konfiguration prüfen; möglichen historischen Zugangswert auf Gültigkeit prüfen und ggf. rotieren. News/Comments-Schemaabweichungen separat offen.
-- MCP-Shell: safe.directory, Git-Autor-/Committer-Identität und gh-Authentifizierung am 01.12.2026 erneut erfolgreich geprüft; Remote dev vor diesem Arbeitsschritt auf 05c00d07. Git-Abschluss und CI-Evidenz siehe letzte Übergabe.
+- P01-02: 314 Runtime-Routen (244 Web, 70 Dingo). Private Upload-Staging-Bindung an Benutzer/Ziel/Endung und einmaliger Verbrauch; DownloadPolicy für Archiv/Player, Backup-Token und Hash-Relation; v3 eigene Downloadhistorie no-store. Registrierung mit erlaubter Standardrolle und Transaktion, Legacy-Auth repariert, OIDC-Identitätsbindung gehärtet, öffentliche Profil-Kommentare gefiltert, Tagcloud escaped; 79 weitere Routen klassifiziert. 84 Tests/760 Assertions erfolgreich. Historische HTML-Ausgabe an geprüften Web-/API-Grenzen aus Markdown neu gerendert, Legacy-Farbmarkup begrenzt, Inline-Spielvorschau abgesichert, private API-Antworten no-store ohne ETag/304. Keine DB-Migration. Live-Gast-Smoke erfolgreich. Vorgänger-CI [#46585739504](https://github.com/RMArchiv/rmarchiv/actions/runs/46585739504) grün. Noch offen: authentifizierte Rollen-/Browserabnahme, externe Backup-Client-Konfiguration und Kompatibilitätsprüfung, abschließender Review; echte OIDC-Provider-Abnahme in P01-05. Neue Remote-CI nach Push prüfen. GET/CSRF P01-03, Dateiinhalte/Download/ZIP-Pfade und DB/Storage-Atomarität P01-04, Sichtbarkeit/NSFW P01-05. Externen Telegram-Webhook erst nach Secret-Konfiguration prüfen; möglichen historischen Zugangswert auf Gültigkeit prüfen und ggf. rotieren. News/Comments-Schemaabweichungen separat offen.
+- MCP-Shell: safe.directory, Git-Autor-/Committer-Identität und gh-Authentifizierung am 01.12.2026 erneut erfolgreich geprüft; Remote dev vor diesem Arbeitsschritt auf 2a7489f1. Git-Abschluss und CI-Evidenz siehe letzte Übergabe.
 - Authentifizierte Browserprüfung bisher nicht erfolgt; Testkonten, isolierte Testdaten und Browserzugriff im ersten passenden Paket einrichten.
 - GitHub-Authentifizierung und Push durch Nutzer eingerichtet. Regulärer Push nach origin dev nach geprüftem Commit freigegeben; keine Produktion.
 
 ## Letzte Übergabe
+[Ausgabegrenzen und privater API-Cache](handoffs/2026-12-01-P01-02-content-boundaries.md)
+
 [Registrierung, Legacy-Auth und öffentliche Profile](handoffs/2026-12-01-P01-02-registration-profile.md)
 
 [Download und Staging](handoffs/2026-12-01-P01-02-archive-boundaries.md)

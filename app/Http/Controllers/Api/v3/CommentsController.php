@@ -50,7 +50,7 @@ class CommentsController extends Controller
                         'name' => $comment->user->name,
                     ] : null,
                     'comment_md' => $comment->comment_md,
-                    'comment_html' => $comment->comment_html,
+                    'comment_html' => \App\Helpers\InlineBoxHelper::markdownHtml($comment->comment_md, $comment->comment_html),
                     'vote_up' => (int) $comment->vote_up,
                     'vote_down' => (int) $comment->vote_down,
                     'created_at' => $comment->created_at,

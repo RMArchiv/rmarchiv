@@ -114,7 +114,7 @@
                         {{ trans('app.description') }}
                     </div>
                     <div class="card-body">
-                        {!! $resource->desc_html !!}
+                        {!! \App\Helpers\InlineBoxHelper::markdownHtml($resource->desc_md, $resource->desc_html) !!}
                     </div>
                     <div class="card-footer">{{ trans('app.created_at') }}
                         <time datetime='{{ $resource->created_at }}'
@@ -156,7 +156,7 @@
                             @foreach ($comments as $comment)
                                 <div class='comment cite-{{ $comment->user_id }}' id='c{{ $comment->id }}'>
                                     <div class='content'>
-                                        {!! $comment->comment_html !!}
+                                        {!! \App\Helpers\InlineBoxHelper::renderMarkdown($comment->comment_md, $comment->comment_html) !!}
                                     </div>
                                     <div class='foot'>
                                         @if ($comment->vote_up == 1 and $comment->vote_down == 0)

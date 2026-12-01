@@ -24,7 +24,7 @@
                                                 <img width="32px" class="media-object img-rounded" src="//{{ config('app.avatar_path') }}?size=160&gender=male&id={{ $post->user_id }}">
                                             </a>
                                             <div class="media-body">
-                                                {!! \App\Helpers\InlineBoxHelper::GameBox(Markdown::convertToHtml($post->body)) !!}
+                                                {!! \App\Helpers\InlineBoxHelper::renderMarkdown($post->body) !!}
                                                 <br>
                                                 <small class="text-muted">
                                                     <a href='{{ url('users', $post->user_id) }}' class='user'>{{ ($post->user?->name ?? '#'.$post->user_id) }}</a>
