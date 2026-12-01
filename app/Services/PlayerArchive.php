@@ -13,7 +13,7 @@ final class PlayerArchive
 {
     private const MAX_MEMBER_BYTES = 64 * 1024 * 1024;
 
-    public function __construct(private ArchiveDownload $archive)
+    public function __construct(private ArchiveDownload $archive, private PlayerReadCapacity $capacity)
     {
     }
 
@@ -22,15 +22,16 @@ final class PlayerArchive
         $this->validateMember($member);
         $path = $this->archive->path($archivePath, 'games');
         abort_if(filesize($path) > StagedUpload::MAX_GAME_BYTES, 413);
-        $zip = new ZipArchive();
-        abort_unless(@$zip->open($path, ZipArchive::RDONLY) === true, 404);
-
-        try {
-            abort_if($zip->numFiles > 100000, 413);
-            return $this->readOpenMember($zip, $member);
-        } finally {
-            $zip->close();
-        }
+        return $this->capacity->run(function () use ($path, $member) {
+            $zip = new ZipArchive();
+            abort_unless(@$zip->open($path, ZipArchive::RDONLY) === true, 404);
+            try {
+                abort_if($zip->numFiles > 100000, 413);
+                return $this->readOpenMember($zip, $member);
+            } finally {
+                $zip->close();
+            }
+        });
     }
 
     /** Read and verify one member from an already bounded, read-only ZIP. */

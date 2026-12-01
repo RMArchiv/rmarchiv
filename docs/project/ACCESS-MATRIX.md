@@ -180,9 +180,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `password/reset` | `Auth\ForgotPasswordController@showLinkRequestForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; Laravel password-reset trait; lifecycle P01-05 |
 | POST | `password/reset` | `Auth\ResetPasswordController@reset` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; Laravel password-reset trait; lifecycle P01-05 |
 | GET\|HEAD | `password/reset/{token}` | `Auth\ResetPasswordController@showResetForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; Laravel reset form; token verification/lifecycle P01-05 |
-| GET\|HEAD | `player/{gamefileid}/games/default/index.json` | `Player2kController@deliver_indexjson` | web, auth | auth; play; matching index; visibility P01-05 |
+| GET\|HEAD | `player/{gamefileid}/games/default/index.json` | `Player2kController@deliver_indexjson` | web, auth | auth; play; matching index; bounded 20000 rows/8 MiB key bytes, shared player read slots; visibility P01-05 |
 | GET\|HEAD | `player/{gamefileid}/games/default/rtp/{filename}` | `Player2kController@deliver_rtp` | web, auth | auth; play; basename and existing file; symlink boundaries P01-04 |
-| GET\|HEAD | `player/{gamefileid}/games/default/{fileid}` | `Player2kController@deliver_files` | web, auth | auth; play; index belongs to file; ZIP/path limits P01-04 |
+| GET\|HEAD | `player/{gamefileid}/games/default/{fileid}` | `Player2kController@deliver_files` | web, auth | auth; play; index belongs to file; ZIP/path limits and shared player read slots P01-04 |
 | GET\|HEAD | `player/{gamefileid}/play` | `Player2kController@index` | web, auth | auth; GamesFilePolicy play; active non-forbidden file with game |
 | GET\|HEAD | `playermv/{gamefileid}/play` | `PlayerMvController@index` | web, auth | auth; play; GET-only launch; trusted shell, feature gate; no archived HTML in parent |
 | GET\|HEAD | `mv-runtime/{gamefileid}/{ticket}/{filename}` | `PlayerMvController@runtime` | throttle:600,1; no web session middleware | scoped expiring read-only archive capability; active database session and play policy; sandbox; no save access |

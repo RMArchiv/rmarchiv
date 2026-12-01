@@ -68,8 +68,19 @@ class Player2kController extends Controller
     {
         $gamefile = GamesFile::findOrFail($gamefileid);
         $this->authorize('play', $gamefile);
-        $index = PlayerIndexjson::whereGamefileId($gamefileid)->get();
-        $game = Game::whereId($gamefile->game_id)->first();
+        return app(\App\Services\PlayerReadCapacity::class)->run(fn () => $this->buildIndexResponse($gamefile));
+    }
+
+    private function buildIndexResponse(GamesFile $gamefile)
+    {
+        $gamefileid = $gamefile->id;
+        // Match the metadata builder's entry limit without loading unused
+        // filename/value columns or silently truncating historical indexes.
+        $index = \Illuminate\Support\Facades\DB::table('player_indexjson')
+            ->where('gamefile_id', $gamefileid)->orderBy('id')->limit(20001)->get(['id','key']);
+        abort_if($index->count() > 20000, 413);
+        $game = $gamefile->game()->firstOrFail();
+        abort_unless($game->maker !== null, 404);
         $maker = '_'.$game->maker->short;
 
         $res = [];
@@ -1449,8 +1460,11 @@ class Player2kController extends Controller
 
         // $res[''] = '';
 
+        $keyBytes = 0;
         foreach ($index as $ind) {
-            $res[$ind->key] = $ind->id;
+            $keyBytes += strlen($ind->key);
+            abort_if($keyBytes > 8 * 1024 * 1024, 413);
+            $res[$ind->key] = (int) $ind->id;
         }
 
         $return = str_replace('\/', '/', \GuzzleHttp\json_encode($res, JSON_UNESCAPED_SLASHES));

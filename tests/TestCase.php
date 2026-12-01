@@ -58,5 +58,6 @@ abstract class TestCase extends BaseTestCase
         Storage::fake('local');
         Storage::fake('legacy_uploads');
         Storage::fake('staged_uploads');
+        Storage::fake('player_read_locks');
     }
 }

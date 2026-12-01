@@ -48,6 +48,13 @@ return [
 
     'disks' => [
 
+        'player_read_locks' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/player-read-locks'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         'staged_uploads' => [
             'driver' => 'local',
             'root' => storage_path('app/private/staged-uploads'),
