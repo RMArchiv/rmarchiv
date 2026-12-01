@@ -122,18 +122,44 @@ class ReferenceConversionTest(unittest.TestCase):
             self.assertTrue(data.endswith(b"</BODY>\n</HTML>"))
         self.convert_reference(name, inspect, standalone)
 
-    def test_rar4_multi_lzss_known_decoder_rejection(self):
-        # #477: this valid upstream fixture currently fails in the installed
-        # native decoder. Assert no derivative is published on that exact
-        # failure. If a future decoder accepts it, revisit the compatibility
-        # assertion instead of treating this test as a successful conversion.
+    def test_rar4_multi_lzss(self):
+        # #477: the upstream multi-block fixture repeats the 20111-byte
+        # HTML reference. Verify every expanded byte, not just the suffix.
+        raw = fixture("test_read_format_rar_compress_normal.rar.uu")
+        main_offset = len(convert.RAR4)
+        file_offset = main_offset + struct.unpack_from("<H", raw, main_offset + 5)[0]
+        header_size = struct.unpack_from("<H", raw, file_offset + 5)[0]
+        packed = struct.unpack_from("<I", raw, file_offset + 7)[0]
+        standalone = raw[:file_offset + header_size + packed] + block4(0x7b, 0)
+        expected = []
+        self.convert_reference("test_read_format_rar_compress_normal.rar.uu",
+                               lambda archive: expected.append(archive.read("LibarchiveAddingTest.html")),
+                               standalone)
+        self.assertEqual(len(expected[0]), 20111)
+        def inspect(archive):
+            self.assertEqual(archive.namelist(), ["multi_lzss_blocks_test.txt"])
+            data = archive.read("multi_lzss_blocks_test.txt")
+            self.assertEqual(len(data), 20131111)
+            self.assertEqual(data, expected[0] * 1001)
+            self.assertEqual(binascii.crc32(data), 1805784432)
+        self.convert_reference("test_read_format_rar_multi_lzss_blocks.rar.uu", inspect)
+
+    def test_compressed_rar4_multi_lzss_corruption_leaves_no_derivative(self):
         raw = fixture("test_read_format_rar_multi_lzss_blocks.rar.uu")
+        main_offset = len(convert.RAR4)
+        file_offset = main_offset + struct.unpack_from("<H", raw, main_offset + 5)[0]
+        self.assertEqual(raw[file_offset + 2], 0x74)
+        header_size = struct.unpack_from("<H", raw, file_offset + 5)[0]
+        packed = struct.unpack_from("<I", raw, file_offset + 7)[0]
+        self.assertGreater(packed, 100)
+        offset = file_offset + header_size + packed // 2
+        damaged = raw[:offset] + bytes([raw[offset] ^ 0xff]) + raw[offset+1:]
         with tempfile.TemporaryDirectory() as work:
             source = Path(work) / "source.rar"
-            source.write_bytes(raw)
+            source.write_bytes(damaged)
             output = Path(work) / "output"
             output.mkdir()
-            with self.assertRaisesRegex(ArchiveError, "File CRC error"):
+            with self.assertRaises((convert.Rejected, ArchiveError)):
                 convert.convert(source, output)
             self.assertEqual(list(output.iterdir()), [])
-            self.assertEqual(source.read_bytes(), raw)
+            self.assertEqual(source.read_bytes(), damaged)
