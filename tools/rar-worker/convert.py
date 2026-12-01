@@ -116,6 +116,110 @@ def source_format(source):
         raise Rejected("Only standalone RAR4 and RAR5 archives are accepted")
 
 
+def read_exact(handle, length):
+    data = handle.read(length)
+    if len(data) != length:
+        raise Rejected("Truncated RAR header")
+    return data
+
+
+def integrity_manifest(source, archive_format, input_size):
+    """Independently verify file-header CRCs and record data CRCs in archive order.
+
+    This deliberately accepts only a bounded standalone main/file/end sequence.
+    Unknown service blocks, split entries and checksum-less files fail closed.
+    The native decoder is still responsible for names, types and decompression.
+    """
+    manifest = []
+    total = 0
+    with source.open("rb") as handle:
+        handle.seek(len(RAR4 if archive_format == "rar" else RAR5))
+        first = True
+        while handle.tell() < input_size:
+            packed = 0
+            if archive_format == "rar":
+                header = read_exact(handle, 7)
+                checksum, kind, flags, size = struct.unpack("<HBHH", header)
+                if size < 7:
+                    raise Rejected("Invalid RAR4 header size")
+                body = read_exact(handle, size - 7)
+                if zlib.crc32(header[2:] + body) & 0xffff != checksum:
+                    raise Rejected("Damaged RAR4 header")
+                if first and kind == 0x73:
+                    first = False
+                    continue
+                if kind == 0x7b and not flags & 1:
+                    if handle.tell() == input_size:
+                        return manifest
+                    raise Rejected("Unexpected data after RAR end")
+                if kind != 0x74 or first or flags & 0x107 or not flags & 0x8000 or len(body) < 25:
+                    raise Rejected("Unsupported RAR4 entry header")
+                packed, expanded = struct.unpack_from("<II", body)
+                crc = struct.unpack_from("<I", body, 9)[0]
+                name_length = struct.unpack_from("<H", body, 19)[0]
+                if not 0 < name_length <= len(body) - 25:
+                    raise Rejected("Invalid RAR4 member name length")
+                directory = flags & 0xe0 == 0xe0
+            else:
+                checksum = struct.unpack("<I", read_exact(handle, 4))[0]
+                start = handle.tell()
+                size = vint(handle)
+                end = handle.tell()
+                if not 1 <= size <= 1024 * 1024:
+                    raise Rejected("Invalid RAR5 header size")
+                handle.seek(start)
+                size_bytes = read_exact(handle, end - start)
+                body = read_exact(handle, size)
+                if zlib.crc32(size_bytes + body) != checksum:
+                    raise Rejected("Damaged RAR5 header")
+                header = io.BytesIO(body)
+                kind, flags = vint(header), vint(header)
+                if flags & ~3:
+                    raise Rejected("Unsupported RAR5 entry flags")
+                extra = vint(header) if flags & 1 else 0
+                packed = vint(header) if flags & 2 else 0
+                if extra > len(body) - header.tell():
+                    raise Rejected("Invalid RAR5 extra area")
+                if first and kind == 1 and not packed:
+                    first = False
+                    continue
+                if kind == 5 and not packed and not vint(header) & 1:
+                    if handle.tell() == input_size:
+                        return manifest
+                    raise Rejected("Unexpected data after RAR end")
+                if kind != 2 or first:
+                    raise Rejected("Unsupported RAR5 entry header")
+                file_flags = vint(header)
+                if file_flags & ~7:
+                    raise Rejected("Unsupported RAR5 file flags")
+                directory = bool(file_flags & 1)
+                expanded = vint(header)
+                vint(header)  # attributes
+                if file_flags & 2:
+                    read_exact(header, 4)
+                crc = struct.unpack("<I", read_exact(header, 4))[0] if file_flags & 4 else None
+                if crc is None and not directory:
+                    raise Rejected("RAR5 member lacks required CRC32")
+                vint(header)  # compression information
+                vint(header)  # host OS
+                name_length = vint(header)
+                if not 0 < name_length <= len(body) - extra - header.tell():
+                    raise Rejected("Invalid RAR5 member name length")
+                read_exact(header, name_length)
+                if header.tell() != len(body) - extra:
+                    raise Rejected("Unexpected RAR5 file header data")
+            if len(manifest) >= MAX_MEMBERS or expanded > MAX_MEMBER or total + expanded > MAX_TOTAL:
+                raise Rejected("Declared RAR data exceeds limit")
+            if directory and (packed or expanded):
+                raise Rejected("Unexpected directory payload")
+            if packed > input_size - handle.tell():
+                raise Rejected("Truncated RAR payload")
+            manifest.append((directory, expanded, crc))
+            total += expanded
+            handle.seek(packed, io.SEEK_CUR)
+    raise Rejected("RAR end header missing")
+
+
 def convert(source, output):
     import libarchive
 
@@ -123,7 +227,14 @@ def convert(source, output):
     if not 0 < before[2] <= MAX_INPUT:
         raise Rejected("Source size exceeds limit")
     archive_format = source_format(source)
+    if archive_format == 'rar5':
+        # Noble's python3-libarchive-c 2.9 omits the RAR5 binding even though
+        # the native library exports it. Enable only that format, not 'all'.
+        from libarchive import ffi
+        if not hasattr(ffi, 'read_support_format_rar5'):
+            ffi.ffi('read_support_format_rar5', [ffi.c_archive_p], ffi.c_int, ffi.check_int)
     original_hash = digest(source)
+    manifest = integrity_manifest(source, archive_format, before[2])
     if not output.is_dir() or output.is_symlink() or any(output.iterdir()):
         raise Rejected("Output must be an empty dedicated directory")
 
@@ -146,6 +257,11 @@ def convert(source, output):
                 if count > MAX_MEMBERS:
                     raise Rejected("Entry count exceeds limit")
                 is_directory = entry.isdir
+                if count > len(manifest):
+                    raise Rejected('Decoder returned unexpected entry')
+                declared_directory, declared_size, declared_crc = manifest[count - 1]
+                if bool(is_directory) != declared_directory or entry.size != declared_size:
+                    raise Rejected('Decoder entry differs from RAR header')
                 if entry.islnk or entry.issym or not (is_directory or entry.isfile):
                     raise Rejected("Archive contains links or special files")
                 name = validate_name(entry.pathname, is_directory)
@@ -180,18 +296,22 @@ def convert(source, output):
                 info._compresslevel = 1  # Python 3.12 ZipInfo-specific compression level
                 written = 0
                 sha = hashlib.sha256()
+                crc = 0
                 with target.open(info, "w") as member:
                     for block in entry.get_blocks(CHUNK):
                         written += len(block)
                         if written > size or total + written > MAX_TOTAL:
                             raise Rejected("Actual expanded data exceeds limit")
                         sha.update(block)
+                        crc = zlib.crc32(block, crc)
                         member.write(block)
-                if written != size:
-                    raise Rejected("Incomplete archive member")
+                if written != size or crc != declared_crc:
+                    raise Rejected("Incomplete or damaged archive member")
                 total += written
                 expected[name] = sha.hexdigest()
 
+        if count != len(manifest):
+            raise Rejected('Decoder omitted RAR entries')
         if not regular:
             raise Rejected("Archive has no regular files")
         # Independent reread checks actual bytes and ZIP CRC before publication.

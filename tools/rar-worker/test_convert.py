@@ -156,14 +156,48 @@ class RarConversionTest(unittest.TestCase):
             rar5(self.entries + [("../outside", b"outside")]),
             b"not a RAR",
         ]
-        for fixture in fixtures:
-            with self.subTest(length=len(fixture)):
+        for index, fixture in enumerate(fixtures):
+            with self.subTest(case=index, length=len(fixture)):
                 self.source.write_bytes(fixture)
+                output = self.root / f'case-{index}'
+                output.mkdir()
                 with self.assertRaises(Exception):
-                    convert.convert(self.source, self.output)
-                self.assertEqual(list(self.output.iterdir()), [])
+                    convert.convert(self.source, output)
+                self.assertEqual(list(output.iterdir()), [])
                 self.assertEqual(self.source.read_bytes(), fixture)
         self.assertFalse((self.root / "outside").exists())
+
+    def test_independent_integrity_manifest_rejects_bad_headers_and_truncation(self):
+        for builder, format_name in [(rar4, "rar"), (rar5, "rar5")]:
+            raw = builder(self.entries)
+            self.source.write_bytes(raw)
+            self.assertEqual(convert.integrity_manifest(self.source, format_name, len(raw)), [
+                (False, len(data), zlib.crc32(data)) for _, data in self.entries
+            ])
+            offset = len(builder([])) - (len(block4(0x7b, 0)) if format_name == "rar"
+                                         else len(block5(b"\x05\x00\x00")))
+            # Damage the first file-header CRC, truncate the end, append junk.
+            invalid = [raw[:offset] + bytes([raw[offset] ^ 1]) + raw[offset+1:],
+                       raw[:-1], raw + b"trailing"]
+            for index, fixture in enumerate(invalid):
+                with self.subTest(format=format_name, case=index):
+                    self.source.write_bytes(fixture)
+                    with self.assertRaises(convert.Rejected):
+                        convert.convert(self.source, self.output)
+                    self.assertEqual(list(self.output.iterdir()), [])
+                    self.assertEqual(self.source.read_bytes(), fixture)
+
+    def test_rar5_without_data_crc_is_rejected(self):
+        name, data = b"fixture", b"unverified"
+        body = (b"\x02\x02" + vint(len(data)) + b"\x00" + vint(len(data))
+                + vint(0o100644) + b"\x00\x01" + vint(len(name)) + name)
+        raw = (convert.RAR5 + block5(b"\x01\x00\x00") + block5(body)
+               + data + block5(b"\x05\x00\x00"))
+        self.source.write_bytes(raw)
+        with self.assertRaisesRegex(convert.Rejected, "lacks required CRC32"):
+            convert.convert(self.source, self.output)
+        self.assertEqual(list(self.output.iterdir()), [])
+        self.assertEqual(self.source.read_bytes(), raw)
 
     def test_limits_before_publication(self):
         self.source.write_bytes(rar4(self.entries))
