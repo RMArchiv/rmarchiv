@@ -74,7 +74,10 @@
                                         @if($gf->forbidden == 1)
                                             <span class="d-block" title="{{ $gf->reason }}">{{ trans('app.download_deleted') }}</span>
                                             @if(\Illuminate\Support\Facades\Gate::allows('moderate', $gf))
-                                                <a href="{{ action('GameFileController@restore', $gf->id) }}">Wiederherstellen</a>
+                                                <form method="POST" action="{{ route('gamefiles.restore', $gf->id) }}" class="d-inline">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm btn-secondary">{{ trans('app.restore_gamefile') }}</button>
+                                                </form>
                                             @endif
                                         @else
                                             <a href="{{ url('games/download', [$gf->id, time()]) }}" class="down_l">{{ trans('app.download') }}</a>

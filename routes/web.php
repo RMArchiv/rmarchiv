@@ -75,7 +75,7 @@ Route::delete('games/{id}/delete', 'GameController@destroy')->name('games.destro
 Route::get('games/{id}/gamefiles', 'GameFileController@create')->name('gamefiles.index');
 Route::post('games/{id}/gamefiles', 'GameFileController@store')->name('gamefiles.store')->middleware('permission:create-games');
 Route::post('games/{id}/gamefiles/upload', 'FineUploaderController@endpoint')->name('gamefiles.upload')->middleware('permission:create-games');
-Route::get('games/{id}/gamefiles/delete/{fileid}', 'GameFileController@destroy')->name('gamefiles.delete')->middleware('permission:admin-games');
+Route::post('games/{id}/gamefiles/delete/{fileid}', 'GameFileController@destroy')->name('gamefiles.delete')->middleware('permission:admin-games');
 Route::get('games/{id}/gamefiles/edit/{gamefileid}', 'GameFileController@edit')->name('gamefiles.edit')->middleware('permission:create-games');
 Route::post('games/{id}/gamefiles/edit/{gamefileid}/update', 'GameFileController@update')->name('gamefiles.update')->middleware('permission:create-games');
 Route::get('games/download/{id}/{ts?}', 'GameFileController@download')->name('gamefiles.download');
@@ -83,7 +83,7 @@ Route::get('games/{gameid}/screenshot/show/{screenid}/{full?}', 'ScreenshotContr
 Route::get('games/{gameid}/screenshot/create/{screenid}', 'ScreenshotController@create')->name('screenshot.create')->middleware('permission:create-game-screenshots');
 Route::post('games/{gameid}/screenshot/upload/{screenid}', 'ScreenshotController@upload')->name('screenshot.upload')->middleware('permission:create-game-screenshots');
 Route::get('games/index/{orderby?}/{direction?}', 'GameController@index')->name('games.index.sorted');
-Route::get('games/restoregamefile/{gamefileid}', 'GameFileController@restore')->name('gamefiles.restore');
+Route::post('games/restoregamefile/{gamefileid}', 'GameFileController@restore')->name('gamefiles.restore');
 
 Route::post('gameupload', 'LegacyUploadController@upload')->middleware('permission:create-games');
 Route::delete('gameupload/delete/{uuid}', 'LegacyUploadController@delete')->middleware('permission:create-games');
@@ -111,7 +111,7 @@ Route::post('reported/comments/{id}/note', 'ReportController@update_report_note'
 
 //Gamecredits routen
 Route::post('games/{id}/credit', 'UserCreditsController@store')->name('gamecredits.store')->middleware('permission:create-games');
-Route::get('games/{id}/credit/{credit_id}/delete', 'UserCreditsController@destroy')->name('gamecredits-delete')->middleware('permission:create-games');
+Route::post('games/{id}/credit/{credit_id}/delete', 'UserCreditsController@destroy')->name('gamecredits-delete')->middleware('permission:create-games');
 
 //Suchrouten
 Route::get('search', 'SearchController@index');
@@ -169,7 +169,7 @@ Route::post('logo/vote/{userid}', 'LogoController@vote_add')->middleware('auth')
 
 //Logo Admin
 Route::get('logo/admin', 'LogoController@admin')->middleware('permission:admin-games');
-Route::get('logo/admin/delete/{id}', 'LogoController@delete')->middleware('permission:admin-games');
+Route::post('logo/admin/delete/{id}', 'LogoController@delete')->middleware('permission:admin-games');
 
 //Submit Routen
 Route::get('submit', 'SubmitController@index')->middleware('auth');
@@ -274,7 +274,7 @@ Route::post('tags/create', 'TaggingController@store')->middleware('permission:cr
 Route::get('tags/game/{id}/{orderby?}/{direction?}', 'TaggingController@showGames');
 Route::get('tags', 'TaggingController@index');
 Route::get('tags/{orderby?}/{direction?}', 'TaggingController@index')->name('tags.index.sorted');
-Route::get('tags/delete/game/{gameid}/{tagid}', 'TaggingController@delete_gametag')->middleware('permission:create-games');
+Route::post('tags/delete/game/{gameid}/{tagid}', 'TaggingController@delete_gametag')->middleware('permission:create-games');
 
 //Routen für Events -> blocked unused/untested section for admin only
 Route::group(['prefix' => 'events', 'middleware' => ['permission:admin-user']], function () {

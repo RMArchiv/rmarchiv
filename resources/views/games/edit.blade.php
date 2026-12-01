@@ -253,7 +253,7 @@
                             <li class="list-group-item">
                                 {{ $t->tag->title }}
                                 <div class="badge">
-                                    <a class="btn btn-secondary btn-xs" href="{{ action('TaggingController@delete_gametag', [$game->id, $t->tag->id]) }}">{{trans('app.delete')}}</a>
+                                    <x-common.confirm-delete :action="action('TaggingController@delete_gametag', [$game->id, $t->tag->id])" button-class="btn btn-sm btn-secondary" />
                                 </div>
                             </li>
                         @endforeach
@@ -276,7 +276,7 @@
                                 <span class='prod'><a href='{{ url('users', $credit->user_id) }}' class='user'>{{ $credit->user->name }}</a></span>
                                 - {{ $credit->type->title }}
                                 <div class="badge">
-                                    <a class="btn btn-primary btn-xs" href="{{ action('UserCreditsController@destroy', [$game->id, $credit->id]) }}">{{trans('app.delete')}}</a>
+                                    <x-common.confirm-delete :action="route('gamecredits-delete', [$game->id, $credit->id])" button-class="btn btn-sm btn-primary" />
                                 </div>
                             </li>
                         @endforeach

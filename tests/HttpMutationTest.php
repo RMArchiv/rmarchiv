@@ -169,4 +169,88 @@ final class HttpMutationTest extends TestCase
         $this->post($remark, ['_token' => 'fixture-csrf-token'])->assertRedirect();
     }
 
+    public function test_archive_and_catalog_actions_require_post_csrf_and_authorization(): void
+    {
+        $member = ArchiveFixtures::account('csrf-catalog-member');
+        $editor = ArchiveFixtures::account('csrf-catalog-editor', 'editor');
+        $admin = ArchiveFixtures::account('csrf-catalog-admin', 'admin');
+        $adminRole = DB::table('user_roles')->where('name', 'admin')->value('id');
+        $editorRole = DB::table('user_roles')->where('name', 'editor')->value('id');
+        foreach (['admin-games', 'create-games'] as $name) {
+            $permission = DB::table('user_permissions')->insertGetId(['name' => $name]);
+            DB::table('user_permission_role')->insert(['role_id' => $adminRole, 'permission_id' => $permission]);
+            if ($name === 'create-games') {
+                DB::table('user_permission_role')->insert(['role_id' => $editorRole, 'permission_id' => $permission]);
+            }
+        }
+        $game = ArchiveFixtures::game($member, false, true);
+        $foreign = ArchiveFixtures::game($member);
+        $filename = DB::table('games_files')->where('id', $game['file'])->value('filename');
+        $foreignFilename = DB::table('games_files')->where('id', $foreign['file'])->value('filename');
+        \Storage::disk('local')->put($filename, 'synthetic archive');
+        \Storage::disk('local')->put($foreignFilename, 'foreign synthetic archive');
+        $logo = DB::table('logos')->insertGetId(['title' => 'Fixture logo', 'extension' => 'image/png', 'filename' => 'logos/csrf-fixture.png', 'user_id' => $member->id]);
+        \Storage::disk('local')->put('logos/csrf-fixture.png', 'synthetic logo');
+        $tag = DB::table('tags')->insertGetId(['title' => 'Fixture csrf tag']);
+        DB::table('tag_relations')->insert(['tag_id' => $tag, 'content_id' => $game['game'], 'content_type' => 'game']);
+        $creditType = DB::table('user_credit_types')->insertGetId(['title' => 'Fixture csrf credit']);
+        $credit = DB::table('user_credits')->insertGetId(['user_id' => $member->id, 'game_id' => $game['game'], 'credit_type_id' => $creditType]);
+
+        $restore = '/games/restoregamefile/'.$game['file'];
+        $delete = '/games/'.$game['game'].'/gamefiles/delete/'.$game['file'];
+        $deleteLogo = '/logo/admin/delete/'.$logo;
+        $deleteTag = '/tags/delete/game/'.$game['game'].'/'.$tag;
+        $deleteCredit = '/games/'.$game['game'].'/credit/'.$credit.'/delete';
+        $token = ['_token' => 'fixture-csrf-token'];
+        $this->actingAs($admin)->withSession($token);
+        $this->enforceCsrf();
+
+        foreach ([$restore, $delete, $deleteLogo, $deleteTag, $deleteCredit] as $path) {
+            $this->get($path)->assertStatus(405);
+            $this->head($path)->assertStatus(405);
+            $this->postJson($path)->assertStatus(419);
+            $this->postJson($path, ['_token' => 'wrong'])->assertStatus(419);
+        }
+        $this->assertDatabaseHas('games_files', ['id' => $game['file'], 'forbidden' => 1, 'deleted_at' => null]);
+        \Storage::disk('local')->assertExists($filename);
+        $this->assertDatabaseHas('logos', ['id' => $logo, 'deleted_at' => null]);
+        $this->assertDatabaseHas('tag_relations', ['tag_id' => $tag, 'content_id' => $game['game']]);
+        $this->assertDatabaseHas('user_credits', ['id' => $credit]);
+
+        $this->get('/games/'.$game['game'].'/gamefiles')->assertOk()->assertSee('action="'.url($restore).'"', false);
+        $this->get('/logo/admin')->assertOk()->assertSee('action="'.url($deleteLogo).'"', false);
+        $this->get('/games/'.$game['game'].'/edit')->assertOk()
+            ->assertSee('action="'.url($deleteTag).'"', false)
+            ->assertSee('action="'.url($deleteCredit).'"', false);
+
+        $this->actingAs($member);
+        foreach ([$restore, $delete, $deleteLogo, $deleteTag, $deleteCredit] as $path) {
+            $this->postJson($path, $token)->assertForbidden();
+        }
+        $this->actingAs($editor);
+        foreach ([$restore, $delete, $deleteLogo] as $path) {
+            $this->postJson($path, $token)->assertForbidden();
+        }
+        $this->get('/games/'.$game['game'].'/gamefiles')->assertOk()->assertDontSee('action="'.url($restore).'"', false);
+        $this->postJson('/tags/delete/game/'.$foreign['game'].'/'.$tag, $token)->assertNotFound();
+        $this->postJson('/games/'.$foreign['game'].'/credit/'.$credit.'/delete', $token)->assertNotFound();
+        $this->post($deleteTag, $token)->assertRedirect();
+        $this->post($deleteCredit, $token)->assertRedirect();
+        $this->assertDatabaseMissing('tag_relations', ['tag_id' => $tag, 'content_id' => $game['game']]);
+        $this->assertDatabaseMissing('user_credits', ['id' => $credit]);
+
+        $this->actingAs($admin);
+        $this->postJson('/games/'.$foreign['game'].'/gamefiles/delete/'.$game['file'], $token)->assertNotFound();
+        $this->withSession(['_previous' => ['url' => url('/logo/get/8')]])
+            ->post($restore, $token)->assertRedirect(route('gamefiles.index', [$game['game']]));
+        $this->assertDatabaseHas('games_files', ['id' => $game['file'], 'forbidden' => 0]);
+        $this->post($deleteLogo, $token)->assertRedirect();
+        $this->assertSoftDeleted('logos', ['id' => $logo]);
+        \Storage::disk('local')->assertExists('logos/csrf-fixture.png');
+        $this->post($delete, $token)->assertRedirect();
+        $this->assertSoftDeleted('games_files', ['id' => $game['file']]);
+        \Storage::disk('local')->assertExists($foreignFilename);
+        $this->assertDatabaseHas('games_files', ['id' => $foreign['file'], 'deleted_at' => null]);
+    }
+
 }

@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'confirm_delete' => 'Löschen bestätigen',
+    'restore_gamefile' => 'Datei wieder freigeben',
     'approve_news' => 'News freigeben',
     'unapprove_news' => 'News-Freigabe zurücknehmen',
     'reopen_report' => 'Meldung wieder öffnen',

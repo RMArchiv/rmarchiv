@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'confirm_delete' => 'Confirmar eliminación',
+    'restore_gamefile' => 'Restablecer acceso al archivo',
     'approve_news' => 'Aprobar noticia',
     'unapprove_news' => 'Retirar aprobación de la noticia',
     'reopen_report' => 'Reabrir informe',

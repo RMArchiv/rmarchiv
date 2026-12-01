@@ -86,8 +86,8 @@ final class RemainingAccessPolicyTest extends TestCase
         $this->post('/logo/vote/'.$id, ['value' => 0])->assertRedirect();
         $this->assertSame(1, DB::table('logo_votes')->where('logo_id', $id)->count());
         $this->assertDatabaseHas('logo_votes', ['logo_id' => $id, 'user_id' => $member->id, 'up' => 1]);
-        $this->getJson('/logo/admin/delete/'.$id)->assertForbidden();
-        $this->actingAs($admin)->get('/logo/admin/delete/'.$id)->assertRedirect();
+        $this->postJson('/logo/admin/delete/'.$id)->assertForbidden();
+        $this->actingAs($admin)->post('/logo/admin/delete/'.$id)->assertRedirect();
         $this->assertSoftDeleted('logos', ['id' => $id]);
         $this->getJson('/api/v3/logos/'.$id)->assertNotFound();
         $this->postJson('/logo/vote/'.$id, ['value' => 1])->assertNotFound();

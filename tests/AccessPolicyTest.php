@@ -100,8 +100,8 @@ final class AccessPolicyTest extends TestCase
         $this->grant($admin, 'admin', 'create-games', 'admin-games');
         $first = ArchiveFixtures::game($owner);
         $second = ArchiveFixtures::game($owner, false, true);
-        $this->getJson('/games/restoregamefile/'.$second['file'])->assertForbidden();
-        $this->actingAs($editor)->getJson('/games/restoregamefile/'.$second['file'])->assertForbidden();
+        $this->postJson('/games/restoregamefile/'.$second['file'])->assertForbidden();
+        $this->actingAs($editor)->postJson('/games/restoregamefile/'.$second['file'])->assertForbidden();
         $this->postJson('/games/'.$second['game'].'/gamefiles/edit/'.$second['file'].'/update', ['forbidden' => ''])->assertForbidden();
         $this->postJson('/games/'.$first['game'].'/gamefiles/edit/'.$second['file'].'/update', [])->assertNotFound();
         $record = DB::table('games_files')->where('id', $second['file'])->first();
@@ -110,9 +110,9 @@ final class AccessPolicyTest extends TestCase
             'filetype' => $record->release_type, 'language' => $record->language_id,
         ])->assertRedirect();
         $this->assertDatabaseHas('games_files', ['id' => $second['file'], 'forbidden' => 1, 'release_version' => '1.1']);
-        $this->actingAs($admin)->getJson('/games/'.$first['game'].'/gamefiles/delete/'.$second['file'])->assertNotFound();
+        $this->actingAs($admin)->postJson('/games/'.$first['game'].'/gamefiles/delete/'.$second['file'])->assertNotFound();
         $this->assertDatabaseHas('games_files', ['id' => $second['file'], 'forbidden' => 1, 'deleted_at' => null]);
-        $this->get('/games/restoregamefile/'.$second['file'])->assertRedirect();
+        $this->post('/games/restoregamefile/'.$second['file'])->assertRedirect();
         $this->assertDatabaseHas('games_files', ['id' => $second['file'], 'forbidden' => 0]);
     }
 

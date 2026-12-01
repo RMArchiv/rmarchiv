@@ -29,7 +29,9 @@
                                 <td><img class="mx-auto d-block" height="100px" src="{{ route('logo.show', $l->id) }}" alt="Logo: {{ $l->title }}"/></td>
                                 <td></td>
                                 <td></td>
-                                <th><a href="{{ action('LogoController@delete', $l->id) }}">Löschen</a></th>
+                                <td>
+                                    <x-common.confirm-delete :action="action('LogoController@delete', $l->id)" />
+                                </td>
                             </tr>
                         @endforeach
                     </table>

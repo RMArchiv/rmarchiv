@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'confirm_delete' => 'Confirm deletion',
+    'restore_gamefile' => 'Restore file access',
     'approve_news' => 'Approve news',
     'unapprove_news' => 'Withdraw news approval',
     'reopen_report' => 'Reopen report',

@@ -211,7 +211,7 @@ class GameFileController extends Controller
         $gamefile->reason = '';
         $gamefile->save();
 
-        return redirect()->back();
+        return redirect()->route('gamefiles.index', [$gamefile->game_id]);
     }
 
     /**

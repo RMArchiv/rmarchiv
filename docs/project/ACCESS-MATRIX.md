@@ -109,7 +109,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `games/create` | `GameController@create` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/download/{id}/{ts?}` | `GameFileController@download` | web | public download policy; active file and non-banned game; canonical archive path; valid timestamp; GET-only counters; NSFW/signatures P01-05/P01-04 |
 | GET\|HEAD | `games/index/{orderby?}/{direction?}` | `GameController@index` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
-| GET\|HEAD | `games/restoregamefile/{gamefileid}` | `GameFileController@restore` | web | GamesFilePolicy moderate; admin/owner; GET P01-03 |
+| POST | `games/restoregamefile/{gamefileid}` | `GameFileController@restore` | web | GamesFilePolicy moderate; admin/owner; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `games/success/{id}` | `MsgBoxController@game_add` | web | public static success view/redirect; no mutation; target validation P01-06 |
 | GET\|HEAD | `games/{gameid}/screenshot/create/{screenid}` | `ScreenshotController@create` | web, permission:create-game-screenshots | create-game-screenshots; existing game; slot 1–16 |
 | GET\|HEAD | `games/{gameid}/screenshot/show/{screenid}/{full?}` | `ScreenshotController@show` | web | public existing screenshot/fallback; writes derived thumbnail cache; storage path and visibility boundaries P01-04/P01-05 |
@@ -119,14 +119,14 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | DELETE | `games/{game}` | `GameController@destroy` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{game}/edit` | `GameController@edit` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | POST | `games/{id}/credit` | `UserCreditsController@store` | web, permission:create-games | create-games; valid game/user/credit type; dedup normal requests |
-| GET\|HEAD | `games/{id}/credit/{credit_id}/delete` | `UserCreditsController@destroy` | web, permission:create-games | create-games; credit belongs to game; GET P01-03 |
+| POST | `games/{id}/credit/{credit_id}/delete` | `UserCreditsController@destroy` | web, permission:create-games | create-games; credit belongs to game; POST + CSRF; GET/HEAD 405 |
 | DELETE | `games/{id}/delete` | `GameController@destroy` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | POST | `games/{id}/developer` | `GameController@store_developer` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | POST | `games/{id}/developer/delete` | `GameController@destroy_developer` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{id}/edit` | `GameController@edit` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{id}/gamefiles` | `GameFileController@create` | web | GamePolicy update; validated date/version/filetype/language; owner+game+extension-bound staging for POST |
 | POST | `games/{id}/gamefiles` | `GameFileController@store` | web, permission:create-games | GamePolicy update; validated date/version/filetype/language; owner+game+extension-bound staging for POST |
-| GET\|HEAD | `games/{id}/gamefiles/delete/{fileid}` | `GameFileController@destroy` | web, permission:admin-games | GamesFilePolicy delete (admin-games); scoped to game; GET P01-03; preservation P01-04/P05 |
+| POST | `games/{id}/gamefiles/delete/{fileid}` | `GameFileController@destroy` | web, permission:admin-games | GamesFilePolicy delete (admin-games); scoped to game; POST + CSRF; GET/HEAD 405; preservation P01-04/P05 |
 | GET\|HEAD | `games/{id}/gamefiles/edit/{gamefileid}` | `GameFileController@edit` | web, permission:create-games | GamesFilePolicy update; matching game/file |
 | POST | `games/{id}/gamefiles/edit/{gamefileid}/update` | `GameFileController@update` | web, permission:create-games | GamesFilePolicy update/moderate; matching game/file; validated metadata; own scoped upload; previous archive retained |
 | POST | `games/{id}/gamefiles/upload` | `FineUploaderController@endpoint` | web, permission:create-games | create-games; existing game; private staging bound to uploader+game+extension |
@@ -149,7 +149,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `login` | `Auth\LoginController@showLoginForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest middleware; Laravel authentication trait; lifecycle/validation/session tests P01-05 |
 | POST | `login` | `Auth\LoginController@login` | web, App\Http\Middleware\RedirectIfAuthenticated | guest middleware; Laravel authentication trait; lifecycle/validation/session tests P01-05 |
 | GET\|HEAD | `logo/admin` | `LogoController@admin` | web, permission:admin-games | admin-games; active logos |
-| GET\|HEAD | `logo/admin/delete/{id}` | `LogoController@delete` | web, permission:admin-games | admin-games; soft-delete; cache invalidation; GET P01-03 |
+| POST | `logo/admin/delete/{id}` | `LogoController@delete` | web, permission:admin-games | admin-games; soft-delete; cache invalidation; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `logo/get/{id}` | `LogoController@show_logo` | web | public active logo; missing 404; file path checks P01-04 |
 | GET\|HEAD | `logo/vote` | `LogoController@vote_get` | web, auth | auth; only active logos not voted by user |
 | POST | `logo/vote/{userid}` | `LogoController@vote_add` | web, auth | auth; existing active logo; 0/1; own single vote under lock |
@@ -241,7 +241,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `submit/logo/success` | `MsgBoxController@submit_logo` | web | public static success view/redirect; no mutation; target validation P01-06 |
 | GET\|HEAD | `tags` | `TaggingController@index` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | POST | `tags/create` | `TaggingController@store` | web, permission:create-games | create-games; allowlisted type and existing target; unpublished news denied; dedup normal requests |
-| GET\|HEAD | `tags/delete/game/{gameid}/{tagid}` | `TaggingController@delete_gametag` | web, permission:create-games | create-games; existing game+tag relation; GET P01-03 |
+| POST | `tags/delete/game/{gameid}/{tagid}` | `TaggingController@delete_gametag` | web, permission:create-games | create-games; existing game+tag relation; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `tags/game/{id}/{orderby?}/{direction?}` | `TaggingController@showGames` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | GET\|HEAD | `tags/{orderby?}/{direction?}` | `TaggingController@index` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | POST | `tako/downlbla` | `GameFileController@download_wo_count` | web, throttle:60,1 | machine-only BACKUP_DOWNLOAD_TOKEN (min 32 chars), bearer header, throttle 60/min; active permitted archive ID, no arbitrary filename or counter |
@@ -431,3 +431,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 
 - Rollenberechtigung entfernen, News freigeben/zurücknehmen, Spielmeldung öffnen/schließen sowie alter Remark-Redirect ausschließlich POST. Server-Autorisierung unverändert, native CSRF-Formulare in Rollen-, News- und Meldungsansichten; GET/HEAD 405. Der Remark-Handler bleibt ein autorisierter Redirect ohne Notizspeicherung; eigenständiger Funktionsumfang in GitHub #461 (P06-02.01), nicht als implementiert gewertet.
 - HttpMutationTest prüft alle neuen Pfade mit aktiver CSRF-Middleware, fehlenden/falschen Tokens, Berechtigungsgrenzen, positiven Aktionen und DB-Zustand. Vollständige Suite 94 Tests/943 Assertions bestanden. Browser-Script für neue HTTP-Methoden angepasst, noch nicht erneut ausgeführt; komplette Browserabnahme unter #448 offen.
+
+## Nachtrag — P01-03 Teil 3 (2026-12-01)
+
+- Archivdatei entfernen/freigeben, Logo entfernen, Spieltag und Credit entfernen: POST + CSRF bei unveränderten URLs und bestehenden Policy-/Parent-Prüfungen; GET/HEAD 405. Native Formulare und wiederverwendbare Bestätigung für die vorhandenen Löschbedienelemente, keine neue Archivdatei-Löschoberfläche. Freigabe-Redirect explizit zur Dateiverwaltung. Sichere Aufbewahrung und Wiederherstellung von Archivoriginalen bleibt separat in P01-04.05 (#462).
+- Gesamtsuite 95 Tests/1002 Assertions; neue Regression prüft autorisierte und unberechtigte Aktionen, GET/HEAD, fehlende/falsche Tokens, fremde Zuordnungen, gerenderte Formulare, Persistenz und Test-Storage. Dev-Smoke 200/405/419. Browser-Script aktualisiert; übergreifende E2E-Abnahme #448 noch offen.

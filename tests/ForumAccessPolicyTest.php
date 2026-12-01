@@ -142,8 +142,8 @@ final class ForumAccessPolicyTest extends TestCase
         $this->post('/tags/create', $tag)->assertRedirect();
         $tagId = DB::table('tags')->where('title', 'Fixture tag')->value('id');
         $this->assertSame(1, DB::table('tag_relations')->where('tag_id', $tagId)->count());
-        $this->getJson('/tags/delete/game/'.$b['game'].'/'.$tagId)->assertNotFound();
-        $this->get('/tags/delete/game/'.$a['game'].'/'.$tagId)->assertRedirect();
+        $this->postJson('/tags/delete/game/'.$b['game'].'/'.$tagId)->assertNotFound();
+        $this->post('/tags/delete/game/'.$a['game'].'/'.$tagId)->assertRedirect();
         $this->assertDatabaseMissing('tag_relations', ['tag_id' => $tagId, 'content_id' => $a['game']]);
         $creditType = DB::table('user_credit_types')->insertGetId(['title' => 'Fixture credit']);
         $credit = ['user' => $other->name, 'credit' => $creditType];
@@ -153,8 +153,8 @@ final class ForumAccessPolicyTest extends TestCase
         $this->post($url, $credit)->assertRedirect();
         $this->assertSame(1, DB::table('user_credits')->where('game_id', $a['game'])->count());
         $creditId = DB::table('user_credits')->where('game_id', $a['game'])->value('id');
-        $this->getJson('/games/'.$b['game'].'/credit/'.$creditId.'/delete')->assertNotFound();
-        $this->get('/games/'.$a['game'].'/credit/'.$creditId.'/delete')->assertRedirect();
+        $this->postJson('/games/'.$b['game'].'/credit/'.$creditId.'/delete')->assertNotFound();
+        $this->post('/games/'.$a['game'].'/credit/'.$creditId.'/delete')->assertRedirect();
         $this->assertDatabaseMissing('user_credits', ['id' => $creditId]);
     }
 

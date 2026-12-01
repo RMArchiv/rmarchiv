@@ -71,6 +71,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-04.02 | [#450](https://github.com/RMArchiv/rmarchiv/issues/450) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Legacy-Upload-Client-Kompatibilität prüfen |
 | P01-04.03 | [#451](https://github.com/RMArchiv/rmarchiv/issues/451) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Upload-Limits, Quarantäne und Cleanup |
 | P01-04.04 | [#452](https://github.com/RMArchiv/rmarchiv/issues/452) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Archiv- und Player-Dateigrenzen abnehmen |
+| P01-04.05 | [#462](https://github.com/RMArchiv/rmarchiv/issues/462) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Archiv-Löschworkflow und Wiederherstellung absichern |
 | P01-05.01 | [#453](https://github.com/RMArchiv/rmarchiv/issues/453) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Provider- und Session-Abnahme |
 | P01-05.02 | [#454](https://github.com/RMArchiv/rmarchiv/issues/454) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Konsistente Sichtbarkeit und private Caches |
 | P01-06.01 | [#455](https://github.com/RMArchiv/rmarchiv/issues/455) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | Proxy-, HTTPS- und Redirect-Abnahme |
