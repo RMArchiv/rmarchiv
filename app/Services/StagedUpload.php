@@ -4,11 +4,21 @@ namespace App\Services;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use FilesystemIterator;
+use RuntimeException;
 
 final class StagedUpload
 {
+    public const MAX_GAME_BYTES = 2147483647;
+    public const MAX_RESOURCE_BYTES = 268435456;
+    private const MAX_OWNER_BYTES = 4294967296;
+    private const MAX_TOTAL_BYTES = 21474836480;
+    private const MAX_OWNER_FILES = 16;
+    private const MAX_TOTAL_FILES = 512;
+
     private function scope(?int $gameId): string
     {
         return $gameId === null ? 'resources' : 'games/'.$gameId;
@@ -19,54 +29,212 @@ final class StagedUpload
         return $request->user()->id.'/'.$this->scope($gameId).'/'.$uuid;
     }
 
-    public function stage(Request $request, UploadedFile $file, ?int $gameId, string $extension): string
+    private function locked(callable $callback): mixed
     {
-        $uuid = (string) Str::uuid();
-        $path = $file->storeAs($this->directory($request, $gameId, $uuid), 'file.'.$extension, 'staged_uploads');
-        abort_if($path === false, 500);
-
-        return $uuid;
+        $disk = Storage::disk('staged_uploads');
+        $root = $disk->path('');
+        if (!is_dir($root) && !@mkdir($root, 0700, true) && !is_dir($root)) {
+            throw new RuntimeException('Cannot initialize upload staging.');
+        }
+        $root = rtrim($root, DIRECTORY_SEPARATOR);
+        abort_unless(realpath($root) === $root, 500);
+        $lockPath = $root.'/.staging.lock';
+        abort_if(is_link($lockPath) || (file_exists($lockPath) && !is_file($lockPath)), 500);
+        $lock = fopen($lockPath, 'c');
+        if ($lock === false) {
+            throw new RuntimeException('Cannot lock upload staging.');
+        }
+        try {
+            abort_unless(flock($lock, LOCK_EX), 503);
+            return $callback($root);
+        } finally {
+            fclose($lock);
+        }
     }
 
-    /** Only the original uploader, scope and extension can consume this UUID. */
-    public function publish(Request $request, ?int $gameId): array
+    /**
+     * Enumerate only regular files in the server-generated private staging
+     * hierarchy. Unexpected entries are counted separately, not followed.
+     */
+    private function inventory(string $root): array
+    {
+        $files = [];
+        $unknown = 0;
+        $walk = function (string $dir, string $prefix, int $depth) use (&$walk, &$files, &$unknown): void {
+            foreach (new FilesystemIterator($dir, FilesystemIterator::SKIP_DOTS) as $entry) {
+                $name = $entry->getFilename();
+                if ($depth === 0 && $name === '.staging.lock' && !$entry->isLink() && $entry->isFile()) {
+                    continue;
+                }
+                $relative = $prefix.$name;
+                if ($entry->isLink()) {
+                    $unknown++;
+                    continue;
+                }
+                if ($entry->isDir() && $depth < 4) {
+                    $walk($entry->getPathname(), $relative.'/', $depth + 1);
+                    continue;
+                }
+                if (!$entry->isFile() || !preg_match('~\A([1-9][0-9]*)/(?:games/[1-9][0-9]*|resources)/([a-f0-9-]{36})/file\.([a-z0-9]{1,16})\z~D', $relative, $m)
+                    || !Str::isUuid($m[2])) {
+                    $unknown++;
+                    continue;
+                }
+                $stat = lstat($entry->getPathname());
+                if ($stat === false) {
+                    $unknown++;
+                    continue;
+                }
+                $files[] = ['owner' => $m[1], 'relative' => $relative, 'size' => $stat['size'],
+                    'mtime' => $stat['mtime'], 'links' => $stat['nlink']];
+            }
+        };
+        $walk($root, '', 0);
+        return [$files, $unknown];
+    }
+
+    public function stage(Request $request, UploadedFile $file, ?int $gameId, string $extension): string
+    {
+        return $this->locked(function (string $root) use ($request, $file, $gameId, $extension) {
+            [$files, $unknown] = $this->inventory($root);
+            $owner = (string) $request->user()->id;
+            $own = array_filter($files, fn ($item) => $item['owner'] === $owner);
+            $size = $file->getSize();
+            abort_unless(is_int($size) && $size > 0 && $size <= ($gameId === null ? self::MAX_RESOURCE_BYTES : self::MAX_GAME_BYTES), 422);
+            abort_if($unknown > 0, 503, 'Upload storage requires review.');
+            abort_if(count($own) >= self::MAX_OWNER_FILES
+                || array_sum(array_column($own, 'size')) + $size > self::MAX_OWNER_BYTES, 429, 'Pending upload limit reached.');
+            abort_if(count($files) >= self::MAX_TOTAL_FILES
+                || array_sum(array_column($files, 'size')) + $size > self::MAX_TOTAL_BYTES, 503, 'Upload storage capacity reached.');
+            $uuid = (string) Str::uuid();
+            $directory = $this->directory($request, $gameId, $uuid);
+            $disk = Storage::disk('staged_uploads');
+            abort_if(file_exists($disk->path($directory)) || is_link($disk->path($directory)), 409);
+            try {
+                $path = $file->storeAs($directory, 'file.'.$extension, 'staged_uploads');
+                abort_if($path === false, 500);
+            } catch (\Throwable $e) {
+                // A failed new UUID must not leave a partial upload.
+                $disk->deleteDirectory($directory);
+                $this->pruneEmptyParents($root, dirname($disk->path($directory)));
+                throw $e;
+            }
+            return $uuid;
+        });
+    }
+
+    /**
+     * Only the original uploader, scope and extension can consume this UUID.
+     * Keep the private source until the database transaction has committed.
+     */
+    public function publish(Request $request, ?int $gameId, callable $persist): mixed
     {
         $request->validate([
             'uuid' => 'required|uuid',
             'ext' => 'required|regex:/\A[a-z0-9]{1,16}\z/',
         ]);
-        $uuid = $request->input('uuid');
-        $extension = $request->input('ext');
-        $staging = Storage::disk('staged_uploads');
-        $relative = $this->directory($request, $gameId, $uuid).'/file.'.$extension;
-        abort_unless($staging->exists($relative), 404);
+        return $this->locked(function (string $root) use ($request, $gameId, $persist) {
+            $uuid = $request->input('uuid');
+            $extension = $request->input('ext');
+            $staging = Storage::disk('staged_uploads');
+            $relative = $this->directory($request, $gameId, $uuid).'/file.'.$extension;
+            $source = $staging->path($relative);
+            $resolved = realpath($source);
+            abort_unless($resolved !== false && $resolved === $root.DIRECTORY_SEPARATOR.$relative
+                && !is_link($source) && is_file($resolved), 404);
 
-        $source = $staging->path($relative);
-        $root = realpath($staging->path(''));
-        $resolved = realpath($source);
-        abort_unless($root !== false && $resolved !== false
-            && $resolved === $root.DIRECTORY_SEPARATOR.$relative
-            && !is_link($source) && is_file($resolved), 404);
+            clearstatcache(true, $resolved);
+            $stat = lstat($resolved);
+            abort_unless(is_array($stat) && $stat['nlink'] === 1, 409);
+            $size = filesize($resolved);
+            abort_unless(is_int($size) && $size > 0 && $size <= ($gameId === null ? self::MAX_RESOURCE_BYTES : self::MAX_GAME_BYTES), 422);
+            abort_unless(UploadContent::check($resolved, $extension, $gameId === null ? $request->input('content_type') : null), 422);
 
-        $disk = Storage::disk('local');
-        $folder = $gameId === null ? 'resources' : 'games';
-        $destination = $folder.'/'.$uuid.'.'.$extension;
-        $size = $staging->size($relative);
-        $disk->makeDirectory($folder);
+            $disk = Storage::disk('local');
+            $folder = $gameId === null ? 'resources' : 'games';
+            $destination = $folder.'/'.$uuid.'.'.$extension;
+            $disk->makeDirectory($folder);
+            $target = $disk->path($destination);
+            $storageRoot = realpath($disk->path(''));
+            abort_unless($storageRoot !== false && realpath($disk->path($folder)) === $storageRoot.DIRECTORY_SEPARATOR.$folder, 500);
+            abort_if(file_exists($target) || is_link($target), 409);
+            abort_unless(@link($resolved, $target), 409);
 
-        // Both local disks live on the same filesystem. A hard link publishes
-        // the complete file without overwriting an existing UUID, even on retry.
-        $target = $disk->path($destination);
-        $storageRoot = realpath($disk->path(''));
-        abort_unless($storageRoot !== false && realpath($disk->path($folder)) === $storageRoot.DIRECTORY_SEPARATOR.$folder, 500);
-        abort_if(file_exists($target) || is_link($target), 409);
-        abort_unless(@link($resolved, $target), 409);
-        if (!$disk->setVisibility($destination, 'public') || !@unlink($source)) {
-            @unlink($target);
-            $staging->setVisibility($relative, 'private');
-            abort(500);
+            try {
+                // Controlled routes serve the result only after its DB row is committed.
+                $result = DB::transaction(function () use ($persist, $destination, $size, $extension) {
+                    $result = $persist(['filename' => $destination, 'size' => $size, 'extension' => $extension]);
+                    if ($result === false) {
+                        throw new RuntimeException('Upload record could not be persisted.');
+                    }
+                    return $result;
+                });
+            } catch (\Throwable $e) {
+                // A failed commit may be ambiguous after a connection loss.
+                // Keep both links if we cannot establish that no relation exists.
+                try {
+                    $referenced = $gameId === null
+                        ? DB::table('resources')->where('content_path', $destination)->exists()
+                        : DB::table('games_files')->where('filename', $destination)->exists();
+                    if (!$referenced && !@unlink($target)) {
+                        report(new RuntimeException('Staged publish compensation requires review.'));
+                    }
+                } catch (\Throwable) {
+                    report(new RuntimeException('Staged publish commit outcome requires review.'));
+                }
+                throw $e;
+            }
+
+            // Do not change the inode to public visibility: storage is read
+            // by the application, not directly by the web server.
+            if (!@unlink($source)) {
+                report(new RuntimeException('Committed upload requires staging cleanup.'));
+            }
+            $this->pruneEmptyParents($root, dirname($source));
+            return $result;
+        });
+    }
+
+    private function pruneEmptyParents(string $root, string $directory): void
+    {
+        while ($directory !== $root && str_starts_with($directory, $root.'/')
+            && realpath($directory) === $directory && @rmdir($directory)) {
+            $directory = dirname($directory);
         }
+    }
 
-        return ['filename' => $destination, 'size' => $size, 'extension' => $extension];
+    /**
+     * Default is a read-only candidate report. Only explicitly approved
+     * cleanup removes expired single-link private files, never archive originals.
+     */
+    public function cleanup(bool $apply, int $cutoff): array
+    {
+        return $this->locked(function (string $root) use ($apply, $cutoff) {
+            [$files, $unknown] = $this->inventory($root);
+            $stats = ['files' => count($files), 'bytes' => array_sum(array_column($files, 'size')),
+                'unknown' => $unknown, 'linked' => 0, 'candidates' => 0, 'candidate_bytes' => 0,
+                'removed' => 0, 'errors' => 0];
+            foreach ($files as $item) {
+                if ($item['links'] !== 1) {
+                    $stats['linked']++;
+                    continue;
+                }
+                if ($item['mtime'] >= $cutoff) {
+                    continue;
+                }
+                $stats['candidates']++;
+                $stats['candidate_bytes'] += $item['size'];
+                if ($apply) {
+                    $path = $root.'/'.$item['relative'];
+                    if (realpath($path) !== $path || is_link($path) || !@unlink($path)) {
+                        $stats['errors']++;
+                        continue;
+                    }
+                    $stats['removed']++;
+                    $this->pruneEmptyParents($root, dirname($path));
+                }
+            }
+            return $stats;
+        });
     }
 }

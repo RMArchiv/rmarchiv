@@ -35,6 +35,12 @@ class FineUploaderController extends Controller
         }
 
         $gameId = $request->route('id');
+        if ($file->getSize() > ($gameId === null ? StagedUpload::MAX_RESOURCE_BYTES : StagedUpload::MAX_GAME_BYTES)) {
+            return response()->json(['success' => false, 'error' => 'Upload exceeds the allowed size.'], 422);
+        }
+        if (!\App\Services\UploadContent::check($file->getRealPath(), $extension)) {
+            return response()->json(['success' => false, 'error' => 'Unsupported or invalid file format.'], 422);
+        }
         $uuid = app(StagedUpload::class)->stage($request, $file, $gameId === null ? null : (int) $gameId, $extension);
 
         return response()->json([

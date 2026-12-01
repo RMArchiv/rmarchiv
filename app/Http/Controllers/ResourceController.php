@@ -246,9 +246,6 @@ class ResourceController extends Controller
             } else {
                 return back()->withInput();
             }
-        } else {
-            $upload = app(\App\Services\StagedUpload::class)->publish($request, null);
-            $content_path = $upload['filename'];
         }
 
         $res = new Resource();
@@ -258,9 +255,16 @@ class ResourceController extends Controller
         $res->title = $request->get('title');
         $res->desc_md = $description;
         $res->desc_html = $html;
-        $res->content_path = $content_path;
         $res->content_type = $request->get('content_type');
-        $res->save();
+        if ($res->content_type === 'url') {
+            $res->content_path = $content_path;
+            $res->save();
+        } else {
+            app(\App\Services\StagedUpload::class)->publish($request, null, function ($upload) use ($res) {
+                $res->content_path = $upload['filename'];
+                return $res->save();
+            });
+        }
 
         event(new Obyx('resource-add', \Auth::id()));
 

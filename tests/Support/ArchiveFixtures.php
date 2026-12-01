@@ -43,6 +43,22 @@ final class ArchiveFixtures
         return User::findOrFail($id);
     }
 
+    public static function zipBytes(string $content): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'rm-fixture-');
+        try {
+            $zip = new \ZipArchive();
+            if ($zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+                throw new \RuntimeException('Cannot create ZIP fixture.');
+            }
+            $zip->addFromString('fixture.txt', $content);
+            $zip->close();
+            return file_get_contents($path);
+        } finally {
+            unlink($path);
+        }
+    }
+
     /** @return array{game:int,file:int} */
     public static function game(User $owner, bool $nsfw = false, bool $forbidden = false): array
     {

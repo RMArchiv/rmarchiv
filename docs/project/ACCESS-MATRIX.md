@@ -40,7 +40,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `ac_search_new/{term}` | `AutocompleteController@searchNew` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_tag/{term}` | `AutocompleteController@tag` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_user/{term}` | `AutocompleteController@user` | web | public username/ID only; search limits P01-06 |
-| POST | `attachment/upload` | `SubmitController@attachment_submit` | web, auth | auth; non-banned; raster image <=2 MiB; CSRF required; file security P01-04 |
+| POST | `attachment/upload` | `SubmitController@attachment_submit` | web, auth, throttle:30,1,image-upload | auth; non-banned; raster <=2 MiB, max 4096 px per dimension / 4M pixels; actual MIME and decoded image; CSRF |
 | GET\|HEAD | `storage/attachments/{filename}` | `StoredContentController@attachment` | web | public historical image URL; canonical attachments subtree; raster MIME only; no-store/nosniff |
 | GET\|HEAD | `storage/resources/{filename}` | `StoredContentController@resource` | web | exact published resource path; canonical resources subtree; raster preview or attachment; no-store/nosniff |
 | GET\|HEAD | `auth/oidc` | `Auth\OidcController@redirect` | web | OIDC start GET only (HEAD 405); provider/session lifecycle P01-05 |
@@ -115,7 +115,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `games/success/{id}` | `MsgBoxController@game_add` | web | public static success view/redirect; no mutation; target validation P01-06 |
 | GET\|HEAD | `games/{gameid}/screenshot/create/{screenid}` | `ScreenshotController@create` | web, permission:create-game-screenshots | create-game-screenshots; existing game; slot 1–16 |
 | GET\|HEAD | `games/{gameid}/screenshot/show/{screenid}/{full?}` | `ScreenshotController@show` | web | public existing screenshot/fallback; writes derived thumbnail cache; storage path and visibility boundaries P01-04/P01-05 |
-| POST | `games/{gameid}/screenshot/upload/{screenid}` | `ScreenshotController@upload` | web, permission:create-game-screenshots | create-game-screenshots; existing game; slot 1–16; PNG validation; atomic replacement P01-04 |
+| POST | `games/{gameid}/screenshot/upload/{screenid}` | `ScreenshotController@upload` | web, permission:create-game-screenshots, throttle:30,1,image-upload | create-game-screenshots; existing game; slot 1–16; bounded decoded PNG; serialized transactional slot replacement; preserve previous bytes |
 | GET\|HEAD | `games/{game}` | `GameController@show` | web | GamePolicy (create/update/delete/changeVisibility); public index/show; existing game only, view telemetry GET only |
 | PUT\|PATCH | `games/{game}` | `GameController@update` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | DELETE | `games/{game}` | `GameController@destroy` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
@@ -131,7 +131,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `games/{id}/gamefiles/delete/{fileid}` | `GameFileController@destroy` | web, permission:admin-games | GamesFilePolicy delete (admin-games); scoped to game; POST + CSRF; GET/HEAD 405; preservation P01-04/P05 |
 | GET\|HEAD | `games/{id}/gamefiles/edit/{gamefileid}` | `GameFileController@edit` | web, permission:create-games | GamesFilePolicy update; matching game/file |
 | POST | `games/{id}/gamefiles/edit/{gamefileid}/update` | `GameFileController@update` | web, permission:create-games | GamesFilePolicy update/moderate; matching game/file; validated metadata; own scoped upload; previous archive retained |
-| POST | `games/{id}/gamefiles/upload` | `FineUploaderController@endpoint` | web, permission:create-games | create-games; existing game; private staging bound to uploader+game+extension |
+| POST | `games/{id}/gamefiles/upload` | `FineUploaderController@endpoint` | web, permission:create-games, throttle:10,1,staged-upload | create-games; existing game; private staging bound to uploader+game+extension; bounded content/size and pending-storage limits |
 | POST | `games/{id}/visibility` | `GameController@change_visibility` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | POST | `gameupload` | `LegacyUploadController@upload` | web, permission:create-games | create-games; per-owner storage; upload limits |
 | DELETE | `gameupload/delete/{uuid}` | `LegacyUploadController@delete` | web, permission:create-games | create-games; per-owner storage; upload limits |
@@ -217,7 +217,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `resources/sfx/{cat}` | `ResourceController@index_sfx_cat` | web | public resource catalog; category/sort validation P01-06; file/visibility P01-04/P01-05 |
 | GET\|HEAD | `resources/tools` | `ResourceController@index_tools` | web | public resource catalog; category/sort validation P01-06; file/visibility P01-04/P01-05 |
 | GET\|HEAD | `resources/tools/{cat}` | `ResourceController@index_tools_cat` | web | public resource catalog; category/sort validation P01-06; file/visibility P01-04/P01-05 |
-| POST | `resources/upload` | `FineUploaderController@endpoint` | web, permission:create-games | create-games; private staging bound to uploader+resources+extension |
+| POST | `resources/upload` | `FineUploaderController@endpoint` | web, permission:create-games, throttle:10,1,staged-upload | create-games; private staging bound to uploader+resources+extension; bounded content/size and pending-storage limits |
 | GET\|HEAD | `resources/{type}/{cat}/{id}` | `ResourceController@show` | web | public; exact type/category/id; deleted comments excluded |
 | POST | `savegame/manager/save/upload` | `SavegameManagerController@store` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
 | GET\|HEAD | `savegames/manager` | `SavegameManagerController@index` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
@@ -242,7 +242,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `stats` | `StatisticsController@show` | web | public aggregate archive statistics; visibility/performance P01-05/P01-07 |
 | GET\|HEAD | `submit` | `SubmitController@index` | web, auth | auth |
 | GET\|HEAD | `submit/logo` | `SubmitController@logo_index` | web, auth | auth |
-| POST | `submit/logo` | `SubmitController@logo_add` | web, auth | auth; raster image validation; title; actual file security P01-04 |
+| POST | `submit/logo` | `SubmitController@logo_add` | web, auth, throttle:30,1,image-upload | auth; bounded decoded raster; title; DB persistence and failure compensation |
 | GET\|HEAD | `submit/logo/success` | `MsgBoxController@submit_logo` | web | public static success view/redirect; no mutation; target validation P01-06 |
 | GET\|HEAD | `tags` | `TaggingController@index` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | POST | `tags/create` | `TaggingController@store` | web, permission:create-games | create-games; allowlisted type and existing target; unpublished news denied; dedup normal requests |
@@ -476,3 +476,10 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 
 - MV: vertrauenswürdige Player-Shell und opaque-origin Sandbox mit `allow-scripts` (kein `allow-same-origin`); eigener serverseitiger Archiv-Laufzeitpfad mit begrenzter Lese-Capability, ablaufender Sitzung, erneuter Play-Policy und MIME-/CSP-Grenzen. Kein Web-Session-Middleware auf Laufzeitroute, keine Cookie- oder Savegame-Daten darüber. Legacy-Dateipfad liefert nur inerte Downloads. Zwei gesonderte POST-Savebridge-Routen mit CSRF, aktueller Session-/User-/Dateibindung, Channel- und Capability-Prüfung, Slot-/Payload-Grenzen und bestehender Savegame-Persistenz. Bestehende Savegame-Leseroute no-store; RM2k-Player und Savegame-Manager nicht umgebaut.
 - 318 registrierte Routen (248 Web/Framework, 70 Dingo), RouteInventoryTest grün. 109 Tests/1306 Assertions erfolgreich. Browser-Laufzeitabnahme nicht abgeschlossen; temporärer Test-Webcontainer durch Sicherheitsprüfung nicht gestartet. Dev-Featureflag bleibt false: MV-Start 503 mit Hinweis, kein unsicherer Fallback. Tatsächliche Dev-Proxy-Freigabe/Protokollierungsprüfung #468, Spiel-/Browserkompatibilität #465 offen. Keine vollständige Isolation oder Produktionsfreigabe behauptet.
+
+## Nachtrag — P01-04 Teil 4 (2026-12-01)
+
+- FineUploader: formatbezogene Inhaltsprüfung statt reiner Dateiendung; ZIP/APK öffnen und Verzeichnis prüfen, kein Extrahieren; begrenzte Rasterbilder tatsächlich dekodieren, weitere unterstützte Formate anhand MIME prüfen. Spielupload maximal 2.147.483.647 Bytes, Ressourcen 256 MiB; Bildressourcen maximal 20 MiB, 4096 px pro Dimension und 4 Mio. Pixel. Attachment/Logo/Screenshot behalten 2 MiB und erhalten die Pixel-/Decode-Prüfung. Keine Malware-Freigabe oder vollständige Validierung sämtlicher Archivmitglieder. Historische Formatkompatibilität und tatsächliche Ingress-Limits #469.
+- Private Staging-Quoten: 16 Dateien/4 GiB pro Benutzer, 512 Dateien/20 GiB insgesamt; serialisierter Staging-/Publish-/Cleanup-Zugriff. 10 Uploadversuche/min für neue Staging-Routen, 30/min für Bild-Uploads, getrennte Budgets. Publish prüft Inhalt und Pfad erneut, verbraucht UUID erst nach DB-Transaktion; Fehlerkompensation nur für den neuen Link ohne DB-Referenz, unklare Commit-Ergebnisse bleiben zur Prüfung erhalten. Screenshot-Slot transaktional ersetzen, bisherige Originaldatei behalten; Logo-/Screenshot-Fehlerkompensation. Keine Originale gelöscht.
+- security:staged-uploads standardmäßig nur aggregierter Bericht; explizites --apply für über sieben Tage alte reguläre Single-Link-Dateien im bekannten privaten Staging-Schema, keine Symlinks oder unbekannten Einträge anfassen. Aufbewahrungs-/Betriebsfreigabe #469; kein geplanter Cleanup und kein --apply auf Dev ausgeführt. Legacy-Upload-Speicher getrennt (#450), Malware-/Quarantäne-Pipeline P05-03 (#418).
+- 115 Tests/1390 Assertions grün, Runtime-Routen weiterhin 318. Dev-Aggregat: keine offenen Staging-Dateien oder Cleanup-Kandidaten; Ressourcen/Spiel 200, Attachment POST ohne CSRF 419. Keine authentifizierte Live-Upload-/Browserabnahme oder bestätigte effektive PHP-FPM-/Ingress-Grenzen; #451/#469 offen.

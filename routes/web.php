@@ -74,14 +74,14 @@ Route::delete('games/{id}/delete', 'GameController@destroy')->name('games.destro
 //Gamefiles routen
 Route::get('games/{id}/gamefiles', 'GameFileController@create')->name('gamefiles.index');
 Route::post('games/{id}/gamefiles', 'GameFileController@store')->name('gamefiles.store')->middleware('permission:create-games');
-Route::post('games/{id}/gamefiles/upload', 'FineUploaderController@endpoint')->name('gamefiles.upload')->middleware('permission:create-games');
+Route::post('games/{id}/gamefiles/upload', 'FineUploaderController@endpoint')->name('gamefiles.upload')->middleware('permission:create-games')->middleware('throttle:10,1,staged-upload');
 Route::post('games/{id}/gamefiles/delete/{fileid}', 'GameFileController@destroy')->name('gamefiles.delete')->middleware('permission:admin-games');
 Route::get('games/{id}/gamefiles/edit/{gamefileid}', 'GameFileController@edit')->name('gamefiles.edit')->middleware('permission:create-games');
 Route::post('games/{id}/gamefiles/edit/{gamefileid}/update', 'GameFileController@update')->name('gamefiles.update')->middleware('permission:create-games');
 Route::get('games/download/{id}/{ts?}', 'GameFileController@download')->name('gamefiles.download');
 Route::get('games/{gameid}/screenshot/show/{screenid}/{full?}', 'ScreenshotController@show')->name('screenshot.show');
 Route::get('games/{gameid}/screenshot/create/{screenid}', 'ScreenshotController@create')->name('screenshot.create')->middleware('permission:create-game-screenshots');
-Route::post('games/{gameid}/screenshot/upload/{screenid}', 'ScreenshotController@upload')->name('screenshot.upload')->middleware('permission:create-game-screenshots');
+Route::post('games/{gameid}/screenshot/upload/{screenid}', 'ScreenshotController@upload')->name('screenshot.upload')->middleware('permission:create-game-screenshots')->middleware('throttle:30,1,image-upload');
 Route::get('games/index/{orderby?}/{direction?}', 'GameController@index')->name('games.index.sorted');
 Route::post('games/restoregamefile/{gamefileid}', 'GameFileController@restore')->name('gamefiles.restore');
 
@@ -141,7 +141,7 @@ Route::post('resources/create', 'ResourceController@create_steps')->name('resour
 Route::get('resources/create', 'ResourceController@create')->name('resources.create')->middleware('permission:create-games');
 Route::post('resources/create/store', 'ResourceController@store')->name('resources.store')->middleware('permission:create-games');
 
-Route::post('resources/upload', 'FineUploaderController@endpoint')->name('resources.upload')->middleware('permission:create-games');
+Route::post('resources/upload', 'FineUploaderController@endpoint')->name('resources.upload')->middleware('permission:create-games')->middleware('throttle:10,1,staged-upload');
 
 //User Routings
 Route::get('users', 'UserController@index');
@@ -176,7 +176,7 @@ Route::get('submit', 'SubmitController@index')->middleware('auth');
 
 //Logo Routen
 Route::get('submit/logo', 'SubmitController@logo_index')->middleware('auth');
-Route::post('submit/logo', 'SubmitController@logo_add')->middleware('auth');
+Route::post('submit/logo', 'SubmitController@logo_add')->middleware('auth')->middleware('throttle:30,1,image-upload');
 Route::get('logo/get/{id}', 'LogoController@show_logo')->name('logo.show');
 
 //Shoutbox Routen
@@ -294,7 +294,7 @@ Route::group(['prefix' => 'events', 'middleware' => ['permission:admin-user']], 
 
 // TODO check for auth to reduce harm
 //Attachment Routen
-Route::post('attachment/upload', 'SubmitController@attachment_submit')->middleware('auth');
+Route::post('attachment/upload', 'SubmitController@attachment_submit')->middleware('auth')->middleware('throttle:30,1,image-upload');
 Route::get('storage/attachments/{filename}', 'StoredContentController@attachment')->name('storage.attachment');
 Route::get('storage/resources/{filename}', 'StoredContentController@resource')->name('storage.resource');
 

@@ -141,9 +141,7 @@ class GameFileController extends Controller
         ]);
         abort_unless(checkdate((int) $request->releasedate_month, (int) $request->releasedate_day, (int) $request->releasedate_year), 422);
 
-        $upload = app(\App\Services\StagedUpload::class)->publish($request, (int) $id);
-
-        \DB::table('games_files')->insert([
+        app(\App\Services\StagedUpload::class)->publish($request, (int) $id, fn ($upload) => \DB::table('games_files')->insert([
             'game_id'         => $id,
             'filesize'        => $upload['size'],
             'extension'       => $upload['extension'],
@@ -157,7 +155,7 @@ class GameFileController extends Controller
             'user_id'         => \Auth::id(),
             'filename'        => $upload['filename'],
             'created_at'      => Carbon::now(),
-        ]);
+        ]));
 
         event(new Obyx('gamefile-add', \Auth::id()));
 
@@ -252,22 +250,24 @@ class GameFileController extends Controller
         $gamefile->language_id = $request->get('language');
         $gamefile->notes = $request->get('notes');
 
-        if ($request->filled('uuid')) {
-            // Validate and claim the new upload before modifying the old record.
-            // Retain the previous archive file for recovery.
-            $upload = app(\App\Services\StagedUpload::class)->publish($request, (int) $id);
-            $gamefile->filesize = $upload['size'];
-            $gamefile->extension = $upload['extension'];
-            $gamefile->filename = $upload['filename'];
-        }
-
         if ($request->has('forbidden')) {
             $reason = $request->input('forbidden', '');
             $gamefile->forbidden = $reason !== null && $reason !== '' ? 1 : 0;
             $gamefile->reason = $reason ?? '';
         }
 
-        $gamefile->save();
+        if ($request->filled('uuid')) {
+            // Keep the previous archive file and commit the replacement relation
+            // before consuming the private staged upload.
+            app(\App\Services\StagedUpload::class)->publish($request, (int) $id, function ($upload) use ($gamefile) {
+                $gamefile->filesize = $upload['size'];
+                $gamefile->extension = $upload['extension'];
+                $gamefile->filename = $upload['filename'];
+                return $gamefile->save();
+            });
+        } else {
+            $gamefile->save();
+        }
 
         DatabaseHelper::setReleaseInfos($id);
 

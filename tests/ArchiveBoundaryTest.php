@@ -29,8 +29,9 @@ final class ArchiveBoundaryTest extends TestCase
         Storage::disk('local')->put($record->filename, 'original');
         $path = '/games/'.$game['game'].'/gamefiles';
         $update = $path.'/edit/'.$game['file'].'/update';
+        $replacement = ArchiveFixtures::zipBytes('replacement');
         $uuid = $this->actingAs($owner)->post($path.'/upload', [
-            'qqfile' => UploadedFile::fake()->createWithContent('fixture.zip', 'replacement'),
+            'qqfile' => UploadedFile::fake()->createWithContent('fixture.zip', $replacement),
         ], ['Accept' => 'application/json'])->assertOk()->json('uuid');
         $data = ['uuid' => $uuid, 'ext' => 'zip', 'version' => '1.1', 'releasedate_day' => 1,
             'releasedate_month' => 2, 'releasedate_year' => 2000, 'filetype' => $record->release_type,
@@ -52,12 +53,12 @@ final class ArchiveBoundaryTest extends TestCase
         $this->assertSame('original', Storage::disk('local')->get($record->filename));
         $this->post($update, $data)->assertRedirect();
         $this->assertDatabaseHas('games_files', ['id' => $game['file'], 'filename' => 'games/'.$uuid.'.zip', 'release_version' => '1.1']);
-        $this->assertSame('replacement', Storage::disk('local')->get('games/'.$uuid.'.zip'));
+        $this->assertSame($replacement, Storage::disk('local')->get('games/'.$uuid.'.zip'));
         $this->assertSame('original', Storage::disk('local')->get($record->filename));
         $this->postJson($path, $data)->assertNotFound();
 
         $resourceUuid = $this->post('/resources/upload', [
-            'qqfile' => UploadedFile::fake()->createWithContent('fixture.zip', 'resource'),
+            'qqfile' => UploadedFile::fake()->createWithContent('fixture.zip', ArchiveFixtures::zipBytes('resource')),
         ], ['Accept' => 'application/json'])->assertOk()->json('uuid');
         $resource['uuid'] = $resourceUuid;
         $this->actingAs($other)->postJson('/resources/create/store', $resource)->assertNotFound();
@@ -67,7 +68,7 @@ final class ArchiveBoundaryTest extends TestCase
         $this->postJson('/resources/create/store', $resource)->assertNotFound();
 
         $fresh = $this->post($path.'/upload', [
-            'qqfile' => UploadedFile::fake()->createWithContent('fixture.zip', 'new archive'),
+            'qqfile' => UploadedFile::fake()->createWithContent('fixture.zip', ArchiveFixtures::zipBytes('new archive')),
         ], ['Accept' => 'application/json'])->assertOk()->json('uuid');
         $this->post($path, [...$data, 'uuid' => $fresh])->assertRedirect();
         $this->assertDatabaseHas('games_files', ['game_id' => $game['game'], 'filename' => 'games/'.$fresh.'.zip']);

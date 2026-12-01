@@ -10,7 +10,6 @@ namespace App\Http\Controllers;
 use App\Events\Obyx;
 use App\Models\Logo;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 
 class SubmitController extends Controller
 {
@@ -34,19 +33,31 @@ class SubmitController extends Controller
         ]);
 
         $file = $request->file('file');
-        $extorig = $file->getExtension();
-
-        $imageName = \Storage::putFile('logos', new UploadedFile($file->path(), $file->getClientOriginalName()));
-        //dd($file);
-
-
+        abort_unless(\App\Services\UploadContent::image($file->getRealPath(), strtolower($file->getClientOriginalExtension())), 422);
+        $imageName = \Storage::putFile('logos', $file);
+        abort_unless(is_string($imageName), 503);
 
         $l = new Logo();
         $l->extension = \Storage::mimeType($imageName);
-        $l->filename = str_replace($extorig, '', $imageName);
+        $l->filename = $imageName;
         $l->title = $request->get('logoname');
         $l->user_id = \Auth::id();
-        $l->save();
+        try {
+            \DB::transaction(function () use ($l) {
+                if (!$l->save()) {
+                    throw new \RuntimeException('Logo could not be persisted.');
+                }
+            });
+        } catch (\Throwable $e) {
+            try {
+                if (!\DB::table('logos')->where('filename', $imageName)->exists()) {
+                    \Storage::delete($imageName);
+                }
+            } catch (\Throwable) {
+                report(new \RuntimeException('Logo upload outcome requires review.'));
+            }
+            throw $e;
+        }
 
         event(new Obyx('logo-add', \Auth::id()));
 
@@ -63,7 +74,9 @@ class SubmitController extends Controller
             return response('Error during upload', 403);
         }
 
-        $imageName = \Storage::putFile('attachments', new UploadedFile($file->path(), $file->getClientOriginalName()));
+        abort_unless(\App\Services\UploadContent::image($file->getRealPath(), strtolower($file->getClientOriginalExtension())), 422);
+        $imageName = \Storage::putFile('attachments', $file);
+        abort_unless(is_string($imageName), 503);
 
         $response['url'] = url('/').'/storage/'.$imageName;
         $response['success'] = 1;

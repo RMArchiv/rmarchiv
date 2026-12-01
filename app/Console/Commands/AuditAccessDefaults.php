@@ -35,6 +35,11 @@ class AuditAccessDefaults extends Command
             'nested_resource_paths' => (clone $resources)->where('content_path', 'like', 'resources/%/%')->count(),
         ], JSON_THROW_ON_ERROR));
 
+        $this->line(json_encode([
+            'archive_extensions' => (clone $files)->select('extension')->selectRaw('count(*) as total')->groupBy('extension')->orderByDesc('total')->get(),
+            'max_archive_bytes' => (clone $files)->max('filesize'),
+        ], JSON_THROW_ON_ERROR));
+
         return self::SUCCESS;
     }
 }

@@ -11,7 +11,6 @@ use App\Events\Obyx;
 use App\Models\Game;
 use App\Models\Screenshot;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Format;
 use Intervention\Image\Laravel\Facades\Image;
@@ -95,26 +94,41 @@ class ScreenshotController extends Controller
             ]);
 
             $file = $request->file('file');
-            $extorig = $file->getExtension();
+            abort_unless(\App\Services\UploadContent::image($file->getRealPath(), strtolower($file->getClientOriginalExtension())), 422);
+            $imageName = Storage::putFile('screenshots', $file);
+            abort_unless(is_string($imageName), 503);
 
-            $imageName = \Storage::putFile('screenshots', new UploadedFile($file->path(), $file->getClientOriginalName()));
-            //dd($file);
-
-            //Löschen des vorhandenen DB Eintrages
-            $old = Screenshot::whereGameId($gameid)->where('screenshot_id', '=', $screenid)->first();
-            if ($old) {
-                $old->delete();
-            } else {
-                event(new Obyx('screenshot-add', \Auth::id()));
+            try {
+                $created = \DB::transaction(function () use ($gameid, $screenid, $imageName) {
+                    // Serialize replacements of a slot, including its initial insert.
+                    abort_unless(\DB::table('games')->where('id', $gameid)->lockForUpdate()->first(), 404);
+                    $scr = Screenshot::whereGameId($gameid)->where('screenshot_id', $screenid)
+                        ->orderBy('id')->lockForUpdate()->first() ?? new Screenshot();
+                    $created = !$scr->exists;
+                    $scr->game_id = $gameid;
+                    $scr->user_id = \Auth::id();
+                    $scr->screenshot_id = $screenid;
+                    $scr->filename = $imageName;
+                    if (!$scr->save()) {
+                        throw new \RuntimeException('Screenshot could not be persisted.');
+                    }
+                    return $created;
+                });
+            } catch (\Throwable $e) {
+                // Preserve both files if the commit outcome cannot be established.
+                try {
+                    if (!\DB::table('screenshots')->where('filename', $imageName)->exists()) {
+                        Storage::delete($imageName);
+                    }
+                } catch (\Throwable) {
+                    report(new \RuntimeException('Screenshot upload outcome requires review.'));
+                }
+                throw $e;
             }
 
-            //Speichern des Screenshots
-            $scr = new Screenshot();
-            $scr->game_id = $gameid;
-            $scr->user_id = \Auth::id();
-            $scr->screenshot_id = $screenid;
-            $scr->filename = str_replace($extorig, '', $imageName);
-            $scr->save();
+            if ($created) {
+                event(new Obyx('screenshot-add', \Auth::id()));
+            }
 
             return redirect()->route('screenshot.upload.success', $gameid);
         } else {
