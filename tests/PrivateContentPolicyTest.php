@@ -76,6 +76,61 @@ final class PrivateContentPolicyTest extends TestCase
         $this->getJson('/api/v3/reports', $headers)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.user_id', $other->id);
     }
 
+    public function test_report_targets_and_moderation_require_access_to_private_context(): void
+    {
+        $admin = ArchiveFixtures::account('report-context-admin', 'admin');
+        $mod = ArchiveFixtures::account('report-context-mod', 'moderator');
+        $limited = ArchiveFixtures::account('report-context-limited', 'limited');
+        $other = ArchiveFixtures::account('report-context-other');
+        $this->permission('admin', 'admin-user');
+        $this->permission('limited', 'admin-comments');
+
+        $this->actingAs($admin)->post('/events', [
+            'title' => 'Private fixture event', 'desc' => 'Fixture description',
+            'start' => now()->addDays(2)->toDateTimeString(), 'end' => now()->addDays(3)->toDateTimeString(),
+            'slots' => 1, 'price' => 0, 'reg_allowed' => 'on',
+            'reg_start' => now()->subDay()->toDateString(), 'reg_end' => now()->addDay()->toDateString(),
+        ])->assertRedirect();
+        $event = DB::table('events')->where('title', 'Private fixture event')->value('id');
+        $draft = DB::table('news')->insertGetId([
+            'title' => 'Private fixture news', 'news_md' => 'Draft', 'news_html' => '<p>Draft</p>',
+            'news_category' => 'General', 'user_id' => $admin->id, 'approved' => 0,
+        ]);
+        $game = ArchiveFixtures::game($admin);
+        $comments = [];
+        foreach (['event' => $event, 'news' => $draft, 'game' => $game['game']] as $type => $id) {
+            $comments[$type] = DB::table('comments')->insertGetId([
+                'user_id' => $admin->id, 'content_id' => $id, 'content_type' => $type,
+                'comment_md' => 'Fixture '.$type, 'comment_html' => '<p>Fixture '.$type.'</p>',
+                'vote_up' => 0, 'vote_down' => 0, 'deleted' => 0, 'delete_reason' => '', 'created_at' => now(),
+            ]);
+        }
+
+        $headers = $this->token($other);
+        $this->actingAs($other);
+        foreach (['event' => $event, 'news' => $draft] as $type => $id) {
+            $this->postJson('/api/v3/reports', ['type' => $type, 'id' => $id, 'reason' => 'Private context'], $headers)->assertNotFound();
+            $this->postJson('/api/v3/reports', ['type' => 'comment', 'id' => $comments[$type], 'reason' => 'Private context'], $headers)->assertNotFound();
+            $this->postJson('/reports/content', ['content_type' => 'comment', 'content_id' => $comments[$type], 'reason' => 'Private context'])->assertNotFound();
+        }
+        $this->assertDatabaseCount('user_reports', 0);
+        $this->actingAs($admin);
+        $reports = [];
+        foreach ($comments as $type => $commentId) {
+            $this->post('/reports/content', ['content_type' => 'comment', 'content_id' => $commentId, 'reason' => 'Report '.$type.' fixture'])->assertRedirect();
+            $reports[$type] = DB::table('user_reports')->where('content_type', 'comment')->where('content_id', $commentId)->value('id');
+        }
+        $this->actingAs($mod)->get('/reported/comments')->assertOk()->assertSee('Report news fixture')->assertSee('Report game fixture')->assertDontSee('Report event fixture');
+        $this->postJson('/reported/comments/'.$reports['event'].'/status', ['closed' => '1'])->assertNotFound();
+        $this->postJson('/reported/comments/'.$reports['event'].'/note', ['closed_remarks' => 'Unauthorized note'])->assertNotFound();
+        $this->actingAs($limited)->get('/reported/comments')->assertOk()->assertSee('Report game fixture')->assertDontSee('Report news fixture')->assertDontSee('Report event fixture');
+        $this->postJson('/reported/comments/'.$reports['news'].'/status', ['closed' => '1'])->assertNotFound();
+        $this->assertDatabaseHas('user_reports', ['id' => $reports['event'], 'closed' => 0]);
+        $this->actingAs($admin)->get('/reported/comments')->assertOk()->assertSee('Report event fixture');
+        $this->post('/reported/comments/'.$reports['event'].'/status', ['closed' => '1'])->assertRedirect();
+        $this->assertDatabaseHas('user_reports', ['id' => $reports['event'], 'closed' => 1, 'closed_user_id' => $admin->id]);
+    }
+
     public function test_savegame_manager_is_owner_only_and_handles_unparseable_data(): void
     {
         $owner = ArchiveFixtures::account('save-owner');

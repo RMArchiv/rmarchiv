@@ -7,10 +7,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\BoardPost;
-use App\Models\Comment;
 use App\Models\Game;
 use App\Models\UserReport;
+use App\Services\ReportTarget;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -108,15 +107,12 @@ class ReportController extends Controller
         $this->authorize('create', UserReport::class);
         $data = $request->validate([
             'content_type' => ['required', Rule::in(['comment', 'board_post'])],
-            'content_id' => ['required', 'integer'],
+            'content_id' => ['required', 'integer', 'min:1'],
             'reason' => ['required', 'string', 'min:5', 'max:5000'],
         ]);
 
-        if ($data['content_type'] === 'comment') {
-            $content = Comment::findOrFail($data['content_id']);
-        } else {
-            $content = BoardPost::findOrFail($data['content_id']);
-        }
+        $content = ReportTarget::find($data['content_type'], (int) $data['content_id']);
+        abort_unless($content, 404);
 
         $report = new UserReport();
         $report->content_id = $content->id;
@@ -133,7 +129,7 @@ class ReportController extends Controller
     {
         abort_unless($this->canModerateReports(), 403);
 
-        $reports = UserReport::with([
+        $reports = ReportTarget::moderationQuery(\Auth::user(), $this->visibleReportTypes())->with([
             'user',
             'user_closed',
             'comment.user',
@@ -144,7 +140,6 @@ class ReportController extends Controller
             'boardPost.user',
             'boardPost.thread',
         ])
-            ->whereIn('content_type', $this->visibleReportTypes())
             ->orderBy('closed')
             ->orderBy('created_at', 'desc')
             ->paginate(25);
@@ -162,7 +157,7 @@ class ReportController extends Controller
             'closed' => ['required', Rule::in(['0', '1'])],
         ]);
 
-        $report = UserReport::whereIn('content_type', $this->visibleReportTypes())->findOrFail($id);
+        $report = ReportTarget::moderationQuery(\Auth::user(), $this->visibleReportTypes())->findOrFail($id);
         $report->closed = (int) $data['closed'];
         $report->closed_at = Carbon::now();
         $report->closed_user_id = \Auth::id();
@@ -179,7 +174,7 @@ class ReportController extends Controller
             'closed_remarks' => ['nullable', 'string', 'max:5000'],
         ]);
 
-        $report = UserReport::whereIn('content_type', $this->visibleReportTypes())->findOrFail($id);
+        $report = ReportTarget::moderationQuery(\Auth::user(), $this->visibleReportTypes())->findOrFail($id);
         $report->closed_remarks = $data['closed_remarks'] ?? null;
         $report->closed_at = Carbon::now();
         $report->closed_user_id = \Auth::id();
