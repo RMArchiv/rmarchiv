@@ -20,7 +20,7 @@ final class PlayerIndexBuilder
     private const MAX_MEMBER_BYTES = 67108864;
     private const MAX_PATH_BYTES = 1024;
     private const ENGINES = [2, 3, 6, 9, 11];
-    private const FOLDERS = [
+    public const ASSET_FOLDERS = [
         'backdrop', 'battle', 'battle2', 'battlecharset', 'battleweapon',
         'charset', 'chipset', 'faceset', 'frame', 'gameover', 'monster',
         'panorama', 'picture', 'system', 'system2', 'title', 'music', 'sound',
@@ -250,7 +250,7 @@ final class PlayerIndexBuilder
             if (count($parts) === 1 && (in_array($relative,self::ROOT_FILES,true) || preg_match('/\Amap[0-9]{4}\.lmu\z/',$relative))) {
                 $value = './'.$relative;
                 $key = $value;
-            } elseif (count($parts) === 2 && in_array($parts[0],self::FOLDERS,true)
+            } elseif (count($parts) === 2 && in_array($parts[0],self::ASSET_FOLDERS,true)
                 && preg_match('/\.(?:png|bmp|xyz|jpg|jpeg|webp|wav|mid|midi|ogg|mp3|flac|wma|mod|xm|it|s3m|opus|aif|aiff)\z/',$relative)) {
                 $value = $relative;
                 $key = preg_replace('/\.[a-z0-9]+\z/','',$relative);

@@ -632,6 +632,87 @@ final class PlayerIndexBuilderTest extends TestCase
         $this->assertSame($bytes,Storage::disk('local')->get($path));
     }
 
+    public function test_legacy_graphic_sources_remain_unchanged_in_explicit_reconciliation(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members()+['Game/Picture/Source.psd'=>'inert source fixture']);
+        $id = $game['file'];
+        app(PlayerIndexBuilder::class)->build($id,true);
+        $table = DB::table('player_indexjson');
+        $this->assertDatabaseMissing('player_indexjson',['filename'=>'Game/Picture/Source.psd']);
+        $sourceId = $table->insertGetId([
+            'gamefile_id'=>$id,'key'=>'picture\\/source','value'=>'Picture\\/Source.psd','filename'=>'Game/Picture/Source.psd',
+        ]);
+        $source = (clone $table)->where('id',$sourceId)->first();
+        $save = ArchiveFixtures::savegame($user,$id);
+        $saved = DB::table('games_savegames')->where('id',$save)->first();
+        (clone $table)->where('filename','Game/Map4444.lmu')->delete();
+        $repair = app(PlayerIndexReconcile::class);
+        $this->assertSame('reconcile-blocked',$repair->reconcile($id)['state']);
+        $preview = $repair->reconcile($id,null,false,false,false,true);
+        $this->assertSame('reconcile-ready',$preview['state']);
+        $this->assertSame(1,$preview['retained_graphic_sources']);
+        $this->assertSame(1,$preview['insert_missing']);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--retain-graphic-sources'=>true])->assertExitCode(1);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,'--retain-graphic-sources'=>true])
+            ->expectsOutput(json_encode($preview,JSON_THROW_ON_ERROR))->assertExitCode(0);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,'--retain-graphic-sources'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(0);
+        $this->assertEquals($source,(clone $table)->where('id',$sourceId)->first());
+        $this->assertEquals($saved,DB::table('games_savegames')->where('id',$save)->first());
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+        $this->actingAs($user)->get('/player/'.$id.'/games/default/index.json')->assertOk()->assertJsonPath('picture/source',$sourceId);
+        $this->get('/player/'.$id.'/games/default/'.$sourceId)->assertOk()->assertContent('inert source fixture');
+        $fresh = $repair->reconcile($id,null,false,false,false,true);
+        $this->assertSame('unchanged',$repair->reconcile($id,$fresh['confirmation'],false,false,false,true)['state']);
+    }
+
+    public function test_graphic_source_retention_refuses_unrelated_or_colliding_rows(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members()+[
+            'Game/Picture/Source.psd'=>'inert fixture','Game/Picture/Fixture.psd'=>'inert fixture',
+            'Other/Picture/Source.psd'=>'inert fixture','Game/Picture/Nested/Source.psd'=>'inert fixture',
+            'Game/Picture/Source.exe'=>'inert fixture',
+        ]);
+        $id = $game['file'];
+        app(PlayerIndexBuilder::class)->build($id,true);
+        $table = DB::table('player_indexjson');
+        $row = ['gamefile_id'=>$id,'key'=>'picture\\/source','value'=>'Picture\\/Source.psd','filename'=>'Game/Picture/Source.psd'];
+        $sourceId = $table->insertGetId($row);
+        $repair = app(PlayerIndexReconcile::class);
+        $preview = $repair->reconcile($id,null,false,false,false,true);
+        $this->assertSame('reconcile-ready',$preview['state']);
+        foreach ([
+            ['filename'=>'Other/Picture/Source.psd'],
+            ['filename'=>'Game/Picture/Nested/Source.psd'],
+            ['filename'=>'Game/Picture/source.psd'],
+            ['filename'=>'Game/Picture/Source.exe','value'=>'Picture\\/Source.exe'],
+            ['key'=>'unrelated'],
+            ['value'=>'Picture\\/Source.png'],
+        ] as $change) {
+            (clone $table)->where('id',$sourceId)->update(array_replace($row,$change));
+            $before = (clone $table)->orderBy('id')->get();
+            $blocked = $repair->reconcile($id,null,false,false,false,true);
+            $this->assertSame('reconcile-blocked',$blocked['state']);
+            $this->assertSame($blocked['blocked'],array_sum($blocked['blocked_reasons']));
+            $this->assertArrayNotHasKey('confirmation',$blocked);
+            $this->assertEquals($before,(clone $table)->orderBy('id')->get());
+        }
+        (clone $table)->where('id',$sourceId)->update($row);
+        $duplicate = $table->insertGetId(array_replace($row,['key'=>'Picture/Source']));
+        $this->assertSame('reconcile-blocked',$repair->reconcile($id,null,false,false,false,true)['state']);
+        (clone $table)->where('id',$duplicate)->delete();
+        (clone $table)->where('filename','Game/Picture/Fixture.png')->delete();
+        (clone $table)->where('id',$sourceId)->update([
+            'key'=>'picture\\/fixture','value'=>'Picture\\/Fixture.psd','filename'=>'Game/Picture/Fixture.psd',
+        ]);
+        $blocked = $repair->reconcile($id,null,false,false,false,true);
+        $this->assertSame('reconcile-blocked',$blocked['state']);
+        $this->assertSame(1,$blocked['blocked_reasons']['member_mismatch']);
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+    }
+
     public function test_sample_reports_key_collision_without_exposing_member_names(): void
     {
         [$user,$game,$path,$bytes] = $this->fixture($this->members()+['Game/Picture/Fixture.bmp'=>'inert fixture']);
