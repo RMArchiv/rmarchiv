@@ -39,6 +39,8 @@ class Shoutbox extends Model
 {
     use Notifiable;
     use \Venturecraft\Revisionable\RevisionableTrait;
+    public const HOME_CACHE_KEY = 'home.shoutbox';
+
     protected $table = 'shoutbox';
 
     public $timestamps = true;

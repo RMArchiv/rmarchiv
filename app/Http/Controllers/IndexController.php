@@ -81,9 +81,10 @@ class IndexController extends Controller
 
         $shoutbox = collect();
         if ($widgets['shoutbox']) {
-            $shoutbox = Cache::remember('home.shoutbox', now()->addMinutes(2), function () {
+            $shoutbox = Cache::remember(Shoutbox::HOME_CACHE_KEY, now()->addMinutes(2), function () {
                 return Shoutbox::with('user:id,name')
                     ->orderBy('created_at', 'desc')
+                    ->orderByDesc('id')
                     ->limit(5)
                     ->get()
                     ->reverse()

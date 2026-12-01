@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use App\Events\Obyx;
 use App\Models\Shoutbox;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class ShoutboxController extends Controller
 {
@@ -31,6 +32,10 @@ class ShoutboxController extends Controller
                 'created_at' => Carbon::now(),
             ]);
 
+        // Invalidate only the home data affected by a successfully stored shout.
+        Cache::forget(Shoutbox::HOME_CACHE_KEY);
+        Cache::forget('home.stats');
+
         event(new Obyx('shoutbox', \Auth::id()));
 
         return redirect()->route('home');
@@ -38,7 +43,7 @@ class ShoutboxController extends Controller
 
     public function index()
     {
-        $shoutbox = Shoutbox::with('user')->orderBy('created_at', 'desc')->paginate(25);
+        $shoutbox = Shoutbox::with('user')->orderBy('created_at', 'desc')->orderByDesc('id')->paginate(25);
 
         return view('shoutbox.index', [
             'shoutbox' => $shoutbox,

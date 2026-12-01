@@ -80,6 +80,29 @@ final class CommunityRegressionTest extends TestCase
         $this->assertDatabaseHas('messenger_messages', ['user_id' => $admin->id, 'body' => 'Fixture private message']);
     }
 
+    public function test_shoutbox_invalidates_warm_home_cache_for_all_members(): void
+    {
+        Event::fake([Obyx::class]);
+        $admin = $this->admin();
+        $reader = ArchiveFixtures::account('shout-reader');
+        $this->actingAs($reader)->get('/')->assertOk()->assertDontSee('Fresh shout fixture');
+        $key = \App\Models\Shoutbox::HOME_CACHE_KEY;
+        $this->assertTrue(\Cache::has($key));
+        \Cache::put('home.stats', ['fixture' => true], 600);
+        \Cache::put('home.unrelated.fixture', 'unchanged', 600);
+
+        $this->actingAs($admin)->postJson('/shoutbox', ['shout' => ''])->assertUnprocessable();
+        $this->assertTrue(\Cache::has($key));
+
+        $this->post('/shoutbox', ['shout' => 'Fresh shout fixture'])->assertRedirect(route('home'));
+        $this->assertFalse(\Cache::has($key));
+        $this->assertFalse(\Cache::has('home.stats'));
+        $this->assertSame('unchanged', \Cache::get('home.unrelated.fixture'));
+        $this->get('/')->assertOk()->assertSee('Fresh shout fixture');
+        $this->actingAs($reader)->get('/')->assertOk()->assertSee('Fresh shout fixture');
+        $this->get('/shoutbox')->assertOk()->assertSee('Fresh shout fixture');
+    }
+
     public function test_settings_redirect_to_settings_not_last_requested_logo(): void
     {
         $user = ArchiveFixtures::account('settings-redirect');
