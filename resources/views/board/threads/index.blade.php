@@ -56,7 +56,7 @@
 
         <div class="row">
             <div class="col-md-12 mb-3">
-                @if(Auth::check())
+                @if(\Illuminate\Support\Facades\Gate::allows('create', \App\Models\BoardThread::class))
                     <div class="card">
                         <div class="card-header">
                             {{ trans('app.create_thread') }}

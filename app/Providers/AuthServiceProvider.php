@@ -17,6 +17,9 @@ class AuthServiceProvider extends ServiceProvider
      * @var array
      */
     protected $policies = [
+        \App\Models\BoardCat::class => \App\Policies\BoardCatPolicy::class,
+        \App\Models\BoardThread::class => \App\Policies\BoardThreadPolicy::class,
+        \App\Models\BoardPost::class => \App\Policies\BoardPostPolicy::class,
         \App\Models\UserReport::class => \App\Policies\UserReportPolicy::class,
         \App\Models\GamesSavegame::class => \App\Policies\GamesSavegamePolicy::class,
         \App\Models\UserList::class => \App\Policies\UserListPolicy::class,

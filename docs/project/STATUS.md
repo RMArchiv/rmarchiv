@@ -1,6 +1,6 @@
 # Projektstatus — operative Wahrheit
 
-Stand: 2026-12-01. P01-01 abgeschlossen, P01-02 in Bearbeitung. Baseline: dev 051efcf9. 50 Pakete TODO, 1 IN_PROGRESS, 1 DONE. Nächster Schritt: **P01-02 fortsetzen: Forum/Tags/Credits, News/Developer/CDC und restliche Routen anhand der Zugriffsmatrix**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
+Stand: 2026-12-01. P01-01 abgeschlossen, P01-02 in Bearbeitung. Baseline: dev 051efcf9. 50 Pakete TODO, 1 IN_PROGRESS, 1 DONE. Nächster Schritt: **P01-02 fortsetzen: News/Developer/CDC, Kommentare, Administration, Messages, Events/Webhooks und ältere APIs**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
 
 ## Fortschritt
 DONE 1/52; IN_PROGRESS 1; BLOCKED 0; TODO 50; SKIPPED 0. Zähler bei jeder Statusänderung aktualisieren. Statuswerte: TODO, IN_PROGRESS, BLOCKED, DONE, SKIPPED (nur explizit freigegeben). DONE nur gemäß QUALITY und Paketabnahme. Nach jedem Schritt Handoff verlinken; keine Teilerledigung als DONE.
@@ -8,7 +8,7 @@ DONE 1/52; IN_PROGRESS 1; BLOCKED 0; TODO 50; SKIPPED 0. Zähler bei jeder Statu
 | ID | Status | Evidenz / Commit / Handoff |
 |---|---|---|
 | P01-01 | DONE | [CI #46536042319](https://github.com/RMArchiv/rmarchiv/actions/runs/46536042319), [Abnahme](handoffs/2026-12-01-P01-01-ci-acceptance.md) |
-| P01-02 | IN_PROGRESS | [Zugriffsmatrix](ACCESS-MATRIX.md), [Meldungen, Spielstände und Kontosperren](handoffs/2026-12-01-P01-02-private-content.md) |
+| P01-02 | IN_PROGRESS | [Zugriffsmatrix](ACCESS-MATRIX.md), [Forum, Tags und Credits](handoffs/2026-12-01-P01-02-forum-tags.md) |
 | P01-03 | TODO | — |
 | P01-04 | TODO | — |
 | P01-05 | TODO | — |
@@ -62,11 +62,13 @@ DONE 1/52; IN_PROGRESS 1; BLOCKED 0; TODO 50; SKIPPED 0. Zähler bei jeder Statu
 
 ## Aktuelle Blocker / offene Entscheidungen
 - P01-01: GitHub CI für ecb56da8 vollständig grün; Paket-Abnahmekriterien erfüllt. Externe Legacy-Client- und Browser-E2E-Prüfungen nicht ausgeführt; als funktionsbezogene Prüfpunkte in P01-04 bzw. P01-08 festgehalten. Kein Produktionsrelease.
-- P01-02: 335 Runtime-Routen inventarisiert; Policies für Spiele, Spieldateien, Listen, Meldungen und Spielstände; globale Web-Kontosperre nach Session/Locale, OIDC und API-v3-Ban-Prüfung. Meldungsmoderation nach Inhaltstyp, Spielstand-Ownership, atomare Payload-Validierung ohne Inhaltslogs. 38 Tests/224 Assertions erfolgreich. Restliche Routen und ältere API-Versionen, Forum/Tags/Credits, News/Developer/CDC, Admin/Messages/Webhooks offen; GET-Mutationen P01-03, Dateiinhalte/Download P01-04, Sichtbarkeit/NSFW P01-05.
+- P01-02: 335 Runtime-Routen inventarisiert; zentrale Policies für Spiele/Dateien, Listen, Reports, Savegames, Forum-Kategorien/Threads/Posts; globale Web-Kontosperre, OIDC und API-v3-Ban. Forum-Ownership, Thread/Category/Poll/Answer-Scope, Tag- und Credit-Zielprüfung; 44 Tests/287 Assertions erfolgreich. Restliche Routen und ältere API-Versionen, News/Developer/CDC, Kommentare, Admin/Messages/Events/Webhooks offen; GET-Mutationen P01-03, Dateiinhalte/Download P01-04, Sichtbarkeit/NSFW P01-05.
 - Authentifizierte Browserprüfung bisher nicht erfolgt; Testkonten, isolierte Testdaten und Browserzugriff im ersten passenden Paket einrichten.
 - GitHub-Authentifizierung und Push durch Nutzer eingerichtet. Regulärer Push nach origin dev nach geprüftem Commit freigegeben; keine Produktion.
 
 ## Letzte Übergabe
+[Forum, Tags und Credits](handoffs/2026-12-01-P01-02-forum-tags.md)
+
 [Meldungen, Spielstände und Kontosperren](handoffs/2026-12-01-P01-02-private-content.md)
 
 [Erste zentrale Policies](handoffs/2026-12-01-P01-02-core-policies.md)

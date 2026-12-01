@@ -47,7 +47,7 @@ class BoardPollAnswer extends Model
 
     public function poll()
     {
-        return $this->hasOne('App\Models\BoardPoll', 'poll_id', 'id');
+        return $this->belongsTo('App\Models\BoardPoll', 'poll_id');
     }
 
     public function votes()

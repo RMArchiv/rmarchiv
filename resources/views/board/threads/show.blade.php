@@ -16,7 +16,7 @@
                     <div class='btn-toolbar float-end'>
                         <div class='btn-group'>
                             @if(Auth::check())
-                                @if(Auth::id() == $posts->first()->thread->user_id or Auth::user()->can('mod-threads'))
+                                @if(\Illuminate\Support\Facades\Gate::allows('managePoll', $posts->first()->thread))
                                     @if(!$poll)
                                         <a role="button" class="btn btn-primary" href="{{ route('board.vote.create', ['threadid' => $posts->first()->thread_id])}}"><span class="fa fa-signal fa-rotate-270"></span></a>
                                     @endif
@@ -87,7 +87,7 @@
                                 <input type="hidden" name="answer_id" value="{{ $ans->id }}">
                                 <input type="hidden" name="thread_id" value="{{ $posts->first()->thread_id }}">
                                 <strong>
-                                    @if($votes)
+                                    @if(\Illuminate\Support\Facades\Gate::allows('vote', $posts->first()->thread))
                                         @if($votes->count() != 0 and $votes->first()->answer_id == $ans->id)
                                             <span class="text-muted">{{ $ans->title }}</span>
                                         @else
@@ -204,10 +204,10 @@
                                                                 'reportId' => $post->id,
                                                                 'reportLabel' => $posts->first()->thread->title,
                                                             ])
-                                                            @if(Auth::id() == $user->id or Auth::user()->can('mod-threads'))
+                                                            @if(\Illuminate\Support\Facades\Gate::allows('update', $post))
                                                                 <a class="btn btn-sm btn-outline-secondary" href="{{ route('board.post.edit', [$post->thread->id, $post->id]) }}" data-rel="popup">{{ trans('app.edit') }}</a>
                                                             @endif
-                                                            @if($post->thread->closed == 0)
+                                                            @if(\Illuminate\Support\Facades\Gate::allows('reply', $post->thread))
                                                                 <button
                                                                     type="button"
                                                                     class="btn btn-sm btn-outline-primary quote-post-button"

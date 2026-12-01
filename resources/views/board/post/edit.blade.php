@@ -12,7 +12,7 @@
         </div>
 
         @if(Auth::check())
-            @if(Auth::user()->id == $post->user_id or Auth::user()->can('mod-threads'))
+            @if(\Illuminate\Support\Facades\Gate::allows('update', $post))
                 <div class="row">
                     <div class="col-md-12">
                         <div class="card">
@@ -31,7 +31,7 @@
                                     </div>
                                     @endif
 
-                                    @if($post->thread->user_id == Auth::id() or Auth::user()->can('mod-threads'))
+                                    @if(\Illuminate\Support\Facades\Gate::allows('rename', $post->thread))
                                         <div class="form-group">
                                             <label for="title" class="col-lg-2 col-form-label">{{trans('app.change_board_title')}} *</label>
                                             <div class="col-lg-10">

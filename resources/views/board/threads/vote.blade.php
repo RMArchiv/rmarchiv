@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('content')
     @if(Auth::check())
-        @if(Auth::user()->id == $thread->user_id or Auth::user()->can('mod-threads'))
+        @if(\Illuminate\Support\Facades\Gate::allows('managePoll', $thread))
             <div class="container">
                 <div class="row">
                     <div class="col-md-12">

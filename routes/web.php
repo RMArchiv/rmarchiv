@@ -188,7 +188,7 @@ Route::get('board', 'BoardController@index')->name('board.show');
 Route::get('board/create', 'BoardController@create_cat')->name('board.cat.create')->middleware('permission:admin-board');
 Route::post('board/create', 'BoardController@store_cat')->name('board.cat.store')->middleware('permission:admin-board');
 Route::get('board/cat/{catid}', 'BoardController@show_cat')->name('board.cat.show');
-Route::get('board/cat/{catid}/{direction}', 'BoardController@order_cat')->name('board.cat.order');
+Route::get('board/cat/{catid}/{direction}', 'BoardController@order_cat')->name('board.cat.order')->middleware('permission:admin-board');
 Route::get('board/cat/{catid}/thread/create', 'BoardController@create_thread')->name('board.thread.create')->middleware('permission:create-threads');
 Route::post('board/thread/create', 'BoardController@store_thread')->name('board.thread.store')->middleware('permission:create-threads');
 Route::get('board/thread/{threadid}/edit/{postid}', 'BoardController@post_edit')->name('board.post.edit')->middleware('permission:create-posts');

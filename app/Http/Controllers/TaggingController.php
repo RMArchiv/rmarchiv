@@ -59,37 +59,40 @@ class TaggingController extends Controller
 
     public function store(Request $request)
     {
-        $this->validate($request, [
-            'title'        => 'required',
-            'content_id'   => 'required',
-            'content_type' => 'required',
+        $data = $request->validate([
+            'title' => 'required|string|max:255',
+            'content_id' => 'required|integer|min:1',
+            'content_type' => 'required|in:game,news,resource',
         ]);
-
-        $tag = Tag::firstOrCreate(['title' => trim($request->get('title'))]);
-        $tagid = $tag->id;
-
-        TagRelation::firstOrCreate([
-            'tag_id'       => $tagid,
-            'user_id'      => \Auth::id(),
-            'content_id'   => $request->get('content_id'),
-            'content_type' => $request->get('content_type'),
-        ]);
-
-        if ($request->get('content_type') == 'news') {
-            return \Redirect::action('NewsController@show', $request->get('content_id'));
-        } elseif ($request->get('content_type') == 'game') {
-            return \Redirect::action('GameController@show', $request->get('content_id'));
-        } elseif ($request->get('content_type') == 'resource') {
-            return \Redirect::action('ResourceController@show', $request->get('content_id'));
-        }
-
-        return \Redirect::action('IndexController@index');
+        $this->authorize('create', Game::class);
+        $type = $data['content_type'];
+        $model = match ($type) {
+            'game' => Game::class,
+            'news' => \App\Models\News::class,
+            'resource' => \App\Models\Resource::class,
+        };
+        $content = $model::findOrFail($data['content_id']);
+        $title = trim($data['title']);
+        abort_if($title === '', 422);
+        \DB::transaction(function () use ($title, $type, $content) {
+            $tag = Tag::firstOrCreate(['title' => $title]);
+            TagRelation::firstOrCreate([
+                'tag_id' => $tag->id, 'content_id' => $content->id, 'content_type' => $type,
+            ], ['user_id' => \Auth::id()]);
+        });
+        return match ($type) {
+            'game' => redirect()->action('GameController@show', $content->id),
+            'news' => redirect()->action('NewsController@show', $content->id),
+            'resource' => redirect()->route('resources.show', [$content->type, $content->cat, $content->id]),
+        };
     }
 
     public function delete_gametag($gameid, $tagid)
     {
-        $tag = TagRelation::whereContentId($gameid)->where('content_type', '=', 'game')->where('tag_id', '=', $tagid)->first();
-        $tag->delete();
+        $this->authorize('update', Game::findOrFail($gameid));
+        $relations = TagRelation::whereContentId($gameid)->where('content_type', 'game')->where('tag_id', $tagid);
+        abort_unless($relations->exists(), 404);
+        $relations->delete();
 
         return redirect()->action('GameController@edit', $gameid);
     }

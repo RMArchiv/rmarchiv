@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\ArchiveFixtures;
+
+final class ForumAccessPolicyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function grant(string $role, string ...$permissions): void
+    {
+        $roleId = DB::table('user_roles')->where('name', $role)->value('id');
+        foreach ($permissions as $permission) {
+            $id = DB::table('user_permissions')->where('name', $permission)->value('id')
+                ?: DB::table('user_permissions')->insertGetId(['name' => $permission]);
+            DB::table('user_permission_role')->insertOrIgnore(['role_id' => $roleId, 'permission_id' => $id]);
+        }
+    }
+
+    private function thread($owner, string $title): array
+    {
+        $cat = DB::table('board_cats')->insertGetId([
+            'order' => 1, 'title' => 'Fixture category', 'desc' => 'Fixture description',
+            'last_user_id' => $owner->id, 'last_created_at' => now(), 'created_at' => now(),
+        ]);
+        $thread = DB::table('board_threads')->insertGetId([
+            'cat_id' => $cat, 'user_id' => $owner->id, 'title' => $title,
+            'closed' => 0, 'pinned' => 0, 'last_user_id' => $owner->id,
+            'last_created_at' => now(), 'created_at' => now(),
+        ]);
+        $post = DB::table('board_posts')->insertGetId([
+            'cat_id' => $cat, 'thread_id' => $thread, 'user_id' => $owner->id,
+            'content_md' => 'Original', 'content_html' => '<p>Original</p>', 'created_at' => now(),
+        ]);
+        return compact('cat', 'thread', 'post');
+    }
+
+    public function test_post_ownership_and_thread_scope(): void
+    {
+        $owner = ArchiveFixtures::account('forum-owner', 'writer');
+        $other = ArchiveFixtures::account('forum-other', 'writer');
+        $moderator = ArchiveFixtures::account('forum-mod', 'moderator');
+        $this->grant('writer', 'create-posts');
+        $this->grant('moderator', 'create-posts', 'mod-threads');
+        $a = $this->thread($owner, 'First topic');
+        $b = $this->thread($other, 'Second topic');
+        $url = '/board/thread/'.$a['thread'].'/edit/'.$a['post'];
+        $payload = ['thread_id' => $a['thread'], 'post_id' => $a['post'], 'msg' => 'Updated', 'title' => 'First topic'];
+        $this->getJson($url)->assertForbidden();
+        $this->actingAs($other)->postJson($url, $payload)->assertForbidden();
+        $this->actingAs($owner)->postJson('/board/thread/'.$b['thread'].'/edit/'.$a['post'], $payload)->assertNotFound();
+        $this->postJson($url, [...$payload, 'thread_id' => $b['thread']])->assertNotFound();
+        $this->post($url, $payload)->assertRedirect();
+        $this->assertDatabaseHas('board_posts', ['id' => $a['post'], 'content_md' => 'Updated']);
+        $this->actingAs($moderator)->post($url, [...$payload, 'title' => 'Moderated topic'])->assertRedirect();
+        $this->assertDatabaseHas('board_threads', ['id' => $a['thread'], 'title' => 'Moderated topic']);
+    }
+
+    public function test_reply_scope_and_thread_rename(): void
+    {
+        \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);
+        $owner = ArchiveFixtures::account('thread-owner', 'writer');
+        $other = ArchiveFixtures::account('thread-replier', 'writer');
+        $this->grant('writer', 'create-posts');
+        $a = $this->thread($owner, 'Topic');
+        $b = $this->thread($owner, 'Other category');
+        $url = '/board/thread/'.$a['thread'];
+        $this->actingAs($other)->postJson($url, ['catid' => $b['cat'], 'msg' => 'Wrong category'])->assertNotFound();
+        $this->post($url, ['catid' => $a['cat'], 'msg' => 'Reply'])->assertRedirect();
+        $reply = DB::table('board_posts')->where('user_id', $other->id)->first();
+        $this->assertSame($a['cat'], (int) $reply->cat_id);
+        $this->postJson($url.'/edit/'.$reply->id, ['thread_id' => $a['thread'], 'post_id' => $reply->id, 'msg' => 'Edited', 'title' => 'Hijacked'])->assertForbidden();
+        $this->assertDatabaseHas('board_threads', ['id' => $a['thread'], 'title' => 'Topic']);
+        DB::table('board_threads')->where('id', $a['thread'])->update(['closed' => 1]);
+        $this->postJson($url, ['catid' => $a['cat'], 'msg' => 'Closed reply'])->assertForbidden();
+        $this->assertDatabaseMissing('board_posts', ['content_md' => 'Closed reply']);
+    }
+
+    public function test_poll_owner_scope_and_vote_relationships(): void
+    {
+        $owner = ArchiveFixtures::account('poll-owner', 'writer');
+        $other = ArchiveFixtures::account('poll-other', 'writer');
+        $this->grant('writer', 'create-threads');
+        $a = $this->thread($owner, 'Poll topic');
+        $b = $this->thread($other, 'Other poll topic');
+        $url = '/board/thread/'.$a['thread'].'/vote/store';
+        $payload = ['thread_id' => $a['thread'], 'question' => 'Choose', 'answer0' => 'Yes', 'answer1' => 'No'];
+        $this->actingAs($other)->postJson($url, $payload)->assertForbidden();
+        $this->actingAs($owner)->postJson($url, [...$payload, 'thread_id' => $b['thread']])->assertNotFound();
+        $this->post($url, $payload)->assertRedirect();
+        $this->postJson($url, $payload)->assertConflict();
+        $poll = DB::table('board_poll')->where('thread_id', $a['thread'])->first();
+        $answers = DB::table('board_poll_answers')->where('poll_id', $poll->id)->orderBy('id')->get();
+        $this->assertCount(2, $answers);
+        $this->actingAs($other)->post('/board/thread/'.$b['thread'].'/vote/store', [...$payload, 'thread_id' => $b['thread']])->assertRedirect();
+        $foreignPoll = DB::table('board_poll')->where('thread_id', $b['thread'])->first();
+        $foreignAnswer = DB::table('board_poll_answers')->where('poll_id', $foreignPoll->id)->value('id');
+        $vote = ['thread_id' => $a['thread'], 'poll_id' => $poll->id, 'answer_id' => $answers[0]->id];
+        $this->postJson('/board/thread/vote/add', [...$vote, 'answer_id' => $foreignAnswer])->assertNotFound();
+        $this->postJson('/board/thread/vote/add', [...$vote, 'thread_id' => $b['thread']])->assertNotFound();
+        $this->post('/board/thread/vote/add', $vote)->assertRedirect();
+        $this->post('/board/thread/vote/add', [...$vote, 'answer_id' => $answers[1]->id])->assertRedirect();
+        $this->assertSame(1, DB::table('board_poll_votes')->where('poll_id', $poll->id)->count());
+        $this->assertDatabaseHas('board_poll_votes', ['poll_id' => $poll->id, 'user_id' => $other->id, 'answer_id' => $answers[1]->id]);
+        DB::table('board_threads')->where('id', $a['thread'])->update(['closed' => 1]);
+        $this->postJson('/board/thread/vote/add', $vote)->assertForbidden();
+    }
+
+    public function test_category_management_requires_permission_and_role(): void
+    {
+        $owner = ArchiveFixtures::account('category-owner', 'writer');
+        $moderator = ArchiveFixtures::account('category-mod', 'moderator');
+        $this->grant('moderator', 'admin-board');
+        $a = $this->thread($owner, 'Topic');
+        $url = '/board/cat/'.$a['cat'].'/up';
+        $this->getJson($url)->assertForbidden();
+        $this->actingAs($owner)->getJson($url)->assertForbidden();
+        $this->actingAs($moderator)->getJson('/board/cat/'.$a['cat'].'/invalid')->assertNotFound();
+        $this->get($url)->assertRedirect();
+        $this->assertDatabaseHas('board_cats', ['id' => $a['cat'], 'order' => 2]);
+        $this->post('/board/create', ['name' => 'New category', 'desc' => 'Description'])->assertRedirect();
+        $this->assertDatabaseHas('board_cats', ['title' => 'New category', 'last_user_id' => $moderator->id]);
+    }
+
+    public function test_tag_and_credit_targets_are_validated_and_scoped(): void
+    {
+        $editor = ArchiveFixtures::account('tag-editor', 'editor');
+        $other = ArchiveFixtures::account('tag-other');
+        $this->grant('editor', 'create-games');
+        $a = ArchiveFixtures::game($editor);
+        $b = ArchiveFixtures::game($editor);
+        $tag = ['title' => 'Fixture tag', 'content_type' => 'game', 'content_id' => $a['game']];
+        $this->actingAs($other)->postJson('/tags/create', $tag)->assertForbidden();
+        $this->actingAs($editor)->postJson('/tags/create', [...$tag, 'content_id' => 999999999])->assertNotFound();
+        $this->postJson('/tags/create', [...$tag, 'content_type' => 'user'])->assertUnprocessable();
+        $this->post('/tags/create', $tag)->assertRedirect();
+        $this->post('/tags/create', $tag)->assertRedirect();
+        $tagId = DB::table('tags')->where('title', 'Fixture tag')->value('id');
+        $this->assertSame(1, DB::table('tag_relations')->where('tag_id', $tagId)->count());
+        $this->getJson('/tags/delete/game/'.$b['game'].'/'.$tagId)->assertNotFound();
+        $this->get('/tags/delete/game/'.$a['game'].'/'.$tagId)->assertRedirect();
+        $this->assertDatabaseMissing('tag_relations', ['tag_id' => $tagId, 'content_id' => $a['game']]);
+        $creditType = DB::table('user_credit_types')->insertGetId(['title' => 'Fixture credit']);
+        $credit = ['user' => $other->name, 'credit' => $creditType];
+        $url = '/games/'.$a['game'].'/credit';
+        $this->postJson($url, [...$credit, 'credit' => 999999999])->assertUnprocessable();
+        $this->post($url, $credit)->assertRedirect();
+        $this->post($url, $credit)->assertRedirect();
+        $this->assertSame(1, DB::table('user_credits')->where('game_id', $a['game'])->count());
+        $creditId = DB::table('user_credits')->where('game_id', $a['game'])->value('id');
+        $this->getJson('/games/'.$b['game'].'/credit/'.$creditId.'/delete')->assertNotFound();
+        $this->get('/games/'.$a['game'].'/credit/'.$creditId.'/delete')->assertRedirect();
+        $this->assertDatabaseMissing('user_credits', ['id' => $creditId]);
+    }
+
+    public function test_create_thread_and_moderator_actions_remain_available(): void
+    {
+        \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);
+        $owner = ArchiveFixtures::account('forum-create', 'writer');
+        $mod = ArchiveFixtures::account('forum-move', 'moderator');
+        $this->grant('writer', 'create-threads', 'create-posts');
+        $this->grant('moderator', 'mod-threads');
+        $a = $this->thread($owner, 'Existing topic');
+        $b = $this->thread($owner, 'Destination');
+        $this->actingAs($owner)->postJson('/board/thread/create', ['category' => 999999999, 'topic' => 'New topic', 'msg' => 'First post'])->assertUnprocessable();
+        $this->post('/board/thread/create', ['category' => $a['cat'], 'topic' => 'New topic', 'msg' => 'First post'])->assertRedirect();
+        $id = DB::table('board_threads')->where('title', 'New topic')->value('id');
+        $this->assertDatabaseHas('board_posts', ['thread_id' => $id, 'cat_id' => $a['cat'], 'content_md' => 'First post']);
+        $this->get('/board/cat/'.$a['cat'].'/thread/create')->assertRedirect(route('board.cat.show', [$a['cat']]));
+        $this->postJson('/board/thread/'.$id.'/move', ['new_cat_id' => $b['cat']])->assertForbidden();
+        $this->actingAs($mod)->post('/board/thread/'.$id.'/move', ['new_cat_id' => $b['cat']])->assertRedirect();
+        $this->assertDatabaseHas('board_threads', ['id' => $id, 'cat_id' => $b['cat']]);
+        $this->assertDatabaseHas('board_posts', ['thread_id' => $id, 'cat_id' => $b['cat']]);
+        $this->getJson('/board/thread/'.$id.'/switchclosestate/invalid')->assertNotFound();
+        $this->get('/board/thread/'.$id.'/switchclosestate/1')->assertRedirect();
+        $this->assertDatabaseHas('board_threads', ['id' => $id, 'closed' => 1]);
+    }
+
+}

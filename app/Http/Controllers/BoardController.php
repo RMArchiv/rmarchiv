@@ -40,7 +40,7 @@ class BoardController extends Controller
             ->orderBy('board_threads.id', 'desc')
             ->paginate(25);
 
-        $cat = BoardCat::whereId($catid)->first();
+        $cat = BoardCat::findOrFail($catid);
 
         return view('board.threads.index', [
             'threads' => $thr,
@@ -50,8 +50,8 @@ class BoardController extends Controller
 
     public function create_cat()
     {
-        if (\Auth::user()->hasRole(['admin', 'owner', 'moderator'])) {
-            $cats = \DB::table('board_cats')
+        $this->authorize('manage', BoardCat::class);
+        $cats = \DB::table('board_cats')
                 ->select([
                     'id as catid',
                     'title as cattitle',
@@ -63,50 +63,35 @@ class BoardController extends Controller
                 ->orderBy('board_cats.order')
                 ->get();
 
-            return view('board.cats.create', [
-                'cats' => $cats,
-            ]);
-        }
+        return view('board.cats.create', ['cats' => $cats]);
     }
 
     public function order_cat($catid, $direction)
     {
-        if (\Auth::user()->hasRole(['admin', 'owner', 'moderator'])) {
-            if ($direction == 'up') {
-                \DB::table('board_cats')
-                    ->where('id', '=', $catid)
-                    ->increment('order');
-            } else {
-                \DB::table('board_cats')
-                    ->where('id', '=', $catid)
-                    ->decrement('order');
-            }
-        }
+        $this->authorize('manage', BoardCat::class);
+        $cat = BoardCat::findOrFail($catid);
+        abort_unless(in_array($direction, ['up', 'down'], true), 404);
+        $direction === 'up' ? $cat->increment('order') : $cat->decrement('order');
 
         return redirect()->action('BoardController@create_cat');
     }
+
 
     public function store_cat(Request $request)
     {
-        $this->validate($request, [
-            'name' => 'required',
-            'desc' => 'required',
+        $this->authorize('manage', BoardCat::class);
+        $data = $request->validate(['name' => 'required|string|max:255', 'desc' => 'required|string|max:1024']);
+        BoardCat::create([
+            'order' => 0, 'title' => $data['name'], 'desc' => $data['desc'],
+            'last_user_id' => \Auth::id(), 'last_created_at' => now(),
         ]);
-
-        if (\Auth::user()->hasRole(['admin', 'owner', 'moderator'])) {
-            \DB::table('board_cats')->insert([
-                'order'      => 0,
-                'title'      => $request->get('name'),
-                'desc'       => $request->get('desc'),
-                'created_at' => \Auth::id(),
-            ]);
-        }
-
         return redirect()->action('BoardController@create_cat');
     }
 
+
     public function show_thread(Request $request, $threadid)
     {
+        BoardThread::findOrFail($threadid);
         $posts = BoardPost::with('user.roles', 'thread', 'cat')->whereThreadId($threadid)->orderBy('id')->paginate(25);
         $poll = BoardPoll::whereThreadId($threadid)->first();
         $moveCategories = collect();
@@ -136,6 +121,7 @@ class BoardController extends Controller
 
         $postUserStats = $this->getPostUserStats($posts->pluck('user_id')->unique());
 
+        abort_if($posts->isEmpty(), 404);
         if (! $request->get('page')) {
             return redirect('board/thread/'.$threadid.'?page='.$posts->lastPage());
         } else {
@@ -196,107 +182,84 @@ class BoardController extends Controller
         });
     }
 
+    public function create_thread($catid)
+    {
+        $this->authorize('create', BoardThread::class);
+        BoardCat::findOrFail($catid);
+        return redirect()->route('board.cat.show', [$catid]);
+    }
+
     public function store_thread(Request $request)
     {
-        $date = Carbon::now();
-
-        $threadid = \DB::table('board_threads')->insertGetId([
-            'cat_id'          => $request->get('category'),
-            'user_id'         => \Auth::id(),
-            'title'           => $request->get('topic'),
-            'closed'          => 0,
-            'pinned'          => 0,
-            'last_user_id'    => \Auth::id(),
-            'created_at'      => $date,
-            'last_created_at' => $date,
+        $this->authorize('create', BoardThread::class);
+        $data = $request->validate([
+            'category' => 'required|integer|exists:board_cats,id',
+            'topic' => 'required|string|max:255', 'msg' => 'required|string|max:8000',
         ]);
-
+        $html = (string) \Markdown::convert($data['msg']);
+        abort_if(mb_strlen($html) > 9000, 422);
+        $date = now();
+        $threadid = DB::transaction(function () use ($data, $html, $date) {
+            $threadid = DB::table('board_threads')->insertGetId([
+                'cat_id' => $data['category'], 'user_id' => \Auth::id(),
+                'title' => $data['topic'], 'closed' => 0, 'pinned' => 0,
+                'last_user_id' => \Auth::id(), 'created_at' => $date, 'last_created_at' => $date,
+            ]);
+            DB::table('board_posts')->insert([
+                'cat_id' => $data['category'], 'thread_id' => $threadid, 'user_id' => \Auth::id(),
+                'content_md' => $data['msg'], 'content_html' => $html, 'created_at' => $date,
+            ]);
+            DB::table('board_cats')->where('id', $data['category'])->update([
+                'last_created_at' => $date, 'last_user_id' => \Auth::id(),
+            ]);
+            return $threadid;
+        });
         event(new Obyx('thread-add', \Auth::id()));
-
-        \DB::table('board_posts')->insert([
-            'cat_id'       => $request->get('category'),
-            'thread_id'    => $threadid,
-            'user_id'      => \Auth::id(),
-            'content_md'   => $request->get('msg'),
-            'content_html' => \Markdown::convert($request->get('msg')),
-            'created_at'   => $date,
-        ]);
-
         DatabaseHelper::setThreadViewDate($threadid);
-
         return redirect()->action('BoardController@show_thread', [$threadid]);
     }
 
+
     public function store_post(Request $request, $threadid)
     {
-        $this->validate($request, [
-            'catid'   => 'required',
-            'msg'     => 'required',
-        ]);
-
-        $check = BoardThread::whereId($threadid)->first();
-        if ($check->closed == 0) {
-            $date = Carbon::now();
-
-            $pid = \DB::table('board_posts')->insertGetId([
-                'user_id'      => \Auth::id(),
-                'cat_id'       => $request->get('catid'),
-                'thread_id'    => $threadid,
-                'content_md'   => $request->get('msg'),
-                'content_html' => \Markdown::convert($request->get('msg')),
-                'created_at'   => $date,
+        $this->authorize('reply', BoardThread::findOrFail($threadid));
+        $data = $request->validate(['catid' => 'required|integer', 'msg' => 'required|string|max:8000']);
+        $html = (string) \Markdown::convert($data['msg']);
+        abort_if(mb_strlen($html) > 9000, 422);
+        $pid = DB::transaction(function () use ($threadid, $data, $html) {
+            $thread = BoardThread::lockForUpdate()->findOrFail($threadid);
+            $this->authorize('reply', $thread);
+            abort_unless((int) $data['catid'] === (int) $thread->cat_id, 404);
+            $date = now();
+            $pid = DB::table('board_posts')->insertGetId([
+                'user_id' => \Auth::id(), 'cat_id' => $thread->cat_id, 'thread_id' => $thread->id,
+                'content_md' => $data['msg'], 'content_html' => $html, 'created_at' => $date,
             ]);
-
-            \DB::table('board_threads')
-                ->where('id', '=', $threadid)
-                ->update([
-                    'last_created_at' => $date,
-                    'last_user_id'    => \Auth::id(),
-                ]);
-
-            \DB::table('board_cats')
-                ->where('id', '=', $request->get('catid'))
-                ->update([
-                    'last_created_at' => $date,
-                    'last_user_id'    => \Auth::id(),
-                ]);
-
-            event(new Obyx('post-add', \Auth::id()));
-
-            $url = \URL::route('board.thread.show', [$threadid]).'#c'.$pid;
-        } else {
-            $url = \URL::route('board.thread.show', [$threadid]);
-        }
-
-        return redirect()->to($url);
+            $activity = ['last_created_at' => $date, 'last_user_id' => \Auth::id()];
+            DB::table('board_threads')->where('id', $thread->id)->update($activity);
+            DB::table('board_cats')->where('id', $thread->cat_id)->update($activity);
+            return $pid;
+        });
+        event(new Obyx('post-add', \Auth::id()));
+        return redirect()->to(\URL::route('board.thread.show', [$threadid]).'#c'.$pid);
     }
+
 
     public function thread_close_switch($id, $state)
     {
-        if (\Auth::check()) {
-            if (\Auth::user()->can('mod-threads')) {
-                if (is_numeric($id)) {
-                    if ($state == 1 || $state == 0) {
-                        \DB::table('board_threads')
-                            ->where('id', '=', $id)
-                            ->update([
-                                'closed' => $state,
-                            ]);
-                    }
-                }
-            }
-        }
-
+        $thread = BoardThread::findOrFail($id);
+        $this->authorize('moderate', $thread);
+        abort_unless(in_array((string) $state, ['0', '1'], true), 404);
+        $thread->closed = (int) $state;
+        $thread->save();
         return redirect()->action('BoardController@show_thread', $id);
     }
 
+
     public function thread_move(Request $request, $id)
     {
-        if (! \Auth::check() || ! \Auth::user()->can('mod-threads')) {
-            abort(403);
-        }
-
-        $thread = BoardThread::whereId($id)->firstOrFail();
+        $thread = BoardThread::findOrFail($id);
+        $this->authorize('moderate', $thread);
         $validator = Validator::make($request->all(), [
             'new_cat_id' => 'required|integer|exists:board_cats,id',
         ]);
@@ -339,113 +302,102 @@ class BoardController extends Controller
 
     public function post_edit($threadid, $postid)
     {
-        $post = BoardPost::whereId($postid)->first();
-
-        return view('board.post.edit', [
-            'post' => $post,
-        ]);
+        $post = BoardPost::whereThreadId($threadid)->findOrFail($postid);
+        $this->authorize('update', $post);
+        return view('board.post.edit', ['post' => $post]);
     }
+
 
     public function post_update(Request $request, $threadid, $postid)
     {
-        if (\Auth::check()) {
-            $this->validate($request, [
-                'thread_id' => 'required',
-                'post_id'   => 'required',
-                'msg'       => 'required',
-                'title'     => 'required',
-            ]);
-
-            $post = BoardPost::whereId($postid)->first();
-            $post->content_md = $request->get('msg');
-            $post->content_html = \Markdown::convertToHtml($request->get('msg'));
+        $post = BoardPost::whereThreadId($threadid)->findOrFail($postid);
+        $this->authorize('update', $post);
+        $thread = BoardThread::findOrFail($threadid);
+        $data = $request->validate([
+            'thread_id' => 'required|integer', 'post_id' => 'required|integer',
+            'msg' => 'required|string|max:8000', 'title' => 'required|string|max:255',
+        ]);
+        abort_unless((int) $data['thread_id'] === (int) $threadid && (int) $data['post_id'] === (int) $postid, 404);
+        if ($data['title'] !== $thread->title) {
+            $this->authorize('rename', $thread);
+        }
+        $html = (string) \Markdown::convert($data['msg']);
+        abort_if(mb_strlen($html) > 9000, 422);
+        DB::transaction(function () use ($post, $thread, $data, $html) {
+            $post->content_md = $data['msg'];
+            $post->content_html = $html;
             $post->save();
-
-            $thread = BoardThread::whereId($threadid)->first();
-
-            $ttitle = $request->get('title');
-
-            if ($ttitle != $thread->title and $ttitle != '') {
-                $thread->title = $request->get('title');
+            if ($data['title'] !== $thread->title) {
+                $thread->title = $data['title'];
                 $thread->save();
             }
-        }
-
+        });
         return redirect()->action('BoardController@show_thread', $threadid);
     }
 
+
     public function create_vote($threadid)
     {
-        $check = BoardPoll::whereThreadId($threadid)->get();
-        $thread = BoardThread::whereId($threadid)->first();
-        $cat = $thread->cat;
-
-        $edit = 0;
-
-        if ($check) {
-            $edit = 1;
-        }
-
+        $thread = BoardThread::findOrFail($threadid);
+        $this->authorize('managePoll', $thread);
+        abort_if(BoardPoll::whereThreadId($threadid)->exists(), 409);
         return view('board.threads.vote', [
-            'edit'      => $edit,
-            'thread_id' => $threadid,
-            'thread'    => $thread,
-            'cat'       => $cat,
+            'edit' => 0, 'thread_id' => $threadid, 'thread' => $thread, 'cat' => $thread->cat,
         ]);
     }
+
 
     public function store_vote(Request $request, $threadid)
     {
-        $this->validate($request, [
-            'thread_id' => 'required',
-            'question'  => 'required',
-            'answer0'   => 'required',
-            'answer1'   => 'required',
-        ]);
-
-        $poll = new BoardPoll();
-        $poll->user_id = \Auth::id();
-        $poll->title = $request->get('question');
-        $poll->thread_id = $request->get('thread_id');
-        $poll->save();
-
+        $this->authorize('managePoll', BoardThread::findOrFail($threadid));
+        $rules = ['thread_id' => 'required|integer', 'question' => 'required|string|max:1024'];
         for ($i = 0; $i < 10; $i++) {
-            $pollAnswers = new BoardPollAnswer();
-            $pollAnswers->title = $request->get('answer'.$i);
-            $pollAnswers->user_id = \Auth::id();
-            $pollAnswers->poll_id = $poll->id;
-            $pollAnswers->save();
+            $rules['answer'.$i] = ($i < 2 ? 'required' : 'nullable').'|string|max:255';
         }
-
-        return redirect()->action('BoardController@show_thread', $request->get('thread_id'));
+        $data = $request->validate($rules);
+        abort_if(trim($data['answer0']) === '' || trim($data['answer1']) === '' || trim($data['question']) === '', 422);
+        abort_unless((int) $data['thread_id'] === (int) $threadid, 404);
+        DB::transaction(function () use ($data, $threadid) {
+            $thread = BoardThread::lockForUpdate()->findOrFail($threadid);
+            $this->authorize('managePoll', $thread);
+            abort_if(BoardPoll::whereThreadId($threadid)->exists(), 409);
+            $poll = BoardPoll::create(['user_id' => \Auth::id(), 'title' => $data['question'], 'thread_id' => $thread->id]);
+            for ($i = 0; $i < 10; $i++) {
+                $title = trim($data['answer'.$i] ?? '');
+                if ($title !== '') {
+                    BoardPollAnswer::create(['title' => $title, 'user_id' => \Auth::id(), 'poll_id' => $poll->id]);
+                }
+            }
+        });
+        return redirect()->action('BoardController@show_thread', $threadid);
     }
+
 
     public function add_vote(Request $request)
     {
-        if (\Auth::check()) {
-            $c = BoardPollVote::where('poll_id', '=', $request->get('poll_id'))
-                ->where('user_id', '=', \Auth::id())->first();
-
-            if ($c) {
-                $c->poll_id = $request->get('poll_id');
-                $c->user_id = \Auth::id();
-                $c->answer_id = $request->get('answer_id');
-                $c->save();
-            } else {
-                $vote = new BoardPollVote();
-                $vote->poll_id = $request->get('poll_id');
-                $vote->user_id = \Auth::id();
-                $vote->answer_id = $request->get('answer_id');
-                $vote->save();
-            }
-        }
-
-        return redirect()->action('BoardController@show_thread', $request->get('thread_id'));
+        $data = $request->validate([
+            'thread_id' => 'required|integer', 'poll_id' => 'required|integer', 'answer_id' => 'required|integer',
+        ]);
+        DB::transaction(function () use ($data) {
+            $thread = BoardThread::lockForUpdate()->findOrFail($data['thread_id']);
+            $this->authorize('vote', $thread);
+            $poll = BoardPoll::whereThreadId($thread->id)->findOrFail($data['poll_id']);
+            $answer = BoardPollAnswer::wherePollId($poll->id)->findOrFail($data['answer_id']);
+            abort_if(trim((string) $answer->title) === '', 422);
+            BoardPollVote::updateOrCreate(['poll_id' => $poll->id, 'user_id' => \Auth::id()], ['answer_id' => $answer->id]);
+        });
+        return redirect()->action('BoardController@show_thread', $data['thread_id']);
     }
+
 
     public function update_vote(Request $request, $threadid)
     {
+        $thread = BoardThread::findOrFail($threadid);
+        $this->authorize('managePoll', $thread);
+        // No existing update UI or contract; never rewrite options with cast votes.
+        abort(405);
     }
+
 
     private function syncBoardCategoryActivity($catId)
     {

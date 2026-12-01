@@ -54,23 +54,23 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `banuser/{userid}` | `UserBanController@show` | web, permission:admin-user | REVIEW_PENDING |
 | POST | `banuser/{userid}/ban` | `UserBanController@ban` | web, permission:admin-user | REVIEW_PENDING |
 | POST | `banuser/{userid}/unban` | `UserBanController@unban` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `board` | `BoardController@index` | web | REVIEW_PENDING |
-| GET\|HEAD | `board/cat/{catid}` | `BoardController@show_cat` | web | REVIEW_PENDING |
-| GET\|HEAD | `board/cat/{catid}/thread/create` | `BoardController@create_thread` | web, permission:create-threads | REVIEW_PENDING |
-| GET\|HEAD | `board/cat/{catid}/{direction}` | `BoardController@order_cat` | web | REVIEW_PENDING |
-| GET\|HEAD | `board/create` | `BoardController@create_cat` | web, permission:admin-board | REVIEW_PENDING |
-| POST | `board/create` | `BoardController@store_cat` | web, permission:admin-board | REVIEW_PENDING |
-| POST | `board/thread/create` | `BoardController@store_thread` | web, permission:create-threads | REVIEW_PENDING |
-| POST | `board/thread/vote/add` | `BoardController@add_vote` | web, permission:create-threads | REVIEW_PENDING |
-| POST | `board/thread/{id}/move` | `BoardController@thread_move` | web, permission:mod-threads | REVIEW_PENDING |
-| GET\|HEAD | `board/thread/{id}/switchclosestate/{state}` | `BoardController@thread_close_switch` | web, permission:mod-threads | REVIEW_PENDING |
-| GET\|HEAD | `board/thread/{threadid}` | `BoardController@show_thread` | web | REVIEW_PENDING |
-| POST | `board/thread/{threadid}` | `BoardController@store_post` | web, permission:create-posts | REVIEW_PENDING |
-| GET\|HEAD | `board/thread/{threadid}/edit/{postid}` | `BoardController@post_edit` | web, permission:create-posts | REVIEW_PENDING |
-| POST | `board/thread/{threadid}/edit/{postid}` | `BoardController@post_update` | web, permission:create-posts | REVIEW_PENDING |
-| GET\|HEAD | `board/thread/{threadid}/vote/create` | `BoardController@create_vote` | web, permission:create-threads | REVIEW_PENDING |
-| POST | `board/thread/{threadid}/vote/store` | `BoardController@store_vote` | web, permission:create-threads | REVIEW_PENDING |
-| POST | `board/thread/{threadid}/vote/update` | `BoardController@update_vote` | web, permission:create-threads | REVIEW_PENDING |
+| GET\|HEAD | `board` | `BoardController@index` | web | public read |
+| GET\|HEAD | `board/cat/{catid}` | `BoardController@show_cat` | web | public; category must exist |
+| GET\|HEAD | `board/cat/{catid}/thread/create` | `BoardController@create_thread` | web, permission:create-threads | create-threads; category exists; redirect to existing form |
+| GET\|HEAD | `board/cat/{catid}/{direction}` | `BoardController@order_cat` | web, permission:admin-board | admin-board + admin/owner/moderator; exact direction; GET P01-03 |
+| GET\|HEAD | `board/create` | `BoardController@create_cat` | web, permission:admin-board | admin-board + admin/owner/moderator |
+| POST | `board/create` | `BoardController@store_cat` | web, permission:admin-board | admin-board + admin/owner/moderator; valid inputs |
+| POST | `board/thread/create` | `BoardController@store_thread` | web, permission:create-threads | create-threads; valid category/title/body; transaction |
+| POST | `board/thread/vote/add` | `BoardController@add_vote` | web, permission:create-threads | create-threads; open thread; scoped poll/answer; own vote only |
+| POST | `board/thread/{id}/move` | `BoardController@thread_move` | web, permission:mod-threads | mod-threads; valid destination; thread/post transaction |
+| GET\|HEAD | `board/thread/{id}/switchclosestate/{state}` | `BoardController@thread_close_switch` | web, permission:mod-threads | mod-threads; state 0/1; GET P01-03 |
+| GET\|HEAD | `board/thread/{threadid}` | `BoardController@show_thread` | web | public; thread exists; read tracker only own user; empty page 404 |
+| POST | `board/thread/{threadid}` | `BoardController@store_post` | web, permission:create-posts | create-posts; open thread; category relation; transaction |
+| GET\|HEAD | `board/thread/{threadid}/edit/{postid}` | `BoardController@post_edit` | web, permission:create-posts | create-posts + author/mod-threads; parent scope |
+| POST | `board/thread/{threadid}/edit/{postid}` | `BoardController@post_update` | web, permission:create-posts | create-posts + author/mod-threads; URL/body IDs; thread rename author/mod |
+| GET\|HEAD | `board/thread/{threadid}/vote/create` | `BoardController@create_vote` | web, permission:create-threads | create-threads + thread owner/mod; open thread; one poll |
+| POST | `board/thread/{threadid}/vote/store` | `BoardController@store_vote` | web, permission:create-threads | create-threads + thread owner/mod; valid answer strings; transaction; one poll |
+| POST | `board/thread/{threadid}/vote/update` | `BoardController@update_vote` | web, permission:create-threads | owner/mod + create-threads; formerly empty; explicit 405; no mutation |
 | GET\|HEAD | `captcha/api/{config?}` | `Mews\Captcha\CaptchaController@getCaptchaApi` | web | REVIEW_PENDING |
 | GET\|HEAD | `captcha/{config?}` | `Mews\Captcha\CaptchaController@getCaptcha` | web | REVIEW_PENDING |
 | GET\|HEAD | `cdc` | `CDCController@index` | web | REVIEW_PENDING |
@@ -139,8 +139,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | PUT\|PATCH | `games/{game}` | `GameController@update` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | DELETE | `games/{game}` | `GameController@destroy` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{game}/edit` | `GameController@edit` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
-| POST | `games/{id}/credit` | `UserCreditsController@store` | web, permission:create-games | REVIEW_PENDING |
-| GET\|HEAD | `games/{id}/credit/{credit_id}/delete` | `UserCreditsController@destroy` | web, permission:create-games | REVIEW_PENDING |
+| POST | `games/{id}/credit` | `UserCreditsController@store` | web, permission:create-games | create-games; valid game/user/credit type; dedup normal requests |
+| GET\|HEAD | `games/{id}/credit/{credit_id}/delete` | `UserCreditsController@destroy` | web, permission:create-games | create-games; credit belongs to game; GET P01-03 |
 | DELETE | `games/{id}/delete` | `GameController@destroy` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | POST | `games/{id}/developer` | `GameController@store_developer` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | POST | `games/{id}/developer/delete` | `GameController@destroy_developer` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
@@ -262,8 +262,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `submit/logo` | `SubmitController@logo_add` | web, auth | REVIEW_PENDING |
 | GET\|HEAD | `submit/logo/success` | `MsgBoxController@submit_logo` | web | REVIEW_PENDING |
 | GET\|HEAD | `tags` | `TaggingController@index` | web | REVIEW_PENDING |
-| POST | `tags/create` | `TaggingController@store` | web, permission:create-games | REVIEW_PENDING |
-| GET\|HEAD | `tags/delete/game/{gameid}/{tagid}` | `TaggingController@delete_gametag` | web, permission:create-games | REVIEW_PENDING |
+| POST | `tags/create` | `TaggingController@store` | web, permission:create-games | create-games; allowlisted type and existing target; dedup normal requests |
+| GET\|HEAD | `tags/delete/game/{gameid}/{tagid}` | `TaggingController@delete_gametag` | web, permission:create-games | create-games; existing game+tag relation; GET P01-03 |
 | GET\|HEAD | `tags/game/{id}/{orderby?}/{direction?}` | `TaggingController@showGames` | web | REVIEW_PENDING |
 | GET\|HEAD | `tags/{orderby?}/{direction?}` | `TaggingController@index` | web | REVIEW_PENDING |
 | POST | `tako/downlbla` | `GameFileController@download_wo_count` | web | GamesFilePolicy (update/moderate/delete); GamePolicy on create/store; downloads pending |
@@ -375,3 +375,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 - Spielstände: ausschließlich Eigentümer, auch Admins haben keinen Fremdzugriff. Fremde/fehlende konkrete Save-ID 404; Web/API schreiben nur eigene Slots für existierende Dateien. Slots 0–99, maximal 65.535 Bytes je gespeicherter String (BLOB-Schema), Batch maximal 100 Slots, atomar validiert. Bestehende Daten unverändert; weitere Formate/Sichtbarkeit P01-05/P08. Kein Payload-Logging mehr. Nicht interpretierbare Save-Daten können als .save heruntergeladen werden, erkannte LSD-Dateien als .lsd; bestehendes LSD-Uploadformular weiterhin Slots 1–15.
 - Globale Web-Sperre mit eigener 403-Seite in de/en/es und POST-Logout, OIDC lehnt gebannte Konten ab. API-v3-Sperre aus vorigem Schritt. Lokaler Login kann weiterhin eine gesperrte Sitzung erzeugen, die keinerlei Web-Controller außer Logout erreicht. Keine Änderung an Passwort-Hashes oder Tokens.
 - Verifiziert: 38 Tests/224 Assertions. CI des Vorgängercommits db1ea6b0 erfolgreich (46538060704). Authentifizierte Browserprüfung ausstehend.
+
+## Nachtrag: Forum, Tags und Credits (01.12.2026)
+- BoardCatPolicy: admin-board plus bisherige admin/owner/moderator-Rolle für Kategorieverwaltung einschließlich Sortierung. BoardThreadPolicy: create-threads, create-posts bei offenen Threads, mod-threads bei Moderation, Thread-Autor oder Moderator für Titeländerungen und Umfrageerstellung. BoardPostPolicy: create-posts plus Autor oder mod-threads; Parent-ID und versteckte Formular-IDs geprüft. Bestehende eigene Beiträge auch bei geschlossenem Thread editierbar, neue Antworten/Umfragen/Stimmen bei geschlossenem Thread abgewiesen. Threadanlage und Antwort transaktional, Moderation und Threadverschiebung getestet. Die alte create_thread-Route (vorher fehlende Methode) führt zur bestehenden Kategorieansicht mit Formular. update_vote war leer, liefert autorisiert jetzt 405, verändert keine vorhandenen Stimmen; keine neue Poll-Edit-Funktion in P01-02. Abstimmen bzw. eigene Stimme ändern bleibt möglich (create-threads wie bisher); maximal eine neue Umfrage pro Thread; leere Antworten werden nicht gespeichert; Thread-Lock verhindert konkurrierende Poll-Erstellung/Stimmen desselben Threads. Altbestand/mehrfache bestehende Votes nicht bereinigt.
+- Tags und Gamecredits: create-games bleibt gemeinschaftliches Redaktionsrecht. Tag-Zieltypen game/news/resource wie zuvor, Ziele müssen existieren, Relation nicht pro Benutzer duplizieren; bestehende Mehrfachrelationen beim expliziten Entfernen einer Spiel-Tag-Zuordnung gemeinsam entfernen. Credit-Zielspiel, Nutzername und Credittyp müssen existieren; Löschung nur im korrekten Spiel. Sequenzielle Duplikate verhindert, globale Unique-Indizes und Datenbereinigung separat prüfen. Public Tag-Sortierung/NSFW bleiben P01-05/P01-06. Keine neuen DB-Migrationen.
+- Verifiziert: 44 Tests/287 Assertions; 6 neue ForumAccessPolicyTest-Tests. Dev /board, /board/thread/115, /tags, /games/2759 200; geschützte Gastzugriffe 403; fehlende Kategorie 404. CI des Vorgängers 0ad830a7 erfolgreich (46540314308). Authentifizierte Browserprüfung ausstehend; GET-Schreibaktionen P01-03.

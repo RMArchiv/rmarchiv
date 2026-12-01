@@ -48,7 +48,7 @@ class BoardPoll extends Model
 
     public function answers()
     {
-        return $this->hasMany('App\Models\BoardPollAnswer', 'id', 'poll_id');
+        return $this->hasMany('App\Models\BoardPollAnswer', 'poll_id', 'id');
     }
 
     public function thread()

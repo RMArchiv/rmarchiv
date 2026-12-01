@@ -26,48 +26,25 @@ class UserCreditsController extends Controller
      */
     public function store(Request $request, $id)
     {
-        if (\Auth::check()) {
-            $this->validate($request, [
-                'user'   => 'required',
-                'credit' => 'required|not_in:0',
-            ]);
-
-            //Get UserID from Username
-            $userid = User::whereName($request->get('user'))->first();
-
-            //Check for existing of selected user
-            if ($userid) {
-                //store new usercredit to database
-                \DB::table('user_credits')->insert([
-                    'user_id'        => $userid->id,
-                    'game_id'        => $id,
-                    'credit_type_id' => $request->get('credit'),
-                    'created_at'     => Carbon::now(),
-                ]);
-            }
+        $game = \App\Models\Game::findOrFail($id);
+        $this->authorize('update', $game);
+        $data = $request->validate([
+            'user' => 'required|string|exists:users,name',
+            'credit' => 'required|integer|exists:user_credit_types,id',
+        ]);
+        $user = User::whereName($data['user'])->firstOrFail();
+        $identity = ['user_id' => $user->id, 'game_id' => $game->id, 'credit_type_id' => $data['credit']];
+        if (!\DB::table('user_credits')->where($identity)->exists()) {
+            \DB::table('user_credits')->insert([...$identity, 'created_at' => Carbon::now()]);
         }
-
         return redirect()->action('GameController@edit', [$id]);
     }
 
-    /**
-     * Deletes user credit in database.
-     *
-     * @param $id
-     * @param $credit_id
-     *
-     * @return \Illuminate\Http\RedirectResponse
-     */
     public function destroy($id, $credit_id)
     {
-        if (\Auth::check()) {
-            //Delete usercredit from database
-            \DB::table('user_credits')
-                ->where('game_id', '=', $id)
-                ->where('id', '=', $credit_id)
-                ->delete();
-        }
-
+        $this->authorize('update', \App\Models\Game::findOrFail($id));
+        $deleted = \DB::table('user_credits')->where('game_id', $id)->where('id', $credit_id)->delete();
+        abort_unless($deleted === 1, 404);
         return redirect()->action('GameController@edit', [$id]);
     }
 }
