@@ -47,6 +47,86 @@ final class PlayerHashBuilderTest extends TestCase
         return 'games_hashed/'.substr($hash,0,2).'/'.$hash;
     }
 
+    public function test_hash_sample_reports_only_aggregates_and_preserves_history(): void
+    {
+        [$first,$firstPath,$firstBytes] = $this->fixture('sample-complete');
+        [$second,$secondPath,$secondBytes] = $this->fixture('sample-partial');
+        [$third,$thirdPath,$thirdBytes] = $this->fixture('sample-blocked');
+        [$excluded] = $this->fixture('sample-excluded', null, 3);
+        $builder = app(PlayerHashBuilder::class);
+        foreach ([$first,$second,$third,$excluded] as $game) {
+            $builder->build($game['file'], true);
+        }
+        DB::table('player_file_gamefile_rel')->where('gamefile_id',$second['file'])
+            ->where('orig_filename','picture\\/second')->delete();
+        DB::table('player_file_gamefile_rel')->where('gamefile_id',$third['file'])
+            ->where('orig_filename','picture\\/second')->update(['orig_filename'=>'historical-extra']);
+        $before = DB::table('player_file_gamefile_rel')->orderBy('id')->get();
+        $hashes = DB::table('player_file_hashes')->orderBy('id')->get();
+        $status = \Illuminate\Support\Facades\Artisan::call('player:review-hash-sample',['--limit'=>'3']);
+        $report = json_decode(\Illuminate\Support\Facades\Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame(1,$status);
+        $this->assertSame(3,$report['selected']);
+        $this->assertSame(3,$report['reviewed']);
+        $this->assertSame(1,$report['unchanged']);
+        $this->assertSame(1,$report['ready']);
+        $this->assertSame(1,$report['blocked']);
+        $this->assertSame(12,$report['expected_rows']);
+        $this->assertSame(11,$report['existing_rows']);
+        $this->assertSame(2,$report['missing_relations']);
+        $this->assertSame(1,$report['blocked_review']['extra_key']);
+        $this->assertSame(0,$report['missing_blobs']);
+        $this->assertSame($third['file'],$report['next_after']);
+        $this->assertTrue($report['complete_sample']);
+        $this->assertArrayNotHasKey('confirmation',$report);
+        $this->assertStringNotContainsString('historical-extra',json_encode($report));
+        $this->assertEquals($before,DB::table('player_file_gamefile_rel')->orderBy('id')->get());
+        $this->assertEquals($hashes,DB::table('player_file_hashes')->orderBy('id')->get());
+        $disk = Storage::disk('local');
+        $this->assertSame($firstBytes,$disk->get($firstPath));
+        $this->assertSame($secondBytes,$disk->get($secondPath));
+        $this->assertSame($thirdBytes,$disk->get($thirdPath));
+
+        $this->assertSame(0,\Illuminate\Support\Facades\Artisan::call('player:review-hash-sample'));
+        $firstReport = json_decode(\Illuminate\Support\Facades\Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame($first['file'],$firstReport['next_after']);
+        $this->assertSame(1,$firstReport['selected']);
+        $this->assertSame(1,\Illuminate\Support\Facades\Artisan::call('player:review-hash-sample',['--after'=>(string)$third['file']]));
+        $empty = json_decode(\Illuminate\Support\Facades\Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame(0,$empty['selected']);
+        $this->assertTrue($empty['complete_sample']);
+    }
+
+    public function test_hash_sample_excludes_ineligible_versions_and_rejects_bad_options(): void
+    {
+        $builder = app(PlayerHashBuilder::class);
+        foreach (['forbidden','deleted','banned','nsfw','nonzip','missing','unindexed'] as $state) {
+            [$game,$path] = $this->fixture('sample-'.$state);
+            if ($state !== 'unindexed') {
+                $builder->build($game['file'],true);
+            }
+            match ($state) {
+                'forbidden' => DB::table('games_files')->where('id',$game['file'])->update(['forbidden'=>1]),
+                'deleted' => DB::table('games_files')->where('id',$game['file'])->update(['deleted_at'=>now()]),
+                'banned' => DB::table('games')->where('id',$game['game'])->update(['is_banned'=>1]),
+                'nsfw' => DB::table('games')->where('id',$game['game'])->update(['nsfw'=>1]),
+                'nonzip' => DB::table('games_files')->where('id',$game['file'])->update(['extension'=>'rar']),
+                'missing' => Storage::disk('local')->delete($path),
+                default => null,
+            };
+        }
+        foreach ([['--maker'=>'6'],['--limit'=>'4'],['--after'=>'-1'],['--after'=>'2147483648']] as $options) {
+            $this->artisan('player:review-hash-sample',$options)->assertExitCode(1);
+        }
+        $this->assertSame(1,\Illuminate\Support\Facades\Artisan::call('player:review-hash-sample',['--limit'=>'3']));
+        $report = json_decode(\Illuminate\Support\Facades\Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame(1,$report['selected']);
+        $this->assertSame(1,$report['rejected']);
+        $this->assertSame(0,$report['reviewed']);
+        $this->assertSame(0,$report['unexpected_errors']);
+        $this->assertTrue($report['complete_sample']);
+    }
+
     public function test_preview_apply_deduplication_repair_and_api_contract(): void
     {
         [$game,$path,$bytes] = $this->fixture();

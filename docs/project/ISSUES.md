@@ -107,6 +107,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-04.37 | [#497](https://github.com/RMArchiv/rmarchiv/issues/497) | [#493](https://github.com/RMArchiv/rmarchiv/issues/493) | Solid-Decoder-Toolchain und Abhängigkeiten prüfen |
 | P01-04.38 | [#498](https://github.com/RMArchiv/rmarchiv/issues/498) | [#475](https://github.com/RMArchiv/rmarchiv/issues/475) | Runtime-Pakete gegen Ubuntu-Sicherheitsdaten prüfen |
 | P01-04.39 | [#499](https://github.com/RMArchiv/rmarchiv/issues/499) | [#498](https://github.com/RMArchiv/rmarchiv/issues/498) | Worker-Staging ohne rekursive Bereinigung absichern |
+| P01-04.40 | [#500](https://github.com/RMArchiv/rmarchiv/issues/500) | [#474](https://github.com/RMArchiv/rmarchiv/issues/474) | Historische Hash-Zuordnungen kontrolliert prüfen |
 | P01-05.01 | [#453](https://github.com/RMArchiv/rmarchiv/issues/453) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Provider- und Session-Abnahme |
 | P01-05.02 | [#454](https://github.com/RMArchiv/rmarchiv/issues/454) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Konsistente Sichtbarkeit und private Caches |
 | P01-05.03 | [#467](https://github.com/RMArchiv/rmarchiv/issues/467) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Kontextbezogene Sichtbarkeit von Medien prüfen |
