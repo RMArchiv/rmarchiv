@@ -81,9 +81,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `comment/delete/{comment_id}` | `CommentController@delete` | web, permission:admin-comments | admin-comments; validated reason; hide and recalc game counters |
 | POST | `comment/restore/{comment_id}` | `CommentController@restore` | web, permission:admin-comments | admin-comments; restore and recalc game counters |
 | GET\|HEAD | `comment/success/{type}/{id}` | `MsgBoxController@comment_add` | web | public status view; existing permitted CommentTarget, private draft/event 404 |
-| GET\|HEAD | `data/off` | `TestController@off` | web, permission:admin-user | admin-user; existing feedback record; GET P01-03 |
-| GET\|HEAD | `data/on` | `TestController@on` | web, permission:admin-user | admin-user; existing feedback record; GET P01-03 |
-| GET\|HEAD | `data/onoff` | `TestController@onoff` | web, permission:admin-user | admin-user; existing feedback record |
+| POST | `data/off` | `TestController@off` | web, permission:admin-user | admin-user; isolated synthetic test environment only; POST + CSRF; GET/HEAD 405 |
+| POST | `data/on` | `TestController@on` | web, permission:admin-user | admin-user; isolated synthetic test environment only; POST + CSRF; GET/HEAD 405 |
+| GET\|HEAD | `data/onoff` | `TestController@onoff` | web, permission:admin-user | admin-user; isolated synthetic test environment only; no-store, read-only |
 | GET\|HEAD | `datenschutz` | `Closure` | web | public static view; no domain mutation |
 | GET\|HEAD | `developer` | `DeveloperController@index` | web | public read; sorting/legacy scope pending P01-05/06 |
 | GET\|HEAD | `developer/index/{orderby?}/{direction?}` | `DeveloperController@index` | web | public read; sorting/legacy scope pending P01-05/06 |
@@ -186,7 +186,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `playtime` | `PlaytimeController@index` | web, auth | auth; previously empty; explicit 501 |
 | GET\|HEAD | `playtime/game/{game_id}` | `PlaytimeController@show` | web, auth | auth; previously empty; explicit 501 |
 | GET\|HEAD | `playtime/game/{game_id}/add` | `PlaytimeController@add` | web, auth | auth; previously empty; explicit 501 |
-| GET\|HEAD | `playtime/game/{game_id}/store` | `PlaytimeController@store` | web, auth | auth; previously empty; explicit 501; no mutation |
+| POST | `playtime/game/{game_id}/store` | `PlaytimeController@store` | web, auth | auth; POST + CSRF; explicit 501, no mutation; GET/HEAD 405; implementation P04-04 |
 | GET\|HEAD | `reference` | `Closure` | web, permission:admin-user | admin-user middleware; static reference; authenticated live check pending |
 | GET\|HEAD | `register` | `Auth\RegisterController@showRegistrationForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; validated CAPTCHA/honeypot and typed fields; atomic account/settings/ordinary user role by name; unsafe/missing role 503; new password 8–72 bytes |
 | POST | `register` | `Auth\RegisterController@register` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; validated CAPTCHA/honeypot and typed fields; atomic account/settings/ordinary user role by name; unsafe/missing role 503; new password 8–72 bytes |
@@ -441,3 +441,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 
 - Kategorie-Reihenfolge, Thema schließen/wieder öffnen und Spielstand löschen: POST + CSRF, bisherige URLs und Policies unverändert. Native Formulare, DE/EN/ES-Aktionsbeschriftungen und bestehende Löschbestätigung für Spielstände. Fester Redirect zur betreffenden Spielstandübersicht bzw. Index bei fehlendem Spiel/Datei. GET/HEAD 405; Download bleibt GET. Auch Admins dürfen fremde Spielstände nicht löschen.
 - Gesamtsuite 96 Tests/1066 Assertions, echte CSRF-, Rollen-, UI-Formular- und Persistenztests erfolgreich; Dev-Smoke 200/405/419. Browser-Script aktualisiert, übergreifende E2E-Abnahme #448 offen. Nicht implementierte Löschfunktion leerer Forenkategorien separat in #463 (P07-05.01).
+
+## Nachtrag — P01-03 Teil 5 (2026-12-01)
+
+- Legacy-Debug-Schalter data/on und data/off ausschließlich POST + CSRF; data/onoff bleibt lesend. Alle drei Handler zusätzlich auf ausdrücklich isoliertes testing mit erlaubter Testdatenbankidentität beschränkt. Keine Player-Feedback-Datensätze der Dev-/Produktivumgebung über Debug-Routen verändern. Berechtigung admin-user unverändert; Testantworten no-store. Bestehende Testformulare mit CSRF.
+- playtime/game/{game_id}/store ausschließlich POST + CSRF. index/show/add bleiben lesende, explizite 501-Platzhalter; store liefert nach Auth/CSRF ebenfalls 501. Tatsächliche Spielzeitimplementierung bleibt P04-04 (#413); keine erfundenen Zeitdaten. Event-register GET geprüft: nur Ansicht, Mutation bereits POST.
+- Gesamtsuite 98 Tests/1106 Assertions, gezielte Tests 13/313; Dev-Smoke 200/405/419, keine Live-Mutation. #447 nach erfolgreicher Remote-CI schließen, #448 Gesamt-Routen-/Browserabnahme offen.

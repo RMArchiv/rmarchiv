@@ -323,4 +323,71 @@ final class HttpMutationTest extends TestCase
         $this->postJson($delete, $token)->assertNotFound();
     }
 
+    public function test_debug_controls_only_mutate_isolated_fixtures_with_post_and_csrf(): void
+    {
+        $admin = ArchiveFixtures::account('csrf-debug-admin', 'admin');
+        $member = ArchiveFixtures::account('csrf-debug-member');
+        $banned = ArchiveFixtures::account('csrf-debug-banned', 'admin', true);
+        $role = DB::table('user_roles')->where('name', 'admin')->value('id');
+        $permission = DB::table('user_permissions')->insertGetId(['name' => 'admin-user']);
+        DB::table('user_permission_role')->insert(['role_id' => $role, 'permission_id' => $permission]);
+        $game = ArchiveFixtures::game($member);
+        DB::table('player_feedback')->insert([
+            'id' => 1, 'gamefile_id' => $game['file'], 'user_id' => $member->id,
+            'issue_desc' => 'Synthetic fixture', 'known_patches' => '', 'steps_to' => '',
+            'savegame_slot' => 0, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $token = ['_token' => 'fixture-csrf-token'];
+        $this->actingAs($admin)->withSession($token);
+        $this->enforceCsrf();
+
+        foreach (['/data/on', '/data/off'] as $path) {
+            $this->get($path)->assertStatus(405);
+            $this->head($path)->assertStatus(405);
+            $this->postJson($path)->assertStatus(419);
+            $this->postJson($path, ['_token' => 'wrong'])->assertStatus(419);
+        }
+        $this->assertDatabaseHas('player_feedback', ['id' => 1, 'savegame_slot' => 0]);
+        $this->actingAs($member)->postJson('/data/on', $token)->assertForbidden();
+        $this->getJson('/data/onoff')->assertForbidden();
+        $this->actingAs($banned)->postJson('/data/on', $token)->assertForbidden();
+        $this->actingAs($admin);
+        $this->app->instance('env', 'local');
+        try {
+            $this->postJson('/data/on', $token)->assertNotFound();
+            $this->postJson('/data/off', $token)->assertNotFound();
+            $this->getJson('/data/onoff')->assertNotFound();
+        } finally {
+            $this->app->instance('env', 'testing');
+        }
+        $this->assertDatabaseHas('player_feedback', ['id' => 1, 'savegame_slot' => 0]);
+        $this->post('/data/on', $token)->assertOk()
+            ->assertSee('action="'.url('/data/off').'"', false)->assertSee('name="_token"', false);
+        $this->assertDatabaseHas('player_feedback', ['id' => 1, 'savegame_slot' => 1]);
+        $this->get('/data/onoff')->assertOk()->assertContent('1')->assertHeader('Cache-Control', 'no-store, private');
+        $this->post('/data/off', $token)->assertOk();
+        $this->assertDatabaseHas('player_feedback', ['id' => 1, 'savegame_slot' => 0]);
+        $this->get('/data/onoff')->assertOk()->assertContent('0');
+    }
+
+    public function test_playtime_placeholder_is_explicit_and_never_accepts_get_writes(): void
+    {
+        $owner = ArchiveFixtures::account('csrf-playtime-owner');
+        $game = ArchiveFixtures::game($owner);
+        $base = '/playtime/game/'.$game['game'];
+        $this->enforceCsrf();
+        $this->withSession(['_token' => 'fixture-csrf-token']);
+        $this->getJson('/playtime')->assertUnauthorized();
+        $this->postJson($base.'/store', ['_token' => 'fixture-csrf-token'])->assertUnauthorized();
+        $this->actingAs($owner);
+        foreach (['/playtime', $base, $base.'/add'] as $path) {
+            $this->getJson($path)->assertStatus(501);
+        }
+        $this->get($base.'/store')->assertStatus(405);
+        $this->head($base.'/store')->assertStatus(405);
+        $this->postJson($base.'/store')->assertStatus(419);
+        $this->postJson($base.'/store', ['_token' => 'wrong'])->assertStatus(419);
+        $this->postJson($base.'/store', ['_token' => 'fixture-csrf-token'])->assertStatus(501);
+    }
+
 }

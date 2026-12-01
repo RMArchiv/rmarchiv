@@ -341,9 +341,9 @@ Route::post('savegames/{gamefileid}/{slot}', 'SavegameController@api_save_slot')
 Route::get('playtime', [\App\Http\Controllers\PlaytimeController::class, 'index'])->middleware('auth')->name('playtime.index');
 Route::get('playtime/game/{game_id}', [\App\Http\Controllers\PlaytimeController::class, 'show'])->middleware('auth')->name('playtime.show');
 Route::get('playtime/game/{game_id}/add', [\App\Http\Controllers\PlaytimeController::class, 'add'])->middleware('auth')->name('playtime.add');
-Route::get('playtime/game/{game_id}/store', [\App\Http\Controllers\PlaytimeController::class, 'store'])->middleware('auth')->name('playtime.store');
+Route::post('playtime/game/{game_id}/store', [\App\Http\Controllers\PlaytimeController::class, 'store'])->middleware('auth')->name('playtime.store');
 
 //Test Routen
-Route::get('data/on', 'TestController@on')->middleware('permission:admin-user');
-Route::get('data/off', 'TestController@off')->middleware('permission:admin-user');
+Route::post('data/on', 'TestController@on')->middleware('permission:admin-user');
+Route::post('data/off', 'TestController@off')->middleware('permission:admin-user');
 Route::get('data/onoff', 'TestController@onoff')->middleware('permission:admin-user');

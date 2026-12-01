@@ -60,8 +60,10 @@ final class IntegrationAccessPolicyTest extends TestCase
         config(['services.telegram.webhook_secret' => 'synthetic-webhook-secret']);
         $this->postJson('/tlg/webhook', [], ['X-Telegram-Bot-Api-Secret-Token' => 'wrong'])->assertForbidden();
         $this->postJson('/tlg/webhook', [], ['X-Telegram-Bot-Api-Secret-Token' => 'synthetic-webhook-secret'])->assertNoContent();
-        $this->getJson('/data/on')->assertForbidden();
-        $this->getJson('/data/off')->assertForbidden();
+        $this->getJson('/data/on')->assertStatus(405);
+        $this->getJson('/data/off')->assertStatus(405);
+        $this->postJson('/data/on')->assertForbidden();
+        $this->postJson('/data/off')->assertForbidden();
         $this->getJson('/data/onoff')->assertForbidden();
     }
 

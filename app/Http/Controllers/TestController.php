@@ -27,26 +27,40 @@ class TestController extends Controller
 
     public function on()
     {
+        $this->ensureIsolatedTest();
         $dat = PlayerFeedback::findOrFail(1);
         $dat->savegame_slot = 1;
         $dat->save();
 
-        return view('test.onoff', ['onoff' => 'on']);
+        return response()->view('test.onoff', ['onoff' => 'on'])->header('Cache-Control', 'private, no-store');
     }
 
     public function off()
     {
+        $this->ensureIsolatedTest();
         $dat = PlayerFeedback::findOrFail(1);
         $dat->savegame_slot = 0;
         $dat->save();
 
-        return view('test.onoff', ['onoff' => 'off']);
+        return response()->view('test.onoff', ['onoff' => 'off'])->header('Cache-Control', 'private, no-store');
     }
 
     public function onoff()
     {
+        $this->ensureIsolatedTest();
         $dat = PlayerFeedback::findOrFail(1);
 
-        return $dat->savegame_slot;
+        return response((string) $dat->savegame_slot)->header('Cache-Control', 'private, no-store');
+    }
+
+    private function ensureIsolatedTest(): void
+    {
+        // Historical debug controls operate on a fixture row, never on a deployed database.
+        abort_unless(app()->environment('testing')
+            && getenv('RMARCHIV_TEST_ISOLATED') === '1'
+            && config('database.default') === 'mysql'
+            && in_array(config('database.connections.mysql.host'), ['rmarchiv-test-db', '127.0.0.1'], true)
+            && config('database.connections.mysql.database') === 'rmarchiv_test'
+            && config('database.connections.mysql.username') === 'rmarchiv_test', 404);
     }
 }
