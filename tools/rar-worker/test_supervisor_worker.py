@@ -1,5 +1,6 @@
 """Deliberately failing synthetic worker, only in supervisor-test image."""
 import errno
+import os
 from pathlib import Path
 import time
 
@@ -15,11 +16,14 @@ elif source.endswith(b"quota"):
         with (result / "scratch.bin").open("xb", buffering=0) as stream:
             for _ in range(640):
                 stream.write(b"x" * 65536)
+                os.fsync(stream.fileno())
     except OSError as exc:
+        # Distinguish an actual ENOSPC from any other failure. The supervisor
+        # must preserve the exit code for the host integration test.
         if exc.errno == errno.ENOSPC:
-            raise SystemExit(1)
+            raise SystemExit(73)
         raise
-    raise SystemExit(2)
+    raise SystemExit(74)
 elif source.endswith(b"symlink"):
     (result / "derived.zip").symlink_to("/input/source.rar")
     (result / "receipt.json").write_text("{}")

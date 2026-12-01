@@ -9,7 +9,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
+import uuid
 import time
 import unittest
 import zipfile
@@ -92,14 +94,95 @@ class HostSupervisorTest(unittest.TestCase):
             with self.assertRaises(supervisor.Refused):
                 supervisor.supervise(PRODUCTION, self.source, self.scratch)
             self.assertEqual(self.jobs(), [job])
+            with self.assertRaises(supervisor.Refused):
+                supervisor.abort_run(self.scratch, job.name)
+            self.assertTrue((job / "accepted.json").is_file())
+            self.assertFalse((job / "aborted.json").exists())
+
+    def test_explicit_recovery_after_supervisor_kill(self):
+        original = b"Rar!\x1a\x07\x01\x00timeout"
+        self.prepare(original)
+        with self.bounded_disk():
+            sentinel = supervisor.docker("create", "--name", "rar-ci-sentinel-" + uuid.uuid4().hex,
+                                         "--network", "none", "--pull", "never", FAILING)
+            process = None
+            job = None
+            cid = None
+            try:
+                process = subprocess.Popen([sys.executable, "-I", "-B",
+                                            str(Path(supervisor.__file__).resolve()),
+                                            "--image", FAILING, "--source", str(self.source),
+                                            "--scratch", str(self.scratch)],
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                until = time.monotonic() + 10
+                while time.monotonic() < until:
+                    jobs = self.jobs()
+                    if jobs:
+                        job = jobs[0]
+                        if (job / "output" / "result" / "started").is_file():
+                            break
+                    self.assertIsNone(process.poll(), "Supervisor exited before test readiness")
+                    time.sleep(0.05)
+                self.assertIsNotNone(job)
+                self.assertTrue((job / "output" / "result" / "started").is_file())
+                record = job / "run.json"
+                original_record = record.read_bytes()
+                run = json.loads(original_record)
+                cid = supervisor.docker("inspect", "--format", "{{.Id}}", run["container"])
+                self.assertEqual(supervisor.docker("inspect", "--format", "{{.State.Status}}", cid),
+                                 "running")
+                # A still-active supervisor holds the exclusive scratch lock.
+                with self.assertRaises(BlockingIOError):
+                    supervisor.abort_run(self.scratch, job.name)
+                process.kill()
+                self.assertEqual(process.wait(timeout=5), -9)
+                self.assertEqual(supervisor.docker("inspect", "--format", "{{.State.Status}}", cid),
+                                 "running")
+                # A mismatched recorded image must never remove a container.
+                record.write_text(json.dumps({**run, "image": PRODUCTION}))
+                with self.assertRaises(supervisor.Refused):
+                    supervisor.abort_run(self.scratch, job.name)
+                self.assertEqual(supervisor.docker("inspect", "--format", "{{.State.Status}}", cid),
+                                 "running")
+                self.assertFalse((job / "aborted.json").exists())
+                record.write_bytes(original_record)
+                result = supervisor.abort_run(self.scratch, job.name)
+                self.assertEqual(result, job)
+                self.assert_removed(job)
+                self.assertFalse((job / "accepted.json").exists())
+                marker = json.loads((job / "aborted.json").read_text())
+                self.assertEqual(marker, {"schema": 1, "container": cid, "image": FAILING})
+                self.assertEqual(self.source.read_bytes(), original)
+                self.assertTrue((job / "output" / "result" / "started").is_file())
+                self.assertEqual(supervisor.docker("inspect", "--format", "{{.Id}}", sentinel),
+                                 sentinel)
+                with self.assertRaises(supervisor.Refused):
+                    supervisor.abort_run(self.scratch, job.name)
+                self.assertEqual(self.jobs(), [job])
+            finally:
+                if process is not None and process.poll() is None:
+                    process.kill()
+                    process.wait(timeout=5)
+                # Dedicated runner, exact synthetic job label only; do not
+                # leave a test orphan if an assertion fails before recovery.
+                if job is not None:
+                    for orphan in supervisor.docker("ps", "-aq", "--no-trunc", "--filter",
+                                                    "label=rmarchiv.rar.run=" + job.name).splitlines():
+                        supervisor.docker("rm", "--force", orphan)
+                supervisor.docker("rm", "--force", sentinel)
 
     def rejected(self, suffix, *, deadline=supervisor.DEADLINE):
         original = b"Rar!\x1a\x07\x01\x00" + suffix
         self.prepare(original)
         with self.bounded_disk():
             start = time.monotonic()
-            with self.assertRaises(supervisor.Refused):
+            expected = supervisor.WorkerExit if suffix in (b"quota", b"failure") else supervisor.Refused
+            with self.assertRaises(expected) as failure:
                 supervisor.supervise(FAILING, self.source, self.scratch, deadline=deadline)
+            if suffix == b"quota":
+                self.assertEqual(failure.exception.code, 73)
+            elif suffix == b"failure":
+                self.assertEqual(failure.exception.code, 1)
             self.assertEqual(len(self.jobs()), 1)
             job = self.jobs()[0]
             self.assert_removed(job)
@@ -112,7 +195,11 @@ class HostSupervisorTest(unittest.TestCase):
                 written = (job / "output" / "result" / "scratch.bin").stat().st_size
                 self.assertGreater(written, 0)
                 self.assertLess(written, 40 * 1024 * 1024)
-                self.assertEqual(os.statvfs(self.scratch).f_bavail, 0)
+                # ext4 can return ENOSPC before f_bavail reaches zero due to
+                # reserved blocks/metadata and allocation granularity. The
+                # dedicated exit code proves the actual kernel write error.
+                self.assertLess(os.statvfs(self.scratch).f_bavail * os.statvfs(self.scratch).f_frsize,
+                                1024 * 1024)
 
     def test_persistent_scratch_exhaustion_never_approved(self):
         self.rejected(b"quota")

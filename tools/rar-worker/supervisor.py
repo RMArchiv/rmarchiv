@@ -25,12 +25,19 @@ DEADLINE = 195
 IMAGE_ID = re.compile(r"sha256:[0-9a-f]{64}")
 CONTAINER_ID = re.compile(r"[0-9a-f]{64}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
+RUN_ID = re.compile(r"[0-9a-f]{32}")
 DOCKER = ("/usr/bin/docker", "--host", "unix:///var/run/docker.sock")
 ENV = {"PATH": "/usr/bin:/bin", "HOME": "/root", "LANG": "C.UTF-8"}
 
 
 class Refused(Exception):
     pass
+
+
+class WorkerExit(Refused):
+    def __init__(self, code):
+        super().__init__("Worker exited unsuccessfully")
+        self.code = code
 
 
 def require(condition, message):
@@ -201,6 +208,14 @@ def validate_result(output, identity):
     return receipt
 
 
+def sync_directory(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def write_marker(path, value):
     # Write a complete marker before exposing its fixed final name. No overwrite.
     temp = path.with_name('.' + path.name + '.pending')
@@ -213,11 +228,7 @@ def write_marker(path, value):
     os.link(temp, path)
     temp.unlink()
     # Directory metadata is persisted before returning a successful result.
-    fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    sync_directory(path.parent)
 
 
 def supervise(image, source, scratch, *, deadline=DEADLINE):
@@ -239,7 +250,10 @@ def supervise(image, source, scratch, *, deadline=DEADLINE):
         output = job / "output"
         output.mkdir(mode=0o700)
         os.chown(output, 65534, 65534)
-        write_marker(job / "run.json", {"container": name, "image": image})
+        write_marker(job / "run.json", {"schema": 1, "container": name,
+                                         "image": image, "source": str(source)})
+        # Persist the job directory itself before contacting Docker.
+        sync_directory(scratch)
         # Cleanup also covers ambiguous create/start timeout. A unique name
         # and fixed label identify only the container allocated by this run.
         cid = None
@@ -260,8 +274,11 @@ def supervise(image, source, scratch, *, deadline=DEADLINE):
             remaining = ends - time.monotonic()
             require(remaining > 0, "External worker deadline reached")
             exit_code = docker("wait", cid, timeout=remaining)
-            require(time.monotonic() <= ends and exit_code == "0",
-                    "Worker failed or external deadline reached")
+            require(time.monotonic() <= ends, "External worker deadline reached")
+            require(re.fullmatch(r"[0-9]{1,3}", exit_code) is not None
+                    and int(exit_code) <= 255, "Invalid worker exit code")
+            if exit_code != "0":
+                raise WorkerExit(int(exit_code))
             state = json.loads(docker("inspect", cid))[0]["State"]
             require(state["Status"] == "exited" and state["ExitCode"] == 0
                     and not state["OOMKilled"] and not state["Error"],
@@ -281,26 +298,101 @@ def supervise(image, source, scratch, *, deadline=DEADLINE):
         os.close(fd)
 
 
+def abort_run(scratch, token):
+    """Remove only an existing, verified orphan from this private run.
+
+    The operator must first establish that the previous supervisor and its
+    create/start requests have ended. Missing/ambiguous state is refused;
+    never recycle the scratch mount or approve an interrupted result here.
+    """
+    require(os.geteuid() == 0, "Trusted root operator required")
+    require(RUN_ID.fullmatch(token), "Invalid private run identity")
+    scratch = verify_scratch(scratch)
+    fd = os.open(scratch, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        job = private_root(scratch / token)
+        require(not os.path.lexists(job / "accepted.json")
+                and not os.path.lexists(job / ".accepted.json.pending")
+                and not os.path.lexists(job / "aborted.json")
+                and not os.path.lexists(job / ".aborted.json.pending"),
+                "Run already has a disposition")
+        record = job / "run.json"
+        regular(record, 0, 4096, 0o600)
+        run = json.loads(record.read_bytes(), object_pairs_hook=unique_keys)
+        name = "rmarchiv-rar-" + token
+        require(isinstance(run, dict)
+                and set(run) == {"schema", "container", "image", "source"}
+                and type(run["schema"]) is int and run["schema"] == 1
+                and run["container"] == name
+                and isinstance(run["image"], str) and IMAGE_ID.fullmatch(run["image"])
+                and isinstance(run["source"], str) and Path(run["source"]).is_absolute(),
+                "Invalid private run record")
+        output = job / "output"
+        info = output.lstat()
+        require(stat.S_ISDIR(info.st_mode) and info.st_uid == info.st_gid == 65534,
+                "Invalid private output directory")
+        # Inspect by unique name, then act only on the returned immutable ID.
+        # Missing container is an unresolved operational case, not approval.
+        items = json.loads(docker("container", "inspect", name))
+        require(isinstance(items, list) and len(items) == 1, "Ambiguous container identity")
+        item = items[0]
+        cid = item["Id"]
+        require(CONTAINER_ID.fullmatch(cid) and item["Name"] == "/" + name
+                and item["Image"] == run["image"]
+                and item["Config"]["Labels"].get("rmarchiv.rar.run") == token,
+                "Container is not the recorded worker")
+        mounts = item["Mounts"]
+        # Docker versions may report the fixed /tmp tmpfs separately in
+        # HostConfig.Tmpfs or also in Mounts. No other mount is acceptable.
+        binds = [m for m in mounts if m["Type"] == "bind"]
+        other = [m for m in mounts if m["Type"] != "bind"]
+        require(len(binds) == 2 and
+                {(m["Source"], m["Destination"], m["RW"]) for m in binds}
+                == {(run["source"], "/input/source.rar", False),
+                    (str(output), "/output", True)}
+                and len(other) <= 1
+                and all(m["Type"] == "tmpfs" and m["Destination"] == "/tmp" for m in other),
+                "Container mounts do not match private run")
+        docker("rm", "--force", cid)
+        require(not docker("ps", "-aq", "--no-trunc", "--filter",
+                           "name=^/" + name + "$"), "Worker removal not confirmed")
+        write_marker(job / "aborted.json", {"schema": 1, "container": cid,
+                                              "image": run["image"]})
+        return job
+    finally:
+        os.close(fd)
+
+
 def interrupt(signum, frame):
     raise Refused("Interrupted by operator")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--image", required=True)
-    parser.add_argument("--source", required=True, type=Path)
+    parser.add_argument("--image")
+    parser.add_argument("--source", type=Path)
     parser.add_argument("--scratch", required=True, type=Path)
+    parser.add_argument("--abort-run", help="Explicitly discard an existing verified orphan; never approve output")
     args = parser.parse_args()
+    if args.abort_run:
+        if args.image is not None or args.source is not None:
+            parser.error("--abort-run cannot be combined with --image or --source")
+    elif args.image is None or args.source is None:
+        parser.error("--image and --source are required for conversion")
     signal.signal(signal.SIGTERM, interrupt)
     signal.signal(signal.SIGINT, interrupt)
     os.umask(0o077)
     try:
-        job = supervise(args.image, args.source, args.scratch)
+        if args.abort_run:
+            job = abort_run(args.scratch, args.abort_run)
+        else:
+            job = supervise(args.image, args.source, args.scratch)
     except Exception:
         # Never print archive-controlled names, JSON, Docker stderr or host paths.
         print("Worker run not approved. Inspect private run directory and reconcile container.", flush=True)
         return 1
-    print(json.dumps({"candidate": job.name}, sort_keys=True))
+    print(json.dumps({"aborted" if args.abort_run else "candidate": job.name}, sort_keys=True))
     return 0
 
 
