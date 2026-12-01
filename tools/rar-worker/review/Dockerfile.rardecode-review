@@ -1,0 +1,14 @@
+FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS build
+RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends golang-go golang-github-nwaples-rardecode-dev=2.2.2-1 \
+ && dpkg-query -W golang-go golang-github-nwaples-rardecode-dev \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /review
+COPY probe-rardecode.go go.mod /review/
+ENV CGO_ENABLED=0 GOPROXY=off GOTOOLCHAIN=local
+RUN go build -trimpath -o /review-probe . && go version -m /review-probe
+FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+COPY --from=build /review-probe /review-probe
+ENV GOMEMLIMIT=128MiB GOMAXPROCS=1
+USER 65534:65534
+ENTRYPOINT ["/review-probe"]
