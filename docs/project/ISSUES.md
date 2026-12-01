@@ -96,6 +96,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-04.26 | [#486](https://github.com/RMArchiv/rmarchiv/issues/486) | [#474](https://github.com/RMArchiv/rmarchiv/issues/474) | Historische Index-Zusatzzeilen und Stichproben klassifizieren |
 | P01-04.27 | [#487](https://github.com/RMArchiv/rmarchiv/issues/487) | [#474](https://github.com/RMArchiv/rmarchiv/issues/474) | Historische native Altzeilen beim bestätigten Indexabgleich erhalten |
 | P01-04.28 | [#488](https://github.com/RMArchiv/rmarchiv/issues/488) | [#474](https://github.com/RMArchiv/rmarchiv/issues/474) | Bestehende eindeutige Auswahl bei Asset-Kollisionen erhalten |
+| P01-04.29 | [#489](https://github.com/RMArchiv/rmarchiv/issues/489) | [#474](https://github.com/RMArchiv/rmarchiv/issues/474) | Vollständige historische Kollisionsgruppen unverändert erhalten |
 | P01-05.01 | [#453](https://github.com/RMArchiv/rmarchiv/issues/453) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Provider- und Session-Abnahme |
 | P01-05.02 | [#454](https://github.com/RMArchiv/rmarchiv/issues/454) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Konsistente Sichtbarkeit und private Caches |
 | P01-05.03 | [#467](https://github.com/RMArchiv/rmarchiv/issues/467) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Kontextbezogene Sichtbarkeit von Medien prüfen |
