@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'approve_news' => 'Approve news',
+    'unapprove_news' => 'Withdraw news approval',
+    'reopen_report' => 'Reopen report',
     'enable' => 'Enable',
     'disable' => 'Disable',
     'invalid_savegame' => 'Invalid or oversized savegame.',

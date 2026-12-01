@@ -103,4 +103,70 @@ final class HttpMutationTest extends TestCase
         $this->postJson('/tako/downlbla', ['id' => 1])->assertForbidden();
         $this->postJson('/tlg/webhook')->assertForbidden();
     }
+
+    public function test_admin_and_moderation_actions_require_post_and_csrf(): void
+    {
+        $owner = ArchiveFixtures::account('csrf-admin-owner', 'owner');
+        $member = ArchiveFixtures::account('csrf-admin-member', 'member');
+        $admin = ArchiveFixtures::account('csrf-admin', 'admin');
+        $role = DB::table('user_roles')->where('name', 'member')->value('id');
+        $ownerRole = DB::table('user_roles')->where('name', 'owner')->value('id');
+        $adminRole = DB::table('user_roles')->where('name', 'admin')->value('id');
+        foreach (['admin-user', 'admin-games', 'approve-news', 'create-games'] as $name) {
+            $permission = DB::table('user_permissions')->insertGetId(['name' => $name]);
+            DB::table('user_permission_role')->insert(['role_id' => $ownerRole, 'permission_id' => $permission]);
+            if ($name === 'admin-user') {
+                DB::table('user_permission_role')->insert(['role_id' => $adminRole, 'permission_id' => $permission]);
+            }
+            if ($name === 'create-games') {
+                DB::table('user_permission_role')->insert(['role_id' => $role, 'permission_id' => $permission]);
+                $removable = $permission;
+            }
+        }
+        $game = ArchiveFixtures::game($member);
+        $report = ArchiveFixtures::report($member, $game['game']);
+        $news = DB::table('news')->insertGetId([
+            'title' => 'Fixture approval', 'news_md' => 'Fixture', 'news_html' => '<p>Fixture</p>',
+            'news_category' => 'General', 'user_id' => $member->id, 'approved' => 0,
+        ]);
+        $remove = '/users/perm/role/'.$role.'/remove/'.$removable;
+        $approve = '/news/'.$news.'/approve/1';
+        $unapprove = '/news/'.$news.'/approve/0';
+        $close = '/reports/close/'.$report;
+        $open = '/reports/open/'.$report;
+        $remark = '/reports/remark/'.$report;
+        $this->actingAs($owner)->withSession(['_token' => 'fixture-csrf-token']);
+        $this->enforceCsrf();
+        foreach ([$remove, $approve, $unapprove, $close, $open, $remark] as $path) {
+            $this->get($path)->assertStatus(405);
+            $this->head($path)->assertStatus(405);
+            $this->postJson($path)->assertStatus(419);
+            $this->postJson($path, ['_token' => 'wrong'])->assertStatus(419);
+        }
+        $this->assertDatabaseHas('user_permission_role', ['role_id' => $role, 'permission_id' => $removable]);
+        $this->assertDatabaseHas('news', ['id' => $news, 'approved' => 0]);
+        $this->assertDatabaseHas('user_reports', ['id' => $report, 'closed' => 0]);
+        $this->get('/users/perm/role/'.$role)->assertOk()->assertSee('action="'.url($remove).'"', false);
+        $this->get('/news/'.$news)->assertOk()->assertSee('action="'.url($approve).'"', false);
+        $this->get('/reports')->assertOk()->assertSee('action="'.url($close).'"', false);
+
+        $this->actingAs($member);
+        foreach ([$remove, $approve, $close, $open, $remark] as $path) {
+            $this->postJson($path, ['_token' => 'fixture-csrf-token'])->assertForbidden();
+        }
+        $this->actingAs($admin)->postJson('/users/perm/role/'.$ownerRole.'/remove/'.$removable, ['_token' => 'fixture-csrf-token'])->assertForbidden();
+        $this->actingAs($owner)->post($remove, ['_token' => 'fixture-csrf-token'])->assertRedirect();
+        $this->assertDatabaseMissing('user_permission_role', ['role_id' => $role, 'permission_id' => $removable]);
+        $this->post($approve, ['_token' => 'fixture-csrf-token'])->assertRedirect();
+        $this->assertDatabaseHas('news', ['id' => $news, 'approved' => 1]);
+        $this->post($unapprove, ['_token' => 'fixture-csrf-token'])->assertRedirect();
+        $this->assertDatabaseHas('news', ['id' => $news, 'approved' => 0]);
+        $this->post($close, ['_token' => 'fixture-csrf-token'])->assertRedirect();
+        $this->assertDatabaseHas('user_reports', ['id' => $report, 'closed' => 1, 'closed_user_id' => $owner->id]);
+        $this->post($open, ['_token' => 'fixture-csrf-token'])->assertRedirect();
+        $this->assertDatabaseHas('user_reports', ['id' => $report, 'closed' => 0]);
+        // Existing remark endpoint only redirects. Actual note editing is a separate workflow.
+        $this->post($remark, ['_token' => 'fixture-csrf-token'])->assertRedirect();
+    }
+
 }

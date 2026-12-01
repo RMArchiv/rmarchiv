@@ -168,7 +168,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `news` | `NewsController@index` | web | published plus own drafts; moderator sees drafts |
 | POST | `news` | `NewsController@store` | web | authenticated non-banned author; validated content; draft |
 | GET\|HEAD | `news/create` | `NewsController@create` | web | authenticated non-banned author |
-| GET\|HEAD | `news/{id}/approve/{approve}` | `NewsController@approve` | web, permission:approve-news | admin/owner/moderator + approve-news; 0/1 only; GET P01-03 |
+| POST | `news/{id}/approve/{approve}` | `NewsController@approve` | web, permission:approve-news | admin/owner/moderator + approve-news; 0/1 only; POST + CSRF; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `news/{news}` | `NewsController@show` | web | published or author/moderator; unauthorized draft 404 |
 | PUT\|PATCH | `news/{news}` | `NewsController@update` | web | admin/owner/moderator; validated content; cache invalidate |
 | DELETE | `news/{news}` | `NewsController@destroy` | web | admin/owner/moderator; cache invalidate |
@@ -196,10 +196,10 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `reports` | `ReportController@index_user` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
 | GET\|HEAD | `reports/add/game/{gameid}` | `ReportController@create_game_report` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
 | POST | `reports/add/game/{gameid}` | `ReportController@store_game_report` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
-| GET\|HEAD | `reports/close/{id}` | `ReportController@close_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
+| POST | `reports/close/{id}` | `ReportController@close_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03; POST + CSRF; GET/HEAD 405 |
 | POST | `reports/content` | `ReportController@store_content_report` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
-| GET\|HEAD | `reports/open/{id}` | `ReportController@open_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
-| GET\|HEAD | `reports/remark/{id}` | `ReportController@remark_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
+| POST | `reports/open/{id}` | `ReportController@open_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03; POST + CSRF; GET/HEAD 405 |
+| POST | `reports/remark/{id}` | `ReportController@remark_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `resources` | `ResourceController@index` | web | public resource catalog; category/sort validation P01-06; file/visibility P01-04/P01-05 |
 | POST | `resources/create` | `ResourceController@create_steps` | web, permission:create-games | create-games; step/type/input validation |
 | GET\|HEAD | `resources/create` | `ResourceController@create` | web, permission:create-games | create-games |
@@ -266,7 +266,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `users/perm/role` | `UserPermissionController@storeRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
 | GET\|HEAD | `users/perm/role/{id}` | `UserPermissionController@showRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
 | POST | `users/perm/role/{roleid}` | `UserPermissionController@addPermToRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
-| GET\|HEAD | `users/perm/role/{roleid}/remove/{permid}` | `UserPermissionController@removePermFromRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| POST | `users/perm/role/{roleid}/remove/{permid}` | `UserPermissionController@removePermFromRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `users/perm/user` | `UserPermissionController@indexUserAssignments` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
 | GET\|HEAD | `users/perm/user/{user}` | `UserPermissionController@editUserAssignments` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
 | POST | `users/perm/user/{user}` | `UserPermissionController@updateUserAssignments` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
@@ -426,3 +426,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 - Abmelden, Widget-Einstellungen, Liste ergänzen, Listeneintrag entfernen und Liste löschen: bisherige URLs für POST behalten, GET/HEAD liefern 405 ohne Mutation. Native Blade-Formulare mit CSRF, vorhandene Policies/Ownership unverändert. Listen-Dropdown ersetzt unsicher zusammengesetzten HTML-Popover-Inhalt; Listentitel escaped.
 - CSRF-Ausnahmen `attachment/upload` und `player/*` entfernt; vorhandener CKEditor sendet X-CSRF-TOKEN. Nur exakt `tako/downlbla` und `tlg/webhook` bleiben mit separater Dienst-Authentifizierung ausgenommen. Aktuelle Route-Anzahl 313 (243 Web/Framework, 70 Dingo), nach entferntem GET-Logout; vollständiger erneuter Runtime-Abgleich bei P01-03-Abnahme.
 - Tests aktivieren die echte CSRF-Middleware trotz PHPUnit (419 bei fehlendem/falschem Token, GET/HEAD 405, gültiges POST und IDOR-Negativtest). Weitere GET-Mutationen noch nicht migriert; P01-03 IN_PROGRESS.
+
+## Nachtrag — P01-03 Teil 2 (2026-12-01)
+
+- Rollenberechtigung entfernen, News freigeben/zurücknehmen, Spielmeldung öffnen/schließen sowie alter Remark-Redirect ausschließlich POST. Server-Autorisierung unverändert, native CSRF-Formulare in Rollen-, News- und Meldungsansichten; GET/HEAD 405. Der Remark-Handler bleibt ein autorisierter Redirect ohne Notizspeicherung; eigenständiger Funktionsumfang in GitHub #461 (P06-02.01), nicht als implementiert gewertet.
+- HttpMutationTest prüft alle neuen Pfade mit aktiver CSRF-Middleware, fehlenden/falschen Tokens, Berechtigungsgrenzen, positiven Aktionen und DB-Zustand. Vollständige Suite 94 Tests/943 Assertions bestanden. Browser-Script für neue HTTP-Methoden angepasst, noch nicht erneut ausgeführt; komplette Browserabnahme unter #448 offen.

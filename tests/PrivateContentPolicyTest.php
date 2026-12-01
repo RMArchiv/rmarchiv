@@ -49,13 +49,13 @@ final class PrivateContentPolicyTest extends TestCase
         $game = ArchiveFixtures::game($reporter);
         $id = ArchiveFixtures::report($reporter, $game['game']);
         $this->getJson('/reports')->assertUnauthorized();
-        $this->getJson('/reports/close/'.$id)->assertUnauthorized();
-        $this->actingAs($other)->getJson('/reports/close/'.$id)->assertForbidden();
-        $this->actingAs($reporter)->getJson('/reports/close/'.$id)->assertForbidden();
+        $this->postJson('/reports/close/'.$id)->assertUnauthorized();
+        $this->actingAs($other)->postJson('/reports/close/'.$id)->assertForbidden();
+        $this->actingAs($reporter)->postJson('/reports/close/'.$id)->assertForbidden();
         $this->assertDatabaseHas('user_reports', ['id' => $id, 'closed' => 0]);
-        $this->actingAs($mod)->get('/reports/close/'.$id)->assertRedirect();
+        $this->actingAs($mod)->post('/reports/close/'.$id)->assertRedirect();
         $this->assertDatabaseHas('user_reports', ['id' => $id, 'closed' => 1, 'closed_user_id' => $mod->id]);
-        $this->get('/reports/open/'.$id)->assertRedirect();
+        $this->post('/reports/open/'.$id)->assertRedirect();
         $this->assertDatabaseHas('user_reports', ['id' => $id, 'closed' => 0]);
         $this->actingAs($reporter)->postJson('/reports/add/game/999999999', ['msg' => 'Invalid target'])->assertNotFound();
         $this->post('/reports/add/game/'.$game['game'], ['msg' => 'Valid report'])->assertRedirect();

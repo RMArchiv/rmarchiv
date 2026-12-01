@@ -1,67 +1,68 @@
 # Projektstatus — operative Wahrheit
 
-Stand: 2026-12-01. P01-01 und P01-02 abgeschlossen. Baseline: dev 051efcf9. 49 Pakete TODO, 1 IN_PROGRESS, 2 DONE. Nächster Schritt: **P01-03 fortsetzen: verbleibende GET-Mutationen, Legacy- und Browserabnahme**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
+Stand: 2026-12-01. P01-01 und P01-02 abgeschlossen. Baseline: dev 051efcf9. 49 Pakete TODO, 1 IN_PROGRESS, 2 DONE. Nächster Schritt: **P01-03 fortsetzen: Archiv-/Katalogaktionen (#445), Forum/Spielstände (#446), Test/Spielzeit (#447) und vollständige Browser-/Routenabnahme (#448)**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
 
 ## Fortschritt
+GitHub-Issues ergänzen diesen Status: [Zuordnung und Pflege](ISSUES.md).
 DONE 2/52; IN_PROGRESS 1; BLOCKED 0; TODO 49; SKIPPED 0. Zähler bei jeder Statusänderung aktualisieren. Statuswerte: TODO, IN_PROGRESS, BLOCKED, DONE, SKIPPED (nur explizit freigegeben). DONE nur gemäß QUALITY und Paketabnahme. Nach jedem Schritt Handoff verlinken; keine Teilerledigung als DONE.
 
 | ID | Status | Evidenz / Commit / Handoff |
 |---|---|---|
 | P01-01 | DONE | [CI #46536042319](https://github.com/RMArchiv/rmarchiv/actions/runs/46536042319), [Abnahme](handoffs/2026-12-01-P01-01-ci-acceptance.md) |
 | P01-02 | DONE | [Abnahme](handoffs/2026-12-01-P01-02-final-acceptance.md), [CI #46593533804](https://github.com/RMArchiv/rmarchiv/actions/runs/46593533804), [Zugriffsmatrix](ACCESS-MATRIX.md), [Shoutbox-Cache](handoffs/2026-12-01-P01-02-shoutbox-cache.md), [Community-Regressionen](handoffs/2026-12-01-P01-02-community-regressions.md), [Browser- und Rollenabnahme](handoffs/2026-12-01-P01-02-browser-acceptance.md), [Ausgabe und API-Cache](handoffs/2026-12-01-P01-02-content-boundaries.md), [Registrierung und Profile](handoffs/2026-12-01-P01-02-registration-profile.md), [Download und Staging](handoffs/2026-12-01-P01-02-archive-boundaries.md) |
-| P01-03 | IN_PROGRESS | [Teil 1: Konto, Listen und CSRF](handoffs/2026-12-01-P01-03-account-list-csrf.md) |
-| P01-04 | TODO | — |
-| P01-05 | TODO | — |
-| P01-06 | TODO | — |
-| P01-07 | TODO | — |
-| P01-08 | TODO | — |
-| P02-01 | TODO | — |
-| P02-02 | TODO | — |
-| P02-03 | TODO | — |
-| P02-04 | TODO | — |
-| P02-05 | TODO | — |
-| P03-01 | TODO | — |
-| P03-02 | TODO | — |
-| P03-03 | TODO | — |
-| P03-04 | TODO | — |
-| P03-05 | TODO | — |
-| P03-06 | TODO | — |
-| P04-01 | TODO | — |
-| P04-02 | TODO | — |
-| P04-03 | TODO | — |
-| P04-04 | TODO | — |
-| P04-05 | TODO | — |
-| P04-06 | TODO | — |
-| P05-01 | TODO | — |
-| P05-02 | TODO | — |
-| P05-03 | TODO | — |
-| P05-04 | TODO | — |
-| P05-05 | TODO | — |
-| P05-06 | TODO | — |
-| P05-07 | TODO | — |
-| P06-01 | TODO | — |
-| P06-02 | TODO | — |
-| P06-03 | TODO | — |
-| P06-04 | TODO | — |
-| P06-05 | TODO | — |
-| P07-01 | TODO | — |
-| P07-02 | TODO | — |
-| P07-03 | TODO | — |
-| P07-04 | TODO | — |
-| P07-05 | TODO | — |
-| P07-06 | TODO | — |
-| P07-07 | TODO | — |
-| P07-08 | TODO | — |
-| P08-01 | TODO | — |
-| P08-02 | TODO | — |
-| P08-03 | TODO | — |
-| P08-04 | TODO | — |
-| P08-05 | TODO | — |
-| P08-06 | TODO | — |
-| P08-07 | TODO | — |
+| P01-03 | IN_PROGRESS | [#393](https://github.com/RMArchiv/rmarchiv/issues/393), [Teil 1: Konto, Listen und CSRF](handoffs/2026-12-01-P01-03-account-list-csrf.md), [Teil 2: Admin/Moderation und Issue-Pflege](handoffs/2026-12-01-P01-03-admin-moderation-issues.md) |
+| P01-04 | TODO | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) |
+| P01-05 | TODO | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) |
+| P01-06 | TODO | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) |
+| P01-07 | TODO | [#397](https://github.com/RMArchiv/rmarchiv/issues/397) |
+| P01-08 | TODO | [#398](https://github.com/RMArchiv/rmarchiv/issues/398) |
+| P02-01 | TODO | [#399](https://github.com/RMArchiv/rmarchiv/issues/399) |
+| P02-02 | TODO | [#400](https://github.com/RMArchiv/rmarchiv/issues/400) |
+| P02-03 | TODO | [#401](https://github.com/RMArchiv/rmarchiv/issues/401) |
+| P02-04 | TODO | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) |
+| P02-05 | TODO | [#403](https://github.com/RMArchiv/rmarchiv/issues/403) |
+| P03-01 | TODO | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) |
+| P03-02 | TODO | [#405](https://github.com/RMArchiv/rmarchiv/issues/405) |
+| P03-03 | TODO | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) |
+| P03-04 | TODO | [#407](https://github.com/RMArchiv/rmarchiv/issues/407) |
+| P03-05 | TODO | [#408](https://github.com/RMArchiv/rmarchiv/issues/408) |
+| P03-06 | TODO | [#409](https://github.com/RMArchiv/rmarchiv/issues/409) |
+| P04-01 | TODO | [#410](https://github.com/RMArchiv/rmarchiv/issues/410) |
+| P04-02 | TODO | [#411](https://github.com/RMArchiv/rmarchiv/issues/411) |
+| P04-03 | TODO | [#412](https://github.com/RMArchiv/rmarchiv/issues/412) |
+| P04-04 | TODO | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) |
+| P04-05 | TODO | [#414](https://github.com/RMArchiv/rmarchiv/issues/414) |
+| P04-06 | TODO | [#415](https://github.com/RMArchiv/rmarchiv/issues/415) |
+| P05-01 | TODO | [#416](https://github.com/RMArchiv/rmarchiv/issues/416) |
+| P05-02 | TODO | [#417](https://github.com/RMArchiv/rmarchiv/issues/417) |
+| P05-03 | TODO | [#418](https://github.com/RMArchiv/rmarchiv/issues/418) |
+| P05-04 | TODO | [#419](https://github.com/RMArchiv/rmarchiv/issues/419) |
+| P05-05 | TODO | [#420](https://github.com/RMArchiv/rmarchiv/issues/420) |
+| P05-06 | TODO | [#421](https://github.com/RMArchiv/rmarchiv/issues/421) |
+| P05-07 | TODO | [#422](https://github.com/RMArchiv/rmarchiv/issues/422) |
+| P06-01 | TODO | [#423](https://github.com/RMArchiv/rmarchiv/issues/423) |
+| P06-02 | TODO | [#424](https://github.com/RMArchiv/rmarchiv/issues/424) |
+| P06-03 | TODO | [#425](https://github.com/RMArchiv/rmarchiv/issues/425) |
+| P06-04 | TODO | [#426](https://github.com/RMArchiv/rmarchiv/issues/426) |
+| P06-05 | TODO | [#427](https://github.com/RMArchiv/rmarchiv/issues/427) |
+| P07-01 | TODO | [#428](https://github.com/RMArchiv/rmarchiv/issues/428) |
+| P07-02 | TODO | [#429](https://github.com/RMArchiv/rmarchiv/issues/429) |
+| P07-03 | TODO | [#430](https://github.com/RMArchiv/rmarchiv/issues/430) |
+| P07-04 | TODO | [#431](https://github.com/RMArchiv/rmarchiv/issues/431) |
+| P07-05 | TODO | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) |
+| P07-06 | TODO | [#433](https://github.com/RMArchiv/rmarchiv/issues/433) |
+| P07-07 | TODO | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) |
+| P07-08 | TODO | [#435](https://github.com/RMArchiv/rmarchiv/issues/435) |
+| P08-01 | TODO | [#436](https://github.com/RMArchiv/rmarchiv/issues/436) |
+| P08-02 | TODO | [#437](https://github.com/RMArchiv/rmarchiv/issues/437) |
+| P08-03 | TODO | [#438](https://github.com/RMArchiv/rmarchiv/issues/438) |
+| P08-04 | TODO | [#439](https://github.com/RMArchiv/rmarchiv/issues/439) |
+| P08-05 | TODO | [#440](https://github.com/RMArchiv/rmarchiv/issues/440) |
+| P08-06 | TODO | [#441](https://github.com/RMArchiv/rmarchiv/issues/441) |
+| P08-07 | TODO | [#442](https://github.com/RMArchiv/rmarchiv/issues/442) |
 
 ## Aktuelle Blocker / offene Entscheidungen
-- P01-03: Logout, Widget-Einstellungen und drei Listenaktionen auf POST + CSRF umgestellt; Attachment/Player-Wildcard aus CSRF-Ausnahmen entfernt. 93 Tests/893 Assertions grün, echte CSRF-Prüfung in HttpMutationTest, Dev GET /logout 405, POST ohne Token 419. Noch offen: übrige Admin-/Archiv-/Report-/Forum-/Tag-/Savegame-/Playtime-/Test-Mutationen, vollständiger Route-Abgleich, tatsächliche Browserabnahme aller neuen Formulare, Remote-CI. Browser-Script angepasst, noch nicht erneut als E2E ausgeführt.
+- P01-03: Logout, Widget-Einstellungen und drei Listenaktionen auf POST + CSRF umgestellt; Attachment/Player-Wildcard aus CSRF-Ausnahmen entfernt. Teil 1: 93 Tests/893 Assertions, CI #46595182032 success; GitHub-Teilissue #443 geschlossen. Teil 2: Rollenberechtigungsentfernung, News-Freigabe/Rücknahme und Spielmeldungsaktionen (inkl. Remark-Redirect) auf POST + CSRF umgestellt; 94 Tests/943 Assertions grün, Dev-Smoke 405/419/200. Issue #444 nach neuer CI und Abschlussnachweis schließen. Noch offen: Archiv-/Katalogaktionen #445, Forum/Spielstände #446, Test/Spielzeit #447, vollständiger Route-Abgleich und tatsächliche Browserabnahme #448. Browser-Script angepasst, noch nicht erneut als E2E ausgeführt. Spielmeldungsnotizen sind eigenständige offene Funktion #461 (P06-02.01).
 - P01-01: GitHub CI für ecb56da8 vollständig grün; Paket-Abnahmekriterien erfüllt. Externe Legacy-Client- und Browser-E2E-Prüfungen nicht ausgeführt; als funktionsbezogene Prüfpunkte in P01-04 bzw. P01-08 festgehalten. Kein Produktionsrelease.
 - P01-02: 314 Runtime-Routen (244 Web, 70 Dingo). Private Upload-Staging-Bindung an Benutzer/Ziel/Endung und einmaliger Verbrauch; DownloadPolicy für Archiv/Player, Backup-Token und Hash-Relation; v3 eigene Downloadhistorie no-store. Registrierung mit erlaubter Standardrolle und Transaktion, Legacy-Auth repariert, OIDC-Identitätsbindung gehärtet, öffentliche Profil-Kommentare gefiltert, Tagcloud escaped; 79 weitere Routen klassifiziert. 90 Tests/834 Assertions erfolgreich; Shoutbox-Cache nach erfolgreichem Speichern gezielt invalidiert, Startseitenanzeige für Verfasser und anderen Benutzer sofort beim nächsten Seitenaufruf geprüft; Nutzer-Findings vorgezogen: CKEditor LTS 47.7.6 wies GPL-Schlüssel zurück, reguläre 49.1.0 mit erfolgreicher Chromium-Eingabe und Formularübermittlung installiert; nativer Textarea-Fallback; HTTPS-URL-Erzeugung bei HTTPS-APP_URL auch local; korrekter games.edit-Routenparameter und feste Settings-Redirects; synthetischer Admin: Shoutbox/Forum/News-Kommentar/PN erfolgreich getestet. Keine Benutzerrechte geändert; Nutzer meldet übrige Community-Fixes funktionieren. Shoutbox-Cache-Fix automatisiert erfolgreich; keine ausdrückliche Nutzerbestätigung dieses letzten Fixes. echte Chromium-Logins aller sechs synthetischen Konten sowie Gast-/Rollen-/Backup-HTTP-Prüfung im isolierten Netz bestanden, Dev-Gastbrowser fünf Breiten ohne Overflow; 314/314 Runtime-Routen abgeglichen; private Meldungsziele und Moderationskontext abgesichert. Historische HTML-Ausgabe an geprüften Web-/API-Grenzen aus Markdown neu gerendert, Legacy-Farbmarkup begrenzt, Inline-Spielvorschau abgesichert, private API-Antworten no-store ohne ETag/304. Keine DB-Migration. Live-Gast-Smoke erfolgreich. Vorgänger-CI [#46590131918](https://github.com/RMArchiv/rmarchiv/actions/runs/46590131918) grün. Rollen-/Browserabnahme isoliert erfolgreich; echte Dev-Gastbrowserprüfung erfolgreich. Kein Testkonto auf öffentlich erreichbarer Dev-DB angelegt. Externer Backup-Client/Secret nicht verfügbar, realer HTTP-Dienstvertrag isoliert bestanden; externe Konfiguration und Client-Kompatibilität gehören gemäß Phasenplan P01-04. Reale OIDC-Provider-Abnahme P01-05. Paketbezogene Abnahme abgeschlossen, CI #46593533804 grün; verbleibende Live-Integrationsprüfung transparent in P01-04/P01-08. GET/CSRF P01-03, Dateiinhalte/Download/ZIP-Pfade und DB/Storage-Atomarität P01-04, Sichtbarkeit/NSFW P01-05. Externen Telegram-Webhook erst nach Secret-Konfiguration prüfen; möglichen historischen Zugangswert auf Gültigkeit prüfen und ggf. rotieren. News/Comments-Schemaabweichungen separat offen.
 - MCP-Shell: safe.directory, Git-Autor-/Committer-Identität und gh-Authentifizierung am 01.12.2026 erneut erfolgreich geprüft; Remote dev vor diesem Arbeitsschritt auf 1de9f109. Git-Abschluss und CI-Evidenz siehe letzte Übergabe.
@@ -69,6 +70,8 @@ DONE 2/52; IN_PROGRESS 1; BLOCKED 0; TODO 49; SKIPPED 0. Zähler bei jeder Statu
 - GitHub-Authentifizierung und Push durch Nutzer eingerichtet. Regulärer Push nach origin dev nach geprüftem Commit freigegeben; keine Produktion.
 
 ## Letzte Übergabe
+[P01-03 Admin/Moderation und Issue-Pflege](handoffs/2026-12-01-P01-03-admin-moderation-issues.md)
+
 [P01-03 Konto, Listen und CSRF](handoffs/2026-12-01-P01-03-account-list-csrf.md)
 
 [P01-02 Abschlussabnahme](handoffs/2026-12-01-P01-02-final-acceptance.md)

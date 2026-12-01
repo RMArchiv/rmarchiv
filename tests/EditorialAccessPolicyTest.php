@@ -45,12 +45,12 @@ final class EditorialAccessPolicyTest extends TestCase
         $this->get('/news')->assertOk()->assertDontSee('Unpublished fixture');
         $this->putJson('/news/'.$id, $data)->assertForbidden();
         $this->deleteJson('/news/'.$id)->assertForbidden();
-        $this->actingAs($moderator)->getJson('/news/'.$id.'/approve/2')->assertNotFound();
-        $this->get('/news/'.$id.'/approve/1')->assertRedirect();
+        $this->actingAs($moderator)->postJson('/news/'.$id.'/approve/2')->assertNotFound();
+        $this->post('/news/'.$id.'/approve/1')->assertRedirect();
         $this->actingAs($other)->get('/news/'.$id)->assertOk();
         $this->actingAs($moderator)->put('/news/'.$id, [...$data, 'title' => 'Approved fixture'])->assertRedirect();
         $this->assertDatabaseHas('news', ['id' => $id, 'title' => 'Approved fixture', 'approved' => 1]);
-        $this->get('/news/'.$id.'/approve/0')->assertRedirect();
+        $this->post('/news/'.$id.'/approve/0')->assertRedirect();
         $this->actingAs($other)->getJson('/news/'.$id)->assertNotFound();
     }
 

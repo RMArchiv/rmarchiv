@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'approve_news' => 'Aprobar noticia',
+    'unapprove_news' => 'Retirar aprobación de la noticia',
+    'reopen_report' => 'Reabrir informe',
     'enable' => 'Activar',
     'disable' => 'Desactivar',
     'invalid_savegame' => 'Partida guardada no válida o demasiado grande.',

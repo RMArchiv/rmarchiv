@@ -19,9 +19,15 @@
                                 @endif
                                 @can('approve', $news)
                                 @if($news->approved == 1)
-                                    <a class="btn btn-primary" href="{{ url('news/'.$news->id.'/approve/0') }}"><span class="fa fa-minus"></span></a>
+                                    <form method="POST" action="{{ url('news/'.$news->id.'/approve/0') }}" class="m-0">
+                                        @csrf
+                                        <button type="submit" class="btn btn-primary" aria-label="{{ trans('app.unapprove_news') }}" title="{{ trans('app.unapprove_news') }}"><span class="fa fa-minus" aria-hidden="true"></span></button>
+                                    </form>
                                 @else
-                                    <a class="btn btn-primary" href="{{ url('news/'.$news->id.'/approve/1') }}"><span class="fa fa-plus"></span></a>
+                                    <form method="POST" action="{{ url('news/'.$news->id.'/approve/1') }}" class="m-0">
+                                        @csrf
+                                        <button type="submit" class="btn btn-primary" aria-label="{{ trans('app.approve_news') }}" title="{{ trans('app.approve_news') }}"><span class="fa fa-plus" aria-hidden="true"></span></button>
+                                    </form>
                                 @endif
                                 @endcan
                                 @can('update', $news)

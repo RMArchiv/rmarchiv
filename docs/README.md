@@ -4,7 +4,7 @@ Stand der Planung: 2026-11-30. Ziel: RMArchiv als langlebiges, mehrsprachiges RP
 
 ## Einstieg
 1. [Status und nächster Schritt](project/STATUS.md) — vor jeder Sitzung.
-2. [Roadmap und Abhängigkeiten](project/ROADMAP.md) — feste Reihenfolge und vollständiges Register.
+2. [Roadmap und Abhängigkeiten](project/ROADMAP.md) — feste Reihenfolge und vollständiges Register; [GitHub-Issue-Zuordnung](project/ISSUES.md) — Aufgaben und Teilbefunde.
 3. [Arbeitsprozess und Übergabe](project/WORKFLOW.md) — verbindlich für alle KI-Assistenten.
 4. [Ist-Zustand und Risiken](project/BASELINE.md) — belegte Befunde und offene Prüfungen.
 5. [Architektur](project/ARCHITECTURE.md), [Designsystem](project/DESIGN.md), [Qualitätsanforderungen](project/QUALITY.md) — gemeinsame Standards.

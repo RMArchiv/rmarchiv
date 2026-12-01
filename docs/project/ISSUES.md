@@ -1,0 +1,86 @@
+# GitHub-Issue-Zuordnung
+
+Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArchiv/rmarchiv](https://github.com/RMArchiv/rmarchiv/issues). GitHub ergänzt die operative [STATUS.md](STATUS.md), ersetzt sie nicht. Die Paket- und Teilaufgaben-ID bleibt stabil. Zustände live mit gh abfragen; diese Datei enthält bewusst nur die dauerhafte Zuordnung. P01-01 und P01-02 waren vor Einrichtung DONE und erhalten keine nachträglichen offenen Paketissues.
+
+## Arbeitspakete
+
+| ID | GitHub-Issue | Thema |
+|---|---|---|
+| P01-03 | [#393](https://github.com/RMArchiv/rmarchiv/issues/393) | HTTP-Verben und CSRF |
+| P01-04 | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Datei-, Upload- und Download-Sicherheit |
+| P01-05 | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Sichtbarkeit, NSFW, OIDC und Session |
+| P01-06 | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | Fehlerseiten, HTTPS und SEO/Dev-Isolation |
+| P01-07 | [#397](https://github.com/RMArchiv/rmarchiv/issues/397) | Performance- und Datenzugriffs-Baseline |
+| P01-08 | [#398](https://github.com/RMArchiv/rmarchiv/issues/398) | Gate: stabile Grundlage |
+| P02-01 | [#399](https://github.com/RMArchiv/rmarchiv/issues/399) | Design-Tokens und gemeinsame Komponenten |
+| P02-02 | [#400](https://github.com/RMArchiv/rmarchiv/issues/400) | Header, Navigation und mobiler Aufbau |
+| P02-03 | [#401](https://github.com/RMArchiv/rmarchiv/issues/401) | Startseite: Entdecken und personalisierte Widgets |
+| P02-04 | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Einheitliche Detailseiten- und Formularmuster |
+| P02-05 | [#403](https://github.com/RMArchiv/rmarchiv/issues/403) | Gate: Design und Navigation |
+| P03-01 | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) | Gemeinsame Katalog-Query und Filter |
+| P03-02 | [#405](https://github.com/RMArchiv/rmarchiv/issues/405) | Listen-/Kachelansicht und Entdeckungsfunktionen |
+| P03-03 | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Globale Suche und Suchindex |
+| P03-04 | [#407](https://github.com/RMArchiv/rmarchiv/issues/407) | Spieledetail: Galerie und primäre Aktionen |
+| P03-05 | [#408](https://github.com/RMArchiv/rmarchiv/issues/408) | Spieledetail: Kontext und Empfehlungen |
+| P03-06 | [#409](https://github.com/RMArchiv/rmarchiv/issues/409) | Gate: Entdecken |
+| P04-01 | [#410](https://github.com/RMArchiv/rmarchiv/issues/410) | Bibliotheks-Datenmodell und Zustände |
+| P04-02 | [#411](https://github.com/RMArchiv/rmarchiv/issues/411) | Bibliotheks-UI und Detailintegration |
+| P04-03 | [#412](https://github.com/RMArchiv/rmarchiv/issues/412) | Sammlungen und öffentliche Listen |
+| P04-04 | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Spielzeit und Session-Vertrag |
+| P04-05 | [#414](https://github.com/RMArchiv/rmarchiv/issues/414) | Bibliothek mit Spielständen und Jahresrückblick |
+| P04-06 | [#415](https://github.com/RMArchiv/rmarchiv/issues/415) | Gate: persönliche Daten und Bibliothek |
+| P05-01 | [#416](https://github.com/RMArchiv/rmarchiv/issues/416) | Archivstatus und Provenienzmodell |
+| P05-02 | [#417](https://github.com/RMArchiv/rmarchiv/issues/417) | Integrität, Hashes und Duplikate |
+| P05-03 | [#418](https://github.com/RMArchiv/rmarchiv/issues/418) | Sichere Upload-Pipeline und Malware-Scan |
+| P05-04 | [#419](https://github.com/RMArchiv/rmarchiv/issues/419) | Archiv-Inhaltsanalyse und Maker-Erkennung |
+| P05-05 | [#420](https://github.com/RMArchiv/rmarchiv/issues/420) | Archivierungs-Dashboard und verschollene Spiele |
+| P05-06 | [#421](https://github.com/RMArchiv/rmarchiv/issues/421) | Versions- und Erhaltungshistorie |
+| P05-07 | [#422](https://github.com/RMArchiv/rmarchiv/issues/422) | Gate: Archivierung und Wiederherstellung |
+| P06-01 | [#423](https://github.com/RMArchiv/rmarchiv/issues/423) | Admin-Architektur und Dashboard |
+| P06-02 | [#424](https://github.com/RMArchiv/rmarchiv/issues/424) | Moderations- und Freigabe-Workflow |
+| P06-03 | [#425](https://github.com/RMArchiv/rmarchiv/issues/425) | Katalogpflege, Bulk und Merge |
+| P06-04 | [#426](https://github.com/RMArchiv/rmarchiv/issues/426) | Audit, Systemstatus und Wiederherstellung |
+| P06-05 | [#427](https://github.com/RMArchiv/rmarchiv/issues/427) | Gate: Administration |
+| P07-01 | [#428](https://github.com/RMArchiv/rmarchiv/issues/428) | Entwicklerprofile, Aliase und Teams |
+| P07-02 | [#429](https://github.com/RMArchiv/rmarchiv/issues/429) | Entwickler-Netzwerk und historische Entdeckung |
+| P07-03 | [#430](https://github.com/RMArchiv/rmarchiv/issues/430) | Ressourcen als Asset-Bibliothek |
+| P07-04 | [#431](https://github.com/RMArchiv/rmarchiv/issues/431) | Benachrichtigungen, Abos und Erwähnungen |
+| P07-05 | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Forum: Lesefluss, Entwürfe und Spielbezug |
+| P07-06 | [#433](https://github.com/RMArchiv/rmarchiv/issues/433) | Obyx, Auszeichnungen und Community-Anerkennung |
+| P07-07 | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) | Discord und externe Community-Integration |
+| P07-08 | [#435](https://github.com/RMArchiv/rmarchiv/issues/435) | Gate: Community und Ressourcen |
+| P08-01 | [#436](https://github.com/RMArchiv/rmarchiv/issues/436) | Player-Shell und Kompatibilitätsmatrix |
+| P08-02 | [#437](https://github.com/RMArchiv/rmarchiv/issues/437) | Steuerung, Vollbild und mobile Nutzung |
+| P08-03 | [#438](https://github.com/RMArchiv/rmarchiv/issues/438) | Cloud-Spielstände und Wiederherstellung |
+| P08-04 | [#439](https://github.com/RMArchiv/rmarchiv/issues/439) | Player und Bibliothek integrieren |
+| P08-05 | [#440](https://github.com/RMArchiv/rmarchiv/issues/440) | PWA und sichere Caching-Strategie |
+| P08-06 | [#441](https://github.com/RMArchiv/rmarchiv/issues/441) | Gesamtintegration, Performance und Betriebsdokumentation |
+| P08-07 | [#442](https://github.com/RMArchiv/rmarchiv/issues/442) | Gate: Release-Kandidat und Projektübergabe |
+
+## Teilaufgaben und Befunde
+
+| ID | GitHub-Issue | Übergeordnet | Thema |
+|---|---|---|---|
+| P01-03.01 | [#443](https://github.com/RMArchiv/rmarchiv/issues/443) | [#393](https://github.com/RMArchiv/rmarchiv/issues/393) | Konto- und Listenaktionen absichern |
+| P01-03.02 | [#444](https://github.com/RMArchiv/rmarchiv/issues/444) | [#393](https://github.com/RMArchiv/rmarchiv/issues/393) | Admin- und Moderationsaktionen auf sichere HTTP-Methoden umstellen |
+| P01-03.03 | [#445](https://github.com/RMArchiv/rmarchiv/issues/445) | [#393](https://github.com/RMArchiv/rmarchiv/issues/393) | Archiv- und Katalogaktionen auf sichere HTTP-Methoden umstellen |
+| P01-03.04 | [#446](https://github.com/RMArchiv/rmarchiv/issues/446) | [#393](https://github.com/RMArchiv/rmarchiv/issues/393) | Forum- und Spielstandaktionen absichern |
+| P01-03.05 | [#447](https://github.com/RMArchiv/rmarchiv/issues/447) | [#393](https://github.com/RMArchiv/rmarchiv/issues/393) | Test- und Spielzeit-Routen überprüfen |
+| P01-03.06 | [#448](https://github.com/RMArchiv/rmarchiv/issues/448) | [#393](https://github.com/RMArchiv/rmarchiv/issues/393) | HTTP-Routeninventar und Browserabnahme |
+| P01-04.01 | [#449](https://github.com/RMArchiv/rmarchiv/issues/449) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Externe Backup-Integration abnehmen |
+| P01-04.02 | [#450](https://github.com/RMArchiv/rmarchiv/issues/450) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Legacy-Upload-Client-Kompatibilität prüfen |
+| P01-04.03 | [#451](https://github.com/RMArchiv/rmarchiv/issues/451) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Upload-Limits, Quarantäne und Cleanup |
+| P01-04.04 | [#452](https://github.com/RMArchiv/rmarchiv/issues/452) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Archiv- und Player-Dateigrenzen abnehmen |
+| P01-05.01 | [#453](https://github.com/RMArchiv/rmarchiv/issues/453) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Provider- und Session-Abnahme |
+| P01-05.02 | [#454](https://github.com/RMArchiv/rmarchiv/issues/454) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Konsistente Sichtbarkeit und private Caches |
+| P01-06.01 | [#455](https://github.com/RMArchiv/rmarchiv/issues/455) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | Proxy-, HTTPS- und Redirect-Abnahme |
+| P01-06.02 | [#456](https://github.com/RMArchiv/rmarchiv/issues/456) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | News- und Kommentar-Schemaabweichungen prüfen |
+| P01-08.01 | [#457](https://github.com/RMArchiv/rmarchiv/issues/457) | [#398](https://github.com/RMArchiv/rmarchiv/issues/398) | Autorisierte Live-Integrations- und Browserabnahme |
+| P01-08.02 | [#459](https://github.com/RMArchiv/rmarchiv/issues/459) | [#398](https://github.com/RMArchiv/rmarchiv/issues/398) | Abhängigkeits- und Release-Audit abschließen |
+| P02-03.01 | [#460](https://github.com/RMArchiv/rmarchiv/issues/460) | [#401](https://github.com/RMArchiv/rmarchiv/issues/401) | Shoutbox-Aktualisierung auf Dev nachprüfen |
+| P06-02.01 | [#461](https://github.com/RMArchiv/rmarchiv/issues/461) | [#424](https://github.com/RMArchiv/rmarchiv/issues/424) | Notizfunktion für Spielmeldungen vervollständigen |
+| P07-07.01 | [#458](https://github.com/RMArchiv/rmarchiv/issues/458) | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) | Externe Webhook-Integration abnehmen |
+
+## Pflege
+
+Siehe [WORKFLOW.md](WORKFLOW.md). Bei neuer Aufgabe vor Implementierung ein Issue anlegen bzw. vorhandenes verwenden, hier zuordnen und Parent referenzieren. Nach geprüftem Commit und erfolgreicher erforderlicher Abnahme das konkrete Issue mit Evidenz schließen; Parent offen lassen, solange Teilaufgaben oder Abnahmekriterien offen sind. Bei Regressionsbefund wieder öffnen oder neues verknüpftes Issue erstellen. Keine Geheimnisse, personenbezogenen Daten oder ausnutzbaren Details in öffentliche Issues schreiben. Keine alten, nicht zugeordneten Issues automatisch schließen.

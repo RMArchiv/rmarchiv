@@ -34,7 +34,7 @@ Route::group(['middleware' => ['permission:admin-user']], function () {
     Route::get('users/perm/role/{id}', 'UserPermissionController@showRole');
     Route::get('users/perm/permissions/{id}', 'UserPermissionController@showPermission');
     Route::post('users/perm/role/{roleid}', 'UserPermissionController@addPermToRole')->name('user.perm.permtorole');
-    Route::get('users/perm/role/{roleid}/remove/{permid}', 'UserPermissionController@removePermFromRole')->name('user.perm.removefromrole');
+    Route::post('users/perm/role/{roleid}/remove/{permid}', 'UserPermissionController@removePermFromRole')->name('user.perm.removefromrole');
     Route::get('banuser/{userid}', 'UserBanController@show');
     Route::post('banuser/{userid}/ban', 'UserBanController@ban');
     Route::post('banuser/{userid}/unban', 'UserBanController@unban');
@@ -60,7 +60,7 @@ Route::get('users/{user_id}/comments', 'UserPagesController@show_comments');
 //News Routen
 Route::resource('news', 'NewsController');
 Route::group(['middleware' => ['permission:approve-news']], function () {
-    Route::get('news/{id}/approve/{approve}', 'NewsController@approve')->middleware('permission:approve-news');
+    Route::post('news/{id}/approve/{approve}', 'NewsController@approve')->middleware('permission:approve-news');
 });
 
 //Games Routen
@@ -101,9 +101,9 @@ Route::get('maker/{makerid}/{orderby?}/{direction?}', 'MakerController@show')->n
 Route::get('reports/add/game/{gameid}', 'ReportController@create_game_report')->middleware('auth');
 Route::post('reports/add/game/{gameid}', 'ReportController@store_game_report')->name('game-report.store')->middleware('auth');
 Route::get('reports', 'ReportController@index_user')->middleware('auth');
-Route::get('reports/close/{id}', 'ReportController@close_ticket')->middleware('auth');
-Route::get('reports/open/{id}', 'ReportController@open_ticket')->middleware('auth');
-Route::get('reports/remark/{id}', 'ReportController@remark_ticket')->middleware('auth');
+Route::post('reports/close/{id}', 'ReportController@close_ticket')->middleware('auth');
+Route::post('reports/open/{id}', 'ReportController@open_ticket')->middleware('auth');
+Route::post('reports/remark/{id}', 'ReportController@remark_ticket')->middleware('auth');
 Route::post('reports/content', 'ReportController@store_content_report')->name('reports.content.store')->middleware('auth');
 Route::get('reported/comments', 'ReportController@reported_comments')->name('reports.comments.index')->middleware('auth');
 Route::post('reported/comments/{id}/status', 'ReportController@update_report_status')->name('reports.comments.status')->middleware('auth');

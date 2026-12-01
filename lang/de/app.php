@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'approve_news' => 'News freigeben',
+    'unapprove_news' => 'News-Freigabe zurücknehmen',
+    'reopen_report' => 'Meldung wieder öffnen',
     'enable' => 'Aktivieren',
     'disable' => 'Deaktivieren',
     'invalid_savegame' => 'Ungültiger oder zu großer Spielstand.',

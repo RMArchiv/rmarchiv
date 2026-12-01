@@ -47,7 +47,10 @@
                                         <td>{{ $r->display_name }}</td>
                                         <td>{{ $r->description }}</td>
                                         <td>
-                                            <a class="btn btn-sm btn-outline-danger" href="{{ route('user.perm.removefromrole', [$roleid, $r->id]) }}">Löschen</a>
+                                            <form method="POST" action="{{ route('user.perm.removefromrole', [$roleid, $r->id]) }}" class="m-0">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">{{ trans('app.delete') }}</button>
+                                            </form>
                                         </td>
                                     </tr>
                                 @endforeach

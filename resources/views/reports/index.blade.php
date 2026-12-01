@@ -42,9 +42,15 @@
                             <td>
                                 @if($r->content_type === 'game' && \Illuminate\Support\Facades\Gate::allows('moderate', $r))
                                     @if($r->closed == 1)
-                                        [<a href="{{ action('ReportController@open_ticket', $r->id) }}">öffnen</a>]
+                                        <form method="POST" action="{{ action('ReportController@open_ticket', $r->id) }}" class="d-inline">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-secondary">{{ trans('app.reopen_report') }}</button>
+                                        </form>
                                     @else
-                                        [<a href="{{ action('ReportController@close_ticket', $r->id) }}">schließen</a>]
+                                        <form method="POST" action="{{ action('ReportController@close_ticket', $r->id) }}" class="d-inline">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-secondary">{{ trans('app.close') }}</button>
+                                        </form>
                                     @endif
                                 @endif
                             </td>
