@@ -22,8 +22,13 @@ final class PlayerHashBuilder
     {
     }
 
-    public function build(int $id, bool $apply = false): array
+    public function build(int $id, bool $apply = false, bool $reconcile = false, ?string $confirmation = null): array
     {
+        if (($apply && $reconcile) || (!$reconcile && $confirmation !== null)
+            || ($confirmation !== null && !preg_match('/\A[0-9a-f]{64}\z/', $confirmation))) {
+            throw new PlayerIndexRejected('Invalid hash reconciliation mode or confirmation.');
+        }
+        $apply = $apply || $confirmation !== null;
         $started = hrtime(true);
         $lock = null;
         try {
@@ -39,7 +44,7 @@ final class PlayerHashBuilder
                 }
             }
 
-            return $this->index->withValidatedIndex($id, function (GamesFile $file, string $path, array $rows) use ($id,$apply,$started) {
+            return $this->index->withValidatedIndex($id, function (GamesFile $file, string $path, array $rows, ?string $digest) use ($id,$apply,$started,$reconcile,$confirmation) {
                 // MV has a different runtime contract; never publish its scripts as EasyRPG assets.
                 if (!in_array((int) $file->game->maker_id,[2,3,9,11],true) || $file->game->nsfw) {
                     throw new PlayerIndexRejected('No eligible public EasyRPG archive.');
@@ -49,11 +54,11 @@ final class PlayerHashBuilder
                     throw new PlayerIndexRejected('Invalid ZIP directory.');
                 }
                 try {
-                    return $this->derive($id,$zip,$rows,$apply,$started);
+                    return $this->derive($file,$zip,$rows,$apply,$started,$reconcile,$confirmation,$digest);
                 } finally {
                     $zip->close();
                 }
-            });
+            }, $reconcile);
         } finally {
             if (is_resource($lock)) {
                 fclose($lock);
@@ -61,8 +66,10 @@ final class PlayerHashBuilder
         }
     }
 
-    private function derive(int $id, ZipArchive $zip, array $rows, bool $apply, int $started): array
+    private function derive(GamesFile $file, ZipArchive $zip, array $rows, bool $apply, int $started,
+        bool $reconcile, ?string $confirmation, ?string $digest): array
     {
+        $id = (int) $file->id;
         $manifest = [];
         $blobs = [];
         $total = 0;
@@ -91,25 +98,58 @@ final class PlayerHashBuilder
         // Retain historical relation IDs and refuse ambiguous/incompatible old mappings.
         $existing = DB::table('player_file_gamefile_rel as rel')
             ->leftJoin('player_file_hashes as hashes','hashes.id','=','rel.file_hash_id')
-            ->where('rel.gamefile_id',$id)->limit(self::MAX_ENTRIES+1)
-            ->get(['rel.orig_filename','hashes.filehash']);
+            ->where('rel.gamefile_id',$id)->orderBy('rel.id')->lockForUpdate()->limit(self::MAX_ENTRIES+1)
+            ->get(['rel.id','rel.file_hash_id','rel.orig_filename','hashes.filehash']);
+        if ($existing->count() > self::MAX_ENTRIES) {
+            throw new PlayerIndexRejected('Existing hash relations exceed review limit.');
+        }
         $old = [];
+        $counts = ['exact'=>0, 'extra_key'=>0, 'changed_hash'=>0, 'duplicate_key'=>0, 'invalid_hash'=>0];
+        $seen = [];
         foreach ($existing as $relation) {
-            if (!is_string($relation->filehash) || isset($old[$relation->orig_filename])) {
-                throw new PlayerIndexRejected('Existing hash relations require review.');
+            $key = $relation->orig_filename;
+            if (isset($seen[$key])) {
+                $counts['duplicate_key']++;
+                continue;
             }
-            $old[$relation->orig_filename] = $relation->filehash;
+            $seen[$key] = true;
+            if (!is_string($relation->filehash) || !preg_match('/\A[0-9a-f]{40}\z/', $relation->filehash)) {
+                $counts['invalid_hash']++;
+                continue;
+            }
+            if (!isset($manifest[$key])) {
+                $counts['extra_key']++;
+                continue;
+            }
+            if (!hash_equals($manifest[$key], $relation->filehash)) {
+                $counts['changed_hash']++;
+                continue;
+            }
+            $counts['exact']++;
+            $old[$key] = $relation->filehash;
         }
         ksort($old);
         ksort($manifest);
-        if ($existing->count() > self::MAX_ENTRIES || ($old !== [] && $old !== $manifest)) {
+        $additions = array_diff_key($manifest, $old);
+        if ($reconcile) {
+            if ($existing->isEmpty()) {
+                throw new PlayerIndexRejected('Existing hash relations required; use new-index apply otherwise.');
+            }
+            if ($counts['exact'] !== $existing->count()) {
+                if ($confirmation !== null) {
+                    throw new PlayerIndexRejected('Historical hash relations are ambiguous; no reconciliation permitted.');
+                }
+                return ['state'=>'reconcile-blocked','entries'=>count($manifest),
+                    'existing'=>$existing->count(),'review'=>$counts,'missing_exact_keys'=>count($additions)];
+            }
+        } elseif (!$existing->isEmpty() && ($counts['exact'] !== $existing->count() || $old !== $manifest)) {
             throw new PlayerIndexRejected('Existing hash relations differ; manual review required.');
         }
 
         $ids = [];
         foreach (array_chunk(array_keys($blobs),200) as $chunk) {
             $records = DB::table('player_file_hashes')->whereIn('filehash',$chunk)
-                ->limit(count($chunk)+1)->get(['id','filehash']);
+                ->orderBy('id')->lockForUpdate()->limit(count($chunk)+1)->get(['id','filehash']);
             foreach ($records as $record) {
                 if (!isset($blobs[$record->filehash]) || isset($ids[$record->filehash])) {
                     throw new PlayerIndexRejected('Ambiguous existing hash record.');
@@ -135,6 +175,28 @@ final class PlayerHashBuilder
         $result = ['state'=>$old === [] ? 'new' : ($missing === [] ? 'unchanged' : 'repair'),
             'entries'=>count($manifest),'unique_blobs'=>count($blobs),'reused'=>count($blobs)-count($missing),
             'missing'=>count($missing),'selected_bytes'=>$total,'new_bytes'=>$newBytes];
+        if ($reconcile) {
+            // Complete original SHA256, exact relation IDs, hash record IDs,
+            // selected member hashes and pending publication plan. No paths
+            // or filenames appear in the preview output.
+            $token = hash('sha256', json_encode([
+                'version'=>1,'file'=>$id,'game'=>(int) $file->game_id,
+                'maker'=>(int) $file->game->maker_id,'archive'=>$digest,
+                'existing'=>$existing->map(fn ($row) => (array) $row)->all(),
+                'manifest'=>$manifest,'blobs'=>$blobs,'hash_ids'=>$ids,
+                'missing'=>array_keys($missing),
+            ], JSON_THROW_ON_ERROR));
+            $result['state'] = 'reconcile-ready';
+            $result['existing'] = $existing->count();
+            $result['insert_missing'] = count($additions);
+            if ($confirmation === null) {
+                $result['confirmation'] = $token;
+                return $result;
+            }
+            if (!hash_equals($token, $confirmation)) {
+                throw new PlayerIndexRejected('Hash reconciliation confirmation is stale; preview again.');
+            }
+        }
         if (!$apply) {
             return $result;
         }
@@ -170,8 +232,8 @@ final class PlayerHashBuilder
                 ]);
             }
         }
-        if ($old === []) {
-            foreach (array_chunk($manifest,200,true) as $chunk) {
+        if ($additions !== []) {
+            foreach (array_chunk($additions,200,true) as $chunk) {
                 $this->deadline($started);
                 $relations = [];
                 foreach ($chunk as $name => $sha1) {
@@ -180,9 +242,11 @@ final class PlayerHashBuilder
                 }
                 DB::table('player_file_gamefile_rel')->insert($relations);
             }
-            $result['state'] = 'created';
+            $result['state'] = $reconcile ? 'reconciled' : 'created';
         } elseif ($missing !== []) {
             $result['state'] = 'repaired';
+        } elseif ($reconcile) {
+            $result['state'] = 'unchanged';
         }
         $this->deadline($started);
         return $result;

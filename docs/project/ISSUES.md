@@ -91,6 +91,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-04.21 | [#481](https://github.com/RMArchiv/rmarchiv/issues/481) | [#474](https://github.com/RMArchiv/rmarchiv/issues/474) | Eindeutige EasyRPG-Indizes kontrolliert abgleichen |
 | P01-04.22 | [#482](https://github.com/RMArchiv/rmarchiv/issues/482) | [#450](https://github.com/RMArchiv/rmarchiv/issues/450) | Legacy-Upload-Kapazität und Zielidentität absichern |
 | P01-04.23 | [#483](https://github.com/RMArchiv/rmarchiv/issues/483) | [#452](https://github.com/RMArchiv/rmarchiv/issues/452) | Player-Lesekapazität und Indexantworten begrenzen |
+| P01-04.24 | [#484](https://github.com/RMArchiv/rmarchiv/issues/484) | [#474](https://github.com/RMArchiv/rmarchiv/issues/474) | Eindeutige historische Hash-Zuordnungen kontrolliert ergänzen |
 | P01-05.01 | [#453](https://github.com/RMArchiv/rmarchiv/issues/453) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Provider- und Session-Abnahme |
 | P01-05.02 | [#454](https://github.com/RMArchiv/rmarchiv/issues/454) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Konsistente Sichtbarkeit und private Caches |
 | P01-05.03 | [#467](https://github.com/RMArchiv/rmarchiv/issues/467) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Kontextbezogene Sichtbarkeit von Medien prüfen |

@@ -101,6 +101,194 @@ final class PlayerHashBuilderTest extends TestCase
         $this->getJson('/easyrpg/download/'.$hash)->assertNotFound();
     }
 
+    public function test_explicit_reconciliation_adds_only_missing_exact_relations_and_preserves_ids(): void
+    {
+        [$game,$path,$bytes] = $this->fixture();
+        $id = $game['file'];
+        $builder = app(PlayerHashBuilder::class);
+        $disk = Storage::disk('local');
+        $this->artisan('player:test',['file'=>(string)$id,'--reconcile'=>true])->assertExitCode(1);
+        $builder->build($id,true);
+        $relations = DB::table('player_file_gamefile_rel')->where('gamefile_id',$id);
+        $removed = (clone $relations)->where('orig_filename','picture\\/second')->first();
+        $this->assertNotNull($removed);
+        (clone $relations)->where('id',$removed->id)->delete();
+        $before = (clone $relations)->orderBy('id')->get();
+        $hashes = DB::table('player_file_hashes')->orderBy('id')->get();
+        $owner = \App\Models\User::findOrFail(DB::table('games')->where('id',$game['game'])->value('user_id'));
+        $save = ArchiveFixtures::savegame($owner,$id);
+        $saveBefore = DB::table('games_savegames')->where('id',$save)->first();
+
+        $preview = $builder->build($id,false,true);
+        $this->assertSame('reconcile-ready',$preview['state']);
+        $this->assertSame(3,$preview['existing']);
+        $this->assertSame(1,$preview['insert_missing']);
+        $this->assertSame(0,$preview['missing']);
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/',$preview['confirmation']);
+        $this->artisan('player:test',['file'=>(string)$id,'--reconcile'=>true])
+            ->expectsOutput(json_encode($preview,JSON_THROW_ON_ERROR))->assertExitCode(0);
+        $this->artisan('player:test',['file'=>(string)$id,'--apply'=>true])->assertExitCode(1);
+        $this->artisan('player:test',['file'=>(string)$id,'--reconcile'=>true,'--apply'=>true])->assertExitCode(1);
+        $this->artisan('player:test',['file'=>(string)$id,'--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+        $this->artisan('player:test',['file'=>(string)$id,'--reconcile'=>true,'--confirm-reconcile'=>str_repeat('0',64)])
+            ->assertExitCode(1);
+        $this->assertEquals($before,(clone $relations)->orderBy('id')->get());
+
+        $this->artisan('player:test',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(0);
+        $after = (clone $relations)->orderBy('id')->get();
+        $this->assertCount(4,$after);
+        foreach ($before as $row) {
+            $this->assertEquals($row,$after->firstWhere('id',$row->id));
+        }
+        $new = $after->firstWhere('orig_filename',$removed->orig_filename);
+        $this->assertNotSame($removed->id,$new->id);
+        $this->assertSame($removed->file_hash_id,$new->file_hash_id);
+        $this->assertEquals($hashes,DB::table('player_file_hashes')->orderBy('id')->get());
+        $this->assertEquals($saveBefore,DB::table('games_savegames')->where('id',$save)->first());
+        $this->assertSame($bytes,$disk->get($path));
+        $this->getJson('/api/easyrpg/'.sha1('synthetic database'))->assertOk()
+            ->assertJsonFragment(['picture\\/second'=>sha1('same asset')]);
+        $download = $this->get('/easyrpg/download/'.sha1('same asset'))->assertOk();
+        $this->assertSame('same asset',file_get_contents($download->baseResponse->getFile()->getPathname()));
+        $this->artisan('player:test',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+        $fresh = $builder->build($id,false,true);
+        $this->assertSame(0,$fresh['insert_missing']);
+        $this->assertSame('unchanged',$builder->build($id,false,true,$fresh['confirmation'])['state']);
+        $this->assertEquals($after,(clone $relations)->orderBy('id')->get());
+    }
+
+    public function test_reconciliation_blocks_ambiguous_rows_and_stale_original_or_blob_plan(): void
+    {
+        [$game,$path,$bytes] = $this->fixture();
+        $id = $game['file'];
+        $builder = app(PlayerHashBuilder::class);
+        $disk = Storage::disk('local');
+        $builder->build($id,true);
+        $relations = DB::table('player_file_gamefile_rel')->where('gamefile_id',$id);
+        $row = (clone $relations)->where('orig_filename','picture\\/fixture')->first();
+        $other = (clone $relations)->where('orig_filename','picture\\/second')->first();
+        $ldb = (clone $relations)->where('orig_filename','.\\/rpg_rt.ldb')->first();
+        $this->assertNotNull($ldb);
+        $preview = $builder->build($id,false,true);
+        foreach ([
+            ['orig_filename'=>'historical-extra'],
+            ['orig_filename'=>$other->orig_filename],
+            ['file_hash_id'=>$ldb->file_hash_id],
+            ['file_hash_id'=>2147483647],
+        ] as $change) {
+            (clone $relations)->where('id',$row->id)->update($change);
+            $before = (clone $relations)->orderBy('id')->get();
+            $blocked = $builder->build($id,false,true);
+            $this->assertSame('reconcile-blocked',$blocked['state']);
+            $this->assertArrayNotHasKey('confirmation',$blocked);
+            $this->artisan('player:test',['file'=>(string)$id,'--reconcile'=>true,
+                '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+            $this->assertEquals($before,(clone $relations)->orderBy('id')->get());
+            (clone $relations)->where('id',$row->id)->update([
+                'orig_filename'=>$row->orig_filename,'file_hash_id'=>$row->file_hash_id,
+            ]);
+        }
+
+        $before = (clone $relations)->orderBy('id')->get();
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($disk->path($path)));
+        $this->assertTrue($zip->addFromString('Game/RPG_RT.exe','changed inert fixture'));
+        $this->assertTrue($zip->close());
+        $this->artisan('player:test',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])
+            ->expectsOutput('Hash reconciliation confirmation is stale; preview again.')->assertExitCode(1);
+        $disk->put($path,$bytes);
+        $preview = $builder->build($id,false,true);
+        $disk->delete($this->blob('same asset'));
+        $this->artisan('player:test',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])
+            ->expectsOutput('Hash reconciliation confirmation is stale; preview again.')->assertExitCode(1);
+        $this->assertEquals($before,(clone $relations)->orderBy('id')->get());
+        $disk->assertMissing($this->blob('same asset'));
+        $fresh = $builder->build($id,false,true);
+        $this->assertSame(1,$fresh['missing']);
+        $this->assertSame('repaired',$builder->build($id,false,true,$fresh['confirmation'])['state']);
+        $this->assertSame('same asset',$disk->get($this->blob('same asset')));
+        $this->assertEquals($before,(clone $relations)->orderBy('id')->get());
+        $this->assertSame($bytes,$disk->get($path));
+    }
+
+    public function test_reconciliation_creates_new_verified_blobs_and_hash_ids_without_overwriting_old_metadata(): void
+    {
+        [$game,$path,$bytes] = $this->fixture();
+        $id = $game['file'];
+        $builder = app(PlayerHashBuilder::class);
+        $disk = Storage::disk('local');
+        $hashId = DB::table('player_file_hashes')->insertGetId([
+            'filehash'=>sha1('synthetic database'),'supported'=>1,'description'=>'Historical fixture',
+        ]);
+        $relationId = DB::table('player_file_gamefile_rel')->insertGetId([
+            'gamefile_id'=>$id,'file_hash_id'=>$hashId,'orig_filename'=>'.\\/rpg_rt.ldb',
+        ]);
+        $hashBefore = DB::table('player_file_hashes')->where('id',$hashId)->first();
+        $relationBefore = DB::table('player_file_gamefile_rel')->where('id',$relationId)->first();
+        $preview = $builder->build($id,false,true);
+        $this->assertSame(3,$preview['insert_missing']);
+        $this->assertSame(3,$preview['missing']);
+        $this->assertFalse(is_dir($disk->path('games_hashed')));
+        $this->assertDatabaseCount('player_file_hashes',1);
+        $this->assertDatabaseCount('player_file_gamefile_rel',1);
+
+        // A case-insensitive DB lookup may return an ambiguous legacy record.
+        $duplicate = DB::table('player_file_hashes')->insertGetId([
+            'filehash'=>sha1('synthetic database'),'supported'=>0,'description'=>'Duplicate fixture',
+        ]);
+        $this->artisan('player:test',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->expectsOutput('Ambiguous existing hash record.')->assertExitCode(1);
+        DB::table('player_file_hashes')->where('id',$duplicate)->delete();
+        $this->assertDatabaseCount('player_file_gamefile_rel',1);
+        $disk->assertMissing($this->blob('synthetic database'));
+        $this->assertSame('reconciled',$builder->build($id,false,true,$preview['confirmation'])['state']);
+        $this->assertDatabaseCount('player_file_hashes',3);
+        $this->assertDatabaseCount('player_file_gamefile_rel',4);
+        $this->assertEquals($hashBefore,DB::table('player_file_hashes')->where('id',$hashId)->first());
+        $this->assertEquals($relationBefore,DB::table('player_file_gamefile_rel')->where('id',$relationId)->first());
+        $this->assertDatabaseHas('player_file_hashes',['filehash'=>sha1('same asset'),'supported'=>0]);
+        $this->assertSame('synthetic database',$disk->get($this->blob('synthetic database')));
+        $this->assertSame('synthetic tree',$disk->get($this->blob('synthetic tree')));
+        $this->assertSame('same asset',$disk->get($this->blob('same asset')));
+        $this->assertSame($bytes,$disk->get($path));
+    }
+
+    public function test_reconciliation_insert_failure_preserves_existing_relations_and_complete_blobs(): void
+    {
+        [$game,$path,$bytes] = $this->fixture();
+        $id = $game['file'];
+        $builder = app(PlayerHashBuilder::class);
+        $disk = Storage::disk('local');
+        $builder->build($id,true);
+        $relations = DB::table('player_file_gamefile_rel')->where('gamefile_id',$id);
+        (clone $relations)->where('orig_filename','picture\\/second')->delete();
+        $before = (clone $relations)->orderBy('id')->get();
+        $hashes = DB::table('player_file_hashes')->orderBy('id')->get();
+        $disk->delete($this->blob('same asset'));
+        $preview = $builder->build($id,false,true);
+        $fail = true;
+        DB::listen(function ($query) use (&$fail) {
+            if ($fail && str_starts_with(strtolower(str_replace(chr(96),'',$query->sql)),'insert into player_file_gamefile_rel')) {
+                throw new \RuntimeException('Synthetic persistence failure.');
+            }
+        });
+        $this->artisan('player:test',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+        $this->assertEquals($before,(clone $relations)->orderBy('id')->get());
+        $this->assertEquals($hashes,DB::table('player_file_hashes')->orderBy('id')->get());
+        $this->assertSame($bytes,$disk->get($path));
+        $this->assertSame('same asset',$disk->get($this->blob('same asset')));
+        $fail = false;
+        $fresh = $builder->build($id,false,true);
+        $this->assertSame(1,$fresh['insert_missing']);
+        $this->assertSame('reconciled',$builder->build($id,false,true,$fresh['confirmation'])['state']);
+        $this->assertCount(4,(clone $relations)->get());
+    }
+
     public function test_collision_symlink_and_ambiguous_relations_never_overwrite_existing_data(): void
     {
         [$game,$path,$bytes] = $this->fixture();
