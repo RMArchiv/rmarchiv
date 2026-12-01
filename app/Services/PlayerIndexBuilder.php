@@ -37,7 +37,7 @@ final class PlayerIndexBuilder
         if ($apply && $review) {
             throw new PlayerIndexRejected('Review and apply are mutually exclusive.');
         }
-        return $this->withValidatedIndex($id, function (GamesFile $current, string $path, array $rows) use ($id, $apply, $review) {
+        return $this->withValidatedIndex($id, function (GamesFile $current, string $path, array $rows, ?string $digest, array $inventory) use ($id, $apply, $review) {
             $existing = PlayerIndexjson::whereGamefileId($id)->orderBy('id')->limit(self::MAX_ENTRIES + 1)->get(['key','value','filename']);
             if ($existing->count() > self::MAX_ENTRIES) {
                 throw new PlayerIndexRejected('Existing index exceeds review limit.');
@@ -60,15 +60,15 @@ final class PlayerIndexBuilder
             $result = ['state'=>$state, 'entries'=>count($rows), 'existing'=>$existing->count()];
             if ($review) {
                 $result['review'] = app(PlayerIndexReview::class)->compare(
-                    $rows, $existing->map(fn ($row) => $row->only(['key','value','filename']))->all()
+                    $rows, $existing->map(fn ($row) => $row->only(['key','value','filename']))->all(), $inventory
                 );
             }
             return $result;
-        });
+        }, false, $review);
     }
 
     /** Share the validated archive manifest and lock with derivative builders. */
-    public function withValidatedIndex(int $id, callable $callback, bool $verifyContent = false): mixed
+    public function withValidatedIndex(int $id, callable $callback, bool $verifyContent = false, bool $includeInventory = false): mixed
     {
         $file = $this->eligible($id);
         $path = $this->archive->path($file->filename, 'games');
@@ -77,7 +77,7 @@ final class PlayerIndexBuilder
             throw new PlayerIndexRejected('Archive exceeds input limits.');
         }
         $digest = $verifyContent ? $this->archiveHash($path) : null;
-        $rows = $this->inspectZipManifest($path, (int) $file->game->maker_id);
+        ['rows'=>$rows, 'inventory'=>$inventory] = $this->inspectZip($path, (int) $file->game->maker_id, $includeInventory);
         $fingerprint = fn (array $stat) => array_intersect_key($stat, array_flip(['dev','ino','size','mtime','ctime']));
         clearstatcache(true, $path);
         $after = stat($path);
@@ -85,7 +85,7 @@ final class PlayerIndexBuilder
             throw new PlayerIndexRejected('Archive changed during inspection.');
         }
 
-        return DB::transaction(function () use ($id, $file, $rows, $callback, $path, $before, $fingerprint, $digest) {
+        return DB::transaction(function () use ($id, $file, $rows, $callback, $path, $before, $fingerprint, $digest, $inventory) {
             // Serialize with archive withdrawal/restoration and parent moderation.
             Game::lockForUpdate()->findOrFail($file->game_id);
             $current = $this->eligible($id, true);
@@ -95,7 +95,7 @@ final class PlayerIndexBuilder
                 || !is_array($stat) || $fingerprint($stat) !== $fingerprint($before)) {
                 throw new PlayerIndexRejected('Archive relation changed during inspection.');
             }
-            $result = $callback($current, $path, $rows, $digest);
+            $result = $callback($current, $path, $rows, $digest, $inventory);
             if ($digest !== null && !hash_equals($digest, $this->archiveHash($path))) {
                 throw new PlayerIndexRejected('Archive content changed during processing.');
             }
@@ -130,6 +130,11 @@ final class PlayerIndexBuilder
     /** Internal CLI helper. Caller must establish eligible archive identity and input size. */
     public function inspectZipManifest(string $path, int $maker): array
     {
+        return $this->inspectZip($path,$maker,false)['rows'];
+    }
+
+    private function inspectZip(string $path, int $maker, bool $includeInventory): array
+    {
         $zip = new ZipArchive();
         if (@$zip->open($path, ZipArchive::RDONLY | ZipArchive::CHECKCONS) !== true) {
             throw new PlayerIndexRejected('Invalid ZIP directory.');
@@ -139,6 +144,7 @@ final class PlayerIndexBuilder
                 throw new PlayerIndexRejected('Archive exceeds entry count limit.');
             }
             $members = [];
+            $inventory = [];
             $seen = [];
             $total = 0;
             for ($i = 0; $i < $zip->numFiles; $i++) {
@@ -170,12 +176,15 @@ final class PlayerIndexBuilder
                     throw new PlayerIndexRejected('Unsupported ZIP entry or expanded size limit.');
                 }
                 $total += $stat['size'];
+                if ($includeInventory) {
+                    $inventory[$name] = ['directory'=>$directory, 'size'=>$stat['size']];
+                }
                 if (!$directory && !str_starts_with($name, '__MACOSX/')) {
                     $members[$name] = $stat['size'];
                 }
             }
 
-            return $maker === 6 ? $this->mv($members) : $this->easyRpg($members);
+            return ['rows'=>$maker === 6 ? $this->mv($members) : $this->easyRpg($members), 'inventory'=>$inventory];
         } finally {
             $zip->close();
         }

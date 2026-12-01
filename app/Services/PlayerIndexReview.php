@@ -8,7 +8,7 @@ namespace App\Services;
  */
 final class PlayerIndexReview
 {
-    public function compare(array $expected, array $existing): array
+    public function compare(array $expected, array $existing, array $inventory = []): array
     {
         $byKey = [];
         $byMember = [];
@@ -25,6 +25,10 @@ final class PlayerIndexReview
             'other_key_same_member_rows'=>0, 'extra_rows'=>0,
             'duplicate_key_rows'=>0, 'missing_exact_keys'=>0,
             'value_case_or_separator_only_rows'=>0,
+            'extra_detail'=>[
+                'missing_reference'=>0, 'missing_member'=>0, 'directory'=>0,
+                'native_binary'=>0, 'savegame'=>0, 'oversized'=>0, 'other_excluded_member'=>0,
+            ],
         ];
         $seen = [];
         foreach ($existing as $row) {
@@ -41,6 +45,7 @@ final class PlayerIndexReview
                     $counts['other_key_same_member_rows']++;
                 } else {
                     $counts['extra_rows']++;
+                    $counts['extra_detail'][$this->extraCategory($row['filename'], $inventory)]++;
                 }
                 continue;
             }
@@ -68,6 +73,32 @@ final class PlayerIndexReview
         }
 
         return $counts;
+    }
+
+    private function extraCategory(?string $member, array $inventory): string
+    {
+        if ($member === null || $member === '') {
+            return 'missing_reference';
+        }
+        // Exact directory metadata only. Never resolve a case variant or
+        // infer membership from a historic key or file extension alone.
+        if (!isset($inventory[$member])) {
+            return 'missing_member';
+        }
+        if ($inventory[$member]['directory']) {
+            return 'directory';
+        }
+        $extension = strtolower(pathinfo($member, PATHINFO_EXTENSION));
+        if (in_array($extension, ['exe','dll','com','msi','bat','cmd','scr'], true)) {
+            return 'native_binary';
+        }
+        if ($extension === 'lsd') {
+            return 'savegame';
+        }
+        if ($inventory[$member]['size'] > 64 * 1024 * 1024) {
+            return 'oversized';
+        }
+        return 'other_excluded_member';
     }
 
     private function normalized(string $key): string

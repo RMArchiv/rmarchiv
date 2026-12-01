@@ -337,6 +337,95 @@ final class PlayerIndexBuilderTest extends TestCase
         $this->assertSame($bytes,Storage::disk('local')->get($path));
     }
 
+    public function test_extra_inventory_classifies_exact_excluded_members_without_changes(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members(),2,fn (ZipArchive $zip) => $zip->addEmptyDir('Other/Empty'));
+        $id = $game['file'];
+        $builder = app(PlayerIndexBuilder::class);
+        $builder->build($id,true);
+        $extras = ['Game/RPG_RT.exe','Game/Save01.lsd','Other/Picture/Outside.png',
+            'Other/Empty/','Game/rpg_rt.exe',null,''];
+        foreach ($extras as $i=>$member) {
+            DB::table('player_indexjson')->insert([
+                'gamefile_id'=>$id,'key'=>'extra-'.$i,'value'=>'legacy','filename'=>$member,
+                'created_at'=>now(),'updated_at'=>now(),
+            ]);
+        }
+        $before = DB::table('player_indexjson')->orderBy('id')->get();
+        $review = $builder->build($id,false,true);
+        $this->assertSame(7,$review['review']['extra_rows']);
+        $this->assertSame([
+            'missing_reference'=>2,'missing_member'=>1,'directory'=>1,
+            'native_binary'=>1,'savegame'=>1,'oversized'=>0,'other_excluded_member'=>1,
+        ],$review['review']['extra_detail']);
+        $this->assertSame('reconcile-blocked',app(PlayerIndexReconcile::class)->reconcile($id)['state']);
+        $this->assertEquals($before,DB::table('player_indexjson')->orderBy('id')->get());
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+        $this->assertStringNotContainsString('Game/',json_encode($review,JSON_THROW_ON_ERROR));
+    }
+
+    public function test_bounded_sample_selects_only_eligible_existing_indexes_and_advances_cursor(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members());
+        $builder = app(PlayerIndexBuilder::class);
+        $builder->build($game['file'],true);
+        $second = ArchiveFixtures::game($user);
+        DB::table('games')->where('id',$second['game'])->update(['maker_id'=>2]);
+        DB::table('games_files')->where('id',$second['file'])->update(['filename'=>$path,'filesize'=>strlen($bytes)]);
+        $builder->build($second['file'],true);
+        DB::table('player_indexjson')->insert([
+            'gamefile_id'=>$second['file'],'key'=>'legacy-executable','value'=>'legacy','filename'=>'Game/RPG_RT.exe',
+        ]);
+        $restricted = ArchiveFixtures::game($user,true);
+        DB::table('games')->where('id',$restricted['game'])->update(['maker_id'=>2]);
+        DB::table('games_files')->where('id',$restricted['file'])->update(['filename'=>$path,'filesize'=>strlen($bytes)]);
+        $builder->build($restricted['file'],true);
+        $noIndex = ArchiveFixtures::game($user);
+        DB::table('games')->where('id',$noIndex['game'])->update(['maker_id'=>2]);
+
+        $before = DB::table('player_indexjson')->orderBy('id')->get();
+        $this->artisan('player:review-index-sample',['--limit'=>'6'])->assertExitCode(1);
+        $this->artisan('player:review-index-sample',['--maker'=>'6'])->assertExitCode(1);
+        $this->artisan('player:review-index-sample',['--after'=>'-1'])->assertExitCode(1);
+        $result = $builder->build($game['file'],false,true);
+        $this->artisan('player:review-index-sample',['--maker'=>'2','--limit'=>'1'])
+            ->expectsOutput(json_encode([
+                'maker'=>2,'requested'=>1,'selected'=>1,'reviewed'=>1,'unchanged'=>1,'different'=>0,
+                'rejected'=>0,'unexpected_errors'=>0,'expected_rows'=>4,'existing_rows'=>4,
+                'review'=>$result['review'],'next_after'=>$game['file'],'complete_sample'=>true,
+            ],JSON_THROW_ON_ERROR))->assertExitCode(0);
+        $result = $builder->build($second['file'],false,true);
+        $this->artisan('player:review-index-sample',['--maker'=>'2','--limit'=>'5','--after'=>(string)$game['file']])
+            ->expectsOutput(json_encode([
+                'maker'=>2,'requested'=>5,'selected'=>1,'reviewed'=>1,'unchanged'=>0,'different'=>1,
+                'rejected'=>0,'unexpected_errors'=>0,'expected_rows'=>4,'existing_rows'=>5,
+                'review'=>$result['review'],'next_after'=>$second['file'],'complete_sample'=>true,
+            ],JSON_THROW_ON_ERROR))->assertExitCode(1);
+        $this->assertEquals($before,DB::table('player_indexjson')->orderBy('id')->get());
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+
+        // A selected but unreadable original is reported, not silently
+        // skipped or repaired. The operator may resume after its ID.
+        DB::table('games_files')->where('id',$second['file'])->update(['filename'=>'games/missing.zip']);
+        $this->artisan('player:review-index-sample',['--maker'=>'2','--limit'=>'5','--after'=>(string)$game['file']])
+            ->expectsOutput(json_encode([
+                'maker'=>2,'requested'=>5,'selected'=>1,'reviewed'=>0,'unchanged'=>0,'different'=>0,
+                'rejected'=>1,'unexpected_errors'=>0,'expected_rows'=>0,'existing_rows'=>0,
+                'review'=>[],'next_after'=>$second['file'],'complete_sample'=>true,
+            ],JSON_THROW_ON_ERROR))->assertExitCode(1);
+        $this->assertEquals($before,DB::table('player_indexjson')->orderBy('id')->get());
+    }
+
+    public function test_extra_inventory_classifies_oversized_excluded_metadata(): void
+    {
+        $result = app(\App\Services\PlayerIndexReview::class)->compare([],[
+            ['key'=>'extra','value'=>'legacy','filename'=>'Game/unrelated.dat'],
+        ],['Game/unrelated.dat'=>['directory'=>false,'size'=>67108865]]);
+        $this->assertSame(1,$result['extra_rows']);
+        $this->assertSame(1,$result['extra_detail']['oversized']);
+        $this->assertSame(1,array_sum($result['extra_detail']));
+    }
+
     public function test_legacy_review_classifies_differences_without_rewriting_rows(): void
     {
         [$user,$game,$path,$bytes] = $this->fixture($this->members());
@@ -366,6 +455,8 @@ final class PlayerIndexBuilderTest extends TestCase
             'other_key_same_member_rows'=>1,'extra_rows'=>1,
             'duplicate_key_rows'=>1,'missing_exact_keys'=>1,
             'value_case_or_separator_only_rows'=>0,
+            'extra_detail'=>['missing_reference'=>1,'missing_member'=>0,'directory'=>0,
+                'native_binary'=>0,'savegame'=>0,'oversized'=>0,'other_excluded_member'=>0],
         ],$result['review']);
         $this->artisan('player:createinfo',['file'=>(string)$id,'--review'=>true])
             ->expectsOutput(json_encode($result,JSON_THROW_ON_ERROR))->assertExitCode(1);

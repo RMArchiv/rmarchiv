@@ -93,6 +93,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-04.23 | [#483](https://github.com/RMArchiv/rmarchiv/issues/483) | [#452](https://github.com/RMArchiv/rmarchiv/issues/452) | Player-Lesekapazität und Indexantworten begrenzen |
 | P01-04.24 | [#484](https://github.com/RMArchiv/rmarchiv/issues/484) | [#474](https://github.com/RMArchiv/rmarchiv/issues/474) | Eindeutige historische Hash-Zuordnungen kontrolliert ergänzen |
 | P01-04.25 | [#485](https://github.com/RMArchiv/rmarchiv/issues/485) | [#476](https://github.com/RMArchiv/rmarchiv/issues/476) | Private RAR-Ableitung unabhängig verifizieren |
+| P01-04.26 | [#486](https://github.com/RMArchiv/rmarchiv/issues/486) | [#474](https://github.com/RMArchiv/rmarchiv/issues/474) | Historische Index-Zusatzzeilen und Stichproben klassifizieren |
 | P01-05.01 | [#453](https://github.com/RMArchiv/rmarchiv/issues/453) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Provider- und Session-Abnahme |
 | P01-05.02 | [#454](https://github.com/RMArchiv/rmarchiv/issues/454) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Konsistente Sichtbarkeit und private Caches |
 | P01-05.03 | [#467](https://github.com/RMArchiv/rmarchiv/issues/467) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Kontextbezogene Sichtbarkeit von Medien prüfen |
