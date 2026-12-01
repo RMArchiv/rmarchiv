@@ -1,5 +1,13 @@
+@php
+    $publicSite = \App\Support\SiteEnvironment::isPublic(request());
+    $canonical = \App\Support\SiteEnvironment::canonical(request());
+    $pageTitle = html_entity_decode(trim(strip_tags($__env->yieldContent('pagetitle'))), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $siteTitle = 'rmarchiv.de :: your online rpgmaker resource';
+    $fullTitle = $pageTitle === '' ? $siteTitle : $pageTitle.' :: '.$siteTitle;
+    $pageLocale = app()->getLocale();
+@endphp
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" lang="de">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="{{ str_replace('_', '-', $pageLocale) }}">
 <head>
     <meta charset="utf-8" />
     <meta http-equiv="content-type" content="text/html; charset=utf-8" />
@@ -7,26 +15,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="author" content="Marcel 'ryg' Hering" />
 
-    <title>
-        @yield('pagetitle')
-        :: rmarchiv.de :: your online rpgmaker resource</title>
+    <title>{{ $fullTitle }}</title>
 
-    <?= Meta::tag('robots'); ?>
+    @if($publicSite)
+        <?= Meta::tag('robots'); ?>
+    @else
+        <meta name="robots" content="noindex, nofollow">
+    @endif
 
-    <?= Meta::tag('site_name', 'rmarchiv.de'); ?>
-    <?= Meta::tag('url', Request::url()); ?>
-    <?= Meta::tag('locale', 'de_DE'); ?>
-
-    <?= Meta::tag('title'); ?>
+    <meta property="og:site_name" content="rmarchiv.de">
+    <meta property="og:title" content="{{ $fullTitle }}">
+    <meta name="twitter:title" content="{{ $fullTitle }}">
+    <meta property="og:locale" content="{{ ['de' => 'de_DE', 'en' => 'en_US', 'es' => 'es_ES'][$pageLocale] ?? 'de_DE' }}">
+    @if($canonical !== null)
+        <meta property="og:url" content="{{ $canonical }}">
+        <link rel="canonical" href="{{ $canonical }}">
+    @endif
     <?= Meta::tag('description'); ?>
-
     <?= Meta::tag('image'); ?>
-    <title>
-        @yield('pagetitle')
-    </title>
 
     <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon"/>
-    <link rel="canonical" href="http://www.rmarchiv.de/"/>
 
     @if(file_exists(public_path('build/manifest.json')))
         @vite('resources/assets/js/app.js')
@@ -105,6 +113,7 @@
 <!--[if lt IE 9]><script src="http://ie7-js.googlecode.com/svn/version/2.1(beta4)/IE9.js"></script><![endif]-->
 <!--[if IE]><script src="http:////html5shiv.googlecode.com/svn/trunk/html5.js"></script><![endif]-->
 
+@if($publicSite)
 <!-- Matomo -->
 <script type="text/javascript">
 	var _paq = window._paq || [];
@@ -115,7 +124,7 @@
 	_paq.push(['trackPageView']);
 	_paq.push(['enableLinkTracking']);
 	(function() {
-		var u="//stats.rmarchiv.de/";
+		var u="https://stats.rmarchiv.de/";
 		_paq.push(['setTrackerUrl', u+'matomo.php']);
 		_paq.push(['setSiteId', '1']);
 		var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
@@ -123,4 +132,5 @@
 	})();
 </script>
 <!-- End Matomo Code -->
+@endif
 </html>

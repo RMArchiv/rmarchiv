@@ -1,6 +1,6 @@
 # Roadmap — vollständiger Umsetzungsplan
 
-Stand 2026-11-30. 8 Phasen / 52 einzeln abnehmbare Pakete. Keine verbindlichen Termine oder Budgetannahmen. Reihenfolge bewusst sequenziell für konsistente KI-Fortsetzung. S/M/L/XL sind relative Aufwandsklassen, keine Dauerzusagen. Ein Paket kann intern in kleine Teilcommits zerlegt werden, aber bleibt IN_PROGRESS bis alle Kriterien erfüllt sind.
+Stand 2026-11-30. 8 Phasen / 52 einzeln abnehmbare Pakete. Keine verbindlichen Termine oder Budgetannahmen. Reihenfolge nach Abhängigkeiten; bei blockierten Nachweisen unabhängige ursprüngliche Arbeit fortsetzen, siehe [ADR-0007](decisions/0007-pragmatic-program-scope.md). Paket- und Release-Abhängigkeiten für die Abnahme bleiben verbindlich. S/M/L/XL sind relative Aufwandsklassen, keine Dauerzusagen. Ein Paket kann intern in kleine Teilcommits zerlegt werden, aber bleibt IN_PROGRESS bis alle Kriterien erfüllt sind.
 
 | Phase | Ziel | Pakete | Relativer Aufwand | Abhängigkeit |
 |---|---|---:|---|---|

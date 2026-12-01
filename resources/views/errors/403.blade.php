@@ -1,25 +1,12 @@
 @extends('layouts.app')
+@section('pagetitle', trans('app.403_error'))
 @section('content')
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="card bg-danger">
-                    <div class="card-header">
-                        403
-                    </div>
-                    <div class="card-body">
-                        <h5 class="card-title">
-                            Kein Zugriff auf diese Seite.
-                        </h5>
-                        <p class="card-text">
-                            Herzlichen Glückwunsch. Du hast eine Seite gefunden, für die du keine Berechtigung hast.
-                        </p>
-                        {!! isset($exception)? ($exception->getMessage()?$exception->getMessage():$default_error_message): $default_error_message !!}
-                    </div>
-                    <div class="card-footer">
-                        <a href="{{ URL::previous() }}" class="btn btn-default">Back</a>
-                    </div>
-                </div>
+    <div class="container py-4">
+        <div class="card">
+            <div class="card-body">
+                <h1 class="h3">{{ trans('app.403_error') }}</h1>
+                <p>{{ trans('app.403_description') }}</p>
+                <a class="btn btn-primary" href="{{ route('home') }}">{{ trans('app.return_home') }}</a>
             </div>
         </div>
     </div>

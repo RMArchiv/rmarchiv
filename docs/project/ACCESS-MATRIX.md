@@ -1,6 +1,6 @@
 # P01-02 — Routeninventar und Zugriffsmatrix (2026-12-01)
 
-Status: IN_PROGRESS. Download-/Staging-Grenzen, Registrierung, Legacy-Authentifizierung und öffentliche Profil-Kommentare aktualisiert; die Lesewege sind nach ihrem beabsichtigten Zugriff klassifiziert. Isolierte echte Browser-/Rollenabnahme bestanden; Sichtbarkeit/Datei-/Validierungsprüfungen der Folgepakete bleiben offen. Runtime-Inventar aus dev.rmarchiv.de-Container (artisan route:list --json; artisan api:routes --json): 244 Web-/Framework-Routen und 70 Dingo-API-Routen (neun nicht implementierte Developer-/CDC- sowie zwölf leere Event-Routen entfernt). Die Middleware-Spalte gibt registrierte Routen-Middleware wieder, nicht sämtliche Controller-/Gate-Prüfungen; Dingo zeigt Controller-Middleware nicht zuverlässig an. Die Klassifizierung öffentlicher Lesewege ist keine Sicherheitsfreigabe; die zugeordneten Folgeschritte bleiben verbindlich. Keine Produktionsdaten.
+Status: IN_PROGRESS. Download-/Staging-Grenzen, Registrierung, Legacy-Authentifizierung und öffentliche Profil-Kommentare aktualisiert; die Lesewege sind nach ihrem beabsichtigten Zugriff klassifiziert. Isolierte echte Browser-/Rollenabnahme bestanden; Sichtbarkeit/Datei-/Validierungsprüfungen der Folgepakete bleiben offen. Runtime-Inventar aus dev.rmarchiv.de-Container (artisan route:list --json; artisan api:routes --json): 245 Web-/Framework-Routen und 70 Dingo-API-Routen (neun nicht implementierte Developer-/CDC- sowie zwölf leere Event-Routen entfernt). Die Middleware-Spalte gibt registrierte Routen-Middleware wieder, nicht sämtliche Controller-/Gate-Prüfungen; Dingo zeigt Controller-Middleware nicht zuverlässig an. Die Klassifizierung öffentlicher Lesewege ist keine Sicherheitsfreigabe; die zugeordneten Folgeschritte bleiben verbindlich. Keine Produktionsdaten.
 
 ## Zielregeln für die ersten umgesetzten Bereiche
 
@@ -234,6 +234,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `search/{orderby?}/{direction?}/{query?}` | `SearchController@index` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | POST | `shoutbox` | `ShoutboxController@store` | web, permission:create-shoutbox | create-shoutbox; validated text/HTML length; own attribution |
 | GET\|HEAD | `shoutbox` | `ShoutboxController@index` | web | public read; historical output review P01-05 |
+| GET\|HEAD | `robots.txt` | `RobotsController` | web | public crawler policy; DEV disallow, no-store; production only on configured public host |
 | GET\|HEAD | `sitemap` | `SitemapController@index` | web | public sitemap URLs; approved news only for news sitemap; visibility/SEO P01-05/P01-06 |
 | GET\|HEAD | `sitemap/board` | `SitemapController@board` | web | public sitemap URLs; approved news only for news sitemap; visibility/SEO P01-05/P01-06 |
 | GET\|HEAD | `sitemap/developer` | `SitemapController@developer` | web | public sitemap URLs; approved news only for news sitemap; visibility/SEO P01-05/P01-06 |

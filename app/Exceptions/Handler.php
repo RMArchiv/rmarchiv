@@ -57,12 +57,18 @@ class Handler extends ExceptionHandler
     public function render($request, Throwable $exception): SymfonyResponse
     {
         if (!$request->expectsJson() && $exception instanceof NotFoundHttpException) {
-            return response()->view('errors.404', [], 404);
+            $response = response()->view('errors.404', [], 404);
         } elseif (!$request->expectsJson() && $exception instanceof AccessDeniedHttpException) {
-            return response()->view('errors.403', [], 403);
+            $response = response()->view('errors.403', [], 403);
+        } else {
+            $response = parent::render($request, $exception);
         }
 
-        return parent::render($request, $exception);
+        if (!\App\Support\SiteEnvironment::isPublic($request) || $response->getStatusCode() >= 400) {
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        }
+
+        return $response;
     }
 
     /**

@@ -3,7 +3,7 @@
 ## Sitzung beginnen
 1. Lies AGENTS.md, STATUS.md, ROADMAP.md, ARCHITECTURE.md, DESIGN.md, QUALITY.md, relevante ADRs und letzten Handoff.
 2. Prüfe Branch, HEAD, git status, laufende Änderungen und Remote (fetch nur wenn erlaubt). Keine fremden Änderungen überschreiben. Abweichungen zur Doku notieren. Nur dev bzw. Featurebranch, niemals master.
-3. Wähle genau das erste freigegebene TODO oder fortsetzbare IN_PROGRESS-Paket, dessen Abhängigkeiten DONE sind. Falls ein kritischer Sicherheitsfund entdeckt wird, erfasse ihn ohne Details zu echten Geheimnissen, priorisiere P01 und dokumentiere die Abweichung.
+3. Wähle genau das erste freigegebene TODO oder fortsetzbare IN_PROGRESS-Paket, dessen Abhängigkeiten DONE sind. Blockiert ein Nachweis ein Paket, dokumentiere den Blocker und bearbeite das nächste freigegebene ursprüngliche Paket mit erfüllten Abhängigkeiten. Unabhängige Teilimplementierungen gemäß [ADR-0007](decisions/0007-pragmatic-program-scope.md) nur mit belegten konkreten Voraussetzungen; kein DONE oder Release ohne alle ursprünglichen Abnahmen. Falls ein kritischer Sicherheitsfund entdeckt wird, erfasse ihn ohne Details zu echten Geheimnissen, priorisiere P01 und dokumentiere die Abweichung.
 4. Paket auf IN_PROGRESS setzen (STATUS/Arbeitsnotiz), Dateien, bestehende Tests, Datenmodell und Rollen prüfen; konkrete Akzeptanzkriterien in einen Testplan überführen. Unbekannte Anforderungen als offene Entscheidung erfassen. Bei irreversiblen Aktionen, externen Kosten, Datenfreigabe, Produktionszugriff oder Lizenz-/Datenschutzentscheidungen Freigabe einholen.
 
 ## Umsetzung eines Pakets

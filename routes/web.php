@@ -6,6 +6,7 @@
  */
 
 Route::get('/', 'IndexController@index')->name('home');
+Route::get('/robots.txt', 'RobotsController')->name('robots');
 
 
 //Sonstige Seiten

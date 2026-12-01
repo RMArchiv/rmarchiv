@@ -24,6 +24,9 @@ class Controller extends BaseController
 
         // Default Robots
         \Meta::set('robots', 'index,follow');
-        \Meta::set('image', 'http://rmarchiv.de/logo/def7cdf80a1dd01ea3ee297ed019a500.png');
+        $image = \App\Support\SiteEnvironment::canonical(\Illuminate\Http\Request::create('/logo/def7cdf80a1dd01ea3ee297ed019a500.png'));
+        if ($image !== null) {
+            \Meta::set('image', $image);
+        }
     }
 }
