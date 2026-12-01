@@ -32,6 +32,13 @@ jobs:
           -m unittest -v test_convert
       - name: Build test-only immutable CLI fixture image
         run: docker build --target runtime-test --tag rmarchiv-rar-worker-runtime-ci tools/rar-worker
+      - name: Offline runtime security report validation tests
+        run: >-
+          docker run --rm --init --network none --read-only
+          --cap-drop ALL --security-opt no-new-privileges
+          --memory 384m --memory-swap 384m --cpus 1 --pids-limit 32
+          --entrypoint /usr/bin/python3 rmarchiv-rar-worker-runtime-ci
+          -m unittest -v test_runtime_security_review
       - name: Actual CLI sandbox, scratch failure and process limits
         run: |
           for mode in success quota limits enforced cgroup; do

@@ -23,7 +23,7 @@ ENTRYPOINT ["/usr/bin/python3", "/worker/convert.py"]
 # Test-only target: immutable generated input, never used for real archives.
 FROM worker AS runtime-test
 USER root
-COPY test_runtime.py test_reference.py /worker/
+COPY test_runtime.py test_reference.py runtime_security_review.py test_runtime_security_review.py /worker/
 RUN /usr/bin/python3 /worker/test_runtime.py prepare
 USER 65534:65534
 ENTRYPOINT ["/usr/bin/python3", "/worker/test_runtime.py"]
