@@ -172,9 +172,8 @@ return [
     |
     */
 
-    'auth' => [
-        'basic' => 'Dingo\Api\Auth\Provider\JWT',
-    ],
+    // Protected API controllers use the shared api.token middleware.
+    'auth' => [],
 
     /*
     |--------------------------------------------------------------------------

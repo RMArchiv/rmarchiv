@@ -7,7 +7,6 @@
 
 namespace App\Providers;
 
-use Dingo\Api\Auth\Provider\JWT;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 

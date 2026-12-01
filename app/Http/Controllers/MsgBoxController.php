@@ -25,6 +25,7 @@ class MsgBoxController extends Controller
 
     public function comment_add($type, $id)
     {
+        abort_unless(ctype_digit((string) $id) && \App\Services\CommentTarget::find((string) $type, (int) $id), 404);
         $msg = [
             'title'    => trans('app.msgbox.comment.title'),
             'msg'      => trans('app.msgbox.comment.msg'),

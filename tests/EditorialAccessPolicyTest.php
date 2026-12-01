@@ -54,6 +54,52 @@ final class EditorialAccessPolicyTest extends TestCase
         $this->actingAs($other)->getJson('/news/'.$id)->assertNotFound();
     }
 
+    public function test_public_profile_excludes_private_or_moderated_comments_and_draft_tags(): void
+    {
+        $author = ArchiveFixtures::account('profile-author', 'editor');
+        $viewer = ArchiveFixtures::account('profile-viewer', 'editor');
+        $this->grant('editor', 'create-games');
+        $game = ArchiveFixtures::game($author);
+        $draft = DB::table('news')->insertGetId(['title' => 'Private fixture draft', 'news_md' => 'Draft', 'news_html' => '<p>Draft</p>', 'news_category' => 'General', 'user_id' => $author->id, 'approved' => 0]);
+        $published = DB::table('news')->insertGetId(['title' => 'Published fixture news', 'news_md' => 'News', 'news_html' => '<p>News</p>', 'news_category' => 'General', 'user_id' => $author->id, 'approved' => 1]);
+        foreach ([
+            ['news', $draft, 'Private draft comment', 0],
+            ['event', 1, 'Private event comment', 0],
+            ['game', $game['game'], 'Moderated hidden comment', 1],
+            ['news', $published, 'Public fixture comment', 0],
+        ] as [$type, $id, $content, $deleted]) {
+            DB::table('comments')->insert(['user_id' => $author->id, 'content_id' => $id,
+                'content_type' => $type, 'comment_md' => $content, 'comment_html' => '<p>'.$content.'</p>',
+                'vote_up' => 0, 'vote_down' => 0, 'deleted' => $deleted, 'delete_reason' => '', 'created_at' => now()]);
+        }
+        $url = '/users/'.$author->id;
+        $this->getJson('/history/game/999999999')->assertNotFound();
+        $this->getJson('/comment/success/news/'.$draft)->assertNotFound();
+        $this->getJson('/comment/success/event/1')->assertNotFound();
+        $this->get($url)->assertOk()->assertSee('Public fixture comment')->assertDontSee('Private draft comment')
+            ->assertDontSee('Private fixture draft')->assertDontSee('Private event comment')->assertDontSee('Moderated hidden comment');
+        $tag = ['title' => 'Private fixture tag', 'content_type' => 'news', 'content_id' => $draft];
+        $this->actingAs($viewer)->postJson('/tags/create', $tag)->assertNotFound();
+        $this->actingAs($author)->postJson('/tags/create', $tag)->assertNotFound();
+        $this->assertDatabaseMissing('tags', ['title' => 'Private fixture tag']);
+        $this->post('/tags/create', [...$tag, 'content_id' => $published])->assertRedirect();
+        $this->get($url)->assertOk()->assertDontSee('Private event comment')->assertDontSee('Private draft comment');
+    }
+
+    public function test_home_tag_cloud_escapes_user_supplied_titles(): void
+    {
+        $editor = ArchiveFixtures::account('tag-html-editor', 'editor');
+        $this->grant('editor', 'create-games');
+        $game = ArchiveFixtures::game($editor);
+        $title = '<b>fixture-tag</b>';
+        $this->actingAs($editor)->post('/tags/create', ['title' => $title, 'content_type' => 'game', 'content_id' => $game['game']])->assertRedirect();
+        // Inspect the HTML produced by the actual home controller; no live data.
+        $view = app(\App\Http\Controllers\IndexController::class)->index();
+        $cloud = $view->getData()['tagCloudHtml'];
+        $this->assertStringContainsString('&lt;b&gt;fixture-tag&lt;/b&gt;', $cloud);
+        $this->assertStringNotContainsString($title, $cloud);
+    }
+
     public function test_cdc_permission_exact_title_and_no_duplicate(): void
     {
         $editor = ArchiveFixtures::account('cdc-editor', 'cdc-editor');

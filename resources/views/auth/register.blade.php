@@ -68,13 +68,13 @@
                                 <div class="form-group" id="row_pass">
                                     <label for="password" class="col-lg-2 col-form-label">{{ trans('app.password') }}</label>
                                     <div class="col-lg-10">
-                                        <input id="password" type="password" class="form-control" name="password" required>
+                                        <input id="password" type="password" class="form-control" name="password" minlength="8" maxlength="72" autocomplete="new-password" required>
                                     </div>
                                 </div>
                                 <div class="form-group" id="row_pass2">
                                     <label for="password-confirm" class="col-lg-2 col-form-label">{{ trans('app.password_confirm') }}</label>
                                     <div class="col-lg-10">
-                                        <input id="password-confirm" type="password" class="form-control" name="password_confirmation" required>
+                                        <input id="password-confirm" type="password" class="form-control" name="password_confirmation" minlength="8" maxlength="72" autocomplete="new-password" required>
                                     </div>
                                 </div>
                                 <div class="form-group" id="row_captcha">

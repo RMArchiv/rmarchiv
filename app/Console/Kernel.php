@@ -27,6 +27,7 @@ class Kernel extends ConsoleKernel
         Commands\PT::class,
         Commands\TestSearch::class,
         Commands\GetMissingGameFilesCommand::class,
+        Commands\AuditAccessDefaults::class,
     ];
 
     /**

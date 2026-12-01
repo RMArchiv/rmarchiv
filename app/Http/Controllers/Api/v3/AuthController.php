@@ -53,6 +53,6 @@ class AuthController extends Controller
                 'token' => $plainToken,
                 'token_type' => 'Bearer',
             ],
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 }

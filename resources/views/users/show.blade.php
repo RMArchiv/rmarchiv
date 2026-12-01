@@ -35,7 +35,7 @@
                                 <span class="text-muted">{{ trans('app.registered_since') }}: </span>{{ $user->created_at }}
                             </p>
                             <p>
-                                <span class="text-muted">{{ trans('app.userlevel') }}: </span>{{ $user->roles[0]->display_name }}
+                                <span class="text-muted">{{ trans('app.userlevel') }}: </span>{{ $user->roles->first()?->display_name ?? '—' }}
                             </p>
                         </div>
                     </div>
@@ -225,7 +225,7 @@
                         {{ trans('app.last_comments') }}
                     </div>
                     <div class="card-body">
-                        @foreach($user->comments()->orderBy('created_at', 'desc')->limit(5)->get() as $comment)
+                        @foreach($profileComments as $comment)
                             <div class="media">
                                 <div class="media-left">
                                     <a href='{{ url('users', $comment->user_id) }}'
@@ -241,12 +241,12 @@
                                         <a href='{{ url('users', $comment->user_id) }}' title="{{ $comment->user->name }}">{{ $comment->user->name }}</a> -
                                         {{ trans('app.posted_at') }} {{ $comment->created_at }}<br>
                                         <span class="text-muted">
-                                            @if($comment->content_type == 'game')
+                                            @if($comment->content_type == 'game' && $comment->game)
                                                 {{ trans('app.game') }}:
-                                                <a href="{{ action('GameController@show', $comment->game()->first()->id) }}">{{ $comment->game()->first()->title }}</a>
-                                            @elseif($comment->content_type == 'news')
+                                                <a href="{{ action('GameController@show', $comment->game->id) }}">{{ $comment->game->title }}</a>
+                                            @elseif($comment->content_type == 'news' && $comment->news)
                                                 {{ trans('app.news') }}:
-                                                <a href="{{ action('NewsController@show', $comment->news()->first()->id) }}">{{ $comment->news()->first()->title }}</a>
+                                                <a href="{{ action('NewsController@show', $comment->news->id) }}">{{ $comment->news->title }}</a>
                                             @endif
                                         </span>
                                         @if($comment->vote_up == 1 and $comment->vote_down == 0)

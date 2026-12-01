@@ -9,7 +9,9 @@ namespace App\Http\Controllers\Auth;
 
 use App\Events\Obyx;
 use App\Models\User;
-use App\Models\UserSetting;
+use App\Services\RegistrationDefaults;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Foundation\Auth\RegistersUsers;
@@ -56,12 +58,15 @@ class RegisterController extends Controller
     protected function validator(array $data)
     {
         return Validator::make($data, [
-            'my_name'   => 'honeypot',
-            'my_time'   => 'required|honeytime:5',
-            'name'      => 'required|max:255',
-            'email'     => 'required|email|max:255|unique:users',
-            'password'  => 'required|min:6|confirmed',
-            'captcha'   => 'required|captcha',
+            'my_name'   => 'bail|nullable|string|honeypot',
+            'my_time'   => 'bail|required|string|max:4096|honeytime:5',
+            'name'      => 'bail|required|string|max:255|unique:users,name',
+            'email'     => 'bail|required|string|email|max:255|unique:users,email',
+            'password'  => ['bail', 'required', 'string', 'min:8', 'max:72', 'confirmed',
+                function ($attribute, $value, $fail) {
+                    if (strlen($value) > 72) { $fail(__('validation.max.string', ['attribute' => $attribute, 'max' => 72])); }
+                }],
+            'captcha'   => 'bail|required|string|max:255|captcha',
         ]);
     }
 
@@ -74,23 +79,23 @@ class RegisterController extends Controller
      */
     protected function create(array $data)
     {
-        $user = User::create([
-            'name'     => $data['name'],
-            'email'    => $data['email'],
-            'password' => bcrypt($data['password']),
-            'is_admin' => 0,
-        ]);
+        $defaults = app(RegistrationDefaults::class);
+        $user = DB::transaction(function () use ($data, $defaults) {
+            try {
+                $role = $defaults->role();
+            } catch (\RuntimeException $exception) {
+                abort(503);
+            }
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => Hash::make($data['password']),
+                'is_admin' => 0,
+            ]);
+            $defaults->initialize($user, $role);
 
-        $us = new UserSetting();
-        $us->avatar_path = '';
-        $us->user_id = $user->id;
-        $us->is_admin = 0;
-        $us->is_moderator = 0;
-        $us->is_banned = 0;
-
-        $us->save();
-
-        $user->roles()->attach(4);
+            return $user;
+        });
 
         event(new Obyx('register', $user->id));
 

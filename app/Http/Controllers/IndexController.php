@@ -272,6 +272,11 @@ class IndexController extends Controller
         if ($widgets['comments']) {
             $latestcomments = Comment::with('game')
                 ->whereContentType('game')
+                ->where('deleted', 0)
+                ->whereHas('game', function ($game) use ($allowNsfw) {
+                    $game->where('is_banned', 0);
+                    if (!$allowNsfw) { $game->where('nsfw', 0); }
+                })
                 ->orderBy('created_at', 'desc')
                 ->limit(5)
                 ->get();
@@ -284,7 +289,7 @@ class IndexController extends Controller
 
         $tagCloudHtml = null;
         if ($widgets['tags']) {
-            $tagCloudHtml = Cache::remember('home.tagcloud', now()->addMinutes(30), function () {
+            $tagCloudHtml = Cache::remember('home.tagcloud.escaped', now()->addMinutes(30), function () {
                 $tags = \DB::table('tag_relations')
                     ->join('tags', 'tags.id', '=', 'tag_relations.tag_id')
                     ->select('tags.id', 'tags.title')
@@ -312,7 +317,7 @@ class IndexController extends Controller
 
                     $url = action('TaggingController@showGames', $tag->id);
 
-                    return '<div style="display: inline-block;"><a href="'.$url.'"><span style="word-wrap:normal;" class="m-3 h'.$btnsize.'">'.$tag->title.'</span></a></div>';
+                    return '<div style="display: inline-block;"><a href="'.e($url).'"><span style="word-wrap:normal;" class="m-3 h'.$btnsize.'">'.e($tag->title).'</span></a></div>';
                 })->implode('');
             });
         }
@@ -402,7 +407,7 @@ class IndexController extends Controller
                         return null;
                     }
 
-                    return '<a href="'.url('developer', $developer->id).'">'.$developer->name.'</a>';
+                    return '<a href="'.e(url('developer', $developer->id)).'">'.e($developer->name).'</a>';
                 })
                 ->filter()
                 ->implode(' :: ');

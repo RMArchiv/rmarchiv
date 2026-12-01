@@ -14,10 +14,9 @@ class HistoryController extends Controller
 {
     public function index($id)
     {
-        $a = Activity::all()->where('subject_type', '=', 'App\Models\Game')
-            ->where('subject_id', '=', $id);
-
-        $game = Game::whereId($id)->first();
+        $game = Game::findOrFail($id);
+        $a = Activity::where('subject_type', '=', Game::class)
+            ->where('subject_id', '=', $game->id)->get();
 
         return view('history.index_game', [
             'activity' => $a,

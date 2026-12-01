@@ -76,7 +76,7 @@
                                 </div>
                                 <div class="col-xs-8 col-sm-9 col-md-10 col-lg-10">
                                     <strong><a href='{{ url('users', $user->id) }}' class='usera' title="{{ $user->name }}">{{ $user->name }}</a></strong><br>
-                                    <span class="text-muted">{{ trans('app.level') }}: <span title="{{ $user->roles[0]->display_name }}">{{ $user->roles[0]->display_name }}</span></span>
+                                    <span class="text-muted">{{ trans('app.level') }}: <span title="{{ $user->roles->first()?->display_name ?? '—' }}">{{ $user->roles->first()?->display_name ?? '—' }}</span></span>
                                 </div>
                                 <div class="col-xs-1 col-sm-1 col-md-1 col-lg-1 dropdown-user" data-for=".user{{ $user->id }}">
                                     <i class="fa fa-chevron-down text-muted"></i>
@@ -106,7 +106,7 @@
                                                     <strong><a href='{{ url('users', $user->id) }}' class='usera' title="{{ $user->name }}">{{ $user->name }}</a></strong><br>
                                                     <dl>
                                                         <dt>{{ trans('app.level') }}:</dt>
-                                                        <dd><span title="{{ $user->roles[0]->display_name }}">{{ $user->roles[0]->display_name }}</span></dd>
+                                                        <dd><span title="{{ $user->roles->first()?->display_name ?? '—' }}">{{ $user->roles->first()?->display_name ?? '—' }}</span></dd>
                                                         <dt>{{ trans('app.registered_since') }}:</dt>
                                                         <dd>{{ $user->created_at }}</dd>
                                                         <dt>{{ trans('app.board_posts') }}</dt>
@@ -119,7 +119,7 @@
                                                         <tbody class="text-capitalize">
                                                         <tr>
                                                             <td>{{ trans('app.level') }}:</td>
-                                                            <td><span title="{{ $user->roles[0]->display_name }}">{{ $user->roles[0]->display_name }}</span></td>
+                                                            <td><span title="{{ $user->roles->first()?->display_name ?? '—' }}">{{ $user->roles->first()?->display_name ?? '—' }}</span></td>
                                                         </tr>
                                                         <tr>
                                                             <td>{{ trans('app.registered_since') }}:</td>

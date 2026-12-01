@@ -38,9 +38,23 @@ class UserController extends Controller
 
         $data = UserObyx::with('obyx', 'user')->orderBy('created_at', 'desc')->where('user_id', '=', $userid)->take(10)->get();
 
+        // A public profile must never reveal comments on private events,
+        // unpublished news or moderated/deleted targets.
+        $comments = $user->comments()->where('deleted', 0)
+            ->where(function ($query) {
+                $query->where(function ($query) {
+                    $query->where('content_type', 'game')->whereHas('game', fn ($game) => $game->where('is_banned', 0)->where('nsfw', 0));
+                })->orWhere(function ($query) {
+                    $query->where('content_type', 'news')->whereHas('news', fn ($news) => $news->where('approved', 1));
+                })->orWhere(function ($query) {
+                    $query->where('content_type', 'resource')->whereHas('resource');
+                });
+            })->with(['user', 'game', 'news'])->latest()->limit(5)->get();
+
         return view('users.show', [
             'user' => $user,
             'obyx' => $data,
+            'profileComments' => $comments,
         ]);
     }
 

@@ -16,15 +16,16 @@ class TestController extends Controller
 
     public function __construct()
     {
-        // Only apply to a subset of methods.
-        $this->middleware('api.auth', ['only' => ['show']]);
+        // The obsolete JWT provider is no longer installed. Use the same
+        // hashed-token contract as the supported v3 API.
+        $this->middleware('api.token')->only(['show']);
     }
 
     public function show()
     {
         \Debugbar::disable();
 
-        return 1;
+        return response()->json(1)->header('Cache-Control', 'private, no-store');
     }
 
     public function index()

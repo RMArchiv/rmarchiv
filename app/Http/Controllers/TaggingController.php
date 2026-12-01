@@ -72,6 +72,8 @@ class TaggingController extends Controller
             'resource' => \App\Models\Resource::class,
         };
         $content = $model::findOrFail($data['content_id']);
+        // Tags are public metadata. Never allow tags to be attached to a draft.
+        abort_if($content instanceof \App\Models\News && (int) $content->approved !== 1, 404);
         $title = trim($data['title']);
         abort_if($title === '', 422);
         \DB::transaction(function () use ($title, $type, $content) {

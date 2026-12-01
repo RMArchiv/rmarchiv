@@ -1,0 +1,27 @@
+# Übergabe P01-02 — Registrierung, Legacy-Auth und öffentliche Profile
+
+Datum: 2026-12-01. Branch dev, Ausgangspunkt 05c00d07167ca630460bfa043d39db2a6b639b5e. Vorgänger-CI [#46582850357](https://github.com/RMArchiv/rmarchiv/actions/runs/46582850357) erfolgreich. Kein Eingriff in Produktion, keine Migration.
+
+## Änderungen und Entscheidungen
+
+- RegistrationDefaults zentralisiert sichere Standardrolle und Einstellungen. Lokale Registrierung löst die Rolle über den Namen user auf, prüft die explizite Allowlist bestehender Benutzerrechte und legt Benutzer, Einstellungen und Rollenzuweisung in einer Transaktion an. Unsichere/fehlende Rolle führt zum Abbruch ohne Teilkonto. Explizite Allowlist statt numerischer Standard-ID gewählt, um versehentliche privilegierte Rollenzuweisung zu verhindern; zukünftige Erweiterungen müssen bewusst überprüft werden. Bestehende Konten nicht geändert.
+- Neue Passwörter 8 bis 72 Zeichen/Bytes, Eingaben typisiert, CAPTCHA und Honeypot erhalten. Bestehende kurze Passwörter bleiben bei der Anmeldung gültig. Registrierungsformular entsprechend angepasst.
+- OIDC: state und nonce einmalig, signierter Issuer und Subject verbindlich, UserInfo-Subject muss passen; E-Mail-Verknüpfung nur mit zur Adresse passender Verifikation. Keine fremde bestehende Identitätsbindung überschreiben, keine erneute Standardrolle an vorhandene Konten vergeben, gesperrte Konten nicht aktualisieren. Konfigurierte OIDC-Standardrolle muss sicherer user-Rolle entsprechen, 0 bedeutet weiterhin keine Zuweisung. Generische lokalisierte Fehler (DE/EN/ES), keine rohen Providerfehler. Vollständige OIDC-/Session-Härtung weiterhin P01-05.
+- Legacy-Test-API v2: bestehender gehashter v3-Tokenvertrag statt nicht installierter JWT-Implementierung, numerische JSON-Antwort 1 unverändert, Cache no-store. Fehlende/ungültige Token 401, gesperrter Benutzer 403. Nicht implementierter v2-Login bleibt ausdrücklich 501. v3 erfolgreiche Token-Ausgabe no-store; keine Token-Migration.
+- Öffentliche Profile: moderierte, gelöschte oder nicht öffentlich zugängliche Kommentare ausgeschlossen (private Veranstaltungen, unveröffentlichte News, gesperrte/NSFW-Spiele). Rollenlose Konten ohne Fehler darstellbar. Home-Kommentare filtern Moderation und fehlende/gesperrte Ziele; für Gäste NSFW ausgeschlossen. News-Entwürfe können nicht über tags/create getaggt werden. Tagcloud/Entwicklerlink escapen Text und URLs; neuer Cache-Key für korrigierte Ausgabe. Kommentar-Erfolgsmeldung validiert Ziel/Berechtigung. Historie fragt nur Aktivitäten des existierenden Spiels ab.
+- Audit-Befehl security:audit-access-defaults liest ausschließlich Rollen-/Berechtigungsnamen und aggregierte Pfadanzahlen. Dev-Befund: ID 1 owner, 2 admin, 3 moderator, 4 user, 5 banned. user: create-awards, create-game-comments, create-game-screenshots, create-games, create-logos, create-news, create-news-comments, create-posts, create-shoutbox, create-threads, login. 4.944 aktive Archivdatei-Einträge, 0 Pfadpräfix-Abweichungen gegenüber games/. Keine tatsächlichen Dateiinhalte geprüft.
+- ACCESS-MATRIX.md: 79 zuvor unklassifizierte öffentliche Lesewege klassifiziert, verbleibende Sichtbarkeits-/Validierungs-/Datei-Themen den vorgesehenen Paketen zugeordnet. Klassifizierung ist keine vollständige Sicherheitsfreigabe.
+
+## Abnahme / Evidenz
+
+- Neue RegistrationAccessTest: 9 Tests, 102 Assertions. Tatsächlicher Registrierungsablauf mit synthetischem CAPTCHA/Honeypot; manipulierte/fehlende Standardrolle, unzulässige Eingaben, atomarer Abbruch, bestehendes kurzes Passwort, Legacy-Token und Sperre, read-only Audit, RSA-signierte lokale Provider-Tests inklusive Issuer/Subject/Nonce/State/Signatur/E-Mail/Verknüpfung. HTTP-Fakes pro Testfall getrennt.
+- EditorialAccessPolicyTest erweitert um Profil-/Draft-/Kommentar-/Historienprüfung und Tagcloud-Escaping.
+- Gesamte Testsuite: 80 Tests, 691 Assertions, 36.970 s, PHP 8.4.27, PHPUnit 11.5.58, Laravel 12.74.0. Vorhandener isolierter Test-Workspace /home/docker/rmarchiv/dev/p01-01-test-workspace; nur app/config/routes/tests/lang/resources synchronisiert, Live-Vendor read-only. Synthetische MariaDB rmarchiv-p0102-test-db im internen Testnetz rmarchiv-p0102-test; keine Dev-Datenbank zurückgesetzt. Testcontainer und Testnetz nach Abschluss entfernt.
+- Dev: config:clear, route:clear, view:cache und view:clear erfolgreich. GET /, /register, /login, /users, /games 200; /api/v2/test und /api/v3/users/me 401; /history/game/999999999 und /comment/success/news/999999999 404; POST /api/v2/auth/login 501. Keine realen Live-Konten angelegt oder externe Provider kontaktiert.
+- Keine neuen Abhängigkeiten oder gebauten Frontend-Assets erforderlich, nur Blade-Änderungen. Neuer CI-Lauf für den gemeinsamen Commit nach Push zu prüfen.
+
+## Offen / nächster Schritt
+
+P01-02 bleibt IN_PROGRESS. Authentifizierte Browser-/Rollenabnahme auf Dev noch nicht ausgeführt (kein Browser-Ausführungstool vorhanden). Externe Backup-Client-Konfiguration und tatsächliche Kompatibilitätsprüfung noch offen. Reale OIDC-Provider-Abnahme, vollständige Session-/Rate-Limit-/Sichtbarkeitsprüfung in P01-05; GET/CSRF in P01-03, Datei-/ZIP-/Storage-Atomarität in P01-04. InlineBoxHelper-Farbmarkup und Inline-Spiel-Sichtbarkeit im weiteren Ausgabe-/Sichtbarkeitsreview prüfen; keine pauschale XSS-Freigabe. Vor P01-02 DONE die verbleibenden Abnahmekriterien und neue Remote-CI verifizieren. Keine Produktion.
+
+Commit: gemeinsamer Code-/Dokumentationscommit dieses Schritts auf dev, regulärer Push nach origin dev.

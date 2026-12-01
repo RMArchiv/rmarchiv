@@ -3,6 +3,7 @@
 return [
     'invalid_savegame' => 'Invalid or oversized savegame.',
     'account_suspended' => 'Your account is suspended.',
+    'oidc_login_failed' => 'Sign-in through the identity provider failed.',
     'account_suspended_description' => 'You cannot use RMArchiv with this account at present. Contact the archive team if you have questions.',
     'profile_views' => 'Profile views',
 

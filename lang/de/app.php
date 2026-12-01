@@ -3,6 +3,7 @@
 return [
     'invalid_savegame' => 'Ungültiger oder zu großer Spielstand.',
     'account_suspended' => 'Dein Konto ist gesperrt.',
+    'oidc_login_failed' => 'Die Anmeldung über den Identitätsanbieter ist fehlgeschlagen.',
     'account_suspended_description' => 'Du kannst RMArchiv mit diesem Konto derzeit nicht nutzen. Wende dich bei Fragen an das Archivteam.',
     'profile_views' => 'Profil aufrufe',
     //============================== New strings to translate ==============================//

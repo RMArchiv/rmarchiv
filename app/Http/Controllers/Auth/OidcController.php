@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Events\Obyx;
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Models\UserSetting;
+use App\Services\RegistrationDefaults;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -45,15 +45,19 @@ class OidcController extends Controller
         }
 
         if ($request->filled('error')) {
-            return $this->loginError($request->get('error_description', $request->get('error')));
+            $request->session()->forget(['oidc_state', 'oidc_nonce']);
+            return $this->loginError(__('app.oidc_login_failed'));
         }
 
-        if (! hash_equals((string) $request->session()->pull('oidc_state'), (string) $request->get('state'))) {
-            return $this->loginError('OIDC state konnte nicht validiert werden.');
+        $state = $request->session()->pull('oidc_state');
+        $callbackState = $request->input('state');
+        $nonce = $request->session()->pull('oidc_nonce');
+        if (!is_string($state) || $state === '' || !is_string($callbackState) || !hash_equals($state, $callbackState)) {
+            return $this->loginError(__('app.oidc_login_failed'));
         }
 
-        if (! $request->filled('code')) {
-            return $this->loginError('OIDC Callback enthielt keinen Authorization Code.');
+        if (!is_string($request->input('code')) || !$request->filled('code')) {
+            return $this->loginError(__('app.oidc_login_failed'));
         }
 
         try {
@@ -61,22 +65,31 @@ class OidcController extends Controller
             $token = $this->exchangeCode($metadata['token_endpoint'], $request->get('code'));
             $idTokenClaims = $this->validateIdToken($token['id_token'] ?? '', $metadata);
             $userinfo = $this->userinfo($metadata['userinfo_endpoint'], $token['access_token'] ?? '');
-            $claims = array_merge($idTokenClaims, $userinfo);
+            if (!is_string($idTokenClaims['sub'] ?? null) || $idTokenClaims['sub'] === ''
+                || ($userinfo['sub'] ?? null) !== $idTokenClaims['sub']) {
+                throw new \RuntimeException('OIDC subject mismatch.');
+            }
+            // UserInfo may supply profile attributes, not the signed identity.
+            $claims = array_merge($idTokenClaims, $userinfo, ['iss' => $idTokenClaims['iss'], 'sub' => $idTokenClaims['sub']]);
+            // Verification must describe the very same email address, not a
+            // different address merged from another source.
+            if (array_key_exists('email', $userinfo)) {
+                $claims['email_verified'] = ($userinfo['email_verified'] ?? false) === true
+                    || (($idTokenClaims['email_verified'] ?? false) === true
+                        && ($idTokenClaims['email'] ?? null) === $userinfo['email']);
+            } else {
+                $claims['email_verified'] = ($idTokenClaims['email_verified'] ?? false) === true;
+            }
 
-            $nonce = (string) $request->session()->pull('oidc_nonce');
-            if (! hash_equals($nonce, (string) ($idTokenClaims['nonce'] ?? ''))) {
-                return $this->loginError('OIDC nonce konnte nicht validiert werden.');
+            if (!is_string($nonce) || $nonce === '' || !is_string($idTokenClaims['nonce'] ?? null) || !hash_equals($nonce, $idTokenClaims['nonce'])) {
+                return $this->loginError(__('app.oidc_login_failed'));
             }
 
             $user = $this->findOrCreateUser($claims);
-        } catch (\RuntimeException $exception) {
-            report($exception);
-
-            return $this->loginError($exception->getMessage());
         } catch (\Throwable $exception) {
-            report($exception);
-
-            return $this->loginError('OIDC Login ist fehlgeschlagen.');
+            // HTTP/provider exceptions may contain credentials or private claims.
+            \Log::warning('OIDC authentication failed.', ['exception_type' => get_class($exception)]);
+            return $this->loginError(__('app.oidc_login_failed'));
         }
 
         if ($user->isBanned()) {
@@ -169,7 +182,7 @@ class OidcController extends Controller
             throw new \RuntimeException('OIDC id_token Signatur ist ungültig.');
         }
 
-        if (($claims['iss'] ?? '') !== ($metadata['issuer'] ?? config('oidc.issuer'))) {
+        if (($claims['iss'] ?? '') !== config('oidc.issuer') || ($metadata['issuer'] ?? '') !== config('oidc.issuer')) {
             throw new \RuntimeException('OIDC issuer stimmt nicht überein.');
         }
 
@@ -191,13 +204,15 @@ class OidcController extends Controller
 
     protected function findOrCreateUser(array $claims): User
     {
-        $issuer = (string) ($claims['iss'] ?? config('oidc.issuer'));
-        $subject = (string) ($claims['sub'] ?? '');
-        $email = Str::lower((string) ($claims['email'] ?? ''));
-
-        if ($subject === '' || $email === '') {
-            throw new \RuntimeException('OIDC Claims enthalten keine sub/email.');
+        $issuer = $claims['iss'] ?? null;
+        $subject = $claims['sub'] ?? null;
+        $rawEmail = $claims['email'] ?? null;
+        if (!is_string($issuer) || $issuer !== config('oidc.issuer') || strlen($issuer) > 255
+            || !is_string($subject) || $subject === '' || strlen($subject) > 255
+            || !is_string($rawEmail) || strlen($rawEmail) > 255 || !filter_var($rawEmail, FILTER_VALIDATE_EMAIL)) {
+            throw new \RuntimeException('OIDC identity claims are invalid.');
         }
+        $email = Str::lower($rawEmail);
 
         return DB::transaction(function () use ($claims, $issuer, $subject, $email) {
             $user = User::where('oidc_provider', $issuer)
@@ -205,6 +220,10 @@ class OidcController extends Controller
                 ->lockForUpdate()
                 ->first();
 
+            // A database collation may match different case/Unicode values.
+            if ($user && ($user->oidc_provider !== $issuer || $user->oidc_subject !== $subject)) {
+                throw new \RuntimeException('OIDC identity mismatch.');
+            }
             $existingUserWithEmail = null;
             if (! $user) {
                 $existingUserWithEmail = User::whereRaw('LOWER(email) = ?', [$email])
@@ -217,11 +236,14 @@ class OidcController extends Controller
                     throw new \RuntimeException('Ein lokaler Account mit dieser E-Mail existiert bereits, aber OIDC E-Mail-Mapping ist deaktiviert.');
                 }
 
-                $emailVerified = filter_var($claims['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                $emailVerified = ($claims['email_verified'] ?? false) === true;
                 if (! $emailVerified && config('oidc.require_verified_email_for_linking')) {
                     throw new \RuntimeException('Ein lokaler Account mit dieser E-Mail existiert bereits. Authentik muss email_verified=true mitsenden oder OIDC_REQUIRE_VERIFIED_EMAIL_FOR_LINKING muss deaktiviert werden.');
                 }
 
+                if ($existingUserWithEmail->oidc_provider !== null || $existingUserWithEmail->oidc_subject !== null) {
+                    throw new \RuntimeException('OIDC account is already linked to a different identity.');
+                }
                 $user = $existingUserWithEmail;
             }
 
@@ -230,6 +252,9 @@ class OidcController extends Controller
                     throw new \RuntimeException('OIDC Auto-Registrierung ist deaktiviert.');
                 }
 
+                $defaults = app(RegistrationDefaults::class);
+                $roleId = config('oidc.default_role_id');
+                $role = $roleId ? $defaults->role((int) $roleId) : null;
                 $user = User::create([
                     'name' => $this->nameFromClaims($claims, $email),
                     'email' => $email,
@@ -240,40 +265,25 @@ class OidcController extends Controller
                     'oidc_last_login_at' => now(),
                 ]);
 
-                $this->ensureUserDefaults($user);
+                $defaults->initialize($user, $role);
                 event(new Obyx('register', $user->id));
 
                 return $user;
             }
 
+            if ($user->isBanned()) {
+                throw new \RuntimeException(__('app.account_suspended'));
+            }
             $user->forceFill([
                 'oidc_provider' => $issuer,
                 'oidc_subject' => $subject,
                 'oidc_last_login_at' => now(),
             ])->save();
 
-            $this->ensureUserDefaults($user);
+            app(RegistrationDefaults::class)->settings($user);
 
             return $user;
         });
-    }
-
-    protected function ensureUserDefaults(User $user): void
-    {
-        if (! $user->settings()->exists()) {
-            UserSetting::create([
-                'avatar_path' => '',
-                'user_id' => $user->id,
-                'is_admin' => 0,
-                'is_moderator' => 0,
-                'is_banned' => 0,
-            ]);
-        }
-
-        $roleId = config('oidc.default_role_id');
-        if ($roleId) {
-            $user->roles()->syncWithoutDetaching([$roleId]);
-        }
     }
 
     protected function nameFromClaims(array $claims, string $email): string
@@ -283,7 +293,7 @@ class OidcController extends Controller
             ?? $claims['name']
             ?? Str::before($email, '@');
 
-        return Str::limit((string) $name, 255, '');
+        return Str::limit(is_string($name) && trim($name) !== '' ? $name : Str::before($email, '@'), 255, '');
     }
 
     protected function loginError(string $message)

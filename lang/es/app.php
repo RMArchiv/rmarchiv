@@ -3,6 +3,7 @@
 return [
     'invalid_savegame' => 'Partida guardada no válida o demasiado grande.',
     'account_suspended' => 'Tu cuenta está suspendida.',
+    'oidc_login_failed' => 'No se pudo iniciar sesión a través del proveedor de identidad.',
     'account_suspended_description' => 'No puedes usar RMArchiv con esta cuenta por el momento. Si tienes preguntas, contacta con el equipo del archivo.',
     'profile_views' => 'Profile views',
 
