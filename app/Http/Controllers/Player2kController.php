@@ -39,17 +39,13 @@ class Player2kController extends Controller
         $this->authorize('play', $gf);
         $file = PlayerIndexjson::whereGamefileId($gamefileid)->findOrFail($filename);
 
-        $path = storage_path('app/public/'.$gf->filename);
-        $zip = new \ZipArchive();
-        abort_unless($zip->open($path) === true, 404);
-        try {
-            $fp = $zip->getFromName($file->filename);
-        } finally {
-            $zip->close();
-        }
-        abort_if($fp === false, 404);
+        $fp = app(\App\Services\PlayerArchive::class)->member($gf->filename, $file->filename);
 
-        return $fp;
+        return response($fp, 200, [
+            'Content-Type' => 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function deliver_rtp($gamefileid, $filename)
@@ -60,10 +56,12 @@ class Player2kController extends Controller
             'Content-Type' => 'application/octet-stream'
         ];
 
-        $path = storage_path('app/public/rtp/'.$filename);
+        $path = app(\App\Services\ArchiveDownload::class)->path('rtp/'.$filename, 'rtp');
 
-        abort_unless(is_file($path), 404);
-        return response()->download($path, null, $headers);
+        return response()->download($path, null, $headers + [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function deliver_indexjson($gamefileid)
@@ -1457,7 +1455,7 @@ class Player2kController extends Controller
 
         $return = str_replace('\/', '/', \GuzzleHttp\json_encode($res, JSON_UNESCAPED_SLASHES));
 
-        return  $return;
+        return response($return, 200, ['Content-Type' => 'application/json', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 }
 

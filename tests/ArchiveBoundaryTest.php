@@ -83,6 +83,8 @@ final class ArchiveBoundaryTest extends TestCase
         $secret = str_repeat('synthetic-token-', 3);
         $route = '/tako/downlbla';
         $this->postJson($route, ['id' => $file])->assertForbidden();
+        config(['services.backup_download.token' => 'too-short']);
+        $this->postJson($route, ['id' => $file], ['Authorization' => 'Bearer too-short'])->assertForbidden();
         config(['services.backup_download.token' => $secret]);
         $this->postJson($route, ['id' => $file], ['Authorization' => 'Bearer wrong'])->assertForbidden();
         $headers = ['Authorization' => 'Bearer '.$secret];
@@ -90,6 +92,9 @@ final class ArchiveBoundaryTest extends TestCase
         $this->postJson($route, ['id' => $file], $headers)->assertOk()->assertDownload((string) $file);
         $this->assertDatabaseHas('games_files', ['id' => $file, 'downloadcount' => 0]);
         $url = '/games/download/'.$file.'/'.time();
+        $this->get('/games/download/'.$file.'/'.(time() - 1801))->assertRedirect('/games/'.$game['game']);
+        $this->get('/games/download/'.$file.'/'.(time() + 60))->assertRedirect('/games/'.$game['game']);
+        $this->assertDatabaseHas('games_files', ['id' => $file, 'downloadcount' => 0]);
         $this->head($url)->assertOk();
         $this->assertDatabaseHas('games_files', ['id' => $file, 'downloadcount' => 0]);
         $this->get($url)->assertOk();

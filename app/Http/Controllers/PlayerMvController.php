@@ -19,21 +19,16 @@ class PlayerMvController extends Controller
         if (\Auth::check()) {
             $gamefile = GamesFile::findOrFail($gamefileid);
             $this->authorize('play', $gamefile);
-            $path = storage_path('app/public/'.$gamefile->filename);
             $game = Game::whereId($gamefile->game_id)->first();
 
             $index = PlayerIndexjson::whereGamefileId($gamefileid)->firstOrFail();
-            $zip = new \ZipArchive();
-            abort_unless($zip->open($path) === true, 404);
-            $fp = $zip->getFromName($index->value.'index.html');
-            $zip->close();
-            abort_if($fp === false, 404);
+            $fp = app(\App\Services\PlayerArchive::class)->member($gamefile->filename, $index->value.'index.html');
 
-            return view('playermv.index', [
+            return response()->view('playermv.index', [
                 'gamefileid' => $gamefileid,
                 'game'       => $game,
                 'index'      => $fp,
-            ]);
+            ])->header('Cache-Control', 'private, no-store');
         } else {
             return redirect()->action('IndexController@index');
         }
@@ -47,18 +42,14 @@ class PlayerMvController extends Controller
         if ($filename == 'js/plugins/OrangeMouseData.js') {
             $path = public_path('mv/'.$filename);
 
-            return response()->download($path);
+            abort_unless(is_file($path) && !is_link($path) && realpath($path) === $path, 404);
+            return response()->download($path, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
         }
 
-        $index = PlayerIndexjson::whereGamefileId($gamefileid)->first();
-
-        $path = storage_path('app/public/'.$gf->filename);
-
-        $zip = new \ZipArchive();
-        abort_unless($zip->open($path) === true, 404);
-        $fp = $zip->getFromName($index->value.$filename);
-        $zip->close();
-        abort_if($fp === false, 404);
+        $index = PlayerIndexjson::whereGamefileId($gamefileid)->firstOrFail();
+        $reader = app(\App\Services\PlayerArchive::class);
+        $reader->validateMember($filename);
+        $fp = $reader->member($gf->filename, $index->value.$filename);
 
         $t = 'application/octet-stream';
         // Loading fails when js or css have wrong mimetype
@@ -68,6 +59,6 @@ class PlayerMvController extends Controller
             $t = 'text/css';
         }
 
-        return response($fp, 200)->header('Content-Type', $t);
+        return response($fp, 200, ['Content-Type' => $t, 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 }
