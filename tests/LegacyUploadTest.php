@@ -123,6 +123,92 @@ final class LegacyUploadTest extends TestCase
         Storage::disk('legacy_uploads')->assertExists('users/'.$owner->id.'/'.$id.'/chunks.json');
     }
 
+    public function test_capacity_reserves_partial_jobs_and_allows_resume_at_owner_limit(): void
+    {
+        $owner = $this->uploader('legacy-capacity-owner');
+        $this->actingAs($owner);
+        $disk = Storage::disk('legacy_uploads');
+        $params = ['qquuid'=>(string) \Illuminate\Support\Str::uuid(), 'qqtotalparts'=>2,
+            'qqtotalfilesize'=>6, 'qqfilename'=>'fixture.zip'];
+        $part = fn ($index,$bytes) => $this->post('/gameupload', [...$params, 'qqpartindex'=>$index,
+            'qqfile'=>UploadedFile::fake()->createWithContent('blob',$bytes)], ['Accept'=>'application/json']);
+        $id = $part(0,'abc')->assertOk()->json('uuid');
+        $ids = [];
+        for ($i=0; $i<15; $i++) {
+            $ids[] = $this->post('/gameupload', [
+                'qqfile'=>UploadedFile::fake()->createWithContent('fixture.zip','data'),
+            ], ['Accept'=>'application/json'])->assertOk()->json('uuid');
+        }
+        $this->post('/gameupload', ['qqfile'=>UploadedFile::fake()->createWithContent('fixture.zip','data')],
+            ['Accept'=>'application/json'])->assertStatus(429);
+        $part(0,'abc')->assertOk()->assertJsonPath('uuid',$id);
+        $part(1,'def')->assertOk()->assertJsonPath('type','upload');
+        $this->assertSame('abcdef',$disk->get('users/'.$owner->id.'/'.$id.'/payload'));
+        $this->deleteJson('/gameupload/delete/'.$ids[0],['upload_path'=>$ids[1]])->assertNotFound();
+        $disk->assertExists(['users/'.$owner->id.'/'.$ids[0].'/payload','users/'.$owner->id.'/'.$ids[1].'/payload']);
+        $this->deleteJson('/gameupload/delete/'.$ids[0])->assertOk();
+        $this->post('/gameupload', ['qqfile'=>UploadedFile::fake()->createWithContent('fixture.zip','data')],
+            ['Accept'=>'application/json'])->assertOk();
+    }
+
+    public function test_global_capacity_and_untrusted_layout_refuse_new_uploads(): void
+    {
+        $user = $this->uploader('legacy-global-capacity');
+        $this->actingAs($user);
+        $disk = Storage::disk('legacy_uploads');
+        $send = fn () => $this->post('/gameupload', [
+            'qqfile'=>UploadedFile::fake()->createWithContent('fixture.zip','data'),
+        ], ['Accept'=>'application/json']);
+        // Reserve actual synthetic directories across many hypothetical owners.
+        for ($i=1000; $i<1016; $i++) {
+            for ($j=0; $j<16; $j++) {
+                $disk->makeDirectory('users/'.$i.'/'.\Illuminate\Support\Str::uuid());
+            }
+        }
+        $send()->assertStatus(503);
+        $this->assertCount(16,$disk->directories('users'));
+        $disk->deleteDirectory('users/1000');
+        $send()->assertOk();
+        $disk->put('users/unexpected','fixture');
+        $send()->assertStatus(503);
+        $disk->assertExists('users/unexpected');
+    }
+
+    public function test_linked_or_unknown_job_entries_are_not_read_or_deleted(): void
+    {
+        $user = $this->uploader('legacy-linked-job');
+        $this->actingAs($user);
+        $disk = Storage::disk('legacy_uploads');
+        $original = Storage::disk('local');
+        $original->put('outside-fixture','private original');
+        $response = $this->post('/gameupload', ['qqfile'=>UploadedFile::fake()->createWithContent('fixture.zip','data')],
+            ['Accept'=>'application/json'])->assertOk();
+        $id = $response->json('uuid');
+        $root = 'users/'.$user->id.'/'.$id;
+        $disk->delete($root.'/payload');
+        symlink($original->path('outside-fixture'),$disk->path($root.'/payload'));
+        $this->getJson('/gameupload/session?'.http_build_query(['optimus_uploader_files'=>[$id]]))
+            ->assertOk()->assertJsonPath('0.error_code','S0001');
+        $this->deleteJson('/gameupload/delete/'.$id)->assertNotFound();
+        $this->assertTrue(is_link($disk->path($root.'/payload')));
+        $this->assertSame('private original',$original->get('outside-fixture'));
+        unlink($disk->path($root.'/payload'));
+        $disk->put($root.'/payload','data');
+        $disk->put($root.'/unexpected','fixture');
+        $this->deleteJson('/gameupload/delete/'.$id)->assertStatus(503);
+        $disk->assertExists($root.'/unexpected');
+    }
+
+    public function test_legacy_upload_request_rate_is_bounded(): void
+    {
+        $this->actingAs($this->uploader('legacy-rate'));
+        for ($i=0; $i<120; $i++) {
+            $this->postJson('/gameupload',[])->assertUnprocessable();
+        }
+        $this->postJson('/gameupload',[])->assertStatus(429);
+        $this->assertSame([],Storage::disk('legacy_uploads')->allFiles('users'));
+    }
+
     public function test_image_thumbnail_is_private_and_resized(): void
     {
         $owner = $this->uploader('legacy-image-owner');

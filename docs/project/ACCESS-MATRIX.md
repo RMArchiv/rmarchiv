@@ -134,8 +134,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `games/{id}/gamefiles/edit/{gamefileid}/update` | `GameFileController@update` | web, permission:create-games | GamesFilePolicy update/moderate; matching game/file; validated metadata; own scoped upload; previous archive retained |
 | POST | `games/{id}/gamefiles/upload` | `FineUploaderController@endpoint` | web, permission:create-games, throttle:10,1,staged-upload | create-games; existing game; private staging bound to uploader+game+extension; bounded content/size and pending-storage limits |
 | POST | `games/{id}/visibility` | `GameController@change_visibility` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
-| POST | `gameupload` | `LegacyUploadController@upload` | web, permission:create-games | create-games; per-owner storage; upload limits |
-| DELETE | `gameupload/delete/{uuid}` | `LegacyUploadController@delete` | web, permission:create-games | create-games; per-owner storage; upload limits |
+| POST | `gameupload` | `LegacyUploadController@upload` | web, permission:create-games, throttle:120,1,legacy-upload | create-games; private owner storage; 20 MiB/128 parts per job, 16 jobs per owner/256 total under global lock |
+| DELETE | `gameupload/delete/{uuid}` | `LegacyUploadController@delete` | web, permission:create-games | create-games; server UUID must match logical target, private bounded regular-file layout; no link/unknown-file cleanup |
 | GET\|HEAD | `gameupload/session` | `LegacyUploadController@session` | web, permission:create-games | create-games; per-owner storage; upload limits |
 | GET\|HEAD | `gameupload/thumbnail/{uuid}` | `LegacyUploadController@thumbnail` | web, permission:create-games | create-games; per-owner storage; upload limits |
 | GET\|HEAD | `gratz` | `Closure` | web | public static view; no domain mutation |

@@ -45,6 +45,8 @@ foreach (['user' => ['login', 'create-games'], 'moderator' => ['login', 'admin-g
         DB::table('user_permission_role')->insertOrIgnore(['role_id' => DB::table('user_roles')->where('name', $role)->value('id'), 'permission_id' => $permissionId]);
     }
 }
+// Real form publication triggers the existing Obyx listener.
+DB::table('obyx')->insert(['reason'=>'gamefile-add', 'value'=>1, 'reason_visible'=>'Synthetic fixture']);
 $game = ArchiveFixtures::game($roles['user']);
 $forbidden = ArchiveFixtures::game($roles['user'], false, true);
 $list = DB::table('user_lists')->insertGetId(['user_id' => $roles['user']->id, 'title' => 'Browser fixture list', 'desc_md' => 'Browser fixture description', 'desc_html' => '<p>Browser fixture description</p>', 'created_at' => now(), 'updated_at' => now()]);
@@ -124,4 +126,5 @@ if (!$zip->close()) {
 }
 DB::table('games_files')->where('id', $mv['file'])->update(['filename'=>$mvPath]);
 DB::table('player_indexjson')->insert(['gamefile_id'=>$mv['file'], 'key'=>'mv', 'value'=>'www/', 'filename'=>null]);
-echo json_encode(['mv' => $mv, 'resources' => $resource, 'users' => array_map(fn ($user) => $user->id, $roles), 'game' => $game, 'forbidden' => $forbidden, 'list' => $list, 'report' => $report, 'save' => $save, 'role' => $role, 'permission' => $permission, 'cat' => $cat, 'thread' => $thread, 'news' => $news, 'tag' => $tag, 'credit' => $credit, 'logo' => $logo], JSON_THROW_ON_ERROR).PHP_EOL;
+$uploadBytes = ArchiveFixtures::zipBytes('synthetic browser upload');
+echo json_encode(['upload' => ['bytes'=>base64_encode($uploadBytes)], 'mv' => $mv, 'resources' => $resource, 'users' => array_map(fn ($user) => $user->id, $roles), 'game' => $game, 'forbidden' => $forbidden, 'list' => $list, 'report' => $report, 'save' => $save, 'role' => $role, 'permission' => $permission, 'cat' => $cat, 'thread' => $thread, 'news' => $news, 'tag' => $tag, 'credit' => $credit, 'logo' => $logo], JSON_THROW_ON_ERROR).PHP_EOL;

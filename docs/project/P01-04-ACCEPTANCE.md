@@ -1,0 +1,31 @@
+# P01-04 — Abnahmematrix und verbleibende Freigaben
+
+Stand 2026-12-01. Parent #394. Diese Matrix konkretisiert den unveränderten Phasenplan und die gemeinsame DoD. Sie ersetzt nicht STATUS.md oder die GitHub-Issue-Zustände. Keine Produktionsfreigabe. Teilnachweise sind keine vollständige Paketabnahme.
+
+| Prüffeld | Belegte Evidenz | Rest / Entscheidung |
+|---|---|---|
+| Attachment-/Ressourcen-Auslieferung | #466 abgeschlossen, kontrollierte Routen, Browser-Rastervorschau und Download/Bytevergleich aus früherem isoliertem Lauf; Upload-Inhalt, Pixel-/MIME-Grenzen, CSRF/Rollen und private Cache-Header in Featuretests | Kontextabhängige Medienprivatheit bleibt P01-05 #467; #451/#469 Gesamt-Uploadabnahme offen |
+| FineUploader und Spiel-/Ressourcen-Upload | 142/142 PHP-Tests inkl. Staging-Eigentum, Quoten, Fehlerkompensation, Revalidierung, Cleanup und negativer Fälle; sechs echte synthetische Archivvarianten RAR4/RAR5/7z/LZH/gzip/ZIP über Upload, Publish, Download und Bytevergleich | #451/#469: Browserformular, vollständige Ingress-Grenzen/realer HTTP-Grenztest, weitere historische Formate, ausdrückliche Aufbewahrungsfreigabe vor automatischem Cleanup |
+| Legacy-Upload | #482 neue globale Job- und Owner-Grenzen, Rate-Limit, Zielidentität, Link-/Layout-Prüfung; isolierte Tests für Chunking, Retry/Resume, fremde IDs, Vorschaubilder und Löschen; aktuelle Website nutzt diese Endpunkte nicht | #450: historischer tatsächlicher Client nicht verfügbar, echter HTTP-/Browserlauf ausstehend; #482 nach grüner CI schließen |
+| Backup | isolierte erfolgreiche und negative HTTP-/Featuretests, numerische ID, Bearer, private no-store, kein Downloadzähler | #449: DEV-Readiness weiterhin Exit 1; autorisierter externer Dienst/Token und synthetischer Übertragungsnachweis fehlen. Keine produktiven Credentials übernehmen oder im Chat/Git ausgeben |
+| Archiv-Lifecycle | #462: SoftDelete, Originalerhalt, Restore nur mit Original/Policy, eigene Savegame-Exporte und Sperrerhalt, transaktionales Audit; isolierte PHP-Tests, DEV-Routen geprüft | Reale Browser-Bestätigung und vollständige Abnahme noch ausstehend; neuer Browser-Testkandidat vorhanden, nicht ausgeführt |
+| Historischer zurückgezogener Bestand | #471: erneuter lesender Audit 52 zurückgezogene Versionen, 51 sicher verfügbare Originale, 1 nicht verfügbar | Autorisierte Sicherung/Provenienz oder explizit dokumentierter Verlust erforderlich. Kein Verlust ohne Nachweis erklären, kein Original überschreiben, keine automatische Wiederfreigabe |
+| Player-Pfade und ZIP/Hash | #472/#473 abgeschlossen, begrenzte Indexer/Hash-Builder; #481 geschlossen nach CI 46706376923, EasyRPG-Abgleich mit Bestätigung und ID-/Savegame-Erhalt | #452/#474: historische Zusatzzeilen/Alt-Hash-Mappings und weitere Spielstichproben, echte Engine-/Browserabnahme, aggregierte Ressourcenlimits. Keine pauschale Reparatur |
+| RAR-Konvertierung | #478/#479/#480 geschlossen, realer isolierter Worker und Supervisor einschließlich Deadline/ENOSPC/Abort-CI. Originale unverändert | #470/#475/#477/#476: RAR4-Multiblock-Decoderkompatibilität, gepflegter/reproduzierbarer freigegebener Image-Stand, tatsächliche DEV-Provisionierung, private Derivat-Player-Anbindung und Abnahme. Alte destruktive CLI bleibt aus |
+| MV-Runtime | #465/#468: Default false, inerte Legacy-Dateiantworten, scoped Capability/Session/Savebridge/CSRF und negative Featuretests | Tatsächliche Browser-/Engine-/Savegame-Kompatibilität und DEV-spezifische Redaction an allen Logging-/Ingress-Ebenen; erst danach Flag aktivieren, keine unsichere Alternative |
+| CI und Dev | Vorgänger-CI 46706376923 vollständig success; lokale PHP-Gesamtsuite 142 Tests/2139 Assertions, DEV-Smoke 200/403, keine echten Datenmutationen | Aktuelle CI prüfen, ausstehende Nachweise nicht als DONE markieren |
+
+## DEV-Uploadkonfiguration (lesend)
+
+- Nginx-Konfigurationsdump im laufenden DEV-Container: client_max_body_size 2048M.
+- PHP-FPM-SAPI-Informationsausgabe: file_uploads On, upload_max_filesize/post_max_size je 2048M, memory_limit 2048M, max_execution_time/max_input_time 60 s, max_file_uploads 20. FPM-Konfigurationsprüfung request_terminate_timeout 0s; keine abweichende relevante Pool-Wertzeile in der gefilterten Ausgabe gefunden.
+- Dies ist ein Konfigurationsnachweis, **kein** Nachweis erfolgreicher 2-GiB-Uploads. Bei post_max_size und Nginx-Bodygrenze 2048M zählt Multipart-Overhead mit; die effektiv mögliche Dateigröße ist also kleiner als das nominelle Spiel-Dateilimit 2.147.483.647 Bytes. Größte aktive historisch erfasste Datei 1.837.179.659 Bytes. Shared Ingress, tatsächliche Zeit-/Bodygrenzen und Laufzeitverhalten bei Grenzgröße nicht vollständig verifiziert.
+- Aktueller Staging-Report 0 Dateien/0 Bytes/0 Kandidaten. Kein Cleanup mit --apply, kein Cron. Aufbewahrungsvorschlag 7 Tage bleibt Vorschlag bis explizite Freigabe. Kein Quotenversprechen für bereits von PHP/Nginx angenommene Request-Body-Temporärdaten.
+
+## Browser-Abnahme
+
+`scripts/browser-p0104.cjs` ergänzt tatsächlichen FineUploader-Widget-Upload, Veröffentlichung/Download-Bytevergleich, Ausblenden/Restore inklusive Bestätigungsabbruch, fünf Viewports, alte URL, Savegame-Erhalt und Legacy-HTTP-Chunk-/Thumbnail-Vertrag. `scripts/browser-fixtures.php` ergänzt nur synthetische Fixture-Bytes und Obyx-Seed. Ausschließlich das bereits dokumentierte isolierte Ziel und synthetische DB. PHP-Fixture-Syntax geprüft; JS-Ausführung und Einrichtung des erforderlichen Test-Webservers wurden durch Sicherheitsprüfungen blockiert, keine neue Browser-CI installiert. Kein Workaround gegen die Blockade, kein Browser-Erfolg behauptet. In einem ausdrücklich zugelassenen isolierten Test-Websystem die neue Suite sowie die vorhandenen browser-storage.cjs und browser-mv.cjs ausführen. Erst danach Browsernachweise bewerten. DEV-Gast-Smoke und Featuretests sind kein Ersatz.
+
+## Abschlussentscheidung
+
+P01-04 bleibt IN_PROGRESS: Es gibt noch erforderliche Abnahmen und betriebliche Blocker, die nicht durch Herabsetzen der DoD oder Schließen der Parent-Issues aufgelöst werden dürfen. Keine Arbeit an P01-05 als wäre P01-04 DONE. Nächste Schritte: CI prüfen, #482 abnehmen; autorisierte Browser-/Ingress-Abnahme und Backup-Client-Konfiguration; #471 Sicherungsprovenienz; RAR-/Player-Restarbeiten und weitere historische Stichproben. Keine destruktiven Bestandsoperationen.

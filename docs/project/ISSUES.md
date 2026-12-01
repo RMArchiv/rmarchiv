@@ -89,6 +89,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-04.19 | [#479](https://github.com/RMArchiv/rmarchiv/issues/479) | [#475](https://github.com/RMArchiv/rmarchiv/issues/475) | Externen RAR-Worker-Supervisor mit begrenztem Scratch abnehmen |
 | P01-04.20 | [#480](https://github.com/RMArchiv/rmarchiv/issues/480) | [#479](https://github.com/RMArchiv/rmarchiv/issues/479) | Supervisor-Abbruch-Reconciliation sicher abnehmen |
 | P01-04.21 | [#481](https://github.com/RMArchiv/rmarchiv/issues/481) | [#474](https://github.com/RMArchiv/rmarchiv/issues/474) | Eindeutige EasyRPG-Indizes kontrolliert abgleichen |
+| P01-04.22 | [#482](https://github.com/RMArchiv/rmarchiv/issues/482) | [#450](https://github.com/RMArchiv/rmarchiv/issues/450) | Legacy-Upload-Kapazität und Zielidentität absichern |
 | P01-05.01 | [#453](https://github.com/RMArchiv/rmarchiv/issues/453) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Provider- und Session-Abnahme |
 | P01-05.02 | [#454](https://github.com/RMArchiv/rmarchiv/issues/454) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Konsistente Sichtbarkeit und private Caches |
 | P01-05.03 | [#467](https://github.com/RMArchiv/rmarchiv/issues/467) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Kontextbezogene Sichtbarkeit von Medien prüfen |

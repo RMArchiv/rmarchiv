@@ -86,7 +86,7 @@ Route::post('games/{gameid}/screenshot/upload/{screenid}', 'ScreenshotController
 Route::get('games/index/{orderby?}/{direction?}', 'GameController@index')->name('games.index.sorted');
 Route::post('games/restoregamefile/{gamefileid}', 'GameFileController@restore')->name('gamefiles.restore');
 
-Route::post('gameupload', 'LegacyUploadController@upload')->middleware('permission:create-games');
+Route::post('gameupload', 'LegacyUploadController@upload')->middleware('permission:create-games')->middleware('throttle:120,1,legacy-upload');
 Route::delete('gameupload/delete/{uuid}', 'LegacyUploadController@delete')->middleware('permission:create-games');
 Route::get('gameupload/session', 'LegacyUploadController@session')->middleware('permission:create-games');
 Route::get('gameupload/thumbnail/{uuid}', 'LegacyUploadController@thumbnail')->middleware('permission:create-games')->name('legacy-upload.thumbnail');

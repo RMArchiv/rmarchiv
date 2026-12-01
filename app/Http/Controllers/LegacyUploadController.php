@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\LegacyUploadCapacity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -66,16 +67,20 @@ class LegacyUploadController extends Controller
             'original_name' => $original,
             'file_type' => 'file',
         ];
-        try {
-            $disk->putFileAs($root, $file, 'payload');
-            $meta = $this->finish($root, $meta);
-        } catch (\Throwable $e) {
-            report($e);
-            $disk->deleteDirectory($root);
-            return response()->json(['success' => false, 'error' => 'Could not save uploaded file.'], 500);
-        }
-
-        return $this->uploadResponse($meta);
+        return $this->locked(function () use ($request, $id, $root, $disk, $file, $meta) {
+            app(LegacyUploadCapacity::class)->reserve((int) $request->user()->id, $id);
+            abort_if(file_exists($disk->path($root)) || is_link($disk->path($root)), 409);
+            try {
+                $disk->putFileAs($root, $file, 'payload');
+                $meta = $this->finish($root, $meta);
+            } catch (\Throwable $e) {
+                report($e);
+                $disk->deleteDirectory($root);
+                app(LegacyUploadCapacity::class)->pruneOwner((int) $request->user()->id);
+                return response()->json(['success' => false, 'error' => 'Could not save uploaded file.'], 500);
+            }
+            return $this->uploadResponse($meta);
+        });
     }
 
     public function session(Request $request): JsonResponse
@@ -105,18 +110,20 @@ class LegacyUploadController extends Controller
         // can be cancelled by their server UUID, never by a filesystem path.
         $meta = $this->lookup($request, $path);
         $id = $meta['uuid'] ?? (is_string($path) && Str::isUuid($path) ? $path : null);
-        if ($id === null) {
+        if ($id === null || $id !== $uuid || !Str::isUuid($uuid)) {
             return response()->json(['success' => false, 'error' => 'Upload not found.'], 404);
         }
 
-        return $this->locked($request, function () use ($request, $path, $id) {
+        return $this->locked(function () use ($request, $path, $id) {
             $disk = Storage::disk('legacy_uploads');
             $root = $this->root($request, $id);
             if (!$this->lookup($request, $path) &&
                 !($path === $id && $disk->exists($root.'/chunks.json') && !$disk->exists($root.'/metadata.json'))) {
                 return response()->json(['success' => false, 'error' => 'Upload not found.'], 404);
             }
+            app(LegacyUploadCapacity::class)->inspectJob($disk->path($root));
             $disk->deleteDirectory($root);
+            app(LegacyUploadCapacity::class)->pruneOwner((int) $request->user()->id);
             return response()->json(['deleted' => [$path]]);
         });
     }
@@ -141,7 +148,8 @@ class LegacyUploadController extends Controller
         $root = $this->root($request, $id);
         $disk = Storage::disk('legacy_uploads');
         $contract = ['parts' => $parts, 'total' => $total, 'original' => $original, 'directories' => $directories];
-        return $this->locked($request, function () use ($disk, $root, $contract, $id, $index, $total, $parts, $file, $ext, $original, $directories) {
+        return $this->locked(function () use ($request, $disk, $root, $contract, $id, $index, $total, $parts, $file, $ext, $original, $directories) {
+            app(LegacyUploadCapacity::class)->reserve((int) $request->user()->id, $id);
             $manifestPath = $root.'/chunks.json';
             if ($disk->exists($manifestPath)) {
                 if (json_decode($disk->get($manifestPath), true) !== $contract) {
@@ -160,6 +168,10 @@ class LegacyUploadController extends Controller
             if ($disk->exists($root.'/metadata.json') && $disk->exists($root.'/payload')) {
                 return $this->uploadResponse(json_decode($disk->get($root.'/metadata.json'), true, flags: JSON_THROW_ON_ERROR));
             }
+            // An interrupted finalization may have left a payload plus parts.
+            // Never allocate a third copy or guess whether it was published.
+            abort_if($disk->exists($root.'/payload') || $disk->exists($root.'/metadata.json'), 503,
+                'Legacy upload storage requires review.');
             if (!$disk->exists($part)) {
                 $received = 0;
                 foreach ($disk->files($root.'/parts') as $existing) {
@@ -218,23 +230,11 @@ class LegacyUploadController extends Controller
         });
     }
 
-    private function locked(Request $request, callable $callback): mixed
+    private function locked(callable $callback): mixed
     {
-        $disk = Storage::disk('legacy_uploads');
-        // One lock per owner bounds lock-file growth. Never unlink a live lock.
-        $disk->makeDirectory('locks');
-        $handle = fopen($disk->path('locks/'.(int) $request->user()->getAuthIdentifier().'.lock'), 'c');
-        if ($handle === false) {
-            throw new \RuntimeException('Cannot lock upload.');
-        }
-        try {
-            if (!flock($handle, LOCK_EX)) {
-                throw new \RuntimeException('Cannot lock upload.');
-            }
-            return $callback();
-        } finally {
-            fclose($handle);
-        }
+        // One shared lock serializes reservation, assembly and deletion across
+        // owners. Historical per-owner lock files are left untouched.
+        return app(LegacyUploadCapacity::class)->locked($callback);
     }
 
     private function finish(string $root, array $meta): array
@@ -274,7 +274,8 @@ class LegacyUploadController extends Controller
     {
         $meta = $this->lookup($request, $uuid);
         $disk = Storage::disk('legacy_uploads');
-        abort_unless($meta && $meta['file_type'] === 'image' && $disk->exists($this->root($request, $uuid).'/thumbnail.png'), 404);
+        abort_unless($meta && $meta['file_type'] === 'image'
+            && app(LegacyUploadCapacity::class)->readableFile($disk->path($this->root($request, $uuid).'/thumbnail.png'), 1024 * 1024), 404);
         return $disk->response($this->root($request, $uuid).'/thumbnail.png', 'thumbnail.png', [
             'Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -294,11 +295,16 @@ class LegacyUploadController extends Controller
         }
         $root = $this->root($request, $matches[1]);
         $disk = Storage::disk('legacy_uploads');
-        if (!$disk->exists($root.'/metadata.json') || !$disk->exists($root.'/payload')) {
+        $capacity = app(LegacyUploadCapacity::class);
+        if (!$capacity->readableFile($disk->path($root.'/metadata.json'), 4096)
+            || !$capacity->readableFile($disk->path($root.'/payload'), self::MAX_BYTES)) {
             return null;
         }
         $meta = json_decode($disk->get($root.'/metadata.json'), true);
-        if (!is_array($meta) || ($meta['uuid'] ?? null) !== $matches[1]) {
+        if (!is_array($meta) || ($meta['uuid'] ?? null) !== $matches[1]
+            || !is_string($meta['name'] ?? null) || !is_string($meta['upload_path'] ?? null)
+            || !is_string($meta['original_name'] ?? null)
+            || !in_array($meta['file_type'] ?? null, ['file','image'], true)) {
             return null;
         }
         $fullPath = $meta['upload_path'].'.'.pathinfo($meta['name'], PATHINFO_EXTENSION);
