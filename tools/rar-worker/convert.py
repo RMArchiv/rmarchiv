@@ -1,5 +1,6 @@
 """Convert one RAR to a bounded, inert ZIP in a dedicated offline worker."""
 import hashlib
+import io
 import json
 import logging
 import os
@@ -68,6 +69,8 @@ def vint(handle):
             raise Rejected("Incomplete RAR header")
         value |= (byte[0] & 127) << (7 * i)
         if not byte[0] & 128:
+            if value > 0xffffffffffffffff:
+                raise Rejected('Invalid RAR header integer')
             return value
     raise Rejected("Invalid RAR header integer")
 
@@ -89,7 +92,6 @@ def source_format(source):
                 raise Rejected("Damaged RAR4 main header")
             return "rar"
         if magic == RAR5:
-            import io
             checksum = handle.read(4)
             start = handle.tell()
             size = vint(handle)
@@ -175,6 +177,7 @@ def convert(source, output):
                 info.create_system = 3
                 info.external_attr = (stat.S_IFREG | 0o640) << 16
                 info.compress_type = zipfile.ZIP_DEFLATED
+                info._compresslevel = 1  # Python 3.12 ZipInfo-specific compression level
                 written = 0
                 sha = hashlib.sha256()
                 with target.open(info, "w") as member:

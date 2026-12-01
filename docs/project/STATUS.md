@@ -1,6 +1,6 @@
 # Projektstatus — operative Wahrheit
 
-Stand: 2026-12-01. P01-01 bis P01-03 abgeschlossen. Baseline: dev 051efcf9. 48 Pakete TODO, 1 IN_PROGRESS, 3 DONE. Nächster Schritt: **P01-04 fortsetzen: CI des RAR-Worker-Kandidaten prüfen; #470/#475 Image-Build und echte Decoder-Abnahme ausstehend, danach #476 private Player-Anbindung; parallel #474 Altindex-Abgleich und #452 Betriebs-/Player-Abnahme; #462 Browserabnahme, #471 Altbestand, #450/#451/#469 Upload-Abnahme, #465/#468 MV-Browser-/Betriebsabnahme offen; externe Backup-Abnahme (#449) nach Dienstkonfiguration**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
+Stand: 2026-12-01. P01-01 bis P01-03 abgeschlossen. Baseline: dev 051efcf9. 48 Pakete TODO, 1 IN_PROGRESS, 3 DONE. Nächster Schritt: **P01-04 fortsetzen: CI der RAR-Build-Korrektur prüfen; #470/#475 Image-Build und echte Decoder-Abnahme ausstehend, danach #476 private Player-Anbindung; parallel #474 Altindex-Abgleich und #452 Betriebs-/Player-Abnahme; #462 Browserabnahme, #471 Altbestand, #450/#451/#469 Upload-Abnahme, #465/#468 MV-Browser-/Betriebsabnahme offen; externe Backup-Abnahme (#449) nach Dienstkonfiguration**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
 
 ## Fortschritt
 GitHub-Issues ergänzen diesen Status: [Zuordnung und Pflege](ISSUES.md).
@@ -11,7 +11,7 @@ DONE 3/52; IN_PROGRESS 1; BLOCKED 0; TODO 48; SKIPPED 0. Zähler bei jeder Statu
 | P01-01 | DONE | [CI #46536042319](https://github.com/RMArchiv/rmarchiv/actions/runs/46536042319), [Abnahme](handoffs/2026-12-01-P01-01-ci-acceptance.md) |
 | P01-02 | DONE | [Abnahme](handoffs/2026-12-01-P01-02-final-acceptance.md), [CI #46593533804](https://github.com/RMArchiv/rmarchiv/actions/runs/46593533804), [Zugriffsmatrix](ACCESS-MATRIX.md), [Shoutbox-Cache](handoffs/2026-12-01-P01-02-shoutbox-cache.md), [Community-Regressionen](handoffs/2026-12-01-P01-02-community-regressions.md), [Browser- und Rollenabnahme](handoffs/2026-12-01-P01-02-browser-acceptance.md), [Ausgabe und API-Cache](handoffs/2026-12-01-P01-02-content-boundaries.md), [Registrierung und Profile](handoffs/2026-12-01-P01-02-registration-profile.md), [Download und Staging](handoffs/2026-12-01-P01-02-archive-boundaries.md) |
 | P01-03 | DONE | [CI #46611883093](https://github.com/RMArchiv/rmarchiv/actions/runs/46611883093), [Abschluss](handoffs/2026-12-01-P01-03-final-acceptance.md), [#393](https://github.com/RMArchiv/rmarchiv/issues/393), [Teil 1: Konto, Listen und CSRF](handoffs/2026-12-01-P01-03-account-list-csrf.md), [Teil 2: Admin/Moderation und Issue-Pflege](handoffs/2026-12-01-P01-03-admin-moderation-issues.md), [Teil 3: Archiv- und Katalogaktionen](handoffs/2026-12-01-P01-03-archive-catalog-mutations.md), [Teil 4: Forum und Spielstände](handoffs/2026-12-01-P01-03-forum-savegames.md), [Teil 5: Test- und Spielzeit-Routen](handoffs/2026-12-01-P01-03-test-playtime.md), [Teil 6: Routen- und Browserabnahme](handoffs/2026-12-01-P01-03-http-browser-acceptance.md), [HTTP-Vertrag](HTTP-SEMANTICS.md) |
-| P01-04 | IN_PROGRESS | [#394](https://github.com/RMArchiv/rmarchiv/issues/394), [Teil 1: Player-Dateigrenzen und Backup-Readiness](handoffs/2026-12-01-P01-04-player-archive-readiness.md), [Backup-Vertrag](BACKUP-DOWNLOAD.md), [Teil 2: kontrollierte Datei-Auslieferung](handoffs/2026-12-01-P01-04-stored-content.md), [Teil 3: MV-Isolation](handoffs/2026-12-01-P01-04-mv-isolation.md), [ADR-0004](decisions/0004-mv-runtime-isolation.md), [Teil 4: Upload-Grenzen und Fehlerkompensation](handoffs/2026-12-01-P01-04-upload-safety.md), [Teil 5: Originalerhalt und Wiederherstellung](handoffs/2026-12-01-P01-04-archive-lifecycle.md), [Teil 6: ZIP-Metadatenindexer](handoffs/2026-12-01-P01-04-zip-index.md), [Teil 7: Hash-Indexer](handoffs/2026-12-01-P01-04-hash-index.md), [Teil 8: RAR-Worker](handoffs/2026-12-01-P01-04-rar-worker.md), [ADR-0005](decisions/0005-rar-worker.md) |
+| P01-04 | IN_PROGRESS | [#394](https://github.com/RMArchiv/rmarchiv/issues/394), [Teil 1: Player-Dateigrenzen und Backup-Readiness](handoffs/2026-12-01-P01-04-player-archive-readiness.md), [Backup-Vertrag](BACKUP-DOWNLOAD.md), [Teil 2: kontrollierte Datei-Auslieferung](handoffs/2026-12-01-P01-04-stored-content.md), [Teil 3: MV-Isolation](handoffs/2026-12-01-P01-04-mv-isolation.md), [ADR-0004](decisions/0004-mv-runtime-isolation.md), [Teil 4: Upload-Grenzen und Fehlerkompensation](handoffs/2026-12-01-P01-04-upload-safety.md), [Teil 5: Originalerhalt und Wiederherstellung](handoffs/2026-12-01-P01-04-archive-lifecycle.md), [Teil 6: ZIP-Metadatenindexer](handoffs/2026-12-01-P01-04-zip-index.md), [Teil 7: Hash-Indexer](handoffs/2026-12-01-P01-04-hash-index.md), [Teil 8: RAR-Worker](handoffs/2026-12-01-P01-04-rar-worker.md), [ADR-0005](decisions/0005-rar-worker.md), [Teil 9: Worker-Build-Korrektur](handoffs/2026-12-01-P01-04-rar-build.md) |
 | P01-05 | TODO | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) |
 | P01-06 | TODO | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) |
 | P01-07 | TODO | [#397](https://github.com/RMArchiv/rmarchiv/issues/397) |
@@ -71,6 +71,8 @@ DONE 3/52; IN_PROGRESS 1; BLOCKED 0; TODO 48; SKIPPED 0. Zähler bei jeder Statu
 - GitHub-Authentifizierung und Push durch Nutzer eingerichtet. Regulärer Push nach origin dev nach geprüftem Commit freigegeben; keine Produktion.
 
 ## Letzte Übergabe
+[P01-04 Worker-Build-Korrektur](handoffs/2026-12-01-P01-04-rar-build.md)
+
 [P01-04 RAR-Worker](handoffs/2026-12-01-P01-04-rar-worker.md)
 
 [P01-04 Hash-Indexer](handoffs/2026-12-01-P01-04-hash-index.md)
@@ -140,3 +142,7 @@ DONE 3/52; IN_PROGRESS 1; BLOCKED 0; TODO 48; SKIPPED 0. Zähler bei jeder Statu
 [P01-01 Teilimplementierung](handoffs/2026-11-30-P01-01-build-tests.md)
 
 [Planungsübergabe 2026-11-30](handoffs/2026-11-30-planning.md)
+
+### RAR-Build-Nachtrag
+
+CI #46670397470: Web-Job success, Worker-Job failure in APT-Update (Verbindungsfehler/Timeout Ubuntu-Archiv und Security-Archiv; Decoder-Tests skipped). Basisimage auf beobachteten Digest festgelegt, APT-Retries begrenzt auf 3, 20 s HTTP-Timeout, vollständige signierte Paketindizes bleiben zwingend. RAR5-Korruptions-/Pfad-/Case-Konfliktfälle und deterministischer ZIP-/Receipt-Test ergänzt, RAR-VINT begrenzt und ZIP-Kompressionslevel explizit. 3 Vorprüfungen im isolierten Container erfolgreich; echte Decoder-Abnahme weiterhin ausstehend. #475 IN_PROGRESS, #476 abhängig; keine neue Freigabe. Parallel #474 lesenden Altindex-Abgleich bearbeiten.

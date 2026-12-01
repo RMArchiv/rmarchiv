@@ -14,7 +14,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --tag rmarchiv-rar-worker-ci tools/rar-worker
+      - name: Build RAR worker with complete signed package indexes
+        run: docker build --tag rmarchiv-rar-worker-ci tools/rar-worker
       - name: Isolated RAR4/RAR5 fixture tests
         run: >-
           docker run --rm --network none --read-only

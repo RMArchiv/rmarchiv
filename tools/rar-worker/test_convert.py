@@ -151,6 +151,9 @@ class RarConversionTest(unittest.TestCase):
             rar4(self.entries + [("../outside", b"outside")]),
             rar4(self.entries + [("Game", b"conflict")]),
             rar4(self.entries).replace(b"fixture database", b"corrupt database"),
+            rar5(self.entries).replace(b"fixture database", b"corrupt database"),
+            rar5(self.entries + [("game/Picture/other.png", b"ambiguous")]),
+            rar5(self.entries + [("../outside", b"outside")]),
             b"not a RAR",
         ]
         for fixture in fixtures:
@@ -171,6 +174,18 @@ class RarConversionTest(unittest.TestCase):
                 with self.assertRaises(convert.Rejected):
                     convert.convert(self.source, self.output)
                 self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_deterministic_zip_and_receipt(self):
+        raw = rar4(self.entries)
+        self.source.write_bytes(raw)
+        first = convert.convert(self.source, self.output)
+        second_output = self.root / "second-output"
+        second_output.mkdir()
+        second = convert.convert(self.source, second_output)
+        self.assertEqual(first, second)
+        self.assertEqual((self.output / "result" / "derived.zip").read_bytes(),
+                         (second_output / "result" / "derived.zip").read_bytes())
+        self.assertEqual(self.source.read_bytes(), raw)
 
     def test_output_must_be_empty(self):
         self.source.write_bytes(rar4(self.entries))
