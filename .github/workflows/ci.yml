@@ -9,6 +9,20 @@ permissions:
   contents: read
 
 jobs:
+  rar-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --tag rmarchiv-rar-worker-ci tools/rar-worker
+      - name: Isolated RAR4/RAR5 fixture tests
+        run: >-
+          docker run --rm --network none --read-only
+          --cap-drop ALL --security-opt no-new-privileges
+          --memory 384m --cpus 1 --pids-limit 32
+          --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m
+          --entrypoint /usr/bin/python3 rmarchiv-rar-worker-ci
+          -m unittest -v test_convert
   verify:
     runs-on: ubuntu-latest
     services:

@@ -1,0 +1,185 @@
+"""Synthetic archives only; real RAR4/RAR5 stored members, no external fixtures."""
+import hashlib
+import importlib.util
+import logging
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+import zlib
+
+import convert
+
+
+def block4(kind, flags, body=b""):
+    header = struct.pack("<BHH", kind, flags, 7 + len(body)) + body
+    return struct.pack("<H", zlib.crc32(header) & 0xFFFF) + header
+
+
+def rar4(entries):
+    data = convert.RAR4 + block4(0x73, 0, b"\0" * 6)
+    for name, content in entries:
+        name = name.encode("utf-8")
+        body = struct.pack("<IIBIIBBHI", len(content), len(content), 3,
+                           zlib.crc32(content), 0x50210000, 20, 0x30,
+                           len(name), 0o100644) + name
+        data += block4(0x74, 0x8000, body) + content
+    return data + block4(0x7B, 0)
+
+
+def vint(value):
+    out = bytearray()
+    while value >= 128:
+        out.append((value & 127) | 128)
+        value >>= 7
+    out.append(value)
+    return bytes(out)
+
+
+def block5(body):
+    header = vint(len(body)) + body
+    return struct.pack("<I", zlib.crc32(header)) + header
+
+
+def rar5(entries):
+    data = convert.RAR5 + block5(b"\x01\x00\x00")
+    for name, content in entries:
+        name = name.encode("utf-8")
+        body = (b"\x02\x02" + vint(len(content)) + b"\x04"
+                + vint(len(content)) + vint(0o100644)
+                + struct.pack("<I", zlib.crc32(content))
+                + b"\x00\x01" + vint(len(name)) + name)
+        data += block5(body) + content
+    return data + block5(b"\x05\x00\x00")
+
+
+class PathValidationTest(unittest.TestCase):
+    def test_rejects_unsafe_member_names(self):
+        for name in ("../outside", "folder/../../outside", "/absolute",
+                     "C:/absolute", "a\\b", "a//b", "a/./b", "a\0b",
+                     "a\nb", "x" * 1025, "/".join(["a"] * 33), b"\xff"):
+            with self.subTest(name=name), self.assertRaises(convert.Rejected):
+                convert.validate_name(name, False)
+        self.assertEqual(convert.validate_name("Game/RPG_RT.ldb", False), "Game/RPG_RT.ldb")
+        self.assertEqual(convert.validate_name("Game/", True), "Game")
+
+    def test_real_main_headers_and_volume_rejection(self):
+        with tempfile.TemporaryDirectory() as work:
+            source = Path(work) / "source.rar"
+            entries = [("fixture", b"fixture")]
+            for raw, expected in [(rar4(entries),"rar"), (rar5(entries),"rar5")]:
+                source.write_bytes(raw)
+                self.assertEqual(convert.source_format(source), expected)
+            for raw in [
+                convert.RAR4 + block4(0x73, 1, b"\0" * 6),
+                convert.RAR4 + block4(0x73, 0x80, b"\0" * 6),
+                convert.RAR5 + block5(b"\x01\x00\x01"),
+                convert.RAR5 + block5(b"\x04\x00\x00"),
+                convert.RAR4,
+                b"not a RAR",
+            ]:
+                source.write_bytes(raw)
+                with self.assertRaises(convert.Rejected):
+                    convert.source_format(source)
+
+    def test_fingerprint_rejects_links(self):
+        with tempfile.TemporaryDirectory() as work:
+            target = Path(work) / "target"
+            target.write_bytes(b"fixture")
+            link = Path(work) / "link"
+            link.symlink_to(target)
+            with self.assertRaises(convert.Rejected):
+                convert.fingerprint(link)
+            self.assertEqual(convert.digest(target), hashlib.sha256(b"fixture").hexdigest())
+
+
+class RarConversionTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Deliberately fail (not skip) if the real decoder is absent.
+        if importlib.util.find_spec("libarchive") is None:
+            raise RuntimeError("Real libarchive decoder is required for conversion tests")
+        logger = logging.getLogger("libarchive")
+        logger.handlers = [convert.RejectWarnings()]
+        logger.propagate = False
+        logger.setLevel(logging.WARNING)
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.source = self.root / "source.rar"
+        self.output = self.root / "output"
+        self.output.mkdir()
+        self.entries = [("Game/RPG_RT.ldb", b"fixture database"),
+                        ("Game/RPG_RT.lmt", b"fixture tree"),
+                        ("Game/Picture/fixture.png", b"fixture image"),
+                        ("Game/empty.txt", b"")]
+
+    def check_conversion(self, original, format_name):
+        self.source.write_bytes(original)
+        self.source.chmod(0o440)
+        receipt = convert.convert(self.source, self.output)
+        result = self.output / "result"
+        self.assertEqual(receipt["source_format"], format_name)
+        self.assertEqual(receipt["source_sha256"], hashlib.sha256(original).hexdigest())
+        self.assertEqual(receipt["derived_sha256"], convert.digest(result / "derived.zip"))
+        self.assertEqual(receipt["files"], len(self.entries))
+        self.assertEqual(receipt["expanded_bytes"], sum(len(data) for _, data in self.entries))
+        self.assertEqual(self.source.read_bytes(), original)
+        self.assertEqual(sorted(p.name for p in self.output.iterdir()), ["result"])
+        with zipfile.ZipFile(result / "derived.zip") as archive:
+            self.assertEqual(set(archive.namelist()), {name for name, _ in self.entries})
+            for name, data in self.entries:
+                self.assertEqual(archive.read(name), data)
+                self.assertEqual((archive.getinfo(name).external_attr >> 16) & 0o777, 0o640)
+        with self.assertRaises(convert.Rejected):
+            convert.convert(self.source, self.output)
+        self.assertEqual(receipt["derived_sha256"], convert.digest(result / "derived.zip"))
+
+    def test_real_rar4_roundtrip(self):
+        self.check_conversion(rar4(self.entries), "rar")
+
+    def test_real_rar5_roundtrip(self):
+        self.check_conversion(rar5(self.entries), "rar5")
+
+    def test_collision_and_corruption_leave_no_result(self):
+        fixtures = [
+            rar4(self.entries + [("Game/Picture/FIXTURE.png", b"collision")]),
+            rar4(self.entries + [("../outside", b"outside")]),
+            rar4(self.entries + [("Game", b"conflict")]),
+            rar4(self.entries).replace(b"fixture database", b"corrupt database"),
+            b"not a RAR",
+        ]
+        for fixture in fixtures:
+            with self.subTest(length=len(fixture)):
+                self.source.write_bytes(fixture)
+                with self.assertRaises(Exception):
+                    convert.convert(self.source, self.output)
+                self.assertEqual(list(self.output.iterdir()), [])
+                self.assertEqual(self.source.read_bytes(), fixture)
+        self.assertFalse((self.root / "outside").exists())
+
+    def test_limits_before_publication(self):
+        self.source.write_bytes(rar4(self.entries))
+        for setting, value in [("MAX_MEMBER", 2), ("MAX_TOTAL", 20),
+                               ("MAX_MEMBERS", 1), ("MAX_DIRECTORIES", 1),
+                               ("MAX_INPUT", 2)]:
+            with self.subTest(setting=setting), patch.object(convert, setting, value):
+                with self.assertRaises(convert.Rejected):
+                    convert.convert(self.source, self.output)
+                self.assertEqual(list(self.output.iterdir()), [])
+
+    def test_output_must_be_empty(self):
+        self.source.write_bytes(rar4(self.entries))
+        existing = self.output / "existing"
+        existing.write_bytes(b"retain")
+        with self.assertRaises(convert.Rejected):
+            convert.convert(self.source, self.output)
+        self.assertEqual(existing.read_bytes(), b"retain")
+
+
+if __name__ == "__main__":
+    unittest.main()

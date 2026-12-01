@@ -82,6 +82,8 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-04.12 | [#472](https://github.com/RMArchiv/rmarchiv/issues/472) | [#452](https://github.com/RMArchiv/rmarchiv/issues/452) | Begrenzten ZIP-Metadatenindexer abnehmen |
 | P01-04.13 | [#473](https://github.com/RMArchiv/rmarchiv/issues/473) | [#452](https://github.com/RMArchiv/rmarchiv/issues/452) | Hash-Indexer und abgeleitete Player-Dateien absichern |
 | P01-04.14 | [#474](https://github.com/RMArchiv/rmarchiv/issues/474) | [#452](https://github.com/RMArchiv/rmarchiv/issues/452) | Historische Player-Indizes kontrolliert abgleichen |
+| P01-04.15 | [#475](https://github.com/RMArchiv/rmarchiv/issues/475) | [#470](https://github.com/RMArchiv/rmarchiv/issues/470) | RAR-Worker-Image und echte Decoder-Abnahme |
+| P01-04.16 | [#476](https://github.com/RMArchiv/rmarchiv/issues/476) | [#470](https://github.com/RMArchiv/rmarchiv/issues/470) | Verifizierte RAR-ZIP-Ableitungen an Player anbinden |
 | P01-05.01 | [#453](https://github.com/RMArchiv/rmarchiv/issues/453) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Provider- und Session-Abnahme |
 | P01-05.02 | [#454](https://github.com/RMArchiv/rmarchiv/issues/454) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Konsistente Sichtbarkeit und private Caches |
 | P01-05.03 | [#467](https://github.com/RMArchiv/rmarchiv/issues/467) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Kontextbezogene Sichtbarkeit von Medien prüfen |
