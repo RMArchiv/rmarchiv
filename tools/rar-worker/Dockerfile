@@ -59,5 +59,10 @@ ENTRYPOINT ["/usr/bin/python3", "/worker/solid_reader.py"]
 FROM solid-candidate AS solid-runtime-test
 COPY test_solid.py test_reference.py /worker/
 
+# Test-only blocked subprocess, real Python adapter/entrypoint unchanged.
+FROM solid-candidate AS solid-supervisor-test
+COPY --chmod=0555 test_solid_blocking_helper.py /usr/local/bin/rmarchiv-solid-reader
+COPY test_solid_lifecycle.py /worker/
+
 # Default build remains the actual worker with no runtime test input.
 FROM worker AS production

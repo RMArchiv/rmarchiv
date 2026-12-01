@@ -116,13 +116,26 @@ jobs:
         run: docker build --target supervisor-test --tag rmarchiv-rar-supervisor-test-ci tools/rar-worker
       - name: Build separate solid candidate for host acceptance
         run: docker build --target solid-candidate --tag rmarchiv-rar-solid-host-ci tools/rar-worker
+      - name: Build test-only stalled solid subprocess image
+        run: docker build --target solid-supervisor-test --tag rmarchiv-rar-solid-blocking-ci tools/rar-worker
+      - name: Offline solid subprocess lifecycle tests
+        run: >-
+          docker run --rm --init --network none --read-only
+          --cap-drop ALL --security-opt no-new-privileges
+          --memory 384m --memory-swap 384m --cpus 1 --pids-limit 32
+          --tmpfs /output:rw,noexec,nosuid,nodev,size=2m,uid=65534,gid=65534,mode=0700
+          --mount "type=bind,src=${{ runner.temp }}/rar-fixtures/rar3-solid.rar,dst=/fixtures/rar3-solid.rar,readonly"
+          --entrypoint /usr/bin/python3 rmarchiv-rar-solid-blocking-ci
+          -m unittest -v test_solid_lifecycle
       - name: Host supervisor acceptance on disposable bounded ext4
         run: |
           production=$(docker image inspect --format '{{.Id}}' rmarchiv-rar-worker-ci)
           failing=$(docker image inspect --format '{{.Id}}' rmarchiv-rar-supervisor-test-ci)
           solid=$(docker image inspect --format '{{.Id}}' rmarchiv-rar-solid-host-ci)
+          blocking=$(docker image inspect --format '{{.Id}}' rmarchiv-rar-solid-blocking-ci)
           sudo env RMARCHIV_DISPOSABLE_CI=1 RMARCHIV_SUPERVISOR_IMAGE="$production" RMARCHIV_SUPERVISOR_TEST_IMAGE="$failing" \
             RMARCHIV_SUPERVISOR_SOLID_IMAGE="$solid" RMARCHIV_SUPERVISOR_SOLID_FIXTURE="$RUNNER_TEMP/rar-fixtures/rar3-solid.rar" \
+            RMARCHIV_SUPERVISOR_SOLID_BLOCKING_IMAGE="$blocking" \
             /usr/bin/python3 -B tools/rar-worker/test_supervisor.py -v
   verify:
     runs-on: ubuntu-latest

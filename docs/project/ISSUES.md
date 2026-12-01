@@ -103,6 +103,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-04.33 | [#493](https://github.com/RMArchiv/rmarchiv/issues/493) | [#475](https://github.com/RMArchiv/rmarchiv/issues/475) | RAR4-Solid-fähigen gepflegten Decoder evaluieren |
 | P01-04.34 | [#494](https://github.com/RMArchiv/rmarchiv/issues/494) | [#493](https://github.com/RMArchiv/rmarchiv/issues/493) | Separaten RAR4-Solid-Streaming-Kandidaten integrieren |
 | P01-04.35 | [#495](https://github.com/RMArchiv/rmarchiv/issues/495) | [#493](https://github.com/RMArchiv/rmarchiv/issues/493) | Solid-Kandidatenprofil im Host-Supervisor absichern |
+| P01-04.36 | [#496](https://github.com/RMArchiv/rmarchiv/issues/496) | [#493](https://github.com/RMArchiv/rmarchiv/issues/493) | Solid-Reader-Kindprozess bei Abbruch nachweislich beenden |
 | P01-05.01 | [#453](https://github.com/RMArchiv/rmarchiv/issues/453) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Provider- und Session-Abnahme |
 | P01-05.02 | [#454](https://github.com/RMArchiv/rmarchiv/issues/454) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Konsistente Sichtbarkeit und private Caches |
 | P01-05.03 | [#467](https://github.com/RMArchiv/rmarchiv/issues/467) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Kontextbezogene Sichtbarkeit von Medien prüfen |

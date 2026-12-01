@@ -4,6 +4,7 @@ Creates a fresh 32 MiB loop-backed ext4 filesystem for each test. No live
 storage, network, Docker socket inside worker, or real archive input.
 """
 from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -24,6 +25,7 @@ from test_convert import block4, rar4, rar5
 PRODUCTION = os.environ.get("RMARCHIV_SUPERVISOR_IMAGE")
 FAILING = os.environ.get("RMARCHIV_SUPERVISOR_TEST_IMAGE")
 SOLID = os.environ.get("RMARCHIV_SUPERVISOR_SOLID_IMAGE")
+SOLID_BLOCKING = os.environ.get("RMARCHIV_SUPERVISOR_SOLID_BLOCKING_IMAGE")
 SOLID_FIXTURE = os.environ.get("RMARCHIV_SUPERVISOR_SOLID_FIXTURE")
 SOLID_SOURCE_SHA = "0944932546b994f282cdb3ac724112c312d406b4c1aecfe1eaf9e734e8f96aa2"
 SOLID_MEMBER_SHA = "2eaebb4c18cdef7f20089f8a2fa3475bc59c2a193f66e2f1513609a4bef13e22"
@@ -34,11 +36,13 @@ class HostSupervisorTest(unittest.TestCase):
     def setUpClass(cls):
         if (os.environ.get("RMARCHIV_DISPOSABLE_CI") != "1"
                 or os.geteuid() != 0 or not PRODUCTION or not FAILING
-                or not SOLID or not SOLID_FIXTURE or len({PRODUCTION, FAILING, SOLID}) != 3):
+                or not SOLID or not SOLID_FIXTURE or not SOLID_BLOCKING
+                or len({PRODUCTION, FAILING, SOLID, SOLID_BLOCKING}) != 4):
             raise RuntimeError("Only a dedicated synthetic CI runner is allowed")
         supervisor.verify_image(PRODUCTION)
         supervisor.verify_image(FAILING)
         supervisor.verify_image(SOLID, solid_candidate=True)
+        supervisor.verify_image(SOLID_BLOCKING, solid_candidate=True)
         os.umask(0o077)
 
     def setUp(self):
@@ -87,6 +91,88 @@ class HostSupervisorTest(unittest.TestCase):
         self.assertEqual(len(raw), 221)
         self.assertEqual(hashlib.sha256(raw).hexdigest(), SOLID_SOURCE_SHA)
         return raw
+
+    @staticmethod
+    def process_identity(pid):
+        # Linux proc stat field 22 (starttime) distinguishes a recycled PID.
+        try:
+            fields = Path("/proc", str(pid), "stat").read_text().rsplit(")", 1)[1].split()
+            return fields[19]
+        except FileNotFoundError:
+            return None
+
+    def wait_for_solid_child(self):
+        until = time.monotonic() + 10
+        while time.monotonic() < until:
+            jobs = self.jobs()
+            if jobs and (jobs[0] / "output" / "solid-child.started").is_file():
+                job = jobs[0]
+                record = json.loads((job / "run.json").read_text())
+                self.assertEqual(record["image"], SOLID_BLOCKING)
+                cid = supervisor.docker("inspect", "--format", "{{.Id}}", record["container"])
+                # Only inspect processes of this uniquely identified synthetic container.
+                rows = supervisor.docker("top", cid, "-eo", "pid,args").splitlines()[1:]
+                children = [int(row.split(None, 1)[0]) for row in rows
+                            if "/usr/local/bin/rmarchiv-solid-reader" in row]
+                self.assertEqual(len(children), 1)
+                pid = children[0]
+                identity = self.process_identity(pid)
+                self.assertIsNotNone(identity)
+                return job, cid, pid, identity
+            time.sleep(0.05)
+        self.fail("Solid subprocess did not become ready")
+
+    def assert_child_removed(self, job, pid, identity):
+        self.assert_removed(job)
+        until = time.monotonic() + 5
+        while self.process_identity(pid) == identity and time.monotonic() < until:
+            time.sleep(0.05)
+        self.assertNotEqual(self.process_identity(pid), identity)
+        self.assertFalse((job / "accepted.json").exists())
+        self.assertFalse((job / "output" / "result").exists())
+
+    def test_solid_external_deadline_removes_blocked_child(self):
+        original = self.solid_fixture()
+        self.prepare(original)
+        with self.bounded_disk(), ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(supervisor.supervise, SOLID_BLOCKING,
+                                 self.source, self.scratch, deadline=12, solid_candidate=True)
+            job, cid, pid, identity = self.wait_for_solid_child()
+            with self.assertRaises(supervisor.Refused) as failure:
+                future.result(timeout=25)
+            self.assertNotIsInstance(failure.exception, supervisor.WorkerExit)
+            self.assert_child_removed(job, pid, identity)
+            self.assertEqual(self.source.read_bytes(), original)
+
+    def test_solid_orphan_abort_removes_blocked_child(self):
+        original = self.solid_fixture()
+        self.prepare(original)
+        with self.bounded_disk():
+            process = subprocess.Popen([sys.executable, "-I", "-B",
+                                        str(Path(supervisor.__file__).resolve()),
+                                        "--image", SOLID_BLOCKING, "--source", str(self.source),
+                                        "--scratch", str(self.scratch), "--solid-candidate"],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                job, cid, pid, identity = self.wait_for_solid_child()
+                with self.assertRaises(BlockingIOError):
+                    supervisor.abort_run(self.scratch, job.name)
+                process.kill()
+                self.assertEqual(process.wait(timeout=5), -9)
+                self.assertEqual(self.process_identity(pid), identity)
+                self.assertEqual(supervisor.abort_run(self.scratch, job.name), job)
+                self.assert_child_removed(job, pid, identity)
+                self.assertEqual(json.loads((job / "aborted.json").read_text()),
+                                 {"schema": 1, "container": cid, "image": SOLID_BLOCKING})
+                self.assertEqual(self.source.read_bytes(), original)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait(timeout=5)
+                for job in self.jobs():
+                    for orphan in supervisor.docker("ps", "-aq", "--no-trunc", "--filter",
+                                                    "label=rmarchiv.rar.run=" + job.name).splitlines():
+                        supervisor.docker("rm", "--force", orphan)
 
     def test_solid_profile_refuses_wrong_image_before_allocating_job(self):
         self.prepare(self.solid_fixture())
