@@ -1,6 +1,6 @@
 # P01-02 — Routeninventar und Zugriffsmatrix (2026-12-01)
 
-Status: IN_PROGRESS. Runtime-Inventar aus dev.rmarchiv.de-Container (artisan route:list --json; artisan api:routes --json): 244 Web-/Framework-Routen und 70 Dingo-API-Routen (neun nicht implementierte Developer-/CDC- sowie zwölf leere Event-Routen entfernt). Die Middleware-Spalte gibt registrierte Routen-Middleware wieder, nicht sämtliche Controller-/Gate-Prüfungen; Dingo zeigt Controller-Middleware nicht zuverlässig an. REVIEW_PENDING bedeutet ausdrücklich nicht sicher/freigegeben. Keine Produktionsdaten.
+Status: IN_PROGRESS. Download-/Staging-Grenzen aktualisiert; verbleibende öffentliche Leseprüfungen, Legacy-Authentifizierung und Live-Rollenabnahme sind nicht als bestanden gewertet. Runtime-Inventar aus dev.rmarchiv.de-Container (artisan route:list --json; artisan api:routes --json): 244 Web-/Framework-Routen und 70 Dingo-API-Routen (neun nicht implementierte Developer-/CDC- sowie zwölf leere Event-Routen entfernt). Die Middleware-Spalte gibt registrierte Routen-Middleware wieder, nicht sämtliche Controller-/Gate-Prüfungen; Dingo zeigt Controller-Middleware nicht zuverlässig an. REVIEW_PENDING bedeutet ausdrücklich nicht sicher/freigegeben. Keine Produktionsdaten.
 
 ## Zielregeln für die ersten umgesetzten Bereiche
 
@@ -41,8 +41,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `ac_tag/{term}` | `AutocompleteController@tag` | web | REVIEW_PENDING |
 | GET\|HEAD | `ac_user/{term}` | `AutocompleteController@user` | web | REVIEW_PENDING |
 | POST | `attachment/upload` | `SubmitController@attachment_submit` | web, auth | auth; non-banned; raster image <=2 MiB; CSRF P01-03; file security P01-04 |
-| GET\|HEAD | `auth/oidc` | `Auth\OidcController@redirect` | web | REVIEW_PENDING |
-| GET\|HEAD | `auth/oidc/callback` | `Auth\OidcController@callback` | web | REVIEW_PENDING |
+| GET\|HEAD | `auth/oidc` | `Auth\OidcController@redirect` | web | OIDC start; provider/session lifecycle P01-05 |
+| GET\|HEAD | `auth/oidc/callback` | `Auth\OidcController@callback` | web | OIDC callback; state/nonce/account linking review P01-05 |
 | GET\|HEAD | `awards` | `AwardController@index` | web | public; non-deleted award categories |
 | GET\|HEAD | `awards/create` | `AwardController@create` | web, permission:create-games | create-games; GamePolicy |
 | POST | `awards/gameadd` | `AwardController@gameadd_store` | web, permission:create-games | create-games; valid game/subcat/category/page relation; sequential dedup |
@@ -89,7 +89,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `developer/index/{orderby?}/{direction?}` | `DeveloperController@index` | web | public read; sorting/legacy scope pending P01-05/06 |
 | GET\|HEAD | `developer/{developer}` | `DeveloperController@show` | web | public; existing non-deleted developer; sorting/visibility P01-05/06 |
 | GET\|HEAD | `developer/{id}/{orderby?}/{direction?}` | `DeveloperController@show` | web | public; existing non-deleted developer; sorting/visibility P01-05/06 |
-| GET\|HEAD | `easyrpg/download/{hash}` | `Closure` | web | REVIEW_PENDING |
+| GET\|HEAD | `easyrpg/download/{hash}` | `GameFileController@downloadHash` | web | public SHA-1 hash only with at least one active non-forbidden file of non-banned game; canonical hash path; NSFW P01-05 |
 | POST | `easyticket/storeconsole` | `EasyTicketController@store_consolelog` | web, auth | auth; previously empty/missing argument; explicit 501 |
 | GET\|HEAD | `events` | `EventController@index` | web, permission:admin-user | admin-user; EventPolicy viewAny |
 | POST | `events` | `EventController@store` | web, permission:admin-user | admin-user; EventPolicy create; validation and transaction |
@@ -107,9 +107,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `games` | `GameController@index` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | POST | `games` | `GameController@store` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/create` | `GameController@create` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
-| GET\|HEAD | `games/download/{id}/{ts?}` | `GameFileController@download` | web | GamesFilePolicy (update/moderate/delete); GamePolicy on create/store; downloads pending |
+| GET\|HEAD | `games/download/{id}/{ts?}` | `GameFileController@download` | web | public download policy; active file and non-banned game; canonical archive path; valid timestamp; GET-only counters; NSFW/signatures P01-05/P01-04 |
 | GET\|HEAD | `games/index/{orderby?}/{direction?}` | `GameController@index` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
-| GET\|HEAD | `games/restoregamefile/{gamefileid}` | `GameFileController@restore` | web | GamesFilePolicy (update/moderate/delete); GamePolicy on create/store; downloads pending |
+| GET\|HEAD | `games/restoregamefile/{gamefileid}` | `GameFileController@restore` | web | GamesFilePolicy moderate; admin/owner; GET P01-03 |
 | GET\|HEAD | `games/success/{id}` | `MsgBoxController@game_add` | web | REVIEW_PENDING |
 | GET\|HEAD | `games/{gameid}/screenshot/create/{screenid}` | `ScreenshotController@create` | web, permission:create-game-screenshots | create-game-screenshots; existing game; slot 1–16 |
 | GET\|HEAD | `games/{gameid}/screenshot/show/{screenid}/{full?}` | `ScreenshotController@show` | web | REVIEW_PENDING |
@@ -124,12 +124,12 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `games/{id}/developer` | `GameController@store_developer` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | POST | `games/{id}/developer/delete` | `GameController@destroy_developer` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{id}/edit` | `GameController@edit` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
-| GET\|HEAD | `games/{id}/gamefiles` | `GameFileController@create` | web | GamesFilePolicy (update/moderate/delete); GamePolicy on create/store; downloads pending |
-| POST | `games/{id}/gamefiles` | `GameFileController@store` | web, permission:create-games | GamesFilePolicy (update/moderate/delete); GamePolicy on create/store; downloads pending |
-| GET\|HEAD | `games/{id}/gamefiles/delete/{fileid}` | `GameFileController@destroy` | web, permission:admin-games | GamesFilePolicy (update/moderate/delete); GamePolicy on create/store; downloads pending |
-| GET\|HEAD | `games/{id}/gamefiles/edit/{gamefileid}` | `GameFileController@edit` | web, permission:create-games | GamesFilePolicy (update/moderate/delete); GamePolicy on create/store; downloads pending |
-| POST | `games/{id}/gamefiles/edit/{gamefileid}/update` | `GameFileController@update` | web, permission:create-games | GamesFilePolicy (update/moderate/delete); GamePolicy on create/store; downloads pending |
-| POST | `games/{id}/gamefiles/upload` | `FineUploaderController@endpoint` | web, permission:create-games | create-games; GamePolicy; game parent exists when scoped; staging consumption P01-04 |
+| GET\|HEAD | `games/{id}/gamefiles` | `GameFileController@create` | web | GamePolicy update; validated date/version/filetype/language; owner+game+extension-bound staging for POST |
+| POST | `games/{id}/gamefiles` | `GameFileController@store` | web, permission:create-games | GamePolicy update; validated date/version/filetype/language; owner+game+extension-bound staging for POST |
+| GET\|HEAD | `games/{id}/gamefiles/delete/{fileid}` | `GameFileController@destroy` | web, permission:admin-games | GamesFilePolicy delete (admin-games); scoped to game; GET P01-03; preservation P01-04/P05 |
+| GET\|HEAD | `games/{id}/gamefiles/edit/{gamefileid}` | `GameFileController@edit` | web, permission:create-games | GamesFilePolicy update; matching game/file |
+| POST | `games/{id}/gamefiles/edit/{gamefileid}/update` | `GameFileController@update` | web, permission:create-games | GamesFilePolicy update/moderate; matching game/file; validated metadata; own scoped upload; previous archive retained |
+| POST | `games/{id}/gamefiles/upload` | `FineUploaderController@endpoint` | web, permission:create-games | create-games; existing game; private staging bound to uploader+game+extension |
 | POST | `games/{id}/visibility` | `GameController@change_visibility` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | POST | `gameupload` | `LegacyUploadController@upload` | web, permission:create-games | create-games; per-owner storage; upload limits |
 | DELETE | `gameupload/delete/{uuid}` | `LegacyUploadController@delete` | web, permission:create-games | create-games; per-owner storage; upload limits |
@@ -146,15 +146,15 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `lists/{listid}/delete/game/{itemid}` | `UserListController@delete_game` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
 | GET\|HEAD | `lists/{userid}` | `UserListController@index` | web | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
 | GET\|HEAD | `lists/{userid}/show/{listid}` | `UserListController@show` | web | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
-| GET\|HEAD | `login` | `Auth\LoginController@showLoginForm` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
-| POST | `login` | `Auth\LoginController@login` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
+| GET\|HEAD | `login` | `Auth\LoginController@showLoginForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest middleware; Laravel authentication trait; lifecycle/validation/session tests P01-05 |
+| POST | `login` | `Auth\LoginController@login` | web, App\Http\Middleware\RedirectIfAuthenticated | guest middleware; Laravel authentication trait; lifecycle/validation/session tests P01-05 |
 | GET\|HEAD | `logo/admin` | `LogoController@admin` | web, permission:admin-games | admin-games; active logos |
 | GET\|HEAD | `logo/admin/delete/{id}` | `LogoController@delete` | web, permission:admin-games | admin-games; soft-delete; cache invalidation; GET P01-03 |
 | GET\|HEAD | `logo/get/{id}` | `LogoController@show_logo` | web | public active logo; missing 404; file path checks P01-04 |
 | GET\|HEAD | `logo/vote` | `LogoController@vote_get` | web, auth | auth; only active logos not voted by user |
 | POST | `logo/vote/{userid}` | `LogoController@vote_add` | web, auth | auth; existing active logo; 0/1; own single vote under lock |
-| POST | `logout` | `Auth\LoginController@logout` | web | REVIEW_PENDING |
-| GET\|HEAD | `logout` | `Auth\LoginController@logout` | web | REVIEW_PENDING |
+| POST | `logout` | `Auth\LoginController@logout` | web | session logout; GET conversion and CSRF P01-03; lifecycle tests P01-05 |
+| GET\|HEAD | `logout` | `Auth\LoginController@logout` | web | session logout; GET conversion and CSRF P01-03; lifecycle tests P01-05 |
 | GET\|HEAD | `maker/{makerid}/{orderby?}/{direction?}` | `MakerController@show` | web | REVIEW_PENDING |
 | GET\|HEAD | `makers/{orderby?}/{direction?}` | `MakerController@index` | web | REVIEW_PENDING |
 | GET\|HEAD | `messages` | `MessagesController@index` | web, auth | auth; active participants only; private no-store |
@@ -174,10 +174,10 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | PUT\|PATCH | `news/{news}` | `NewsController@update` | web | admin/owner/moderator; validated content; cache invalidate |
 | DELETE | `news/{news}` | `NewsController@destroy` | web | admin/owner/moderator; cache invalidate |
 | GET\|HEAD | `news/{news}/edit` | `NewsController@edit` | web | admin/owner/moderator |
-| POST | `password/email` | `Auth\ForgotPasswordController@sendResetLinkEmail` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
-| GET\|HEAD | `password/reset` | `Auth\ForgotPasswordController@showLinkRequestForm` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
-| POST | `password/reset` | `Auth\ResetPasswordController@reset` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
-| GET\|HEAD | `password/reset/{token}` | `Auth\ResetPasswordController@showResetForm` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
+| POST | `password/email` | `Auth\ForgotPasswordController@sendResetLinkEmail` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; Laravel reset-email trait; delivery/rate-limit/lifecycle P01-05 |
+| GET\|HEAD | `password/reset` | `Auth\ForgotPasswordController@showLinkRequestForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; Laravel password-reset trait; lifecycle P01-05 |
+| POST | `password/reset` | `Auth\ResetPasswordController@reset` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; Laravel password-reset trait; lifecycle P01-05 |
+| GET\|HEAD | `password/reset/{token}` | `Auth\ResetPasswordController@showResetForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; Laravel reset form; token verification/lifecycle P01-05 |
 | GET\|HEAD | `player/{gamefileid}/games/default/index.json` | `Player2kController@deliver_indexjson` | web, auth | auth; play; matching index; visibility P01-05 |
 | GET\|HEAD | `player/{gamefileid}/games/default/rtp/{filename}` | `Player2kController@deliver_rtp` | web, auth | auth; play; basename and existing file; symlink boundaries P01-04 |
 | GET\|HEAD | `player/{gamefileid}/games/default/{fileid}` | `Player2kController@deliver_files` | web, auth | auth; play; index belongs to file; ZIP/path limits P01-04 |
@@ -188,9 +188,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `playtime/game/{game_id}` | `PlaytimeController@show` | web, auth | auth; previously empty; explicit 501 |
 | GET\|HEAD | `playtime/game/{game_id}/add` | `PlaytimeController@add` | web, auth | auth; previously empty; explicit 501 |
 | GET\|HEAD | `playtime/game/{game_id}/store` | `PlaytimeController@store` | web, auth | auth; previously empty; explicit 501; no mutation |
-| GET\|HEAD | `reference` | `Closure` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `register` | `Auth\RegisterController@showRegistrationForm` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
-| POST | `register` | `Auth\RegisterController@register` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
+| GET\|HEAD | `reference` | `Closure` | web, permission:admin-user | admin-user middleware; static reference; authenticated live check pending |
+| GET\|HEAD | `register` | `Auth\RegisterController@showRegistrationForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; Laravel registration trait + captcha/honeypot; fixed legacy default role 4; real role/config and validation review pending before P01-02 acceptance |
+| POST | `register` | `Auth\RegisterController@register` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; Laravel registration trait + captcha/honeypot; fixed legacy default role 4; real role/config and validation review pending before P01-02 acceptance |
 | GET\|HEAD | `reported/comments` | `ReportController@reported_comments` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
 | POST | `reported/comments/{id}/note` | `ReportController@update_report_note` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
 | POST | `reported/comments/{id}/status` | `ReportController@update_report_status` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
@@ -204,7 +204,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `resources` | `ResourceController@index` | web | REVIEW_PENDING |
 | POST | `resources/create` | `ResourceController@create_steps` | web, permission:create-games | create-games; step/type/input validation |
 | GET\|HEAD | `resources/create` | `ResourceController@create` | web, permission:create-games | create-games |
-| POST | `resources/create/store` | `ResourceController@store` | web, permission:create-games | create-games; validated type/step/URL or UUID/ext; staging ownership P01-04 |
+| POST | `resources/create/store` | `ResourceController@store` | web, permission:create-games | create-games; validated type/step/URL or UUID/ext; only own resource-staging UUID can be consumed |
 | GET\|HEAD | `resources/gfx` | `ResourceController@index_gfx` | web | REVIEW_PENDING |
 | GET\|HEAD | `resources/gfx/{cat}` | `ResourceController@index_gfx_cat` | web | REVIEW_PENDING |
 | GET\|HEAD | `resources/scripts` | `ResourceController@index_scripts` | web | REVIEW_PENDING |
@@ -213,7 +213,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `resources/sfx/{cat}` | `ResourceController@index_sfx_cat` | web | REVIEW_PENDING |
 | GET\|HEAD | `resources/tools` | `ResourceController@index_tools` | web | REVIEW_PENDING |
 | GET\|HEAD | `resources/tools/{cat}` | `ResourceController@index_tools_cat` | web | REVIEW_PENDING |
-| POST | `resources/upload` | `FineUploaderController@endpoint` | web, permission:create-games | create-games; GamePolicy; game parent exists when scoped; staging consumption P01-04 |
+| POST | `resources/upload` | `FineUploaderController@endpoint` | web, permission:create-games | create-games; private staging bound to uploader+resources+extension |
 | GET\|HEAD | `resources/{type}/{cat}/{id}` | `ResourceController@show` | web | public; exact type/category/id; deleted comments excluded |
 | POST | `savegame/manager/save/upload` | `SavegameManagerController@store` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
 | GET\|HEAD | `savegames/manager` | `SavegameManagerController@index` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
@@ -224,8 +224,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `savegames/{gamefileid}` | `SavegameController@api_save` | web, auth | auth; own slots only; file exists; payload validation |
 | POST | `savegames/{gamefileid}/{slot}` | `SavegameController@api_save_slot` | web, auth | auth; own slots only; file exists; payload validation |
 | GET\|HEAD | `screenshot/upload/success/{gameid}` | `MsgBoxController@screenshot_add` | web | REVIEW_PENDING |
-| GET\|HEAD | `search` | `SearchController@index` | web | REVIEW_PENDING |
-| POST | `search` | `SearchController@search` | web | REVIEW_PENDING |
+| GET\|HEAD | `search` | `SearchController@index` | web | public search form/redirect; no catalog mutation; parameter allowlist P01-06 |
+| POST | `search` | `SearchController@search` | web | public search form/redirect; no catalog mutation; parameter allowlist P01-06 |
 | GET\|HEAD | `search/{orderby?}/{direction?}/{query?}` | `SearchController@index` | web | REVIEW_PENDING |
 | POST | `shoutbox` | `ShoutboxController@store` | web, permission:create-shoutbox | create-shoutbox; validated text/HTML length; own attribution |
 | GET\|HEAD | `shoutbox` | `ShoutboxController@index` | web | public read; historical output review P01-05 |
@@ -245,7 +245,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `tags/delete/game/{gameid}/{tagid}` | `TaggingController@delete_gametag` | web, permission:create-games | create-games; existing game+tag relation; GET P01-03 |
 | GET\|HEAD | `tags/game/{id}/{orderby?}/{direction?}` | `TaggingController@showGames` | web | REVIEW_PENDING |
 | GET\|HEAD | `tags/{orderby?}/{direction?}` | `TaggingController@index` | web | REVIEW_PENDING |
-| POST | `tako/downlbla` | `GameFileController@download_wo_count` | web | GamesFilePolicy (update/moderate/delete); GamePolicy on create/store; downloads pending |
+| POST | `tako/downlbla` | `GameFileController@download_wo_count` | web, throttle:60,1 | machine-only BACKUP_DOWNLOAD_TOKEN (min 32 chars), bearer header, throttle 60/min; active permitted archive ID, no arbitrary filename or counter |
 | GET\|HEAD | `test` | `TestController@index` | web, permission:admin-user | admin-user; minimal status, no phpinfo |
 | POST | `tlg/webhook` | `TestController@webhook` | web | configured Telegram secret header required; fail closed; authenticated acknowledgment only |
 | POST | `user_Settings/change_download_template` | `UserSettingsController@change_download_template` | web, auth | auth; own settings; string max 255; download filename safety P01-04 |
@@ -291,7 +291,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `api/client/developers` | `Api\Client\DeveloperController@index` | [] | public metadata; exclude deleted; empty-safe |
 | GET\|HEAD | `api/easyrpg` | `Api\v1\EasyRPGController@index` | [] | public hash metadata; forbidden/deleted gamefiles excluded; actual download P01-04 |
 | GET\|HEAD | `api/easyrpg/{ldbhash}` | `Api\v1\EasyRPGController@show` | [] | public hash metadata; valid existing allowed gamefile; actual download P01-04 |
-| GET\|HEAD | `api/v2/test` | `Api\v2\TestController@show` | [] | REVIEW_PENDING |
+| GET\|HEAD | `api/v2/test` | `Api\v2\TestController@show` | [] | Dingo api.auth controller middleware; minimal test response; legacy auth smoke pending |
 | POST | `api/v2/auth/login` | `Api\v2\AuthenticationController@login` | [] | previous empty handler; explicit 501; use v3 |
 | GET\|HEAD | `api/v2/games` | `Api\v2\GamesController@index` | [] | public game metadata; NSFW P01-05 |
 | POST | `api/v3/auth/login` | `Api\v3\AuthController@login` | [] | login credentials; ban guard before token issuance |
@@ -307,7 +307,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | PUT | `api/v3/gamefiles/{gamefileId}/savegames` | `Api\v3\SavegamesController@store` | [] | api.token; own slots only; file exists; payload validation |
 | PUT | `api/v3/gamefiles/{gamefileId}/savegames/{slotId}` | `Api\v3\SavegamesController@storeSlot` | [] | api.token; own slots only; file exists; payload validation |
 | GET\|HEAD | `api/v3/users` | `Api\v3\UsersController@index` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/v3/users/me` | `Api\v3\UsersController@me` | [] | REVIEW_PENDING |
+| GET\|HEAD | `api/v3/users/me` | `Api\v3\UsersController@me` | [] | api.token; only authenticated user data; non-banned; private no-store |
 | GET\|HEAD | `api/v3/users/online` | `Api\v3\UsersController@online` | [] | public; private place URL redaction |
 | GET\|HEAD | `api/v3/users/{id}` | `Api\v3\UsersController@show` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/users/{id}/lists` | `Api\v3\UserListsController@index` | [] | api.token on writes; UserListPolicy update (owner only); public reads |
@@ -317,7 +317,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | DELETE | `api/v3/users/me/lists/{id}` | `Api\v3\UserListsController@destroy` | [] | api.token on writes; UserListPolicy update (owner only); public reads |
 | POST | `api/v3/users/me/lists/{id}/items` | `Api\v3\UserListsController@addItem` | [] | api.token on writes; UserListPolicy update (owner only); public reads |
 | DELETE | `api/v3/users/me/lists/{id}/items/{itemId}` | `Api\v3\UserListsController@removeItem` | [] | api.token on writes; UserListPolicy update (owner only); public reads |
-| GET\|HEAD | `api/v3/users/me/downloads` | `Api\v3\UsersController@downloads` | [] | REVIEW_PENDING |
+| GET\|HEAD | `api/v3/users/me/downloads` | `Api\v3\UsersController@downloads` | [] | api.token; only token-owner log, ignores arbitrary user_id; non-banned; private no-store |
 | GET\|HEAD | `api/v3/comments` | `Api\v3\CommentsController@index` | [] | public target exists; published news only; active comments only |
 | POST | `api/v3/comments` | `Api\v3\CommentsController@store` | [] | api.token + same comment permissions as web; validated target/payload; published news only |
 | GET\|HEAD | `api/v3/forum/categories` | `Api\v3\ForumController@categories` | [] | REVIEW_PENDING |
@@ -387,3 +387,12 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 - Attachment-Upload nun auth, nicht gebannt, Bildvalidierung, max 2 MiB; Markdown-Editor sendet korrektes CSRF-Headerformat, bestehende CSRF-Ausnahme noch P01-03. FineUploader prüft create-games sowie Spiel-ID, Screenshot-Upload create-game-screenshots und existierendes Spiel/Slot 1–16. Staging-Eigentum, atomare Dateiverbrauchs-/Ersatzlogik und MIME-/Pfad-/Symlinkgrenzen verbleiben P01-04 bzw. P01-02 Ownership-Review. Keine freie Download-Service-Autorisierung behauptet.
 - GamesFilePolicy play: nur angemeldete nicht gebannte Benutzer, nicht gesperrte aktive Datei mit zugehörigem Spiel; alle 2k/MV-Player-Pfade einschließlich RTP, Index und JS-Override. Indexeintrag muss zur Datei gehören; fehlende ZIP/Einträge 404. Vollständige Archiv-/Pfad-/Ressourcenlimits, aktive MV-Inhaltsisolation und NSFW bleiben offen. Playtime/EasyTicket bisher leere Handler, explizit 501 statt stiller Erfolg/fehlendem Argument; keine neue Funktion.
 - 65 Tests/512 Assertions, Vorgänger-CI 46547851340 erfolgreich. Dev public /, /awards, /faq, /shoutbox, /games/2759, /api/v3/logos 200; Gast /awards/create /faq/create /logo/admin 403, /player/1/play /playtime 302. Authentifizierte Browser-/Player-E2E offen.
+
+
+## Nachtrag — Download- und Staging-Grenze (2026-12-01)
+
+- FineUploader speichert neue Dateien privat in staged_uploads/<user-id>/games/<game-id>/<uuid>/file.<ext> bzw. <user-id>/resources/<uuid>/file.<ext>. Besitz, Zielbereich und beim Upload ermittelte Endung müssen übereinstimmen. Andere Benutzer, falsches Ziel, veränderte Endung und verbrauchte UUID ergeben 404; ungültige UUID 422; Kollisionsschutz 409. Öffentlicher JSON-Vertrag (success, uuid, uploadName, ext) bleibt erhalten. Alte temp-Dateien werden nicht gelöscht und mangels Eigentumsnachweis nicht mehr akzeptiert (erneuter Upload erforderlich).
+- GamesFilePolicy download erlaubt Gäste und nicht gebannte Benutzer nur für aktive, nicht verbotene Dateien aktiver/nicht gesperrter Spiele. play nutzt dieselbe Grenze zusätzlich zur Auth-Pflicht. Normale Downloads erhöhen Zähler/Log nur bei erfolgreicher GET-Vorbereitung; HEAD, Fehler und Backup nicht. Timestamp-Vertrag bleibt bis P01-04, kein signierter Link behauptet.
+- POST tako/downlbla: ausschließlich konfigurierte Dienstidentität über Bearer-Token, mindestens 32 Zeichen, hash_equals, 60/min. Ohne gültiges Secret 403; ausschließlich Datenbank-Datei-ID, kein Client-Dateipfad. Alte externe Backup-Clients müssen umgestellt werden; kein Secret in Git und kein realer Client getestet. Hash-Download nur SHA-1 und vorhandene erlaubte Relation; gemeinsam verwendete Hashes bleiben erreichbar, wenn mindestens eine erlaubte Relation besteht. Pfad muss kanonisch unter games bzw. games_hashed liegen; Symlinks/Traversal/fehlende Dateien abgewiesen. Vollständige NSFW-/Cache-/Datei-Auslieferungsprüfung bleibt P01-04/P01-05.
+- API v3 users/me und users/me/downloads: api.token, Besitzerbindung, kein frei wählbarer Nutzer, no-store. Test mit zwei Konten, fehlendem Token, fremder user_id und gebanntem Benutzer.
+- P01-02 nicht abgeschlossen: REVIEW_PENDING bei öffentlichen Lesewegen ist weiterhin offen (Sichtbarkeit/Validierung nach P01-05/P01-06); Auth-Registrierung/Default-Rolle, Legacy-Authentifizierung, tatsächliche Rollen-/Browserprüfung und abschließender Review müssen noch belegt werden. Keine echte externe Backup-/Legacy-Client-Prüfung. Nicht sämtliche Routen als sicher freigegeben.

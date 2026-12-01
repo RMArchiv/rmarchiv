@@ -48,6 +48,13 @@ return [
 
     'disks' => [
 
+        'staged_uploads' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/staged-uploads'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         'legacy_uploads' => [
             'driver' => 'local',
             'root' => storage_path('app/private/legacy-uploads'),

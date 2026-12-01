@@ -246,18 +246,8 @@ class ResourceController extends Controller
                 return back()->withInput();
             }
         } else {
-            $request->validate(['uuid' => 'required|uuid', 'ext' => 'required|regex:/\A[a-z0-9]{1,16}\z/']);
-            $storagetemp = 'temp/'.$request->get('uuid').'/file';
-            $storagedest = 'resources/'.$request->get('uuid').'.'.$request->get('ext');
-
-            $exists = \Storage::disk('local')->exists($storagetemp);
-            if ($exists === true) {
-                \Storage::move($storagetemp, $storagedest);
-            } else {
-                return back()->withInput();
-            }
-
-            $content_path = $storagedest;
+            $upload = app(\App\Services\StagedUpload::class)->publish($request, null);
+            $content_path = $upload['filename'];
         }
 
         $res = new Resource();

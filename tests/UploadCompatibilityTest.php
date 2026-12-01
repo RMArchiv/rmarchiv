@@ -39,17 +39,18 @@ final class UploadCompatibilityTest extends TestCase
         $uuid = $response->json('uuid');
         $this->assertTrue(Str::isUuid($uuid));
         $this->assertNotSame('client-supplied-id', $uuid);
-        Storage::disk('local')->assertExists('temp/'.$uuid.'/file');
-        $this->assertSame('synthetic archive', Storage::disk('local')->get('temp/'.$uuid.'/file'));
+        Storage::disk('staged_uploads')->assertExists($user->id.'/games/'.$game['game'].'/'.$uuid.'/file.zip');
+        $this->assertSame('synthetic archive', Storage::disk('staged_uploads')->get($user->id.'/games/'.$game['game'].'/'.$uuid.'/file.zip'));
     }
 
     public function test_resource_upload_uses_the_same_contract(): void
     {
-        $response = $this->actingAs($this->uploader())->post('/resources/upload', [
+        $user = $this->uploader();
+        $response = $this->actingAs($user)->post('/resources/upload', [
             'qqfile' => UploadedFile::fake()->createWithContent('resource.png', 'synthetic resource'),
         ], ['Accept' => 'application/json']);
         $response->assertOk()->assertJsonPath('success', true)->assertJsonPath('ext', 'png');
-        Storage::disk('local')->assertExists('temp/'.$response->json('uuid').'/file');
+        Storage::disk('staged_uploads')->assertExists($user->id.'/resources/'.$response->json('uuid').'/file.png');
     }
 
     public function test_missing_file_and_unsupported_chunks_are_rejected(): void
@@ -60,7 +61,7 @@ final class UploadCompatibilityTest extends TestCase
             'qqtotalparts' => 2,
             'qqfile' => UploadedFile::fake()->createWithContent('fixture.zip', 'chunk'),
         ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonPath('success', false);
-        $this->assertSame([], Storage::disk('local')->allFiles('temp'));
+        $this->assertSame([], Storage::disk('staged_uploads')->allFiles());
     }
 
     public function test_upload_requires_permission(): void
@@ -68,6 +69,6 @@ final class UploadCompatibilityTest extends TestCase
         $this->actingAs(ArchiveFixtures::account('fixture-no-upload'))->post('/resources/upload', [
             'qqfile' => UploadedFile::fake()->createWithContent('fixture.zip', 'synthetic archive'),
         ], ['Accept' => 'application/json'])->assertForbidden();
-        $this->assertSame([], Storage::disk('local')->allFiles('temp'));
+        $this->assertSame([], Storage::disk('staged_uploads')->allFiles());
     }
 }

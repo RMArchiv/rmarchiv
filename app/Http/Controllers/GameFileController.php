@@ -30,112 +30,69 @@ class GameFileController extends Controller
      */
     public function download(Request $request, $id, $ts = 0)
     {
-        if ($request->isMethod('get')) {
-            try {
-                $g = \DB::table('games')
-                    ->select([
-                        'games.id as gameid',
-                        'games.title as gametitle',
-                        'games.subtitle as gamesubtitle',
-                        'games_files.filename as filename',
-                        'games_files.extension as fileextension',
-                        'games_files_types.title as filetype',
-                        'games_files.release_version as fileversion',
-                        'games_files.release_day as fileday',
-                        'games_files.release_month as filemonth',
-                        'games_files.release_year as fileyear',
-                    ])
-                    ->leftJoin('games_files', 'games.id', '=', 'games_files.game_id')
-                    ->leftJoin('games_files_types', 'games_files.release_type', '=', 'games_files_types.id')
-                    ->where('games_files.id', '=', $id)
-                    ->limit(1)
-                    ->first();
-
-                    $curtime = time();
-                if (($curtime - $ts) > 1800) { //If Download Link is older than 30 Minutes, redirect to GamePage
-                    return \Redirect::action([GameController::class, 'show'], ['game' => $g->gameid]);
-                } else {
-                    \DB::table('games_files')
-                        ->where('id', '=', $id)
-                        ->increment('downloadcount');
-
-                    if (\Auth::check()) {
-                        UserDownloadLog::insert([
-                            'user_id' => \Auth::id(),
-                            'gamefile_id' => $id,
-                            'created_at' => Carbon::now(),
-                        ]);
-                    } else {
-                        UserDownloadLog::insert([
-                            'user_id' => 0,
-                            'gamefile_id' => $id,
-                            'created_at' => Carbon::now(),
-                        ]);
-                    }
-
-                    $filepath = storage_path('app/public/' . $g->filename);
-
-                    $newfilename = $g->gametitle . ' - ' . $g->gamesubtitle . ' [' . $g->filetype . '-' . $g->fileversion . ']-' . str_pad($g->fileyear, 2, 0, STR_PAD_LEFT)
-                        . '-' . str_pad($g->filemonth, 2, 0, STR_PAD_LEFT) . '-' . str_pad($g->fileday, 2, 0, STR_PAD_LEFT) . '.' . $g->fileextension;
-
-                    if (\Auth::check()) {
-                        //Check for existing download Template
-                        if (\Auth::user()->settings->download_template != '') {
-
-                            //Replace all stuff for download template
-                            $t = \Auth::user()->settings->download_template;
-                            $t = str_replace('{title}', $g->gametitle, $t);
-                            $t = str_replace('{subtitle}', $g->gamesubtitle, $t);
-                            $t = str_replace('{reltype}', $g->filetype, $t);
-                            $t = str_replace('{relversion}', $g->fileversion, $t);
-                            $t = str_replace('{relyear}', str_pad($g->fileyear, 2, 0, STR_PAD_LEFT), $t);
-                            $t = str_replace('{relmonth}', str_pad($g->filemonth, 2, 0, STR_PAD_LEFT), $t);
-                            $t = str_replace('{relday}', str_pad($g->fileday, 2, 0, STR_PAD_LEFT), $t);
-                            $t = str_replace('{ext}', $g->fileextension, $t);
-                            $newfilename = $t;
-                        }
-                    }
-
-                    return response()->download($filepath, $newfilename);
-                }
-            } catch(\Exception $exception) {
-                $g = \DB::table('games')
-                    ->select([
-                        'games.id as gameid',
-                        'games.title as gametitle',
-                        'games.subtitle as gamesubtitle',
-                        'games_files.filename as filename',
-                        'games_files.extension as fileextension',
-                        'games_files_types.title as filetype',
-                        'games_files.release_version as fileversion',
-                        'games_files.release_day as fileday',
-                        'games_files.release_month as filemonth',
-                        'games_files.release_year as fileyear',
-                    ])
-                    ->leftJoin('games_files', 'games.id', '=', 'games_files.game_id')
-                    ->leftJoin('games_files_types', 'games_files.release_type', '=', 'games_files_types.id')
-                    ->where('games_files.id', '=', $id)
-                    ->limit(1)
-                    ->first();
-
-                return \Redirect::action([GameController::class, 'show'], ['game' => $g->gameid]);
-            }
-
+        $file = GamesFile::findOrFail($id);
+        $this->authorize('download', $file);
+        $game = $file->game;
+        // Preserve the timestamp-based legacy link contract until P01-04.
+        if (!ctype_digit((string) $ts) || (int) $ts > time() || time() - (int) $ts > 1800) {
+            return \Redirect::action([GameController::class, 'show'], ['game' => $game->id]);
         }
+        $path = app(\App\Services\ArchiveDownload::class)->path($file->filename, 'games');
+        $parts = [
+            '{title}' => $game->title,
+            '{subtitle}' => $game->subtitle,
+            '{reltype}' => $file->gamefiletype?->title ?? '',
+            '{relversion}' => $file->release_version,
+            '{relyear}' => str_pad((string) $file->release_year, 2, '0', STR_PAD_LEFT),
+            '{relmonth}' => str_pad((string) $file->release_month, 2, '0', STR_PAD_LEFT),
+            '{relday}' => str_pad((string) $file->release_day, 2, '0', STR_PAD_LEFT),
+            '{ext}' => $file->extension,
+        ];
+        $template = $request->user()?->settings?->download_template ?: '{title} - {subtitle} [{reltype}-{relversion}]-{relyear}-{relmonth}-{relday}.{ext}';
+        $name = strtr($template, $parts);
+        $name = preg_replace('/[\x00-\x1f\x7f\/\\\\%]/u', '_', $name) ?: $file->id.'.'.$file->extension;
+        $response = response()->download($path, $name, ['Cache-Control' => 'private, no-store']);
+        if ($request->isMethod('get')) {
+            \DB::transaction(function () use ($file, $request) {
+                \DB::table('games_files')->where('id', $file->id)->increment('downloadcount');
+                UserDownloadLog::insert([
+                    'user_id' => $request->user()?->id ?? 0,
+                    'gamefile_id' => $file->id,
+                    'created_at' => Carbon::now(),
+                ]);
+            });
+        }
+
+        return $response;
     }
 
-    /**
-     * Download function for Backup Downloads without download counter
-     * @param Request $request
-     * @return \Symfony\Component\HttpFoundation\BinaryFileResponse
-     */
+    public function downloadHash(Request $request, string $hash)
+    {
+        $allowed = \App\Models\PlayerFileGamefileRel::query()
+            ->join('player_file_hashes', 'player_file_hashes.id', '=', 'player_file_gamefile_rel.file_hash_id')
+            ->where('player_file_hashes.filehash', $hash)
+            ->whereIn('gamefile_id', GamesFile::where('forbidden', 0)
+                ->whereHas('game', fn ($query) => $query->where('is_banned', 0))->select('id'))
+            ->exists();
+        abort_unless($allowed, 404);
+        $path = app(\App\Services\ArchiveDownload::class)->path('games_hashed/'.substr($hash, 0, 2).'/'.$hash, 'games_hashed');
+
+        return response()->download($path, $hash, ['Content-Type' => 'application/octet-stream', 'Cache-Control' => 'private, no-store']);
+    }
+
+    /** Backup service: explicit machine identity, never arbitrary client paths. */
     public function download_wo_count(Request $request)
     {
-        $filepath = storage_path('app/public/'.$request->get('filename'));
+        $secret = config('services.backup_download.token');
+        $token = $request->bearerToken();
+        abort_unless(is_string($secret) && strlen($secret) >= 32
+            && is_string($token) && hash_equals($secret, $token), 403);
+        $request->validate(['id' => 'required|integer|min:1', 'filename' => 'prohibited']);
+        $file = GamesFile::findOrFail($request->input('id'));
+        $this->authorize('download', $file);
+        $path = app(\App\Services\ArchiveDownload::class)->path($file->filename, 'games');
 
-        $newfilename = $request->get('id');
-
-        return response()->download($filepath, $newfilename);
+        return response()->download($path, (string) $file->id, ['Cache-Control' => 'private, no-store']);
     }
 
     /**
@@ -169,46 +126,40 @@ class GameFileController extends Controller
     public function store(Request $request, $id)
     {
         $this->authorize('update', Game::findOrFail($id));
+        if (in_array($request->input('language'), [0, '0', ''], true)) {
+            $request->merge(['language' => null]);
+        }
         $this->validate($request, [
             'uuid'              => 'required',
-            'version'           => 'required',
-            'releasedate_day'   => 'required|not_in:0',
-            'releasedate_month' => 'required|not_in:0',
-            'releasedate_year'  => 'required|not_in:0',
-            'filetype'          => 'required|not_in:0',
+            'version'           => 'required|string|max:255',
+            'releasedate_day'   => 'required|integer|between:1,31',
+            'releasedate_month' => 'required|integer|between:1,12',
+            'releasedate_year'  => 'required|integer|between:1900,2100',
+            'filetype'          => 'required|integer|exists:games_files_types,id',
+            'language'          => 'nullable|integer|exists:languages,id',
             'notes'             => 'nullable|string|max:5000',
         ]);
+        abort_unless(checkdate((int) $request->releasedate_month, (int) $request->releasedate_day, (int) $request->releasedate_year), 422);
 
-        $storagetemp = 'temp/'.$request->get('uuid').'/file';
-        $storagedest = 'games/'.$request->get('uuid').'.'.$request->get('ext');
+        $upload = app(\App\Services\StagedUpload::class)->publish($request, (int) $id);
 
-        $meta['mime'] = \Storage::mimeType($storagetemp);
-        $meta['size'] = \Storage::size($storagetemp);
-        $meta['ext'] = $request->get('ext');
+        \DB::table('games_files')->insert([
+            'game_id'         => $id,
+            'filesize'        => $upload['size'],
+            'extension'       => $upload['extension'],
+            'release_type'    => $request->get('filetype'),
+            'release_version' => $request->get('version'),
+            'release_day'     => $request->get('releasedate_day'),
+            'release_month'   => $request->get('releasedate_month'),
+            'release_year'    => $request->get('releasedate_year'),
+            'language_id'     => $request->get('language'),
+            'notes'           => $request->get('notes'),
+            'user_id'         => \Auth::id(),
+            'filename'        => $upload['filename'],
+            'created_at'      => Carbon::now(),
+        ]);
 
-        $exists = \Storage::disk('local')->exists($storagetemp);
-
-        if ($exists === true) {
-            \Storage::move($storagetemp, $storagedest);
-
-            \DB::table('games_files')->insert([
-                'game_id'         => $id,
-                'filesize'        => $meta['size'],
-                'extension'       => $meta['ext'],
-                'release_type'    => $request->get('filetype'),
-                'release_version' => $request->get('version'),
-                'release_day'     => $request->get('releasedate_day'),
-                'release_month'   => $request->get('releasedate_month'),
-                'release_year'    => $request->get('releasedate_year'),
-                'language_id'     => $request->get('language'),
-                'notes'           => $request->get('notes'),
-                'user_id'         => \Auth::id(),
-                'filename'        => $storagedest,
-                'created_at'      => Carbon::now(),
-            ]);
-
-            event(new Obyx('gamefile-add', \Auth::id()));
-        }
+        event(new Obyx('gamefile-add', \Auth::id()));
 
         DatabaseHelper::setReleaseInfos($id);
 
@@ -278,15 +229,20 @@ class GameFileController extends Controller
             $this->authorize('moderate', $gamefile);
             $this->validate($request, ['forbidden' => 'nullable|string|max:1000']);
         }
+        if (in_array($request->input('language'), [0, '0', ''], true)) {
+            $request->merge(['language' => null]);
+        }
         $this->validate($request, [
-            //'uuid' => 'required',
-            'version'           => 'required',
-            'releasedate_day'   => 'required|not_in:0',
-            'releasedate_month' => 'required|not_in:0',
-            'releasedate_year'  => 'required|not_in:0',
-            'filetype'          => 'required|not_in:0',
+            'uuid'              => 'nullable|uuid',
+            'version'           => 'required|string|max:255',
+            'releasedate_day'   => 'required|integer|between:1,31',
+            'releasedate_month' => 'required|integer|between:1,12',
+            'releasedate_year'  => 'required|integer|between:1900,2100',
+            'filetype'          => 'required|integer|exists:games_files_types,id',
+            'language'          => 'nullable|integer|exists:languages,id',
             'notes'             => 'nullable|string|max:5000',
         ]);
+        abort_unless(checkdate((int) $request->releasedate_month, (int) $request->releasedate_day, (int) $request->releasedate_year), 422);
 
         $gamefile->release_version = $request->get('version');
         $gamefile->release_day = $request->get('releasedate_day');
@@ -296,27 +252,13 @@ class GameFileController extends Controller
         $gamefile->language_id = $request->get('language');
         $gamefile->notes = $request->get('notes');
 
-        if ($request->get('uuid')) {
-            //Create Backupfile
-            if (\Storage::exists($gamefile->filename)) {
-                \Storage::move($gamefile->filename, $gamefile->filename.'-'.time());
-            }
-
-            $storagetemp = 'temp/'.$request->get('uuid').'/file';
-            $storagedest = 'games/'.$request->get('uuid').'.'.$request->get('ext');
-
-            $meta['mime'] = \Storage::mimeType($storagetemp);
-            $meta['size'] = \Storage::size($storagetemp);
-            $meta['ext'] = $request->get('ext');
-
-            $exists = \Storage::disk('local')->exists($storagetemp);
-
-            if ($exists === true) {
-                \Storage::move($storagetemp, $storagedest);
-                $gamefile->filesize = $meta['size'];
-                $gamefile->extension = $meta['ext'];
-                $gamefile->filename = $storagedest;
-            }
+        if ($request->filled('uuid')) {
+            // Validate and claim the new upload before modifying the old record.
+            // Retain the previous archive file for recovery.
+            $upload = app(\App\Services\StagedUpload::class)->publish($request, (int) $id);
+            $gamefile->filesize = $upload['size'];
+            $gamefile->extension = $upload['extension'];
+            $gamefile->filename = $upload['filename'];
         }
 
         if ($request->has('forbidden')) {

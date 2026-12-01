@@ -4,8 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
+use App\Services\StagedUpload;
 
 class FineUploaderController extends Controller
 {
@@ -31,15 +30,12 @@ class FineUploaderController extends Controller
 
         // Do not trust client UUIDs or use an original filename as a storage path.
         $extension = strtolower($file->getClientOriginalExtension());
-        if ($extension !== '' && !preg_match('/\A[a-z0-9]{1,16}\z/D', $extension)) {
+        if (!preg_match('/\A[a-z0-9]{1,16}\z/D', $extension)) {
             return response()->json(['success' => false, 'error' => 'Invalid filename extension.'], 422);
         }
 
-        $uuid = (string) Str::uuid();
-        $path = $file->storeAs('temp/'.$uuid, 'file', 'local');
-        if ($path === false) {
-            return response()->json(['success' => false, 'error' => 'Could not save uploaded file.'], 500);
-        }
+        $gameId = $request->route('id');
+        $uuid = app(StagedUpload::class)->stage($request, $file, $gameId === null ? null : (int) $gameId, $extension);
 
         return response()->json([
             'success' => true,

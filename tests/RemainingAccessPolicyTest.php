@@ -102,7 +102,7 @@ final class RemainingAccessPolicyTest extends TestCase
         $this->post('/attachment/upload', ['upload' => UploadedFile::fake()->image('fixture.png')], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('success', 1);
         $this->post('/games/999999999/gamefiles/upload', ['qqfile' => UploadedFile::fake()->createWithContent('fixture.zip', 'fixture')], ['Accept' => 'application/json'])->assertNotFound();
         $this->postJson('/games/999999999/screenshot/upload/1', [])->assertNotFound();
-        $this->assertSame([], Storage::disk('local')->allFiles('temp'));
+        $this->assertSame([], Storage::disk('staged_uploads')->allFiles());
     }
 
     public function test_player_rejects_forbidden_files_and_foreign_index(): void

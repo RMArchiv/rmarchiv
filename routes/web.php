@@ -18,7 +18,7 @@ Route::get('/datenschutz', function() {
 
 route::get('/langeliste', 'HomeController@index');
 
-Route::post('tako/downlbla', 'GameFileController@download_wo_count');
+Route::post('tako/downlbla', 'GameFileController@download_wo_count')->middleware('throttle:60,1');
 
 //Administration
 Route::group(['middleware' => ['permission:admin-user']], function () {
@@ -304,12 +304,7 @@ Route::post('tlg/webhook', 'TestController@webhook');
 
 
 
-Route::get('easyrpg/download/{hash}', function ($hash) {
-    $filename = 'app/public/games_hashed/'.substr($hash, 0, 2).'/'.$hash;
-    $path = storage_path($filename);
-
-    return response()->download($path, $hash, ['Content-Type' => 'application/octet-stream']);
-});
+Route::get('easyrpg/download/{hash}', 'GameFileController@downloadHash')->where('hash', '[a-f0-9]{40}');
 // Waavi was deinstalled - translations are file based now
 // Route::group(['middleware' => 'permission:translate-page'], function () {
 //     Route::get('translation', 'TranslationController@index')->name('trans.index');

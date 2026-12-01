@@ -7,9 +7,15 @@ use App\Models\User;
 
 class GamesFilePolicy
 {
+    public function download(?User $user, GamesFile $file): bool
+    {
+        return (!$user || !$user->isBanned()) && !$file->trashed()
+            && (int) $file->forbidden === 0 && $file->game()->where('is_banned', 0)->exists();
+    }
+
     public function play(User $user, GamesFile $file): bool
     {
-        return !$user->isBanned() && (int) $file->forbidden === 0 && $file->game()->exists();
+        return $this->download($user, $file);
     }
 
     public function update(User $user, GamesFile $file): bool

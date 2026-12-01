@@ -1,6 +1,6 @@
 # Projektstatus — operative Wahrheit
 
-Stand: 2026-12-01. P01-01 abgeschlossen, P01-02 in Bearbeitung. Baseline: dev 051efcf9. 50 Pakete TODO, 1 IN_PROGRESS, 1 DONE. Nächster Schritt: **P01-02 fortsetzen: verbleibende Privat-/Schreibrouten, insbesondere Download-Service und Staging-Ownership, abschließende Zugriffsmatrix und Abnahme**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
+Stand: 2026-12-01. P01-01 abgeschlossen, P01-02 in Bearbeitung. Baseline: dev 051efcf9. 50 Pakete TODO, 1 IN_PROGRESS, 1 DONE. Nächster Schritt: **P01-02 fortsetzen: abschließender Review (Registrierungs-/Legacy-Auth, verbleibende Zugriffsmatrix), echte Rollen-/Browserabnahme, Commit und Remote-CI**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
 
 ## Fortschritt
 DONE 1/52; IN_PROGRESS 1; BLOCKED 0; TODO 50; SKIPPED 0. Zähler bei jeder Statusänderung aktualisieren. Statuswerte: TODO, IN_PROGRESS, BLOCKED, DONE, SKIPPED (nur explizit freigegeben). DONE nur gemäß QUALITY und Paketabnahme. Nach jedem Schritt Handoff verlinken; keine Teilerledigung als DONE.
@@ -8,7 +8,7 @@ DONE 1/52; IN_PROGRESS 1; BLOCKED 0; TODO 50; SKIPPED 0. Zähler bei jeder Statu
 | ID | Status | Evidenz / Commit / Handoff |
 |---|---|---|
 | P01-01 | DONE | [CI #46536042319](https://github.com/RMArchiv/rmarchiv/actions/runs/46536042319), [Abnahme](handoffs/2026-12-01-P01-01-ci-acceptance.md) |
-| P01-02 | IN_PROGRESS | [Zugriffsmatrix](ACCESS-MATRIX.md), [Awards, FAQ, Logos, Uploads und Player](handoffs/2026-12-01-P01-02-remaining-content.md) |
+| P01-02 | IN_PROGRESS | [Zugriffsmatrix](ACCESS-MATRIX.md), [Download und Staging](handoffs/2026-12-01-P01-02-archive-boundaries.md) |
 | P01-03 | TODO | — |
 | P01-04 | TODO | — |
 | P01-05 | TODO | — |
@@ -62,11 +62,14 @@ DONE 1/52; IN_PROGRESS 1; BLOCKED 0; TODO 50; SKIPPED 0. Zähler bei jeder Statu
 
 ## Aktuelle Blocker / offene Entscheidungen
 - P01-01: GitHub CI für ecb56da8 vollständig grün; Paket-Abnahmekriterien erfüllt. Externe Legacy-Client- und Browser-E2E-Prüfungen nicht ausgeführt; als funktionsbezogene Prüfpunkte in P01-04 bzw. P01-08 festgehalten. Kein Produktionsrelease.
-- P01-02: 314 aktive Runtime-Routen (244 Web, 70 Dingo). Awards-/FAQ-/Shoutbox-Validierung, Logo-Stimmen und SoftDeletes, Upload-Authentifizierung und Parent-IDs, Player-Policy gegen gesperrte Gamefiles und falsche Index-IDs. 65 Tests/512 Assertions erfolgreich. Shoutbox-Kapazitätsmigration auf Dev registriert (Spalten bereits 1024, keine DDL/Datenänderung). Staging-Ownership und Download-Service-Grenze, übrige Privat-/Schreibrouten, abschließende Matrix und Abnahme offen. GET-Mutationen P01-03, Dateiinhalte/Download/ZIP-Pfade P01-04, Sichtbarkeit/NSFW P01-05. Externen Telegram-Webhook erst nach Secret-Konfiguration prüfen; möglichen historischen Zugangswert auf Gültigkeit prüfen und ggf. rotieren. News/Comments-Schemaabweichungen separat offen.
+- P01-02: 314 Runtime-Routen (244 Web, 70 Dingo). Private Upload-Staging-Bindung an Benutzer/Ziel/Endung und einmaliger Verbrauch; DownloadPolicy für Archiv/Player, Backup-Token und Hash-Relation; v3 eigene Downloadhistorie no-store. 69 Tests/570 Assertions erfolgreich. Keine DB-Migration. Live-Gast-Smoke erfolgreich. Noch offen: abschließende Registrierung/Default-Rolle/Legacy-Auth und Zugriffsmatrix, authentifizierte Rollen-/Browserabnahme, externe Backup-Client-Konfiguration und Kompatibilitätsprüfung. GET/CSRF P01-03, Dateiinhalte/Download/ZIP-Pfade und DB/Storage-Atomarität P01-04, Sichtbarkeit/NSFW P01-05. Externen Telegram-Webhook erst nach Secret-Konfiguration prüfen; möglichen historischen Zugangswert auf Gültigkeit prüfen und ggf. rotieren. News/Comments-Schemaabweichungen separat offen.
+- MCP-Shell: safe.directory, Git-Autor-/Committer-Identität und gh-Authentifizierung am 01.12.2026 erneut erfolgreich geprüft; Remote dev vor Commit auf db27c973. Git-Abschluss und CI-Evidenz siehe letzte Übergabe.
 - Authentifizierte Browserprüfung bisher nicht erfolgt; Testkonten, isolierte Testdaten und Browserzugriff im ersten passenden Paket einrichten.
 - GitHub-Authentifizierung und Push durch Nutzer eingerichtet. Regulärer Push nach origin dev nach geprüftem Commit freigegeben; keine Produktion.
 
 ## Letzte Übergabe
+[Download und Staging](handoffs/2026-12-01-P01-02-archive-boundaries.md)
+
 [Awards, FAQ, Logos, Uploads und Player](handoffs/2026-12-01-P01-02-remaining-content.md)
 
 [Events, Webhooks und API](handoffs/2026-12-01-P01-02-integrations.md)

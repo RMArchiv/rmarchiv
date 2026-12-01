@@ -31,6 +31,29 @@ final class AuthenticationRegressionTest extends TestCase
         $this->assertNotNull(DB::table('users')->where('id', $user->id)->value('api_token_last_used_at'));
     }
 
+    public function test_private_download_log_is_only_for_token_owner(): void
+    {
+        $owner = ArchiveFixtures::account('download-log-owner');
+        $other = ArchiveFixtures::account('download-log-other');
+        $banned = ArchiveFixtures::account('download-log-banned', 'member', true);
+        $game = ArchiveFixtures::game($owner);
+        $second = ArchiveFixtures::game($other);
+        DB::table('user_download_log')->insert([
+            ['user_id' => $owner->id, 'gamefile_id' => $game['file'], 'created_at' => now()],
+            ['user_id' => $other->id, 'gamefile_id' => $second['file'], 'created_at' => now()],
+        ]);
+        $path = '/api/v3/users/me/downloads';
+        $this->getJson($path)->assertUnauthorized();
+        foreach ([$owner, $other, $banned] as $user) {
+            $token = str_repeat((string) $user->id, 64);
+            DB::table('users')->where('id', $user->id)->update(['api_token' => hash('sha256', $token)]);
+        }
+        $this->getJson($path.'?user_id='.$other->id, ['Authorization' => 'Bearer '.str_repeat((string) $owner->id, 64)])
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.user_id', $owner->id)
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->getJson($path, ['Authorization' => 'Bearer '.str_repeat((string) $banned->id, 64)])->assertForbidden();
+    }
+
     public function test_missing_route_returns_json_404(): void
     {
         $this->getJson('/fixture-unknown-route')->assertNotFound();

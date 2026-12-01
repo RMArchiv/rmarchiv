@@ -84,7 +84,7 @@ class UsersController extends Controller
                 'email' => $user->email,
                 'created_at' => $user->created_at,
             ],
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function downloads(Request $request)
@@ -113,7 +113,7 @@ class UsersController extends Controller
                 'total' => $downloads->total(),
                 'last_page' => $downloads->lastPage(),
             ],
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function online()
