@@ -1,6 +1,6 @@
 # ADR-0006 — RAR4-Solid-Decoder-Kandidat
 
-Status: Proposed, Evaluation begonnen, keine Betriebsfreigabe. 2026-12-01, #493/#475. Ergänzt ADR-0005, ersetzt dessen aktiven Worker nicht.
+Status: Proposed, separater Entwicklungskandidat implementiert, keine Betriebsfreigabe. 2026-12-01, #493/#475. Ergänzt ADR-0005, ersetzt dessen aktiven Worker nicht.
 
 ## Vergleich
 
@@ -20,4 +20,8 @@ Bevorzugter Kandidat: rardecode als separat prüfbarer **sequentieller** Adapter
 
 Quellen (geprüft 2026-12-01): https://packages.ubuntu.com/resolute/unrar-free ; https://packages.ubuntu.com/resolute/unrar ; https://packages.ubuntu.com/resolute/7zip-rar ; https://packages.ubuntu.com/resolute/golang-github-nwaples-rardecode-dev ; https://github.com/ip7z/7zip/blob/main/DOC/License.txt ; https://github.com/selmf/unarr/releases ; https://github.com/nwaples/rardecode ; https://pkg.go.dev/github.com/nwaples/rardecode/v2 ; https://pkg.go.dev/vuln/GO-2025-4020 ; https://documentation.ubuntu.com/security/security-updates/ .
 
-Rollback: Review-Images nicht einsetzen; kein Import/keine Datenänderung. ADR bleibt Proposed. #493 offen für weitere technische Abnahme und Umsetzung.
+## Entwicklungskandidat #494
+
+Seit 2026-12-01 separater Docker-Target `solid-candidate`, rardecode v2.4.6 (Go-Modulproxy @latest, gepinnte go.sum, normales go mod verify), Go 1.26.8. Unabhängige streng begrenzte RAR4-Header-/Namen-/Typprüfung, nur initialer ASCII-/Standalone-Solid-Teilumfang, fester typisierter stdin/stdout-Stream mit exaktem Manifestvergleich und gemeinsamer CRC-/ZIP-/Originalprüfung. Keine Änderung des Default-Entrypoints; Kandidat hat separaten Entrypoint und wird vom Host-Supervisor noch nicht akzeptiert. 26 lokale Tests und echter CLI-Aufruf erfolgreich, 4096 Bytes vollständiger Referenzvergleich. Siehe [Teil 29](../handoffs/2026-12-01-P01-04-rar-solid-streaming.md) für Grenzen und Nachweise. CI ausstehend. Kein Nachweis aller historischen Varianten, vollständiger Security-/Snapshot-/Lizenzabnahme oder harter neuer Supervisor-/Orphan-/Quota-Nachweis. Kandidat nicht auf reale Archive anwenden.
+
+Rollback: Review- und Kandidatenimages nicht einsetzen; kein Import/keine Datenänderung. ADR bleibt Proposed. #493 offen für weitere technische Abnahme und Umsetzung.

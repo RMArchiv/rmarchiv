@@ -32,5 +32,32 @@ ENTRYPOINT ["/usr/bin/python3", "/worker/test_runtime.py"]
 FROM worker AS supervisor-test
 COPY test_supervisor_worker.py /worker/convert.py
 
+# Experimental Solid candidate: independently pinned source and toolchain.
+# Not the default, not an approved supervisor image.
+FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS solid-build
+RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends golang-1.26-go ca-certificates \
+    && dpkg-query -W golang-1.26-go golang-1.26-src > /solid-toolchain.tsv \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /solid
+ENV PATH=/usr/lib/go-1.26/bin:$PATH CGO_ENABLED=0 GOTOOLCHAIN=local
+COPY solid/go.mod solid/go.sum ./
+RUN go mod download && go mod verify
+COPY solid/main.go ./
+RUN GOPROXY=off go build -mod=readonly -trimpath -o /solid-reader . \
+    && go version -m /solid-reader > /solid-buildinfo.txt \
+    && cp /root/go/pkg/mod/github.com/nwaples/rardecode/v2@v2.4.6/LICENSE /solid-license.txt
+
+FROM worker AS solid-candidate
+COPY --from=solid-build /solid-reader /usr/local/bin/rmarchiv-solid-reader
+COPY --from=solid-build /solid-toolchain.tsv /solid-buildinfo.txt /solid-license.txt /
+COPY --from=solid-build /usr/share/doc/golang-1.26-src/copyright /solid-go-copyright.txt
+COPY solid_reader.py /worker/
+ENV GOMAXPROCS=1 GOMEMLIMIT=128MiB
+ENTRYPOINT ["/usr/bin/python3", "/worker/solid_reader.py"]
+
+FROM solid-candidate AS solid-runtime-test
+COPY test_solid.py test_reference.py /worker/
+
 # Default build remains the actual worker with no runtime test input.
 FROM worker AS production

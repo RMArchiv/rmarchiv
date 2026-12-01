@@ -232,13 +232,14 @@ def integrity_manifest(source, archive_format, input_size):
     raise Rejected("RAR end header missing")
 
 
-def convert(source, output):
+def convert(source, output, solid_decoder=None):
     import libarchive
 
     before = fingerprint(source)
     if not 0 < before[2] <= MAX_INPUT:
         raise Rejected("Source size exceeds limit")
-    archive_format = source_format(source)
+    solid = solid_decoder is not None and solid_decoder.is_solid(source)
+    archive_format = 'rar' if solid else source_format(source)
     if archive_format == 'rar5':
         # Noble's python3-libarchive-c 2.9 omits the RAR5 binding even though
         # the native library exports it. Enable only that format, not 'all'.
@@ -246,7 +247,13 @@ def convert(source, output):
         if not hasattr(ffi, 'read_support_format_rar5'):
             ffi.ffi('read_support_format_rar5', [ffi.c_archive_p], ffi.c_int, ffi.check_int)
     original_hash = digest(source)
-    manifest = integrity_manifest(source, archive_format, before[2])
+    if solid:
+        records = solid_decoder.manifest(source, before[2])
+        manifest = [record[:3] for record in records]
+        reader_context = solid_decoder.reader(source, records)
+    else:
+        manifest = integrity_manifest(source, archive_format, before[2])
+        reader_context = libarchive.file_reader(str(source), format_name=archive_format, filter_name="none")
     if not output.is_dir() or output.is_symlink() or any(output.iterdir()):
         raise Rejected("Output must be an empty dedicated directory")
 
@@ -260,8 +267,7 @@ def convert(source, output):
         regular = set()
         expected = {}
         total = count = 0
-        with libarchive.file_reader(str(source), format_name=archive_format,
-                                    filter_name="none") as reader, \
+        with reader_context as reader, \
                 zipfile.ZipFile(archive_path, "x", compression=zipfile.ZIP_DEFLATED,
                                 compresslevel=1, allowZip64=False) as target:
             for entry in reader:
@@ -380,7 +386,7 @@ def apply_process_limits(wall_seconds=180):
     signal.alarm(wall_seconds)
 
 
-def main():
+def main(solid_decoder=None):
     # Linux namespace PID 1 has special default signal semantics. Require
     # a real init/supervisor so the kernel's CPU/alarm signals can stop us.
     if os.getpid() == 1:
@@ -393,7 +399,7 @@ def main():
     logger.propagate = False
     logger.setLevel(logging.WARNING)
     try:
-        receipt = convert(Path("/input/source.rar"), Path("/output"))
+        receipt = convert(Path("/input/source.rar"), Path("/output"), solid_decoder)
     except Rejected as exc:
         print(str(exc), flush=True)
         return 1

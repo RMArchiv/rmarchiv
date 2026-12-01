@@ -83,6 +83,26 @@ jobs:
           --mount "type=bind,src=${{ runner.temp }}/rar-fixtures,dst=/fixtures,readonly"
           --entrypoint /usr/bin/python3 rmarchiv-rar-worker-runtime-ci
           -m unittest -v test_reference
+      - name: Build separate experimental RAR4 solid candidate
+        run: docker build --target solid-runtime-test --tag rmarchiv-rar-solid-ci tools/rar-worker
+      - name: Offline solid candidate and existing decoder regression tests
+        run: >-
+          docker run --rm --init --network none --read-only
+          --cap-drop ALL --security-opt no-new-privileges
+          --memory 384m --memory-swap 384m --cpus 1 --pids-limit 32
+          --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m
+          --mount "type=bind,src=${{ runner.temp }}/rar-fixtures,dst=/fixtures,readonly"
+          --entrypoint /usr/bin/python3 rmarchiv-rar-solid-ci
+          -m unittest -v test_solid test_convert test_reference
+      - name: Experimental solid candidate CLI with immutable reference input
+        run: >-
+          docker run --rm --init --network none --read-only
+          --cap-drop ALL --security-opt no-new-privileges
+          --memory 384m --memory-swap 384m --cpus 1 --pids-limit 32
+          --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m
+          --tmpfs /output:rw,noexec,nosuid,nodev,size=2m,uid=65534,gid=65534,mode=0700
+          --mount "type=bind,src=${{ runner.temp }}/rar-fixtures/rar3-solid.rar,dst=/input/source.rar,readonly"
+          rmarchiv-rar-solid-ci
       - name: Offline host supervisor receipt and marker tests
         run: >-
           docker run --rm --init --network none --read-only
