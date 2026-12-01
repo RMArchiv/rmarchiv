@@ -118,10 +118,10 @@ final class ForumAccessPolicyTest extends TestCase
         $this->grant('moderator', 'admin-board');
         $a = $this->thread($owner, 'Topic');
         $url = '/board/cat/'.$a['cat'].'/up';
-        $this->getJson($url)->assertForbidden();
-        $this->actingAs($owner)->getJson($url)->assertForbidden();
-        $this->actingAs($moderator)->getJson('/board/cat/'.$a['cat'].'/invalid')->assertNotFound();
-        $this->get($url)->assertRedirect();
+        $this->postJson($url)->assertForbidden();
+        $this->actingAs($owner)->postJson($url)->assertForbidden();
+        $this->actingAs($moderator)->postJson('/board/cat/'.$a['cat'].'/invalid')->assertNotFound();
+        $this->post($url)->assertRedirect();
         $this->assertDatabaseHas('board_cats', ['id' => $a['cat'], 'order' => 2]);
         $this->post('/board/create', ['name' => 'New category', 'desc' => 'Description'])->assertRedirect();
         $this->assertDatabaseHas('board_cats', ['title' => 'New category', 'last_user_id' => $moderator->id]);
@@ -176,8 +176,8 @@ final class ForumAccessPolicyTest extends TestCase
         $this->actingAs($mod)->post('/board/thread/'.$id.'/move', ['new_cat_id' => $b['cat']])->assertRedirect();
         $this->assertDatabaseHas('board_threads', ['id' => $id, 'cat_id' => $b['cat']]);
         $this->assertDatabaseHas('board_posts', ['thread_id' => $id, 'cat_id' => $b['cat']]);
-        $this->getJson('/board/thread/'.$id.'/switchclosestate/invalid')->assertNotFound();
-        $this->get('/board/thread/'.$id.'/switchclosestate/1')->assertRedirect();
+        $this->postJson('/board/thread/'.$id.'/switchclosestate/invalid')->assertNotFound();
+        $this->post('/board/thread/'.$id.'/switchclosestate/1')->assertRedirect();
         $this->assertDatabaseHas('board_threads', ['id' => $id, 'closed' => 1]);
     }
 

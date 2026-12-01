@@ -138,12 +138,12 @@ final class PrivateContentPolicyTest extends TestCase
         $game = ArchiveFixtures::game($owner);
         $save = ArchiveFixtures::savegame($owner, $game['file']);
         $this->actingAs($other)->getJson('/savegames/manager/save/'.$save.'/download')->assertNotFound();
-        $this->getJson('/savegames/manager/save/'.$save.'/delete')->assertNotFound();
+        $this->postJson('/savegames/manager/save/'.$save.'/delete')->assertNotFound();
         $this->assertDatabaseHas('games_savegames', ['id' => $save, 'user_id' => $owner->id]);
         $this->actingAs($owner)->get('/savegames/manager')->assertOk();
         $this->get('/savegames/manager/game/'.$game['file'])->assertOk();
         $this->get('/savegames/manager/save/'.$save.'/download')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee('synthetic-save-data');
-        $this->get('/savegames/manager/save/'.$save.'/delete')->assertRedirect();
+        $this->post('/savegames/manager/save/'.$save.'/delete')->assertRedirect();
         $this->assertDatabaseMissing('games_savegames', ['id' => $save]);
     }
 

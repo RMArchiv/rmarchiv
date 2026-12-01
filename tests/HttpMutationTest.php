@@ -253,4 +253,74 @@ final class HttpMutationTest extends TestCase
         $this->assertDatabaseHas('games_files', ['id' => $foreign['file'], 'deleted_at' => null]);
     }
 
+    public function test_forum_and_savegame_mutations_require_post_csrf_and_authorization(): void
+    {
+        $owner = ArchiveFixtures::account('csrf-forum-owner');
+        $other = ArchiveFixtures::account('csrf-forum-other');
+        $moderator = ArchiveFixtures::account('csrf-forum-mod', 'moderator');
+        $admin = ArchiveFixtures::account('csrf-forum-admin', 'admin');
+        $banned = ArchiveFixtures::account('csrf-forum-banned', 'moderator', true);
+        $role = DB::table('user_roles')->where('name', 'moderator')->value('id');
+        foreach (['admin-board', 'mod-threads'] as $name) {
+            $permission = DB::table('user_permissions')->insertGetId(['name' => $name]);
+            DB::table('user_permission_role')->insert(['role_id' => $role, 'permission_id' => $permission]);
+        }
+        $cat = DB::table('board_cats')->insertGetId(['order' => 1, 'title' => 'Fixture category', 'desc' => 'Fixture', 'last_user_id' => $owner->id, 'last_created_at' => now(), 'created_at' => now()]);
+        $thread = DB::table('board_threads')->insertGetId(['cat_id' => $cat, 'user_id' => $owner->id, 'title' => 'Fixture thread', 'closed' => 0, 'pinned' => 0, 'last_user_id' => $owner->id, 'last_created_at' => now(), 'created_at' => now()]);
+        DB::table('board_posts')->insert(['cat_id' => $cat, 'thread_id' => $thread, 'user_id' => $owner->id, 'content_md' => 'Fixture post', 'content_html' => '<p>Fixture post</p>', 'created_at' => now()]);
+        $game = ArchiveFixtures::game($owner);
+        $save = ArchiveFixtures::savegame($owner, $game['file']);
+        $foreignSave = ArchiveFixtures::savegame($other, $game['file']);
+        $up = '/board/cat/'.$cat.'/up';
+        $down = '/board/cat/'.$cat.'/down';
+        $close = '/board/thread/'.$thread.'/switchclosestate/1';
+        $reopen = '/board/thread/'.$thread.'/switchclosestate/0';
+        $delete = '/savegames/manager/save/'.$save.'/delete';
+        $token = ['_token' => 'fixture-csrf-token'];
+        $this->actingAs($moderator)->withSession($token);
+        $this->enforceCsrf();
+
+        foreach ([$up, $down, $close, $reopen, $delete] as $path) {
+            $this->get($path)->assertStatus(405);
+            $this->head($path)->assertStatus(405);
+            $this->postJson($path)->assertStatus(419);
+            $this->postJson($path, ['_token' => 'wrong'])->assertStatus(419);
+        }
+        $this->assertDatabaseHas('board_cats', ['id' => $cat, 'order' => 1]);
+        $this->assertDatabaseHas('board_threads', ['id' => $thread, 'closed' => 0]);
+        $this->assertDatabaseHas('games_savegames', ['id' => $save, 'user_id' => $owner->id]);
+
+        $this->get('/board/create')->assertOk()->assertSee('action="'.url($up).'"', false)->assertSee('action="'.url($down).'"', false);
+        $this->get('/board/thread/'.$thread.'?page=1')->assertOk()->assertSee('action="'.url($close).'"', false);
+        $this->actingAs($owner)->get('/board/thread/'.$thread.'?page=1')->assertOk()->assertDontSee('action="'.url($close).'"', false);
+        foreach ([$up, $down, $close, $reopen] as $path) {
+            $this->postJson($path, $token)->assertForbidden();
+        }
+        $this->actingAs($banned)->postJson($close, $token)->assertForbidden();
+        $this->actingAs($moderator)->postJson('/board/cat/'.$cat.'/invalid', $token)->assertNotFound();
+        $this->postJson('/board/thread/'.$thread.'/switchclosestate/invalid', $token)->assertNotFound();
+        $this->post($up, $token)->assertRedirect(route('board.cat.create'));
+        $this->assertDatabaseHas('board_cats', ['id' => $cat, 'order' => 2]);
+        $this->post($down, $token)->assertRedirect(route('board.cat.create'));
+        $this->assertDatabaseHas('board_cats', ['id' => $cat, 'order' => 1]);
+        $this->post($close, $token)->assertRedirect(route('board.thread.show', [$thread]));
+        $this->assertDatabaseHas('board_threads', ['id' => $thread, 'closed' => 1]);
+        $this->get('/board/thread/'.$thread.'?page=1')->assertOk()->assertSee('action="'.url($reopen).'"', false);
+        $this->post($reopen, $token)->assertRedirect(route('board.thread.show', [$thread]));
+        $this->assertDatabaseHas('board_threads', ['id' => $thread, 'closed' => 0]);
+
+        foreach ([$other, $admin, $moderator] as $account) {
+            $this->actingAs($account)->postJson($delete, $token)->assertNotFound();
+        }
+        $this->actingAs($owner)->get('/savegames/manager/game/'.$game['file'])->assertOk()
+            ->assertSee('action="'.url($delete).'"', false)
+            ->assertDontSee('action="'.url('/savegames/manager/save/'.$foreignSave.'/delete').'"', false);
+        $this->get('/savegames/manager/save/'.$save.'/download')->assertOk()->assertSee('synthetic-save-data');
+        $this->withSession(['_previous' => ['url' => url('/logo/get/8')]])
+            ->post($delete, $token)->assertRedirect('/savegames/manager/game/'.$game['file']);
+        $this->assertDatabaseMissing('games_savegames', ['id' => $save]);
+        $this->assertDatabaseHas('games_savegames', ['id' => $foreignSave, 'user_id' => $other->id]);
+        $this->postJson($delete, $token)->assertNotFound();
+    }
+
 }

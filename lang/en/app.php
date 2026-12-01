@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'category_move_up' => 'Move category up',
+    'category_move_down' => 'Move category down',
+    'thread_close' => 'Close topic',
+    'thread_reopen' => 'Reopen topic',
     'confirm_delete' => 'Confirm deletion',
     'restore_gamefile' => 'Restore file access',
     'approve_news' => 'Approve news',

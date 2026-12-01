@@ -67,7 +67,10 @@
                                             <div class="modal-body">
                                                 <H2>{{ trans('app.delete_savegame') }}</H2>
                                                 <h4>{{ trans('app.are_you_sure_to_delete_savegame') }}</h4>
-                                                <a href="{{ action('SavegameManagerController@delete', $s['id']) }}" class="btn btn-secondary btn-sm">{{ trans('app.delete') }}</a>
+                                                <form method="POST" action="{{ action('SavegameManagerController@delete', $s['id']) }}" class="d-inline">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-danger btn-sm">{{ trans('app.confirm_delete') }}</button>
+                                                </form>
                                                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ trans('app.close') }}</button>
                                             </div>
                                         </div>

@@ -128,13 +128,14 @@ class SavegameManagerController extends Controller
 
     public function delete($savegame_id)
     {
-        if (\Auth::check()) {
-            $save = GamesSavegame::whereUserId(\Auth::id())->findOrFail($savegame_id);
-            $this->authorize('delete', $save);
-            $save->delete();
-        }
+        $save = GamesSavegame::whereUserId(\Auth::id())->findOrFail($savegame_id);
+        $this->authorize('delete', $save);
+        $gamefileId = $save->gamefile_id;
+        $save->delete();
 
-        return redirect()->back();
+        return GamesFile::whereHas('game')->whereKey($gamefileId)->exists()
+            ? redirect()->action('SavegameManagerController@show', $gamefileId)
+            : redirect()->action('SavegameManagerController@index');
     }
 
     public function download($savegame_id)

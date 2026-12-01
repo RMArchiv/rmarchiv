@@ -27,9 +27,15 @@
                                 <span class="fa fa-share"></span>
                             </button>
                             @if($posts->first()->thread->closed == 0)
-                                <a role="button" class="btn btn-primary" href="{{ route('board.thread.switch.close', [$posts->first()->thread->id, 1]) }}"><span class="fa fa-minus-circle"></span></a>
+                                <form method="POST" action="{{ route('board.thread.switch.close', [$posts->first()->thread->id, 1]) }}" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary" title="{{ trans('app.thread_close') }}" aria-label="{{ trans('app.thread_close') }}"><span class="fa fa-minus-circle" aria-hidden="true"></span></button>
+                                </form>
                             @else
-                                <a role="button" class="btn btn-primary" href="{{ route('board.thread.switch.close', [$posts->first()->thread->id, 0]) }}"><span class="fa fa-plus-circle"></span></a>
+                                <form method="POST" action="{{ route('board.thread.switch.close', [$posts->first()->thread->id, 0]) }}" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary" title="{{ trans('app.thread_reopen') }}" aria-label="{{ trans('app.thread_reopen') }}"><span class="fa fa-plus-circle" aria-hidden="true"></span></button>
+                                </form>
                             @endif
                             @endpermission
                         </div>

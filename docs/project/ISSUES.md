@@ -81,6 +81,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P02-03.01 | [#460](https://github.com/RMArchiv/rmarchiv/issues/460) | [#401](https://github.com/RMArchiv/rmarchiv/issues/401) | Shoutbox-Aktualisierung auf Dev nachprüfen |
 | P06-02.01 | [#461](https://github.com/RMArchiv/rmarchiv/issues/461) | [#424](https://github.com/RMArchiv/rmarchiv/issues/424) | Notizfunktion für Spielmeldungen vervollständigen |
 | P07-07.01 | [#458](https://github.com/RMArchiv/rmarchiv/issues/458) | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) | Externe Webhook-Integration abnehmen |
+| P07-05.01 | [#463](https://github.com/RMArchiv/rmarchiv/issues/463) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Forenkategorie-Löschworkflow vervollständigen |
 
 ## Pflege
 

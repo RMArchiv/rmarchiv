@@ -188,14 +188,14 @@ Route::get('board', 'BoardController@index')->name('board.show');
 Route::get('board/create', 'BoardController@create_cat')->name('board.cat.create')->middleware('permission:admin-board');
 Route::post('board/create', 'BoardController@store_cat')->name('board.cat.store')->middleware('permission:admin-board');
 Route::get('board/cat/{catid}', 'BoardController@show_cat')->name('board.cat.show');
-Route::get('board/cat/{catid}/{direction}', 'BoardController@order_cat')->name('board.cat.order')->middleware('permission:admin-board');
+Route::post('board/cat/{catid}/{direction}', 'BoardController@order_cat')->name('board.cat.order')->middleware('permission:admin-board');
 Route::get('board/cat/{catid}/thread/create', 'BoardController@create_thread')->name('board.thread.create')->middleware('permission:create-threads');
 Route::post('board/thread/create', 'BoardController@store_thread')->name('board.thread.store')->middleware('permission:create-threads');
 Route::get('board/thread/{threadid}/edit/{postid}', 'BoardController@post_edit')->name('board.post.edit')->middleware('permission:create-posts');
 Route::post('board/thread/{threadid}/edit/{postid}', 'BoardController@post_update')->name('board.post.update')->middleware('permission:create-posts');
 Route::get('board/thread/{threadid}', 'BoardController@show_thread')->name('board.thread.show');
 Route::post('board/thread/{threadid}', 'BoardController@store_post')->name('board.post.store')->middleware('permission:create-posts');
-Route::get('board/thread/{id}/switchclosestate/{state}', 'BoardController@thread_close_switch')->name('board.thread.switch.close')->middleware('permission:mod-threads');
+Route::post('board/thread/{id}/switchclosestate/{state}', 'BoardController@thread_close_switch')->name('board.thread.switch.close')->middleware('permission:mod-threads');
 Route::post('board/thread/{id}/move', 'BoardController@thread_move')->name('board.thread.move')->middleware('permission:mod-threads');
 Route::get('board/thread/{threadid}/vote/create', 'BoardController@create_vote')->name('board.vote.create')->middleware('permission:create-threads');
 Route::post('board/thread/{threadid}/vote/store', 'BoardController@store_vote')->name('board.vote.store')->middleware('permission:create-threads');
@@ -328,7 +328,7 @@ Route::post('easyticket/storeconsole', 'EasyTicketController@store_consolelog')-
 //Savegame Management
 Route::get('savegames/manager', 'SavegameManagerController@index')->middleware('auth');
 Route::get('savegames/manager/game/{gamefile_id}', 'SavegameManagerController@show')->middleware('auth');
-Route::get('savegames/manager/save/{savegame_id}/delete', 'SavegameManagerController@delete')->middleware('auth');
+Route::post('savegames/manager/save/{savegame_id}/delete', 'SavegameManagerController@delete')->middleware('auth');
 Route::get('savegames/manager/save/{savegame_id}/download', 'SavegameManagerController@download')->middleware('auth');
 Route::post('savegame/manager/save/upload', 'SavegameManagerController@store')->middleware('auth');
 

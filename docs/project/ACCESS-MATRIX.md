@@ -57,13 +57,13 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `board` | `BoardController@index` | web | public read |
 | GET\|HEAD | `board/cat/{catid}` | `BoardController@show_cat` | web | public; category must exist |
 | GET\|HEAD | `board/cat/{catid}/thread/create` | `BoardController@create_thread` | web, permission:create-threads | create-threads; category exists; redirect to existing form |
-| GET\|HEAD | `board/cat/{catid}/{direction}` | `BoardController@order_cat` | web, permission:admin-board | admin-board + admin/owner/moderator; exact direction; GET P01-03 |
+| POST | `board/cat/{catid}/{direction}` | `BoardController@order_cat` | web, permission:admin-board | admin-board + admin/owner/moderator; exact direction; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `board/create` | `BoardController@create_cat` | web, permission:admin-board | admin-board + admin/owner/moderator |
 | POST | `board/create` | `BoardController@store_cat` | web, permission:admin-board | admin-board + admin/owner/moderator; valid inputs |
 | POST | `board/thread/create` | `BoardController@store_thread` | web, permission:create-threads | create-threads; valid category/title/body; transaction |
 | POST | `board/thread/vote/add` | `BoardController@add_vote` | web, permission:create-threads | create-threads; open thread; scoped poll/answer; own vote only |
 | POST | `board/thread/{id}/move` | `BoardController@thread_move` | web, permission:mod-threads | mod-threads; valid destination; thread/post transaction |
-| GET\|HEAD | `board/thread/{id}/switchclosestate/{state}` | `BoardController@thread_close_switch` | web, permission:mod-threads | mod-threads; state 0/1; GET P01-03 |
+| POST | `board/thread/{id}/switchclosestate/{state}` | `BoardController@thread_close_switch` | web, permission:mod-threads | mod-threads; state 0/1; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `board/thread/{threadid}` | `BoardController@show_thread` | web | public; thread exists; read tracker only own user; empty page 404 |
 | POST | `board/thread/{threadid}` | `BoardController@store_post` | web, permission:create-posts | create-posts; open thread; category relation; transaction |
 | GET\|HEAD | `board/thread/{threadid}/edit/{postid}` | `BoardController@post_edit` | web, permission:create-posts | create-posts + author/mod-threads; parent scope |
@@ -217,7 +217,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `savegame/manager/save/upload` | `SavegameManagerController@store` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
 | GET\|HEAD | `savegames/manager` | `SavegameManagerController@index` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
 | GET\|HEAD | `savegames/manager/game/{gamefile_id}` | `SavegameManagerController@show` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
-| GET\|HEAD | `savegames/manager/save/{savegame_id}/delete` | `SavegameManagerController@delete` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
+| POST | `savegames/manager/save/{savegame_id}/delete` | `SavegameManagerController@delete` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `savegames/manager/save/{savegame_id}/download` | `SavegameManagerController@download` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
 | GET\|HEAD | `savegames/{gamefileid}` | `SavegameController@api_load` | web, auth | auth; own slots only; file exists; payload validation |
 | POST | `savegames/{gamefileid}` | `SavegameController@api_save` | web, auth | auth; own slots only; file exists; payload validation |
@@ -436,3 +436,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 
 - Archivdatei entfernen/freigeben, Logo entfernen, Spieltag und Credit entfernen: POST + CSRF bei unveränderten URLs und bestehenden Policy-/Parent-Prüfungen; GET/HEAD 405. Native Formulare und wiederverwendbare Bestätigung für die vorhandenen Löschbedienelemente, keine neue Archivdatei-Löschoberfläche. Freigabe-Redirect explizit zur Dateiverwaltung. Sichere Aufbewahrung und Wiederherstellung von Archivoriginalen bleibt separat in P01-04.05 (#462).
 - Gesamtsuite 95 Tests/1002 Assertions; neue Regression prüft autorisierte und unberechtigte Aktionen, GET/HEAD, fehlende/falsche Tokens, fremde Zuordnungen, gerenderte Formulare, Persistenz und Test-Storage. Dev-Smoke 200/405/419. Browser-Script aktualisiert; übergreifende E2E-Abnahme #448 noch offen.
+
+## Nachtrag — P01-03 Teil 4 (2026-12-01)
+
+- Kategorie-Reihenfolge, Thema schließen/wieder öffnen und Spielstand löschen: POST + CSRF, bisherige URLs und Policies unverändert. Native Formulare, DE/EN/ES-Aktionsbeschriftungen und bestehende Löschbestätigung für Spielstände. Fester Redirect zur betreffenden Spielstandübersicht bzw. Index bei fehlendem Spiel/Datei. GET/HEAD 405; Download bleibt GET. Auch Admins dürfen fremde Spielstände nicht löschen.
+- Gesamtsuite 96 Tests/1066 Assertions, echte CSRF-, Rollen-, UI-Formular- und Persistenztests erfolgreich; Dev-Smoke 200/405/419. Browser-Script aktualisiert, übergreifende E2E-Abnahme #448 offen. Nicht implementierte Löschfunktion leerer Forenkategorien separat in #463 (P07-05.01).

@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'category_move_up' => 'Kategorie nach oben verschieben',
+    'category_move_down' => 'Kategorie nach unten verschieben',
+    'thread_close' => 'Thema schließen',
+    'thread_reopen' => 'Thema wieder öffnen',
     'confirm_delete' => 'Löschen bestätigen',
     'restore_gamefile' => 'Datei wieder freigeben',
     'approve_news' => 'News freigeben',

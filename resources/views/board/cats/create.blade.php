@@ -36,8 +36,14 @@
                             <td>{{ $cat->catthreads }}</td>
                             <td>{{ $cat->catposts }}</td>
                             <td>
-                                <a href="{{ route('board.cat.order', [$cat->catid, 'down']) }}"><img src="/assets/sort_up.png"></a> -
-                                <a href="{{ route('board.cat.order', [$cat->catid, 'up']) }}"><img src="/assets/sort_down.png"></a> ::
+                                <form method="POST" action="{{ route('board.cat.order', [$cat->catid, 'down']) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-secondary" aria-label="{{ trans('app.category_move_up') }}" title="{{ trans('app.category_move_up') }}"><img src="/assets/sort_up.png" alt=""></button>
+                                </form>
+                                <form method="POST" action="{{ route('board.cat.order', [$cat->catid, 'up']) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-secondary" aria-label="{{ trans('app.category_move_down') }}" title="{{ trans('app.category_move_down') }}"><img src="/assets/sort_down.png" alt=""></button>
+                                </form>
                                 @if($cat->catthreads == 0 and $cat->catposts == 0)
                                     <a href="#">[löschen]</a>
                                 @endif
