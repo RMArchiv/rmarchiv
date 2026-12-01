@@ -86,6 +86,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-04.16 | [#476](https://github.com/RMArchiv/rmarchiv/issues/476) | [#470](https://github.com/RMArchiv/rmarchiv/issues/470) | Verifizierte RAR-ZIP-Ableitungen an Player anbinden |
 | P01-04.17 | [#477](https://github.com/RMArchiv/rmarchiv/issues/477) | [#475](https://github.com/RMArchiv/rmarchiv/issues/475) | RAR4-Multiblock-Decoderkompatibilität abnehmen |
 | P01-04.18 | [#478](https://github.com/RMArchiv/rmarchiv/issues/478) | [#475](https://github.com/RMArchiv/rmarchiv/issues/475) | Worker-Startvertrag und Prozess-Lebensdauer absichern |
+| P01-04.19 | [#479](https://github.com/RMArchiv/rmarchiv/issues/479) | [#475](https://github.com/RMArchiv/rmarchiv/issues/475) | Externen RAR-Worker-Supervisor mit begrenztem Scratch abnehmen |
 | P01-05.01 | [#453](https://github.com/RMArchiv/rmarchiv/issues/453) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Provider- und Session-Abnahme |
 | P01-05.02 | [#454](https://github.com/RMArchiv/rmarchiv/issues/454) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Konsistente Sichtbarkeit und private Caches |
 | P01-05.03 | [#467](https://github.com/RMArchiv/rmarchiv/issues/467) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Kontextbezogene Sichtbarkeit von Medien prüfen |

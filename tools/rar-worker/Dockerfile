@@ -28,5 +28,9 @@ RUN /usr/bin/python3 /worker/test_runtime.py prepare
 USER 65534:65534
 ENTRYPOINT ["/usr/bin/python3", "/worker/test_runtime.py"]
 
+# Test-only deliberately failing worker for host supervisor acceptance.
+FROM worker AS supervisor-test
+COPY test_supervisor_worker.py /worker/convert.py
+
 # Default build remains the actual worker with no runtime test input.
 FROM worker AS production

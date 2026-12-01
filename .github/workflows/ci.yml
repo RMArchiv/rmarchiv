@@ -80,6 +80,23 @@ jobs:
           --mount "type=bind,src=${{ runner.temp }}/rar-fixtures,dst=/fixtures,readonly"
           --entrypoint /usr/bin/python3 rmarchiv-rar-worker-runtime-ci
           -m unittest -v test_reference
+      - name: Offline host supervisor receipt and marker tests
+        run: >-
+          docker run --rm --init --network none --read-only
+          --cap-drop ALL --security-opt no-new-privileges
+          --memory 384m --memory-swap 384m --cpus 1 --pids-limit 32
+          --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m
+          --mount "type=bind,src=${{ github.workspace }}/tools/rar-worker,dst=/review,readonly"
+          --entrypoint /usr/bin/python3 rmarchiv-rar-worker-ci
+          -B /review/test_supervisor_unit.py -v
+      - name: Build deliberate failure image for host supervisor tests
+        run: docker build --target supervisor-test --tag rmarchiv-rar-supervisor-test-ci tools/rar-worker
+      - name: Host supervisor acceptance on disposable bounded ext4
+        run: |
+          production=$(docker image inspect --format '{{.Id}}' rmarchiv-rar-worker-ci)
+          failing=$(docker image inspect --format '{{.Id}}' rmarchiv-rar-supervisor-test-ci)
+          sudo env RMARCHIV_DISPOSABLE_CI=1 RMARCHIV_SUPERVISOR_IMAGE="$production" RMARCHIV_SUPERVISOR_TEST_IMAGE="$failing" \
+            /usr/bin/python3 -B tools/rar-worker/test_supervisor.py -v
   verify:
     runs-on: ubuntu-latest
     services:
