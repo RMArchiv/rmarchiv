@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'enable' => 'Activar',
+    'disable' => 'Desactivar',
     'invalid_savegame' => 'Partida guardada no válida o demasiado grande.',
     'account_suspended' => 'Tu cuenta está suspendida.',
     'oidc_login_failed' => 'No se pudo iniciar sesión a través del proveedor de identidad.',

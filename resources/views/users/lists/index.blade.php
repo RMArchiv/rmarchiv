@@ -70,9 +70,12 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                        <a href=" {{ action('UserListController@delete', $list->id) }}" type="button" class="btn btn-warning d-flex align-items-center gap-1">
-                            <i class="fa fa-trash"></i><span>{{ trans('app.delete') }}</span>
-                        </a>
+                        <form method="POST" action="{{ action('UserListController@delete', $list->id) }}" class="m-0">
+                            @csrf
+                            <button type="submit" class="btn btn-warning d-flex align-items-center gap-1">
+                                <i class="fa fa-trash" aria-hidden="true"></i><span>{{ trans('app.delete') }}</span>
+                            </button>
+                        </form>
                     </div>
                     </div>
                 </div>

@@ -16,20 +16,20 @@
                             <div class='btn-toolbar align-self-start'>
                                 <div class='btn-group'>
                                     @if(Auth::check())
-                                        @if(Auth::user()->userlists)
-                                            @php
-                                                $ul_data = "<a href='". url('lists/create') ."'>".trans('app.create_userlist') ."</a><br>";
-                                                foreach (Auth::user()->userlists as $list){
-                                                    $ul_data .= "<a href='". route('lists.add_game', [$list->id, $game->id]). "'>".$list->title."</a><br>";
-                                                }
-                                            @endphp
-                                        @endif
-                                        <a role="button" class="btn btn-primary"
-                                           data-bs-toggle="userlist"
-                                           data-bs-content="{!! $ul_data !!}"
-                                           title="{{trans('app.userlist')}}"
-                                           >
-                                            <span class="fa fa-list"></span></a>
+                                        <div class="btn-group">
+                                            <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ trans('app.userlist') }}">
+                                                <span class="fa fa-list" aria-hidden="true"></span>
+                                            </button>
+                                            <div class="dropdown-menu dropdown-menu-end">
+                                                <a class="dropdown-item" href="{{ url('lists/create') }}">{{ trans('app.create_userlist') }}</a>
+                                                @foreach(Auth::user()->userlists as $list)
+                                                    <form method="POST" action="{{ route('lists.add_game', [$list->id, $game->id]) }}" class="m-0">
+                                                        @csrf
+                                                        <button type="submit" class="dropdown-item">{{ $list->title }}</button>
+                                                    </form>
+                                                @endforeach
+                                            </div>
+                                        </div>
                                         @permission(('create-games'))
                                         <a href="{{ route('history.game.index', ['id' => $game->id]) }}" role='button' class='btn btn-primary'><span class="fa fa-history"></span></a>
                                         <a href="{{ route('games.edit', ['game' => $game->id]) }}" role="button" class="btn btn-primary"><span class="fa fa-edit"></span></a>
@@ -453,12 +453,6 @@
     @else
         <h1>{{ trans('app.game_does_not_exist') }}</h1>
     @endif
-    <script type="module">
-        window.onload=function () {
-            const popoverTriggerList = document.querySelectorAll('[data-bs-toggle="userlist"]')
-            const popoverList = [...popoverTriggerList].map(popoverTriggerEl => new bootstrap.Popover(popoverTriggerEl, {sanitize:true, html:true}))
-        };
-    </script>
     <script type="module">
         document.addEventListener('DOMContentLoaded', function () { /* to make sure the script runs after page load */
 

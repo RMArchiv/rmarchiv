@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'enable' => 'Aktivieren',
+    'disable' => 'Deaktivieren',
     'invalid_savegame' => 'Ungültiger oder zu großer Spielstand.',
     'account_suspended' => 'Dein Konto ist gesperrt.',
     'oidc_login_failed' => 'Die Anmeldung über den Identitätsanbieter ist fehlgeschlagen.',

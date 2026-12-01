@@ -40,7 +40,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `ac_search_new/{term}` | `AutocompleteController@searchNew` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_tag/{term}` | `AutocompleteController@tag` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_user/{term}` | `AutocompleteController@user` | web | public username/ID only; search limits P01-06 |
-| POST | `attachment/upload` | `SubmitController@attachment_submit` | web, auth | auth; non-banned; raster image <=2 MiB; CSRF P01-03; file security P01-04 |
+| POST | `attachment/upload` | `SubmitController@attachment_submit` | web, auth | auth; non-banned; raster image <=2 MiB; CSRF required; file security P01-04 |
 | GET\|HEAD | `auth/oidc` | `Auth\OidcController@redirect` | web | OIDC start; provider/session lifecycle P01-05 |
 | GET\|HEAD | `auth/oidc/callback` | `Auth\OidcController@callback` | web | OIDC callback; signed issuer/sub, matching UserInfo subject, nonempty one-time state/nonce, verified same-email linking, no relink or repeated role grant; full P01-05 review remains |
 | GET\|HEAD | `awards` | `AwardController@index` | web | public; non-deleted award categories |
@@ -141,9 +141,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `langeliste` | `HomeController@index` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | GET\|HEAD | `lists/create` | `UserListController@create` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
 | POST | `lists/create` | `UserListController@store` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
-| GET\|HEAD | `lists/delete/{listid}` | `UserListController@delete` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
-| GET\|HEAD | `lists/{listid}/add_game/{gameid}` | `UserListController@add_game` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
-| GET\|HEAD | `lists/{listid}/delete/game/{itemid}` | `UserListController@delete_game` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
+| POST | `lists/delete/{listid}` | `UserListController@delete` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists; POST + CSRF |
+| POST | `lists/{listid}/add_game/{gameid}` | `UserListController@add_game` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists; POST + CSRF |
+| POST | `lists/{listid}/delete/game/{itemid}` | `UserListController@delete_game` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists; POST + CSRF |
 | GET\|HEAD | `lists/{userid}` | `UserListController@index` | web | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
 | GET\|HEAD | `lists/{userid}/show/{listid}` | `UserListController@show` | web | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
 | GET\|HEAD | `login` | `Auth\LoginController@showLoginForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest middleware; Laravel authentication trait; lifecycle/validation/session tests P01-05 |
@@ -153,8 +153,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `logo/get/{id}` | `LogoController@show_logo` | web | public active logo; missing 404; file path checks P01-04 |
 | GET\|HEAD | `logo/vote` | `LogoController@vote_get` | web, auth | auth; only active logos not voted by user |
 | POST | `logo/vote/{userid}` | `LogoController@vote_add` | web, auth | auth; existing active logo; 0/1; own single vote under lock |
-| POST | `logout` | `Auth\LoginController@logout` | web | session logout; GET conversion and CSRF P01-03; lifecycle tests P01-05 |
-| GET\|HEAD | `logout` | `Auth\LoginController@logout` | web | session logout; GET conversion and CSRF P01-03; lifecycle tests P01-05 |
+| POST | `logout` | `Auth\LoginController@logout` | web | session logout; POST + CSRF; GET/HEAD 405; lifecycle tests P01-05 |
 | GET\|HEAD | `maker/{makerid}/{orderby?}/{direction?}` | `MakerController@show` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | GET\|HEAD | `makers/{orderby?}/{direction?}` | `MakerController@index` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | GET\|HEAD | `messages` | `MessagesController@index` | web, auth | auth; active participants only; private no-store |
@@ -250,7 +249,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `tlg/webhook` | `TestController@webhook` | web | configured Telegram secret header required; fail closed; authenticated acknowledgment only |
 | POST | `user_Settings/change_download_template` | `UserSettingsController@change_download_template` | web, auth | auth; own settings; string max 255; download filename safety P01-04 |
 | GET\|HEAD | `user_settings` | `UserSettingsController@index` | web, auth | auth; own settings |
-| GET\|HEAD | `user_settings/change/{setting}/{value}` | `UserSettingsController@change_setting` | web, auth | auth; own settings; explicit widget allowlist and 0/1; GET P01-03 |
+| POST | `user_settings/change/{setting}/{value}` | `UserSettingsController@change_setting` | web, auth | auth; own settings; explicit widget allowlist and 0/1; POST + CSRF |
 | POST | `user_settings/change_language` | `UserSettingsController@change_language` | web, auth | auth; own settings; de/en/es |
 | POST | `user_settings/change_username` | `UserSettingsController@change_username` | web, auth | auth; own user; old name + unique new name |
 | POST | `user_settings/password` | `UserSettingsController@store_password` | web, auth | auth; current password; new confirmation and length; no credential flash/revision |
@@ -421,3 +420,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 - ReportTarget prüft bei Meldungen die Sichtbarkeit des tatsächlichen Kontextes (News, Event, Kommentar) und die Parent-Beziehungen bei Forenposts. Unzulässiger/fehlender Kontext 404; logisch gelöschte Kommentare nicht neu meldbar. Moderationsliste, Status und Notiz benutzen denselben Kontextfilter: private Events nur mit admin-user; News-Entwürfe gemäß NewsPolicy (entsprechende Rolle, sonst veröffentlichte oder eigene News); verwaiste historische Kommentarberichte nur für Moderation mit vollständigem Kontextzugriff. Bestehende Meldungsdaten bleiben erhalten. Tests für fremden Benutzer, eingeschränkten Moderator und berechtigten Admin bestanden.
 - Echte Chromium-Browserabnahme: Gast und sechs synthetische Konten (Mitglied/Eigentümer eigener Liste, fremdes Mitglied, Moderator, Admin, Site-Owner, gesperrtes Mitglied). HTTP 401/403/404 für unberechtigte Zugriffe, erlaubte Listen-/Savegame-/Report-/Datei- und Admin-Aktionen erfolgreich; echte Formularanmeldung und sichtbarer/fehlender Löschlink geprüft. Backup-Dienst über realen isolierten HTTP-Request: fehlender/falscher Token 403, Clientpfad 422, erlaubte Fixture-Datei korrekt übertragen. 85 Tests/787 Assertions. Dev-Gastbrowser auf fünf Breiten und fünf öffentlichen Seiten erfolgreich. Keine echten Dev-Konten oder externen Backup-Clients verwendet.
 - Die paketbezogene Zugriffskontrollabnahme ist damit technisch belegt; neue CI bleibt zu prüfen. Externe Backup-Client-Konfiguration/Kompatibilität bleibt gemäß P01-04 eine offene Integrationsabnahme, keine Freigabe. Echte authentifizierte Live-Integration vor P01-08 mit autorisierten Testkonten. P01-03/04/05/06 weiterhin verbindlich; keine pauschale Sicherheitsfreigabe.
+
+## Nachtrag — P01-03 Teil 1 (2026-12-01)
+
+- Abmelden, Widget-Einstellungen, Liste ergänzen, Listeneintrag entfernen und Liste löschen: bisherige URLs für POST behalten, GET/HEAD liefern 405 ohne Mutation. Native Blade-Formulare mit CSRF, vorhandene Policies/Ownership unverändert. Listen-Dropdown ersetzt unsicher zusammengesetzten HTML-Popover-Inhalt; Listentitel escaped.
+- CSRF-Ausnahmen `attachment/upload` und `player/*` entfernt; vorhandener CKEditor sendet X-CSRF-TOKEN. Nur exakt `tako/downlbla` und `tlg/webhook` bleiben mit separater Dienst-Authentifizierung ausgenommen. Aktuelle Route-Anzahl 313 (243 Web/Framework, 70 Dingo), nach entferntem GET-Logout; vollständiger erneuter Runtime-Abgleich bei P01-03-Abnahme.
+- Tests aktivieren die echte CSRF-Middleware trotz PHPUnit (419 bei fehlendem/falschem Token, GET/HEAD 405, gültiges POST und IDOR-Negativtest). Weitere GET-Mutationen noch nicht migriert; P01-03 IN_PROGRESS.

@@ -112,7 +112,7 @@
                                     <div class="dropdown-divider"></div>
                                     <a class="dropdown-item" href="{{ action('UserSettingsController@index') }}" data-vivaldi-spatnav-clickable="1">{{ trans('app.user_settings') }}</a>
                                     <div class="dropdown-divider"></div>
-                                    <a class="dropdown-item" href="{{ action('Auth\LoginController@logout') }}" data-vivaldi-spatnav-clickable="1">{{ trans('app.logout') }}</a>
+                                    <form method="POST" action="{{ route('logout') }}" class="m-0">@csrf<button type="submit" class="dropdown-item">{{ trans('app.logout') }}</button></form>
                                 </div>
                             </li>
                         @else
@@ -195,7 +195,7 @@
                                                 <div class="dropdown-divider"></div>
                                                 <a class="dropdown-item text-wrap" href="{{ action('UserSettingsController@index') }}" data-vivaldi-spatnav-clickable="1">{{ trans('app.user_settings') }}</a>
                                                 <div class="dropdown-divider"></div>
-                                                <a class="dropdown-item text-wrap" href="{{ action('Auth\LoginController@logout') }}" data-vivaldi-spatnav-clickable="1">{{ trans('app.logout') }}</a>
+                                                <form method="POST" action="{{ route('logout') }}" class="m-0">@csrf<button type="submit" class="dropdown-item text-wrap">{{ trans('app.logout') }}</button></form>
                                             </div>
                                         </div>
                                     </div>

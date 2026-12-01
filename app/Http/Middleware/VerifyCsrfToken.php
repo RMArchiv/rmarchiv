@@ -17,9 +17,8 @@ class VerifyCsrfToken extends BaseVerifier
      * @var array
      */
     protected $except = [
+        // These two integrations authenticate with service credentials, not browser cookies.
         'tako/downlbla',
-        'attachment/upload',
         'tlg/webhook',
-        'player/*'
     ];
 }

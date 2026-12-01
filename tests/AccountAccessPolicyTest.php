@@ -27,10 +27,10 @@ final class AccountAccessPolicyTest extends TestCase
     {
         $user = ArchiveFixtures::account('settings-user');
         $other = ArchiveFixtures::account('settings-other');
-        $this->actingAs($user)->getJson('/user_settings/change/is_admin/1')->assertForbidden();
-        $this->getJson('/user_settings/change/user_id/'.$other->id)->assertForbidden();
-        $this->getJson('/user_settings/change/disable_widget_news/3')->assertUnprocessable();
-        $this->get('/user_settings/change/disable_widget_news/1')->assertRedirect(route('user-settings'));
+        $this->actingAs($user)->postJson('/user_settings/change/is_admin/1')->assertForbidden();
+        $this->postJson('/user_settings/change/user_id/'.$other->id)->assertForbidden();
+        $this->postJson('/user_settings/change/disable_widget_news/3')->assertUnprocessable();
+        $this->post('/user_settings/change/disable_widget_news/1')->assertRedirect(route('user-settings'));
         $this->assertDatabaseHas('user_settings', ['user_id' => $user->id, 'is_admin' => 0, 'disable_widget_news' => 1]);
         $this->assertDatabaseHas('user_settings', ['user_id' => $other->id, 'disable_widget_news' => 0]);
         $this->postJson('/user_settings/rowsperpage', ['row_dev' => -1, 'row_games' => 25])->assertUnprocessable();

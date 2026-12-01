@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'enable' => 'Enable',
+    'disable' => 'Disable',
     'invalid_savegame' => 'Invalid or oversized savegame.',
     'account_suspended' => 'Your account is suspended.',
     'oidc_login_failed' => 'Sign-in through the identity provider failed.',

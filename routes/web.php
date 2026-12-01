@@ -45,11 +45,11 @@ Route::group(['middleware' => ['permission:admin-user']], function () {
 Route::auth();
 Route::get('auth/oidc', 'Auth\OidcController@redirect')->name('oidc.redirect');
 Route::get('auth/oidc/callback', 'Auth\OidcController@callback')->name('oidc.callback');
-Route::get('logout', '\App\Http\Controllers\Auth\LoginController@logout');
+// Route::auth() provides POST logout; GET must never terminate a session.
 //Benutzereinstellungen
 Route::get('user_settings', 'UserSettingsController@index')->middleware('auth')->name('user-settings');
 Route::post('user_settings/password', 'UserSettingsController@store_password')->middleware('auth');
-Route::get('user_settings/change/{setting}/{value}', 'UserSettingsController@change_setting')->middleware('auth');
+Route::post('user_settings/change/{setting}/{value}', 'UserSettingsController@change_setting')->middleware('auth');
 Route::post('user_settings/rowsperpage', 'UserSettingsController@store_rowsPerPage')->middleware('auth');
 Route::post('user_settings/change_username', 'UserSettingsController@change_username')->middleware('auth');
 Route::post('user_settings/change_language', 'UserSettingsController@change_language')->middleware('auth');
@@ -223,10 +223,10 @@ Route::post('awards/gameadd/', 'AwardController@gameadd_store')->middleware('per
 Route::get('lists/create', 'UserListController@create')->middleware('auth');
 Route::post('lists/create', 'UserListController@store')->middleware('auth');
 Route::get('lists/{userid}', 'UserListController@index');
-Route::get('lists/{listid}/add_game/{gameid}', 'UserListController@add_game')->name('lists.add_game')->middleware('auth');
+Route::post('lists/{listid}/add_game/{gameid}', 'UserListController@add_game')->name('lists.add_game')->middleware('auth');
 Route::get('lists/{userid}/show/{listid}', 'UserListController@show')->name('userlist.show');
-Route::get('lists/{listid}/delete/game/{itemid}', 'UserListController@delete_game')->name('lists.delete_game')->middleware('auth');
-Route::get('lists/delete/{listid}', 'UserListController@delete')->middleware('auth');
+Route::post('lists/{listid}/delete/game/{itemid}', 'UserListController@delete_game')->name('lists.delete_game')->middleware('auth');
+Route::post('lists/delete/{listid}', 'UserListController@delete')->middleware('auth');
 
 //Autocomplete Routen
 Route::get('ac_developer/{term}', 'AutocompleteController@developer');

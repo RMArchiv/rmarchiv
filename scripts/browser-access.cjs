@@ -76,16 +76,24 @@ const sizes = [320, 390, 768, 1024, 1440];
             file: '/games/restoregamefile/' + f.forbidden.file,
             admin: '/users/perm/user'
         };
+        const postList = async (ctx, path, expected, csrf) => status(ctx, path, expected, {
+            method: 'POST', headers: { Accept: 'application/json', ...(csrf ? { 'X-CSRF-TOKEN': csrf } : {}) },
+        });
+        const csrf = async page => page.locator('input[name="_token"]').first().inputValue();
         const guest = await context();
-        await status(guest, paths.add, 401, { headers: { Accept: 'application/json' } });
+        await status(guest, paths.add, 405);
+        await postList(guest, paths.add, 419);
         await status(guest, paths.save + '/download', 401, { headers: { Accept: 'application/json' } });
         await status(guest, paths.admin, 403, { headers: { Accept: 'application/json' } });
         await ctxClose(guest);
         const owner = await login('user');
-        await status(owner.ctx, paths.add, 302);
+        const ownerToken = await csrf(owner.page);
+        await status(owner.ctx, paths.add, 405);
+        await postList(owner.ctx, paths.add, 419);
+        await postList(owner.ctx, paths.add, 302, ownerToken);
         const ownerPage = await owner.page.goto(target + paths.show, { waitUntil: 'domcontentloaded' });
         assert.equal(ownerPage.status(), 200);
-        assert.equal(await owner.page.locator('a[href$="' + paths.remove + '"]').count(), 1);
+        assert.equal(await owner.page.locator('form[action$="' + paths.remove + '"]').count(), 1);
         await status(owner.ctx, paths.save + '/download', 200).then(async response => {
             assert.equal(await response.text(), 'synthetic-save-data');
         });
@@ -93,13 +101,14 @@ const sizes = [320, 390, 768, 1024, 1440];
         await status(owner.ctx, paths.file, 403, { headers: { Accept: 'application/json' } });
         await status(owner.ctx, paths.admin, 403, { headers: { Accept: 'application/json' } });
         const other = await login('other');
-        await status(other.ctx, paths.add, 403, { headers: { Accept: 'application/json' } });
-        await status(other.ctx, paths.remove, 403, { headers: { Accept: 'application/json' } });
+        const otherToken = await csrf(other.page);
+        await postList(other.ctx, paths.add, 403, otherToken);
+        await postList(other.ctx, paths.remove, 403, otherToken);
         await status(other.ctx, paths.save + '/download', 404, { headers: { Accept: 'application/json' } });
         await status(other.ctx, paths.save + '/delete', 404, { headers: { Accept: 'application/json' } });
         await status(other.ctx, paths.report, 403, { headers: { Accept: 'application/json' } });
         assert.equal((await other.page.goto(target + paths.show)).status(), 200);
-        assert.equal(await other.page.locator('a[href$="' + paths.remove + '"]').count(), 0);
+        assert.equal(await other.page.locator('form[action$="' + paths.remove + '"]').count(), 0);
         await status(other.ctx, '/lists/' + f.users.other + '/show/' + f.list, 404, { headers: { Accept: 'application/json' } });
         const moderator = await login('moderator');
         await status(moderator.ctx, paths.report, 302);
@@ -111,7 +120,8 @@ const sizes = [320, 390, 768, 1024, 1440];
         const siteOwner = await login('owner');
         await status(siteOwner.ctx, paths.admin, 200);
         const banned = await login('banned');
-        await status(banned.ctx, paths.add, 403, { headers: { Accept: 'application/json' } });
+        await status(banned.ctx, paths.add, 405);
+        await postList(banned.ctx, paths.add, 419);
         await status(banned.ctx, paths.save + '/download', 403, { headers: { Accept: 'application/json' } });
         // Real HTTP backup service contract on synthetic file, not a live client.
         const token = 'isolated-browser-backup-fixture-token-not-for-deployment';
@@ -121,7 +131,10 @@ const sizes = [320, 390, 768, 1024, 1440];
         await backup({ Authorization: 'Bearer ' + token }, { id: f.game.file, filename: '../fixture' }, 422);
         const response = await backup({ Authorization: 'Bearer ' + token }, { id: f.game.file }, 200);
         assert.equal(await response.text(), 'browser-test-archive\n');
-        await status(owner.ctx, paths.remove, 302);
+        const removeForm = owner.page.locator('form[action$="' + paths.remove + '"]');
+        await Promise.all([owner.page.waitForNavigation({ waitUntil: 'domcontentloaded' }), removeForm.locator('button[type=submit]').click()]);
+        assert.equal((await owner.page.goto(target + paths.show)).status(), 200);
+        assert.equal(await owner.page.locator('form[action$="' + paths.remove + '"]').count(), 0);
         console.log('isolated role/browser and backup HTTP contract passed');
     } finally {
         await browser.close();

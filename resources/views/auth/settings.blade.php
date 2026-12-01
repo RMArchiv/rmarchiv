@@ -130,11 +130,15 @@
                                 <li class="list-group-item">
                                     <div class="float-end">
                                         @if( Auth::user()->settings->getAttributeValue($s) == 0 )
-                                            <a href="{{ action('UserSettingsController@change_setting', [$s, 1])  }}"><span
-                                                        class="fa fa-plus-square"></span></a>
+                                            <form method="POST" action="{{ action('UserSettingsController@change_setting', [$s, 1]) }}" class="d-inline">
+                                                @csrf
+                                                <button type="submit" class="btn btn-link p-0" aria-label="{{ trans('app.widget.'.$s) }}: {{ trans('app.disable') }}"><span class="fa fa-plus-square" aria-hidden="true"></span></button>
+                                            </form>
                                         @else
-                                            <a href="{{ action('UserSettingsController@change_setting', [$s, 0])  }}"><span
-                                                        class="fa fa-minus-square"></span></a>
+                                            <form method="POST" action="{{ action('UserSettingsController@change_setting', [$s, 0]) }}" class="d-inline">
+                                                @csrf
+                                                <button type="submit" class="btn btn-link p-0" aria-label="{{ trans('app.widget.'.$s) }}: {{ trans('app.enable') }}"><span class="fa fa-minus-square" aria-hidden="true"></span></button>
+                                            </form>
                                         @endif
                                     </div>
                                     {{ trans('app.widget.'.$s) }}

@@ -37,17 +37,19 @@ final class AccessPolicyTest extends TestCase
         $game = ArchiveFixtures::game($owner);
         $list = $this->listFor($owner);
         $path = '/lists/'.$list.'/add_game/'.$game['game'];
-        $this->get($path)->assertRedirect(route('login'));
-        $this->actingAs($other)->getJson($path)->assertForbidden();
+        $this->post($path)->assertRedirect(route('login'));
+        $this->actingAs($other)->postJson($path)->assertForbidden();
         $this->assertDatabaseMissing('user_list_items', ['list_id' => $list]);
-        $this->actingAs($owner)->get($path)->assertRedirect();
-        $this->get($path)->assertRedirect();
+        $this->actingAs($owner)->get($path)->assertStatus(405);
+        $this->assertDatabaseMissing('user_list_items', ['list_id' => $list]);
+        $this->post($path)->assertRedirect();
+        $this->post($path)->assertRedirect();
         $this->assertSame(1, DB::table('user_list_items')->where('list_id', $list)->count());
-        $this->getJson('/lists/'.$list.'/add_game/999999999')->assertNotFound();
-        $this->actingAs($other)->getJson('/lists/'.$list.'/delete/game/'.$game['game'])->assertForbidden();
-        $this->getJson('/lists/delete/'.$list)->assertForbidden();
+        $this->postJson('/lists/'.$list.'/add_game/999999999')->assertNotFound();
+        $this->actingAs($other)->postJson('/lists/'.$list.'/delete/game/'.$game['game'])->assertForbidden();
+        $this->postJson('/lists/delete/'.$list)->assertForbidden();
         $this->getJson('/lists/'.$other->id.'/show/'.$list)->assertNotFound();
-        $this->actingAs($owner)->get('/lists/'.$list.'/delete/game/'.$game['game'])->assertRedirect();
+        $this->actingAs($owner)->post('/lists/'.$list.'/delete/game/'.$game['game'])->assertRedirect();
         $this->assertDatabaseMissing('user_list_items', ['list_id' => $list]);
     }
 

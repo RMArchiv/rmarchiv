@@ -33,7 +33,10 @@
                     </div>
                     <div class="h-100">
                         @if(\Illuminate\Support\Facades\Gate::allows('update', $list))
-                        <a title={{trans('app.delete_game')}} href="{{ action('UserListController@delete_game', [$list->id,$game->id]) }}" class="btn btn-secondary fa fa-minus d-flex justify-content-center"></a>
+                        <form method="POST" action="{{ route('lists.delete_game', [$list->id, $game->id]) }}" class="m-0">
+                            @csrf
+                            <button type="submit" title="{{ trans('app.delete_game') }}" aria-label="{{ trans('app.delete_game') }}" class="btn btn-secondary d-flex justify-content-center"><span class="fa fa-minus" aria-hidden="true"></span></button>
+                        </form>
                         @endif
                     </div>
                 </div>
