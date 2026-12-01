@@ -65,9 +65,9 @@
                                     <a class="dropdown-item" href='{{ url('missing/gamedesc') }}'>{{ trans('app.missing_gamedescriptions') }}</a>
                                     <a class="dropdown-item" href='{{ url('missing/notags') }}'>{{ trans('app.games_without_tags') }}</a>
                                     <div class="dropdown-divider"></div>
-                                    @permission(('admin-user'))
+                                    @can('managePermissions', \App\Models\User::class)
                                     <a class="dropdown-item" href="{{ url('users/perm/role') }}">{{ trans('app.user_permissions') }}</a>
-                                    @endpermission
+                                    @endcan
                                     @permission(('admin-board'))
                                     <a class="dropdown-item" href="{{ url('board/create') }}">{{ trans('app.add_board_category') }}</a>
                                     @endpermission
@@ -143,9 +143,9 @@
                                                             <a class="dropdown-item text-wrap" href='{{ url('missing/gamedesc') }}'>{{ trans('app.missing_gamedescriptions') }}</a>
                                                             <a class="dropdown-item text-wrap" href='{{ url('missing/notags') }}'>{{ trans('app.games_without_tags') }}</a>
                                                             <div class="dropdown-divider"></div>
-                                                            @permission(('admin-user'))
+                                                            @can('managePermissions', \App\Models\User::class)
                                                             <a class="dropdown-item text-wrap" href="{{ url('users/perm/role') }}">{{ trans('app.user_permissions') }}</a>
-                                                            @endpermission
+                                                            @endcan
                                                             @permission(('admin-board'))
                                                             <a class="dropdown-item text-wrap" href="{{ url('board/create') }}">{{ trans('app.add_board_category') }}</a>
                                                             @endpermission

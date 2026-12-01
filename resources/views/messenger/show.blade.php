@@ -17,19 +17,19 @@
                     <div class="card-body">
                         <ul class="media-list">
                             @foreach($messages as $post)
-                                <li class="media">
+                                <li class="media" id="c{{ $post->id }}">
                                     <div class="media-body active">
                                         <div class="media">
                                             <a class="float-start me-3" href="#">
-                                                <img width="32px" class="media-object img-rounded" src="//{{ config('app.avatar_path') }}?size=160&gender=male&id={{ $post->user->id }}">
+                                                <img width="32px" class="media-object img-rounded" src="//{{ config('app.avatar_path') }}?size=160&gender=male&id={{ $post->user_id }}">
                                             </a>
                                             <div class="media-body">
                                                 {!! \App\Helpers\InlineBoxHelper::GameBox(Markdown::convertToHtml($post->body)) !!}
                                                 <br>
                                                 <small class="text-muted">
-                                                    <a href='{{ url('users', $post->user->id) }}' class='user'>{{ $post->user->name }}</a>
+                                                    <a href='{{ url('users', $post->user_id) }}' class='user'>{{ ($post->user?->name ?? '#'.$post->user_id) }}</a>
                                                     <span> • </span>
-                                                    <a href='{{ route('board.thread.show', [$post->thread->id]) }}#c{{ $post->id }}'><time datetime='{{ $post->created_at }}' title='{{ $post->created_at }}'>{{ \Carbon\Carbon::parse($post->created_at)->diffForHumans() }}</time></a>
+                                                    <a href='{{ route('messages.show', [$thread->id]) }}#c{{ $post->id }}'><time datetime='{{ $post->created_at }}' title='{{ $post->created_at }}'>{{ \Carbon\Carbon::parse($post->created_at)->diffForHumans() }}</time></a>
                                                 </small>
                                                 <hr>
                                             </div>
@@ -59,6 +59,7 @@
                                 <i class="fa fa-users"></i>
                                 @foreach(App\Models\MessengerParticipant::whereThreadId($thread->id)->whereNotIn("user_id", [Auth::id()])->get() as $pp)
                                     @php $user = \App\Models\User::whereId($pp->user_id)->first() @endphp
+                                    @continue(!$user)
                                     <a href='{{ url('users', $user->id) }}' class='usera' title="{{ $user->name }}">
                                         <img width="16px" class="img-rounded" src='//{{ config('app.avatar_path') }}?size=16&gender=male&id={{ $user->id }}' alt="{{ $user->name }}"/>
                                     </a> <a href='{{ url('users', $user->id) }}' class='user'>{{ $user->name }}</a>

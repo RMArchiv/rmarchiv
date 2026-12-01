@@ -131,7 +131,7 @@ class UsersController extends Controller
                         'id' => $entry->user->id,
                         'name' => $entry->user->name,
                     ] : null,
-                    'last_place' => $entry->last_place,
+                    'last_place' => UserOnline::publicPlace($entry->last_place),
                     'created_at' => $entry->created_at,
                 ];
             });

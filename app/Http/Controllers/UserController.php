@@ -34,7 +34,7 @@ class UserController extends Controller
 
     public function show($userid)
     {
-        $user = User::whereId($userid)->first();
+        $user = User::findOrFail($userid);
 
         $data = UserObyx::with('obyx', 'user')->orderBy('created_at', 'desc')->where('user_id', '=', $userid)->take(10)->get();
 
@@ -46,28 +46,20 @@ class UserController extends Controller
 
     public function admin($userid)
     {
-        if (\Auth::check()) {
-            if (\Auth::user()->settings->is_admin == 1) {
-                $user = User::whereId($userid)->first();
-
-                $perms = UserRole::all();
-
-                return view('users.admin', [
-                    'user'  => $user,
-                    'perms' => $perms,
-                ]);
-            }
-        }
+        $user = User::findOrFail($userid);
+        $this->authorize('assign', $user);
+        return view('users.admin', ['user' => $user, 'perms' => UserRole::all()]);
     }
 
     public function admin_store(Request $request, $userid)
     {
-        $role = UserRole::all()->where('id', '=', $request->get('perm'))->first();
-        $user = User::find($userid);
-
-        $user->removeRoles($user->roles);
-        $user->addRole($role);
-
+        $user = User::findOrFail($userid);
+        $this->authorize('assign', $user);
+        $data = $request->validate(['perm' => 'required|integer|exists:user_roles,id']);
+        $role = UserRole::findOrFail($data['perm']);
+        abort_if(!\Auth::user()->hasRole('owner') && (in_array($role->name, ['admin', 'owner'], true)
+            || $role->permissions()->where('name', 'admin-user')->exists()), 403);
+        \DB::transaction(fn () => $user->syncRoles([$role->id]));
         return redirect()->action('UserController@admin', [$userid]);
     }
 

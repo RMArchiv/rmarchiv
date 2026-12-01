@@ -1,105 +1,105 @@
 <?php
 
-/*
- * rmarchiv.de
- * (c) 2016-2017 by Marcel 'ryg' Hering
- */
-
 namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Models\UserSetting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class UserSettingsController extends Controller
 {
-    public function index()
-    {
-        $settings = UserSetting::whereUserId(\Auth::user()->id)->first();
+    public const WIDGETS = [
+        'disable_widget_msg', 'disable_widget_cdc', 'disable_widget_gamesreleased',
+        'disable_widget_gamesadded', 'disable_widget_topmonth', 'disable_widget_alltimetop',
+        'disable_widget_news', 'disable_widget_board', 'disable_widget_shoutbox',
+        'disable_widget_search', 'disable_widget_tags', 'disable_widget_stats',
+        'disable_widget_obyx', 'disable_widget_comments',
+    ];
 
-        return view('auth.settings', [
-            'settings' => $settings,
-        ]);
+    private function settings(): UserSetting
+    {
+        return UserSetting::whereUserId(Auth::id())->firstOrFail();
     }
 
-    public function store_rowsPerPage(Request $req)
+    public function index()
     {
-        $this->validate($req, [
-            'row_dev'     => 'required',
-            'row_games'   => 'required',
+        return view('auth.settings', ['settings' => $this->settings()]);
+    }
+
+    public function store_rowsPerPage(Request $request)
+    {
+        $allowed = [1, 5, 10, 15, 20, 25, 50, 100, 9999];
+        $data = $request->validate([
+            'row_dev' => ['required', 'integer', Rule::in($allowed)],
+            'row_games' => ['required', 'integer', Rule::in($allowed)],
         ]);
-
-        $set = UserSetting::whereUserId(\Auth::id())->first();
-        $set->rows_per_page_games = $req->get('row_games');
-        $set->rows_per_page_developer = $req->get('row_dev');
+        $set = $this->settings();
+        $set->rows_per_page_games = $data['row_games'];
+        $set->rows_per_page_developer = $data['row_dev'];
         $set->save();
-
-        return redirect()->action('UserSettingsController@index');
+        return redirect()->route('user-settings');
     }
 
     public function change_username(Request $request)
     {
-        $this->validate($request, [
-            'usernameold'   => 'required',
-            'usernamenew'   => 'required',
+        $user = Auth::user();
+        $data = $request->validate([
+            'usernameold' => ['required', 'string', Rule::in([$user->name])],
+            'usernamenew' => ['required', 'string', 'max:255', Rule::unique('users', 'name')->ignore($user->id)],
         ]);
-
-        if (\Auth::user()->name == $request->get('usernameold')) {
-            $check = User::whereName($request->get('usernamenew'))->get();
-
-            if ($check->count() == 0) {
-                $user = \Auth::user();
-                $user->name = $request->get('usernamenew');
-                $user->save();
-            }
-        }
-
-        return redirect()->action('UserSettingsController@index');
+        $user->name = $data['usernamenew'];
+        $user->save();
+        return redirect()->route('user-settings');
     }
 
     public function store_password(Request $request)
     {
-        $this->validate($request, [
-            'passwordold' => 'required',
-            'password1'   => 'required',
-            'password2'   => 'required',
+        $data = $request->validate([
+            'passwordold' => 'required|string',
+            'password1' => 'required|string|min:8|max:72',
+            'password2' => 'required|string|same:password1',
         ]);
-
-        if ($request->get('password1') == $request->get('password2')) {
-            if (\Hash::check($request->get('passwordold'), \Auth::user()->password)) {
-                $user = \Auth::user();
-                $user->password = \Hash::make($request->get('password1'));
-                $user->save();
-            }
+        if (strlen($data['password1']) > 72) {
+            return redirect()->route('user-settings')->withErrors(['password1' => __('validation.max.string', ['attribute' => 'password', 'max' => 72])]);
         }
-
+        $user = Auth::user();
+        if (!Hash::check($data['passwordold'], $user->password)) {
+            return redirect()->route('user-settings')->withErrors(['passwordold' => __('auth.failed')]);
+        }
+        $user->password = Hash::make($data['password1']);
+        $user->save();
+        $request->session()->regenerate();
         return redirect()->route('user-settings');
     }
 
     public function change_setting($setting, $value)
     {
-        $set = UserSetting::whereUserId(\Auth::id())->first();
-
-        $set->update([$setting => $value]);
-
-        return redirect()->action('UserSettingsController@index');
+        abort_unless(in_array($setting, self::WIDGETS, true), 403);
+        abort_unless(in_array((string) $value, ['0', '1'], true), 422);
+        $set = $this->settings();
+        $set->{$setting} = (int) $value;
+        $set->save();
+        return redirect()->route('user-settings');
     }
 
     public function change_language(Request $request)
     {
-        $l = UserSetting::whereUserId(\Auth::id())->first();
-        $l->language = $request->get('language');
-        $l->save();
-
+        $data = $request->validate(['language' => 'required|in:de,en,es']);
+        $set = $this->settings();
+        $set->language = $data['language'];
+        $set->save();
         return redirect()->back();
     }
 
     public function change_download_template(Request $request)
     {
-        $l = UserSetting::whereUserId(\Auth::id())->first();
-        $l->download_template = $request->get('download_template');
-        $l->save();
-
+        $data = $request->validate(['download_template' => 'nullable|string|max:255']);
+        $set = $this->settings();
+        $set->download_template = $data['download_template'] ?? '';
+        $set->save();
         return redirect()->back();
     }
 }

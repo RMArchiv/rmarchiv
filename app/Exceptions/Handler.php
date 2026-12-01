@@ -21,6 +21,8 @@ class Handler extends ExceptionHandler
      *
      * @var array
      */
+    protected $dontFlash = ['current_password', 'password', 'password_confirmation', 'passwordold', 'password1', 'password2'];
+
     protected $dontReport = [
         \Illuminate\Auth\AuthenticationException::class,
         \Illuminate\Auth\Access\AuthorizationException::class,

@@ -6,7 +6,7 @@
             class="input-group-text">{{ trans('app.recipients') }}*</label>
         <div id="recipient-list" class="form-control d-flex gap-1 flex-wrap ">
         @foreach ($preselect as $user)
-            <button type="button" data-userid={{$user->id}} data-username={{$user->name}}
+            <button type="button" data-userid="{{ $user->id }}" data-username="{{ $user->name }}"
             onclick="removeRecipient(event)"
             class="btn-group btn btn-secondary d-flex flex-shrink gap-2 align-items-center"
             data-toggle="buttons">
@@ -64,7 +64,7 @@
         @if (count($latestUsers) > 0)
         <div class="fa fa-history w-auto ms-3 me-3"></div>
         @foreach ($latestUsers as $user)
-            <div data-userid={{ $user->id }} data-username={{ $user->name }}
+            <div data-userid="{{ $user->id }}" data-username="{{ $user->name }}"
                 class="btn-group mb-1" data-toggle="buttons">
                 <label class="btn btn-secondary d-flex gap-2 align-items-center lh-1">
                     <input class="form-check-input" type="checkbox" autocomplete="off" name="recipients[]"

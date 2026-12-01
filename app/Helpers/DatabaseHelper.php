@@ -128,7 +128,7 @@ class DatabaseHelper
             UserOnline::updateOrInsert([
                 'user_id' => \Auth::id(),
             ], [
-                    'last_place' => $where,
+                    'last_place' => UserOnline::publicPlace($where),
                     'created_at' => Carbon::now(),
                 ]
             );

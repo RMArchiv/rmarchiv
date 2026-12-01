@@ -25,7 +25,7 @@
                             <select class="form-select" name='perm' id='perm'>
                                 <option value="0">{{ trans('app.choose_permission') }}</option>
                                 @foreach($perms as $perm)
-                                    @if($perm->id == $user->hasRole($perm->name))
+                                    @if($user->hasRole($perm->name))
                                         <option selected="selected" value="{{ $perm->id }}">{{ $perm->name }}</option>
                                     @else
                                         <option value="{{ $perm->id }}">{{ $perm->name }}</option>

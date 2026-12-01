@@ -44,6 +44,16 @@ class UserOnline extends Model
 
     protected $guarded = [];
 
+    /** Never publish private conversation, settings or moderation URLs. */
+    public static function publicPlace(?string $place): string
+    {
+        $path = parse_url((string) $place, PHP_URL_PATH);
+        if (!is_string($path) || !preg_match('~\\A/(?:|games(?:/[0-9]+)?|developer(?:/[0-9]+)?|board(?:/(?:cat|thread)/[0-9]+)?|news|cdc|resources|tags|stats|faq|users)\\z~', $path)) {
+            return url('/');
+        }
+        return url($path);
+    }
+
     public function user()
     {
         return $this->hasOne('App\Models\User', 'id', 'user_id');

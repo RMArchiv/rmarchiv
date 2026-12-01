@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Tests\Support\ArchiveFixtures;
+
+final class AccountAccessPolicyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function grant(string $role, string ...$permissions): void
+    {
+        $roleId = DB::table('user_roles')->where('name', $role)->value('id');
+        foreach ($permissions as $permission) {
+            $id = DB::table('user_permissions')->where('name', $permission)->value('id')
+                ?: DB::table('user_permissions')->insertGetId(['name' => $permission]);
+            DB::table('user_permission_role')->insertOrIgnore(['role_id' => $roleId, 'permission_id' => $id]);
+        }
+    }
+
+    public function test_settings_only_allow_personal_widget_values(): void
+    {
+        $user = ArchiveFixtures::account('settings-user');
+        $other = ArchiveFixtures::account('settings-other');
+        $this->actingAs($user)->getJson('/user_settings/change/is_admin/1')->assertForbidden();
+        $this->getJson('/user_settings/change/user_id/'.$other->id)->assertForbidden();
+        $this->getJson('/user_settings/change/disable_widget_news/3')->assertUnprocessable();
+        $this->get('/user_settings/change/disable_widget_news/1')->assertRedirect(route('user-settings'));
+        $this->assertDatabaseHas('user_settings', ['user_id' => $user->id, 'is_admin' => 0, 'disable_widget_news' => 1]);
+        $this->assertDatabaseHas('user_settings', ['user_id' => $other->id, 'disable_widget_news' => 0]);
+        $this->postJson('/user_settings/rowsperpage', ['row_dev' => -1, 'row_games' => 25])->assertUnprocessable();
+        $this->post('/user_settings/rowsperpage', ['row_dev' => 25, 'row_games' => 50])->assertRedirect();
+        $this->assertDatabaseHas('user_settings', ['user_id' => $user->id, 'rows_per_page_games' => 50]);
+        $this->postJson('/user_settings/change_language', ['language' => 'invalid'])->assertUnprocessable();
+        $this->post('/user_settings/change_language', ['language' => 'de'])->assertRedirect();
+        $this->assertDatabaseHas('user_settings', ['user_id' => $user->id, 'language' => 'de']);
+    }
+
+    public function test_password_change_keeps_old_hash_on_failure_and_never_flashes_credentials(): void
+    {
+        $user = ArchiveFixtures::account('password-user');
+        $hash = $user->password;
+        $this->actingAs($user)->post('/user_settings/password', [
+            'passwordold' => 'wrong-password', 'password1' => 'new-fixture-pass', 'password2' => 'new-fixture-pass',
+        ])->assertRedirect()->assertSessionHasErrors('passwordold');
+        $this->assertSame($hash, $user->fresh()->password);
+        $this->post('/user_settings/password', [
+            'passwordold' => 'fixture-password-not-for-deployment', 'password1' => 'short', 'password2' => 'different',
+        ])->assertRedirect()->assertSessionHasErrors('password1');
+        $this->assertNull(session()->getOldInput('passwordold'));
+        $this->assertNull(session()->getOldInput('password1'));
+        $this->assertSame($hash, $user->fresh()->password);
+        $this->post('/user_settings/password', [
+            'passwordold' => 'fixture-password-not-for-deployment', 'password1' => 'new-fixture-pass', 'password2' => 'new-fixture-pass',
+        ])->assertRedirect(route('user-settings'));
+        $this->assertTrue(Hash::check('new-fixture-pass', $user->fresh()->password));
+        $this->assertDatabaseMissing('revisions', ['revisionable_type' => \App\Models\User::class, 'revisionable_id' => $user->id, 'key' => 'password']);
+    }
+
+    public function test_role_assignments_protect_privileged_users_and_delegation(): void
+    {
+        $admin = ArchiveFixtures::account('assign-admin', 'admin');
+        $owner = ArchiveFixtures::account('assign-owner', 'owner');
+        $member = ArchiveFixtures::account('assign-member');
+        $mod = ArchiveFixtures::account('assign-mod', 'moderator');
+        $this->grant('admin', 'admin-user');
+        $this->grant('owner', 'admin-user');
+        $this->grant('moderator', 'admin-user');
+        $adminRole = DB::table('user_roles')->where('name', 'admin')->value('id');
+        $memberRole = DB::table('user_roles')->where('name', 'member')->value('id');
+        $adminPerm = DB::table('user_permissions')->where('name', 'admin-user')->value('id');
+        $url = '/users/perm/user/';
+        $this->actingAs($mod)->postJson($url.$member->id, ['roles' => [$adminRole]])->assertForbidden();
+        $this->actingAs($admin)->postJson($url.$admin->id, ['roles' => [$memberRole]])->assertForbidden();
+        $this->postJson($url.$owner->id, ['roles' => [$memberRole]])->assertForbidden();
+        $this->postJson($url.$member->id, ['roles' => [$adminRole]])->assertForbidden();
+        $this->postJson($url.$member->id, ['permissions' => [$adminPerm]])->assertForbidden();
+        $this->postJson('/users/perm/role/'.$adminRole, ['perm' => $adminPerm])->assertForbidden();
+        $this->postJson('/users/admin/'.$member->id, ['perm' => $adminRole])->assertForbidden();
+        $this->postJson($url.$member->id, ['roles' => [999999999]])->assertUnprocessable();
+        $this->post($url.$member->id, ['roles' => [$memberRole]])->assertRedirect();
+        $this->assertTrue($member->fresh()->hasRole('member'));
+        $this->actingAs($owner)->post($url.$member->id, ['roles' => [$adminRole]])->assertRedirect();
+        $this->assertTrue($member->fresh()->hasRole('admin'));
+    }
+
+    public function test_ban_checks_target_and_duration(): void
+    {
+        $moderator = ArchiveFixtures::account('ban-mod', 'moderator');
+        $member = ArchiveFixtures::account('ban-member');
+        $admin = ArchiveFixtures::account('ban-admin', 'admin');
+        $this->grant('moderator', 'admin-user');
+        $url = '/banuser/';
+        $data = ['banreason' => 'Synthetic moderation', 'aday' => '1'];
+        $this->actingAs($moderator)->postJson($url.$admin->id.'/ban', $data)->assertForbidden();
+        $this->postJson($url.$moderator->id.'/ban', $data)->assertForbidden();
+        $this->postJson($url.$member->id.'/ban', ['banreason' => 'No duration'])->assertUnprocessable();
+        $this->postJson($url.$member->id.'/ban', [...$data, 'aweek' => '1'])->assertUnprocessable();
+        $this->post($url.$member->id.'/ban', $data)->assertRedirect();
+        $this->assertTrue($member->fresh()->isBanned());
+        $this->assertNotNull(DB::table('bans')->where('bannable_id', $member->id)->value('expired_at'));
+        $this->postJson($url.$member->id.'/ban', $data)->assertConflict();
+        $this->post($url.$member->id.'/unban')->assertRedirect();
+        $this->assertFalse($member->fresh()->isBanned());
+    }
+
+    public function test_private_messages_require_active_participation_and_validate_recipients(): void
+    {
+        $sender = ArchiveFixtures::account('message-sender');
+        $recipient = ArchiveFixtures::account('message-recipient');
+        $outsider = ArchiveFixtures::account('message-outsider', 'admin');
+        $banned = ArchiveFixtures::account('message-banned', 'member', true);
+        $payload = ['subject' => 'Fixture conversation', 'msg' => 'Private fixture body', 'recipients' => [$recipient->id]];
+        $this->actingAs($sender)->postJson('/messages', [...$payload, 'recipients' => [$sender->id]])->assertUnprocessable();
+        $this->postJson('/messages', [...$payload, 'recipients' => [$banned->id]])->assertUnprocessable();
+        $this->postJson('/messages', [...$payload, 'recipients' => [999999999]])->assertUnprocessable();
+        $this->post('/messages', $payload)->assertRedirect();
+        $id = DB::table('messenger_threads')->where('subject', $payload['subject'])->value('id');
+        $url = '/messages/'.$id;
+        $this->actingAs($outsider)->getJson($url)->assertNotFound();
+        $this->putJson($url, ['msg' => 'Unauthorized reply'])->assertNotFound();
+        $this->assertDatabaseMissing('messenger_participants', ['thread_id' => $id, 'user_id' => $outsider->id]);
+        $this->assertDatabaseMissing('messenger_messages', ['thread_id' => $id, 'body' => 'Unauthorized reply']);
+        $this->actingAs($recipient)->get($url.'?page=1')->assertOk()->assertSee('Private fixture body');
+        $this->putJson($url, ['msg' => 'Invalid recipients', 'recipients' => [$banned->id]])->assertUnprocessable();
+        $this->put($url, ['msg' => 'Authorized reply'])->assertRedirect();
+        $this->assertDatabaseHas('messenger_messages', ['thread_id' => $id, 'user_id' => $recipient->id, 'body' => 'Authorized reply']);
+        $this->put($url, ['msg' => 'Invite', 'recipients' => [$outsider->id]])->assertRedirect();
+        $this->actingAs($outsider)->get($url.'?page=1')->assertOk()->assertSee('Private fixture body');
+        DB::table('messenger_participants')->where('thread_id', $id)->where('user_id', $outsider->id)->update(['deleted_at' => now()]);
+        $this->putJson($url, ['msg' => 'Inactive participant'])->assertNotFound();
+    }
+
+    public function test_public_presence_never_discloses_private_urls(): void
+    {
+        $user = ArchiveFixtures::account('online-user');
+        DB::table('user_online')->insert(['user_id' => $user->id, 'last_place' => 'https://example.invalid/messages/12345', 'created_at' => now()]);
+        $this->get('/users/online')->assertOk()->assertDontSee('/messages/12345');
+        $this->assertSame(url('/games/123'), \App\Models\UserOnline::publicPlace('https://example.invalid/games/123'));
+        $this->assertSame(url('/'), \App\Models\UserOnline::publicPlace('https://example.invalid/users/admin/42'));
+    }
+}

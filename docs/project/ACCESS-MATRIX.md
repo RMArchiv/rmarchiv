@@ -51,9 +51,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `awards/store/page` | `AwardController@store_page` | web, permission:create-games | REVIEW_PENDING |
 | POST | `awards/store/subcat` | `AwardController@store_subcat` | web, permission:create-games | REVIEW_PENDING |
 | GET\|HEAD | `awards/{awardid}` | `AwardController@show` | web | REVIEW_PENDING |
-| GET\|HEAD | `banuser/{userid}` | `UserBanController@show` | web, permission:admin-user | REVIEW_PENDING |
-| POST | `banuser/{userid}/ban` | `UserBanController@ban` | web, permission:admin-user | REVIEW_PENDING |
-| POST | `banuser/{userid}/unban` | `UserBanController@unban` | web, permission:admin-user | REVIEW_PENDING |
+| GET\|HEAD | `banuser/{userid}` | `UserBanController@show` | web, permission:admin-user | admin-user; UserPolicy moderate; protected target |
+| POST | `banuser/{userid}/ban` | `UserBanController@ban` | web, permission:admin-user | admin-user; target hierarchy; duration and reason validated; lock |
+| POST | `banuser/{userid}/unban` | `UserBanController@unban` | web, permission:admin-user | admin-user; target hierarchy; lock |
 | GET\|HEAD | `board` | `BoardController@index` | web | public read |
 | GET\|HEAD | `board/cat/{catid}` | `BoardController@show_cat` | web | public; category must exist |
 | GET\|HEAD | `board/cat/{catid}/thread/create` | `BoardController@create_thread` | web, permission:create-threads | create-threads; category exists; redirect to existing form |
@@ -169,11 +169,11 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `logout` | `Auth\LoginController@logout` | web | REVIEW_PENDING |
 | GET\|HEAD | `maker/{makerid}/{orderby?}/{direction?}` | `MakerController@show` | web | REVIEW_PENDING |
 | GET\|HEAD | `makers/{orderby?}/{direction?}` | `MakerController@index` | web | REVIEW_PENDING |
-| GET\|HEAD | `messages` | `MessagesController@index` | web, auth | REVIEW_PENDING |
-| POST | `messages` | `MessagesController@store` | web, auth | REVIEW_PENDING |
-| GET\|HEAD | `messages/create` | `MessagesController@create` | web, auth | REVIEW_PENDING |
-| GET\|HEAD | `messages/{id}` | `MessagesController@show` | web, auth | REVIEW_PENDING |
-| PUT | `messages/{id}` | `MessagesController@update` | web, auth | REVIEW_PENDING |
+| GET\|HEAD | `messages` | `MessagesController@index` | web, auth | auth; active participants only; private no-store |
+| POST | `messages` | `MessagesController@store` | web, auth | auth; existing non-banned recipients, no self, max 50; transaction |
+| GET\|HEAD | `messages/create` | `MessagesController@create` | web, auth | auth; validated recipients/preselect; private no-store |
+| GET\|HEAD | `messages/{id}` | `MessagesController@show` | web, auth | auth; active participant only, 404 otherwise; private no-store |
+| PUT | `messages/{id}` | `MessagesController@update` | web, auth | auth; active participant only, 404 otherwise; reply/recipient validation; transaction; existing invitation semantics |
 | GET\|HEAD | `missing/gamedesc/{orderby?}/{direction?}` | `MissingController@index_gamedesc` | web | REVIEW_PENDING |
 | GET\|HEAD | `missing/gamefiles/{orderby?}/{direction?}` | `MissingController@index_gamefiles` | web | REVIEW_PENDING |
 | GET\|HEAD | `missing/gamescreens/{orderby?}/{direction?}` | `MissingController@index_gamescreens` | web | REVIEW_PENDING |
@@ -260,30 +260,30 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `tako/downlbla` | `GameFileController@download_wo_count` | web | GamesFilePolicy (update/moderate/delete); GamePolicy on create/store; downloads pending |
 | GET\|HEAD | `test` | `TestController@index` | web, permission:admin-user | REVIEW_PENDING |
 | POST | `tlg/webhook` | `TestController@webhook` | web | REVIEW_PENDING |
-| POST | `user_Settings/change_download_template` | `UserSettingsController@change_download_template` | web, auth | REVIEW_PENDING |
-| GET\|HEAD | `user_settings` | `UserSettingsController@index` | web, auth | REVIEW_PENDING |
-| GET\|HEAD | `user_settings/change/{setting}/{value}` | `UserSettingsController@change_setting` | web, auth | REVIEW_PENDING |
-| POST | `user_settings/change_language` | `UserSettingsController@change_language` | web, auth | REVIEW_PENDING |
-| POST | `user_settings/change_username` | `UserSettingsController@change_username` | web, auth | REVIEW_PENDING |
-| POST | `user_settings/password` | `UserSettingsController@store_password` | web, auth | REVIEW_PENDING |
-| POST | `user_settings/rowsperpage` | `UserSettingsController@store_rowsPerPage` | web, auth | REVIEW_PENDING |
+| POST | `user_Settings/change_download_template` | `UserSettingsController@change_download_template` | web, auth | auth; own settings; string max 255; download filename safety P01-04 |
+| GET\|HEAD | `user_settings` | `UserSettingsController@index` | web, auth | auth; own settings |
+| GET\|HEAD | `user_settings/change/{setting}/{value}` | `UserSettingsController@change_setting` | web, auth | auth; own settings; explicit widget allowlist and 0/1; GET P01-03 |
+| POST | `user_settings/change_language` | `UserSettingsController@change_language` | web, auth | auth; own settings; de/en/es |
+| POST | `user_settings/change_username` | `UserSettingsController@change_username` | web, auth | auth; own user; old name + unique new name |
+| POST | `user_settings/password` | `UserSettingsController@store_password` | web, auth | auth; current password; new confirmation and length; no credential flash/revision |
+| POST | `user_settings/rowsperpage` | `UserSettingsController@store_rowsPerPage` | web, auth | auth; own settings; existing UI values only |
 | GET\|HEAD | `users` | `UserController@index` | web | REVIEW_PENDING |
 | GET\|HEAD | `users/activity` | `UserController@activity_index` | web | REVIEW_PENDING |
-| GET\|HEAD | `users/admin/{userid}` | `UserController@admin` | web, permission:admin-user | REVIEW_PENDING |
-| POST | `users/admin/{userid}` | `UserController@admin_store` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `users/online` | `UserController@users_online` | web | REVIEW_PENDING |
-| POST | `users/perm/permission` | `UserPermissionController@storePermission` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `users/perm/permissions` | `UserPermissionController@createPermission` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `users/perm/permissions/{id}` | `UserPermissionController@showPermission` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `users/perm/role` | `UserPermissionController@createRole` | web, permission:admin-user | REVIEW_PENDING |
-| POST | `users/perm/role` | `UserPermissionController@storeRole` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `users/perm/role/{id}` | `UserPermissionController@showRole` | web, permission:admin-user | REVIEW_PENDING |
-| POST | `users/perm/role/{roleid}` | `UserPermissionController@addPermToRole` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `users/perm/role/{roleid}/remove/{permid}` | `UserPermissionController@removePermFromRole` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `users/perm/user` | `UserPermissionController@indexUserAssignments` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `users/perm/user/{user}` | `UserPermissionController@editUserAssignments` | web, permission:admin-user | REVIEW_PENDING |
-| POST | `users/perm/user/{user}` | `UserPermissionController@updateUserAssignments` | web, permission:admin-user | REVIEW_PENDING |
-| GET\|HEAD | `users/{id}` | `UserController@show` | web | REVIEW_PENDING |
+| GET\|HEAD | `users/admin/{userid}` | `UserController@admin` | web, permission:admin-user | UserPolicy assign; admin-user + admin/owner; target hierarchy |
+| POST | `users/admin/{userid}` | `UserController@admin_store` | web, permission:admin-user | UserPolicy assign; validated role; privileged grants owner-only; transaction |
+| GET\|HEAD | `users/online` | `UserController@users_online` | web | public; redacted private place URL |
+| POST | `users/perm/permission` | `UserPermissionController@storePermission` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| GET\|HEAD | `users/perm/permissions` | `UserPermissionController@createPermission` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| GET\|HEAD | `users/perm/permissions/{id}` | `UserPermissionController@showPermission` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| GET\|HEAD | `users/perm/role` | `UserPermissionController@createRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| POST | `users/perm/role` | `UserPermissionController@storeRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| GET\|HEAD | `users/perm/role/{id}` | `UserPermissionController@showRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| POST | `users/perm/role/{roleid}` | `UserPermissionController@addPermToRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| GET\|HEAD | `users/perm/role/{roleid}/remove/{permid}` | `UserPermissionController@removePermFromRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| GET\|HEAD | `users/perm/user` | `UserPermissionController@indexUserAssignments` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| GET\|HEAD | `users/perm/user/{user}` | `UserPermissionController@editUserAssignments` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| POST | `users/perm/user/{user}` | `UserPermissionController@updateUserAssignments` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| GET\|HEAD | `users/{id}` | `UserController@show` | web | public; existing user |
 | GET\|HEAD | `users/{user_id}/comments` | `UserPagesController@show_comments` | web | REVIEW_PENDING |
 
 ## Dingo-API-Routen
@@ -320,7 +320,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | PUT | `api/v3/gamefiles/{gamefileId}/savegames/{slotId}` | `Api\v3\SavegamesController@storeSlot` | [] | api.token; own slots only; file exists; payload validation |
 | GET\|HEAD | `api/v3/users` | `Api\v3\UsersController@index` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/users/me` | `Api\v3\UsersController@me` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/v3/users/online` | `Api\v3\UsersController@online` | [] | REVIEW_PENDING |
+| GET\|HEAD | `api/v3/users/online` | `Api\v3\UsersController@online` | [] | public; private place URL redaction |
 | GET\|HEAD | `api/v3/users/{id}` | `Api\v3\UsersController@show` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/users/{id}/lists` | `Api\v3\UserListsController@index` | [] | api.token on writes; UserListPolicy update (owner only); public reads |
 | GET\|HEAD | `api/v3/lists/{id}` | `Api\v3\UserListsController@show` | [] | api.token on writes; UserListPolicy update (owner only); public reads |
@@ -379,3 +379,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 - Kommentare: bisherige OR-Berechtigung create-game-comments/create-news-comments für alle vier Typen erhalten (keine unangekündigte Rollenänderung), jetzt auch API v3. Zieltyp/ID/Existenz/News-Freigabe und Payload geprüft, API-403/404/422 explizit; Moderator admin-comments; moderativ gelöschte Kommentare in den vier Detailansichten und öffentlichen API-Listen ausgeblendet, Game-Aggregate bei Änderung synchronisiert, neueste aktive Stimme pro Nutzer; alte Daten/Logs nicht pauschal geändert. Weitere Kommentar-Kanäle, historische Daten und NSFW in Folgepaketen prüfen. Neue Markdown-Ausgabe verbietet unsichere Links, begrenzt Verschachtelung auf 50; keine Aussage über historische HTML-Sicherheit oder InlineBoxHelper/TextColor.
 - Schema-Drift: Live Dev news_md/news_html varchar(9999), ursprüngliche Migration varchar(255); comments_md/html live LONGTEXT, Migration varchar(5000/6000). Validierung orientiert sich bei News an tatsächlicher Dev-Kapazität, Tests mit kurzen synthetischen News. Lange News auf frischen Installationen benötigen eine additive Schemaangleichung; keine unautorisierte DB-Änderung in diesem Schritt. Kein vollständiger Browser-E2E.
 - 49 Tests/346 Assertions; Vorgänger-CI 46541941282 erfolgreich; Live-Gast-Smoke für News, Developer, CDC, Ressourcen, Spiele 200, geschützte Formulare 403, fehlender Developer und API-Ziel 404.
+
+## Nachtrag: Administration, Einstellungen und private Nachrichten (01.12.2026)
+- UserPolicy: Rechteverwaltung erfordert admin-user und admin/owner-Rolle; keine Selbständerung über Zuweisung. Nur owner darf administrative Rollen bzw. admin-user delegieren oder privilegierte Zielkonten verwalten. Admins dürfen normale Konten/Rollen verwalten, nicht eigene Gruppenberechtigungen verändern oder Gruppen mit admin-user bearbeiten. Legacy is_admin in User/UserSetting schützt Zielkonten zusätzlich, keine automatische Rollen-/Flag-Migration. Moderation (Ban) weiterhin admin-user, jedoch keine Selbstsperre oder Sperre privilegierter Konten durch Nicht-owner. Dauer genau eine Auswahl, permanent ohne Ablaufdatum, temporär Carbon-Datum; Sperren unter Lock, keine Doppelban-Anlage. Rollen-IDs/Permission-IDs und Eingaben validiert. Bestehende Daten unverändert; tatsächliche Rollenverteilung/Delegationsmodell und Ban-Ablaufjob im Admin-/Gate-Paket prüfen. UI-Navigation und Zielkonten-Aktionen an Policy angepasst, nicht alle Auswahlfelder gefiltert.
+- Persönliche Einstellungen: ausschließlich 14 bekannte disable_widget-Felder und 0/1, keine frei wählbaren DB-Spalten. Sprache de/en/es, Seitenumfang bisherige UI-Werte (inkl. 9999, Performance in P01-07), Downloadvorlage max 255, eigener Benutzername eindeutig. Passwortänderung erfordert gültiges bisheriges Passwort und übereinstimmendes neues (8–72 Zeichen, max 72 Bytes); Hash bleibt bei Fehlern unverändert, erfolgreiche Änderung über Hash::make. Keine Passwortfelder in Validation-Flash; neue User-Revisionen schließen Passwort/Token-Hashes aus; bestehende Revisionen/Logs nicht pauschal gelöscht. Keine Token-Revocation- oder Hashmigration in diesem Schritt. Widget-GET-Mutation bleibt P01-03.
+- MessengerThreadPolicy: aktive Teilnehmer ausschließlich (auch Admin ohne Teilnahme kein Zugriff), 404 bei fremden/fehlenden/inaktiven Threads, Autorisierung vor Nachricht/Einladung/ActivateAllParticipants und unter Thread-Lock. Neue Nachrichten/Einladungen prüfen Empfänger, keine Selbstadressierung, max 50, keine gebannten/neuen unbekannten Nutzer. Teilnehmer können weiterhin weitere Personen einladen, die wie bisher den bisherigen Verlauf lesen; bewusst keine Änderung dieses bestehenden Gruppenchat-Modells. Reply benötigt nicht länger das im Formular fehlende subject. Private Seiten no-store, korrekter Nachrichten-Permalink. Online-Tracking und öffentliche Web/API-v3-Ausgabe zeigen nur allowlist öffentlicher Pfade; private/administrative URLs auf Startseite generalisiert, Altbestand nicht überschrieben.
+- Verifiziert: 55 Tests/416 Assertions, Vorgänger-CI 46544257430 erfolgreich. Live-Gast-Smoke /users und /users/online 200, /messages und /user_settings 302, Admin-/Ban-Routen 403. Keine authentifizierte Live-Browserprüfung.

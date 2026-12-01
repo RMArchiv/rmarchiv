@@ -67,7 +67,9 @@
                                             @endforelse
                                         </td>
                                         <td>
-                                            <a class="btn btn-sm btn-primary" href="{{ route('user.perm.user.edit', $user) }}">Bearbeiten</a>
+                                            @can('assign', $user)
+                                                <a class="btn btn-sm btn-primary" href="{{ route('user.perm.user.edit', $user) }}">Bearbeiten</a>
+                                            @endcan
                                         </td>
                                     </tr>
                                 @endforeach

@@ -6,11 +6,11 @@
             <div class="col-md-12">
                 <div class="page-header">
                     <h1>{{ trans('app.user') }}: {{ $user->name }}
-                        @permission('admin-user')
+                        @can('moderate', $user)
                         <div class="float-end">
                             <a href="{{ action('UserBanController@show', $user->id) }}" role="button" class="btn btn-primary"><span class="fa fa-crosshairs"></span></a>
                         </div>
-                        @endpermission
+                        @endcan
                     </h1>
                     {!! Breadcrumbs::render('user', $user) !!}
                 </div>
