@@ -48,6 +48,13 @@ return [
 
     'disks' => [
 
+        'rar_candidates' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/rar-candidates'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         'player_read_locks' => [
             'driver' => 'local',
             'root' => storage_path('app/private/player-read-locks'),

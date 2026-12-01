@@ -77,7 +77,7 @@ final class PlayerIndexBuilder
             throw new PlayerIndexRejected('Archive exceeds input limits.');
         }
         $digest = $verifyContent ? $this->archiveHash($path) : null;
-        $rows = $this->inspect($path, (int) $file->game->maker_id);
+        $rows = $this->inspectZipManifest($path, (int) $file->game->maker_id);
         $fingerprint = fn (array $stat) => array_intersect_key($stat, array_flip(['dev','ino','size','mtime','ctime']));
         clearstatcache(true, $path);
         $after = stat($path);
@@ -127,7 +127,8 @@ final class PlayerIndexBuilder
         return $query->with('game')->findOrFail($id);
     }
 
-    private function inspect(string $path, int $maker): array
+    /** Internal CLI helper. Caller must establish eligible archive identity and input size. */
+    public function inspectZipManifest(string $path, int $maker): array
     {
         $zip = new ZipArchive();
         if (@$zip->open($path, ZipArchive::RDONLY | ZipArchive::CHECKCONS) !== true) {
