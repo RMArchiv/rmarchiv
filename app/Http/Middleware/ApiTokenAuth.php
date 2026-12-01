@@ -40,8 +40,10 @@ class ApiTokenAuth
             return response()->json(['status_code' => 403, 'message' => 'Account is suspended.'], 403);
         }
 
-        $user->api_token_last_used_at = now();
-        $user->save();
+        if (!$request->isMethod('HEAD')) {
+            $user->api_token_last_used_at = now();
+            $user->save();
+        }
 
         Auth::setUser($user);
 

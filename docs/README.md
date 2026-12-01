@@ -11,7 +11,7 @@ Stand der Planung: 2026-11-30. Ziel: RMArchiv als langlebiges, mehrsprachiges RP
 6. [Entscheidungen](project/decisions/0001-program-foundation.md), [Vorlagen](project/templates/) und [Übergaben](project/handoffs/).
 
 ## Entwicklung und Tests
-[Reproduzierbare Tests und Build](project/TESTING.md) · [Abhängigkeits-Audit](project/SECURITY-AUDIT.md) · [ADR-0002](project/decisions/0002-reproducible-build.md)
+[Reproduzierbare Tests und Build](project/TESTING.md) · [Abhängigkeits-Audit](project/SECURITY-AUDIT.md) · [HTTP-Methoden und CSRF](project/HTTP-SEMANTICS.md) · [ADR-0002](project/decisions/0002-reproducible-build.md)
 
 ## Phasen
 - [01 Stabilität und Sicherheit](project/phases/01-stability-security.md)

@@ -38,7 +38,7 @@ foreach (['user', 'other', 'moderator', 'admin', 'owner', 'banned'] as $name) {
     $role = $name === 'other' ? 'user' : $name;
     $roles[$name] = ArchiveFixtures::account('browser-'.$name, $role, $name === 'banned');
 }
-foreach (['user' => ['login', 'create-games'], 'moderator' => ['login', 'admin-games', 'create-games'], 'admin' => ['login', 'admin-user', 'admin-games', 'create-games'], 'owner' => ['login', 'admin-user', 'admin-games', 'create-games'], 'banned' => ['login']] as $role => $permissions) {
+foreach (['user' => ['login', 'create-games'], 'moderator' => ['login', 'admin-games', 'create-games', 'admin-board', 'mod-threads'], 'admin' => ['login', 'admin-user', 'admin-games', 'create-games', 'approve-news'], 'owner' => ['login', 'admin-user', 'admin-games', 'create-games'], 'banned' => ['login']] as $role => $permissions) {
     foreach ($permissions as $permission) {
         $permissionId = DB::table('user_permissions')->where('name', $permission)->value('id')
             ?: DB::table('user_permissions')->insertGetId(['name' => $permission, 'display_name' => $permission, 'description' => 'Browser fixture']);
@@ -50,8 +50,20 @@ $forbidden = ArchiveFixtures::game($roles['user'], false, true);
 $list = DB::table('user_lists')->insertGetId(['user_id' => $roles['user']->id, 'title' => 'Browser fixture list', 'desc_md' => 'Browser fixture description', 'desc_html' => '<p>Browser fixture description</p>', 'created_at' => now(), 'updated_at' => now()]);
 $report = ArchiveFixtures::report($roles['user'], $game['game']);
 $save = ArchiveFixtures::savegame($roles['user'], $game['file']);
+$role = DB::table('user_roles')->where('name', 'user')->value('id');
+$permission = DB::table('user_permissions')->insertGetId(['name' => 'browser-fixture-removable']);
+DB::table('user_permission_role')->insert(['role_id' => $role, 'permission_id' => $permission]);
+$cat = DB::table('board_cats')->insertGetId(['order' => 1, 'title' => 'Fixture category', 'desc' => 'Fixture', 'last_user_id' => $roles['user']->id, 'last_created_at' => now(), 'created_at' => now()]);
+$thread = DB::table('board_threads')->insertGetId(['cat_id' => $cat, 'user_id' => $roles['user']->id, 'title' => 'Fixture thread', 'closed' => 0, 'pinned' => 0, 'last_user_id' => $roles['user']->id, 'last_created_at' => now(), 'created_at' => now()]);
+DB::table('board_posts')->insert(['cat_id' => $cat, 'thread_id' => $thread, 'user_id' => $roles['user']->id, 'content_md' => 'Fixture initial post', 'content_html' => '<p>Fixture initial post</p>', 'created_at' => now()]);
+$news = DB::table('news')->insertGetId(['title' => 'Fixture news', 'news_md' => 'Fixture news body', 'news_html' => '<p>Fixture news body</p>', 'news_category' => 'General', 'user_id' => $roles['user']->id, 'approved' => 0]);
+$tag = DB::table('tags')->insertGetId(['title' => 'Fixture browser tag']);
+DB::table('tag_relations')->insert(['tag_id' => $tag, 'content_id' => $game['game'], 'content_type' => 'game']);
+$creditType = DB::table('user_credit_types')->insertGetId(['title' => 'Fixture browser credit']);
+$credit = DB::table('user_credits')->insertGetId(['user_id' => $roles['user']->id, 'game_id' => $game['game'], 'credit_type_id' => $creditType]);
+$logo = DB::table('logos')->insertGetId(['title' => 'Fixture browser logo', 'extension' => 'image/png', 'filename' => 'logos/browser-fixture.png', 'user_id' => $roles['user']->id]);
 $archive = 'games/browser-fixture.zip';
 Storage::disk('local')->put($archive, "browser-test-archive\n");
 DB::table('games_files')->where('id', $game['file'])->update(['filename' => $archive, 'filesize' => strlen("browser-test-archive\n")]);
 DB::table('games_files')->where('id', $forbidden['file'])->update(['filename' => $archive]);
-echo json_encode(['users' => array_map(fn ($user) => $user->id, $roles), 'game' => $game, 'forbidden' => $forbidden, 'list' => $list, 'report' => $report, 'save' => $save], JSON_THROW_ON_ERROR).PHP_EOL;
+echo json_encode(['users' => array_map(fn ($user) => $user->id, $roles), 'game' => $game, 'forbidden' => $forbidden, 'list' => $list, 'report' => $report, 'save' => $save, 'role' => $role, 'permission' => $permission, 'cat' => $cat, 'thread' => $thread, 'news' => $news, 'tag' => $tag, 'credit' => $credit, 'logo' => $logo], JSON_THROW_ON_ERROR).PHP_EOL;

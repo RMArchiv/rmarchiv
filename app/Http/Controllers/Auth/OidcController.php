@@ -17,6 +17,7 @@ class OidcController extends Controller
 {
     public function redirect(Request $request)
     {
+        abort_unless($request->isMethod('GET'), 405, '', ['Allow' => 'GET']);
         if (! config('oidc.enabled')) {
             abort(404);
         }
@@ -40,6 +41,7 @@ class OidcController extends Controller
 
     public function callback(Request $request)
     {
+        abort_unless($request->isMethod('GET'), 405, '', ['Allow' => 'GET']);
         if (! config('oidc.enabled')) {
             abort(404);
         }

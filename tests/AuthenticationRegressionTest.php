@@ -25,6 +25,8 @@ final class AuthenticationRegressionTest extends TestCase
         $token = str_repeat('a', 64);
         DB::table('users')->where('id', $user->id)->update(['api_token' => hash('sha256', $token)]);
 
+        $this->head('/api/v3/users/me', ['Authorization' => 'Bearer '.$token])->assertOk();
+        $this->assertNull(DB::table('users')->where('id', $user->id)->value('api_token_last_used_at'));
         $this->getJson('/api/v3/users/me', ['Authorization' => 'Bearer '.$token])
             ->assertOk()->assertJsonPath('data.id', $user->id);
         $this->assertDatabaseHas('users', ['id' => $user->id, 'api_token' => hash('sha256', $token)]);

@@ -78,6 +78,12 @@ final class HttpMutationTest extends TestCase
         $this->post($add, ['_token' => 'fixture-csrf-token'])->assertRedirect();
         $this->assertDatabaseHas('user_list_items', ['list_id' => $list, 'content_id' => $game['game']]);
         $this->get('/lists/'.$owner->id.'/show/'.$list)->assertOk()->assertSee('action="'.url($remove).'"', false);
+        $html = $this->get('/lists/'.$owner->id)->assertOk()->getContent();
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($html);
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(1, $xpath->query('//form[@action="'.url($delete).'" and @method="POST"]/input[@name="_token"]')->length);
+        $this->assertSame(0, $xpath->query('//table//form[@action="'.url($delete).'"]')->length);
         $this->get($remove)->assertStatus(405);
         $this->assertDatabaseHas('user_list_items', ['list_id' => $list]);
 
@@ -86,6 +92,12 @@ final class HttpMutationTest extends TestCase
             $this->postJson($path, ['_token' => 'fixture-csrf-token'])->assertForbidden();
         }
         $this->get('/lists/'.$owner->id.'/show/'.$list)->assertOk()->assertDontSee('action="'.url($remove).'"', false);
+        $this->get('/lists/'.$owner->id)->assertOk()->assertDontSee('action="'.url($delete).'"', false);
+        $admin = ArchiveFixtures::account('csrf-list-admin', 'admin');
+        $this->actingAs($admin)->get('/lists/'.$owner->id)->assertOk()->assertSee('action="'.url($delete).'"', false);
+        \Auth::logout();
+        $this->get('/lists/'.$owner->id)->assertOk()->assertSee('Fixture &lt;list&gt;', false)->assertDontSee('action="'.url($delete).'"', false);
+        $this->withSession(['_token' => 'fixture-csrf-token']);
         $this->actingAs($owner)->post($remove, ['_token' => 'fixture-csrf-token'])->assertRedirect();
         $this->assertDatabaseMissing('user_list_items', ['list_id' => $list]);
         $this->post($delete, ['_token' => 'fixture-csrf-token'])->assertRedirect();

@@ -67,6 +67,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-03.04 | [#446](https://github.com/RMArchiv/rmarchiv/issues/446) | [#393](https://github.com/RMArchiv/rmarchiv/issues/393) | Forum- und Spielstandaktionen absichern |
 | P01-03.05 | [#447](https://github.com/RMArchiv/rmarchiv/issues/447) | [#393](https://github.com/RMArchiv/rmarchiv/issues/393) | Test- und Spielzeit-Routen überprüfen |
 | P01-03.06 | [#448](https://github.com/RMArchiv/rmarchiv/issues/448) | [#393](https://github.com/RMArchiv/rmarchiv/issues/393) | HTTP-Routeninventar und Browserabnahme |
+| P01-03.07 | [#464](https://github.com/RMArchiv/rmarchiv/issues/464) | [#393](https://github.com/RMArchiv/rmarchiv/issues/393) | Löschdialog persönlicher Listen reparieren |
 | P01-04.01 | [#449](https://github.com/RMArchiv/rmarchiv/issues/449) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Externe Backup-Integration abnehmen |
 | P01-04.02 | [#450](https://github.com/RMArchiv/rmarchiv/issues/450) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Legacy-Upload-Client-Kompatibilität prüfen |
 | P01-04.03 | [#451](https://github.com/RMArchiv/rmarchiv/issues/451) | [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Upload-Limits, Quarantäne und Cleanup |

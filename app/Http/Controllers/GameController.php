@@ -222,12 +222,14 @@ class GameController extends Controller
      */
     public function show($id)
     {
-        $game = Game::with('developers')->whereId($id)->first();
+        $game = Game::with('developers')->findOrFail($id);
         $screenshots = Screenshot::whereGameId($id)
             ->orderBy('screenshot_id')
             ->get();
 
-        event(new GameView($id));
+        if (request()->isMethod('GET')) {
+            event(new GameView($id));
+        }
 
         return view('games.show', [
             'game' => $game,

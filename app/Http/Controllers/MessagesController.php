@@ -70,10 +70,12 @@ class MessagesController extends Controller
         abort_unless(\Gate::allows('view', $thread), 404);
         $userId = Auth::id();
         $users = User::whereNotIn('id', $thread->participantsUserIds($userId))->whereNull('banned_at')->orderBy('name')->get();
-        $thread->markAsRead($userId);
         $messages = $thread->messages()->with('user')->orderBy('created_at')->orderBy('id')->paginate(25);
         if (!$request->query('page')) {
             return redirect('messages/'.$id.'?page='.$messages->lastPage());
+        }
+        if ($request->isMethod('GET') && $messages->isNotEmpty()) {
+            $thread->markAsRead($userId);
         }
         $preselect = [];
         return response()->view('messenger.show', compact('thread', 'users', 'messages', 'preselect'))

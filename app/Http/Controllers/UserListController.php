@@ -10,6 +10,7 @@ namespace App\Http\Controllers;
 use Carbon\Carbon;
 use App\Models\Game;
 use App\Models\UserList;
+use App\Models\User;
 use App\Models\UserListItem;
 use Illuminate\Http\Request;
 
@@ -88,8 +89,9 @@ class UserListController extends Controller
 
     public function index($userid)
     {
-        $lists = \DB::table('user_lists')
-            ->where('user_id', '=', $userid)
+        $owner = User::findOrFail($userid);
+        $lists = UserList::query()
+            ->where('user_id', '=', $owner->id)
             ->select([
                 'id',
                 'title',
@@ -101,7 +103,7 @@ class UserListController extends Controller
             ->get();
 
         return view('users.lists.index', [
-            'lists' => $lists,
+            'lists' => $lists, 'owner' => $owner,
         ]);
     }
 }

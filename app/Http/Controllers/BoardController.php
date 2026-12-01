@@ -113,8 +113,6 @@ class BoardController extends Controller
             }
         }
 
-        DatabaseHelper::setThreadViewDate($threadid);
-
         if (\Auth::check() && $posts->count() !== 0) {
             $moveCategories = BoardCat::orderBy('order')->get(['id', 'title']);
         }
@@ -125,6 +123,9 @@ class BoardController extends Controller
         if (! $request->get('page')) {
             return redirect('board/thread/'.$threadid.'?page='.$posts->lastPage());
         } else {
+            if ($request->isMethod('GET')) {
+                DatabaseHelper::setThreadViewDate($threadid);
+            }
             return view('board.threads.show', [
                 'posts'     => $posts,
                 'poll'      => $poll,

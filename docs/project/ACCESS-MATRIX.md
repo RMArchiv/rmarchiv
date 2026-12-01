@@ -41,8 +41,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `ac_tag/{term}` | `AutocompleteController@tag` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_user/{term}` | `AutocompleteController@user` | web | public username/ID only; search limits P01-06 |
 | POST | `attachment/upload` | `SubmitController@attachment_submit` | web, auth | auth; non-banned; raster image <=2 MiB; CSRF required; file security P01-04 |
-| GET\|HEAD | `auth/oidc` | `Auth\OidcController@redirect` | web | OIDC start; provider/session lifecycle P01-05 |
-| GET\|HEAD | `auth/oidc/callback` | `Auth\OidcController@callback` | web | OIDC callback; signed issuer/sub, matching UserInfo subject, nonempty one-time state/nonce, verified same-email linking, no relink or repeated role grant; full P01-05 review remains |
+| GET\|HEAD | `auth/oidc` | `Auth\OidcController@redirect` | web | OIDC start GET only (HEAD 405); provider/session lifecycle P01-05 |
+| GET\|HEAD | `auth/oidc/callback` | `Auth\OidcController@callback` | web | OIDC callback GET only (HEAD 405); signed issuer/sub, matching UserInfo subject, nonempty one-time state/nonce, verified same-email linking, no relink or repeated role grant; full P01-05 review remains |
 | GET\|HEAD | `awards` | `AwardController@index` | web | public; non-deleted award categories |
 | GET\|HEAD | `awards/create` | `AwardController@create` | web, permission:create-games | create-games; GamePolicy |
 | POST | `awards/gameadd` | `AwardController@gameadd_store` | web, permission:create-games | create-games; valid game/subcat/category/page relation; sequential dedup |
@@ -64,7 +64,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `board/thread/vote/add` | `BoardController@add_vote` | web, permission:create-threads | create-threads; open thread; scoped poll/answer; own vote only |
 | POST | `board/thread/{id}/move` | `BoardController@thread_move` | web, permission:mod-threads | mod-threads; valid destination; thread/post transaction |
 | POST | `board/thread/{id}/switchclosestate/{state}` | `BoardController@thread_close_switch` | web, permission:mod-threads | mod-threads; state 0/1; POST + CSRF; GET/HEAD 405 |
-| GET\|HEAD | `board/thread/{threadid}` | `BoardController@show_thread` | web | public; thread exists; read tracker only own user; empty page 404 |
+| GET\|HEAD | `board/thread/{threadid}` | `BoardController@show_thread` | web | public; thread exists; read tracker only own user; empty page 404; read marker only on displayed nonempty GET page |
 | POST | `board/thread/{threadid}` | `BoardController@store_post` | web, permission:create-posts | create-posts; open thread; category relation; transaction |
 | GET\|HEAD | `board/thread/{threadid}/edit/{postid}` | `BoardController@post_edit` | web, permission:create-posts | create-posts + author/mod-threads; parent scope |
 | POST | `board/thread/{threadid}/edit/{postid}` | `BoardController@post_update` | web, permission:create-posts | create-posts + author/mod-threads; URL/body IDs; thread rename author/mod |
@@ -114,7 +114,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `games/{gameid}/screenshot/create/{screenid}` | `ScreenshotController@create` | web, permission:create-game-screenshots | create-game-screenshots; existing game; slot 1–16 |
 | GET\|HEAD | `games/{gameid}/screenshot/show/{screenid}/{full?}` | `ScreenshotController@show` | web | public existing screenshot/fallback; writes derived thumbnail cache; storage path and visibility boundaries P01-04/P01-05 |
 | POST | `games/{gameid}/screenshot/upload/{screenid}` | `ScreenshotController@upload` | web, permission:create-game-screenshots | create-game-screenshots; existing game; slot 1–16; PNG validation; atomic replacement P01-04 |
-| GET\|HEAD | `games/{game}` | `GameController@show` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
+| GET\|HEAD | `games/{game}` | `GameController@show` | web | GamePolicy (create/update/delete/changeVisibility); public index/show; existing game only, view telemetry GET only |
 | PUT\|PATCH | `games/{game}` | `GameController@update` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | DELETE | `games/{game}` | `GameController@destroy` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{game}/edit` | `GameController@edit` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
@@ -144,7 +144,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `lists/delete/{listid}` | `UserListController@delete` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists; POST + CSRF |
 | POST | `lists/{listid}/add_game/{gameid}` | `UserListController@add_game` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists; POST + CSRF |
 | POST | `lists/{listid}/delete/game/{itemid}` | `UserListController@delete_game` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists; POST + CSRF |
-| GET\|HEAD | `lists/{userid}` | `UserListController@index` | web | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
+| GET\|HEAD | `lists/{userid}` | `UserListController@index` | web | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists; existing owner, delete modal uses policy |
 | GET\|HEAD | `lists/{userid}/show/{listid}` | `UserListController@show` | web | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
 | GET\|HEAD | `login` | `Auth\LoginController@showLoginForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest middleware; Laravel authentication trait; lifecycle/validation/session tests P01-05 |
 | POST | `login` | `Auth\LoginController@login` | web, App\Http\Middleware\RedirectIfAuthenticated | guest middleware; Laravel authentication trait; lifecycle/validation/session tests P01-05 |
@@ -159,7 +159,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `messages` | `MessagesController@index` | web, auth | auth; active participants only; private no-store |
 | POST | `messages` | `MessagesController@store` | web, auth | auth; existing non-banned recipients, no self, max 50; transaction |
 | GET\|HEAD | `messages/create` | `MessagesController@create` | web, auth | auth; validated recipients/preselect; private no-store |
-| GET\|HEAD | `messages/{id}` | `MessagesController@show` | web, auth | auth; active participant only, 404 otherwise; private no-store |
+| GET\|HEAD | `messages/{id}` | `MessagesController@show` | web, auth | auth; active participant only, 404 otherwise; private no-store; own read marker only on displayed nonempty GET page |
 | PUT | `messages/{id}` | `MessagesController@update` | web, auth | auth; active participant only, 404 otherwise; reply/recipient validation; transaction; existing invitation semantics |
 | GET\|HEAD | `missing/gamedesc/{orderby?}/{direction?}` | `MissingController@index_gamedesc` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | GET\|HEAD | `missing/gamefiles/{orderby?}/{direction?}` | `MissingController@index_gamefiles` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
@@ -193,13 +193,13 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `reported/comments` | `ReportController@reported_comments` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
 | POST | `reported/comments/{id}/note` | `ReportController@update_report_note` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
 | POST | `reported/comments/{id}/status` | `ReportController@update_report_status` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
-| GET\|HEAD | `reports` | `ReportController@index_user` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
-| GET\|HEAD | `reports/add/game/{gameid}` | `ReportController@create_game_report` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
-| POST | `reports/add/game/{gameid}` | `ReportController@store_game_report` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
-| POST | `reports/close/{id}` | `ReportController@close_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03; POST + CSRF; GET/HEAD 405 |
+| GET\|HEAD | `reports` | `ReportController@index_user` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games |
+| GET\|HEAD | `reports/add/game/{gameid}` | `ReportController@create_game_report` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games |
+| POST | `reports/add/game/{gameid}` | `ReportController@store_game_report` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games |
+| POST | `reports/close/{id}` | `ReportController@close_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; POST + CSRF; GET/HEAD 405 |
 | POST | `reports/content` | `ReportController@store_content_report` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
-| POST | `reports/open/{id}` | `ReportController@open_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03; POST + CSRF; GET/HEAD 405 |
-| POST | `reports/remark/{id}` | `ReportController@remark_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03; POST + CSRF; GET/HEAD 405 |
+| POST | `reports/open/{id}` | `ReportController@open_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; POST + CSRF; GET/HEAD 405 |
+| POST | `reports/remark/{id}` | `ReportController@remark_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `resources` | `ResourceController@index` | web | public resource catalog; category/sort validation P01-06; file/visibility P01-04/P01-05 |
 | POST | `resources/create` | `ResourceController@create_steps` | web, permission:create-games | create-games; step/type/input validation |
 | GET\|HEAD | `resources/create` | `ResourceController@create` | web, permission:create-games | create-games |
@@ -259,17 +259,17 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `users/admin/{userid}` | `UserController@admin` | web, permission:admin-user | UserPolicy assign; admin-user + admin/owner; target hierarchy |
 | POST | `users/admin/{userid}` | `UserController@admin_store` | web, permission:admin-user | UserPolicy assign; validated role; privileged grants owner-only; transaction |
 | GET\|HEAD | `users/online` | `UserController@users_online` | web | public; redacted private place URL |
-| POST | `users/perm/permission` | `UserPermissionController@storePermission` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
-| GET\|HEAD | `users/perm/permissions` | `UserPermissionController@createPermission` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
-| GET\|HEAD | `users/perm/permissions/{id}` | `UserPermissionController@showPermission` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
-| GET\|HEAD | `users/perm/role` | `UserPermissionController@createRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
-| POST | `users/perm/role` | `UserPermissionController@storeRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
-| GET\|HEAD | `users/perm/role/{id}` | `UserPermissionController@showRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
-| POST | `users/perm/role/{roleid}` | `UserPermissionController@addPermToRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
-| POST | `users/perm/role/{roleid}/remove/{permid}` | `UserPermissionController@removePermFromRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03; POST + CSRF; GET/HEAD 405 |
-| GET\|HEAD | `users/perm/user` | `UserPermissionController@indexUserAssignments` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
-| GET\|HEAD | `users/perm/user/{user}` | `UserPermissionController@editUserAssignments` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
-| POST | `users/perm/user/{user}` | `UserPermissionController@updateUserAssignments` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; GET removal P01-03 |
+| POST | `users/perm/permission` | `UserPermissionController@storePermission` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes |
+| GET\|HEAD | `users/perm/permissions` | `UserPermissionController@createPermission` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes |
+| GET\|HEAD | `users/perm/permissions/{id}` | `UserPermissionController@showPermission` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes |
+| GET\|HEAD | `users/perm/role` | `UserPermissionController@createRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes |
+| POST | `users/perm/role` | `UserPermissionController@storeRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes |
+| GET\|HEAD | `users/perm/role/{id}` | `UserPermissionController@showRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes |
+| POST | `users/perm/role/{roleid}` | `UserPermissionController@addPermToRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes |
+| POST | `users/perm/role/{roleid}/remove/{permid}` | `UserPermissionController@removePermFromRole` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes; POST + CSRF; GET/HEAD 405 |
+| GET\|HEAD | `users/perm/user` | `UserPermissionController@indexUserAssignments` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes |
+| GET\|HEAD | `users/perm/user/{user}` | `UserPermissionController@editUserAssignments` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes |
+| POST | `users/perm/user/{user}` | `UserPermissionController@updateUserAssignments` | web, permission:admin-user | admin-user + admin/owner; target/role/delegation guards for writes |
 | GET\|HEAD | `users/{id}` | `UserController@show` | web | public; existing user |
 | GET\|HEAD | `users/{user_id}/comments` | `UserPagesController@show_comments` | web | legacy empty handler; no comment payload or mutation; not a completed feature; profile activity via users detail |
 
@@ -447,3 +447,10 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 - Legacy-Debug-Schalter data/on und data/off ausschließlich POST + CSRF; data/onoff bleibt lesend. Alle drei Handler zusätzlich auf ausdrücklich isoliertes testing mit erlaubter Testdatenbankidentität beschränkt. Keine Player-Feedback-Datensätze der Dev-/Produktivumgebung über Debug-Routen verändern. Berechtigung admin-user unverändert; Testantworten no-store. Bestehende Testformulare mit CSRF.
 - playtime/game/{game_id}/store ausschließlich POST + CSRF. index/show/add bleiben lesende, explizite 501-Platzhalter; store liefert nach Auth/CSRF ebenfalls 501. Tatsächliche Spielzeitimplementierung bleibt P04-04 (#413); keine erfundenen Zeitdaten. Event-register GET geprüft: nur Ansicht, Mutation bereits POST.
 - Gesamtsuite 98 Tests/1106 Assertions, gezielte Tests 13/313; Dev-Smoke 200/405/419, keine Live-Mutation. #447 nach erfolgreicher Remote-CI schließen, #448 Gesamt-Routen-/Browserabnahme offen.
+
+## Nachtrag — P01-03 Teil 6 (2026-12-01)
+
+- 313/313 Runtime-Routen abgeglichen (243 Web/Framework, 70 Dingo), Methode, URI und Controller-Aktion ohne Abweichung. RouteInventoryTest sichert Gleichstand künftig in der CI. Siehe [HTTP-Methoden und Nebenwirkungen](HTTP-SEMANTICS.md) für die bewussten Ausnahmen und Grenzen.
+- HEAD löst keine Spiel-View-Zählung, Online-Präsenz, Forum-/PN-Lesemarkierung oder API-Token-Nutzungstelemetrie mehr aus. Forum/PN nur bei angezeigter nichtleerer GET-Seite, nicht beim Redirect; OIDC start/callback HEAD 405. Fehlendes Spiel vor View-Telemetrie 404. Bisherige Daten-/Sichtbarkeitsregeln bleiben; vollständiger OIDC-/Sichtbarkeitsreview P01-05.
+- Browserbefund #464: Listen-Löschmodal außerhalb der Tabelle, gültiges POST-Formular mit Token, identische serverseitige Policy für Anzeigen der Aktion (Eigentümer oder erlaubte Admin-Rolle), Breadcrumb tatsächlicher Listenbesitzer. Gast/fremder Nutzer erhält kein Löschformular. Chromium: 19 echte Formular-POSTs, sechs synthetische Konten, Login und Listendialog bei allen fünf Breiten; Löschen einer Liste bei 390 px, Abbrechen ohne Löschung. Kein Live-Konto geändert.
+- Gesamtsuite 102 Tests/1147 Assertions grün; vollständige isolierte Browserabnahme der geänderten vorhandenen Formularaktionen bestanden. Dev-Gastbrowser und 200/404/405-Smoke grün. #448/#464 und Paket #393 bis zur erforderlichen grünen Remote-CI offen. Externe Integrationen in zugeordneten Folgepaketen offen.

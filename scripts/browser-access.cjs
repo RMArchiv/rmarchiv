@@ -36,6 +36,7 @@ const sizes = [320, 390, 768, 1024, 1440];
                 formVisible: document.querySelector('#email').getBoundingClientRect().width > 0
             }));
             assert.ok(metrics.formVisible);
+            assert.ok(metrics.content <= metrics.viewport, 'Login must not overflow');
             console.log('login viewport', width, JSON.stringify(metrics));
             await ctx.close();
         }
@@ -53,8 +54,8 @@ const sizes = [320, 390, 768, 1024, 1440];
         }
 
         const f = fixture;
-        const login = async (name) => {
-            const ctx = await context();
+        const login = async (name, width = 1440) => {
+            const ctx = await context(width);
             const page = await ctx.newPage();
             await page.goto(target + '/login', { waitUntil: 'domcontentloaded' });
             await page.locator('#email').fill('browser-' + name + '@example.invalid');
@@ -86,11 +87,33 @@ const sizes = [320, 390, 768, 1024, 1440];
         await status(guest, paths.save + '/download', 401, { headers: { Accept: 'application/json' } });
         await status(guest, paths.admin, 403, { headers: { Accept: 'application/json' } });
         await ctxClose(guest);
+        const go = async (account, path) => {
+            const response = await account.page.goto(target + path, { waitUntil: 'domcontentloaded' });
+            assert.equal(response.status(), 200, path);
+        };
+        const formAt = (account, path) => account.page.locator('form[action$="' + path + '"]');
+        const clickForm = async (account, path, expected = 302) => {
+            const form = formAt(account, path);
+            assert.equal(await form.count(), 1, path);
+            assert.equal(await form.getAttribute('method'), 'POST', path);
+            assert.ok(await form.locator('input[name="_token"]').inputValue(), path);
+            const details = form.locator('xpath=ancestor::details');
+            if (await details.count()) await details.locator('summary').click();
+            const [response] = await Promise.all([
+                account.page.waitForResponse(r => r.url() === target + path && r.request().method() === 'POST'),
+                account.page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+                form.locator('button[type=submit]').click(),
+            ]);
+            assert.equal(response.status(), expected, path);
+            console.log('browser form POST', path, expected);
+        };
         const owner = await login('user');
         const ownerToken = await csrf(owner.page);
         await status(owner.ctx, paths.add, 405);
         await postAction(owner.ctx, paths.add, 419);
-        await postAction(owner.ctx, paths.add, 302, ownerToken);
+        await go(owner, '/games/' + f.game.game);
+        await formAt(owner, paths.add).locator('xpath=ancestor::div[contains(@class,"btn-group")]').first().locator('button[data-bs-toggle="dropdown"]').click();
+        await clickForm(owner, paths.add);
         const ownerPage = await owner.page.goto(target + paths.show, { waitUntil: 'domcontentloaded' });
         assert.equal(ownerPage.status(), 200);
         assert.equal(await owner.page.locator('form[action$="' + paths.remove + '"]').count(), 1);
@@ -115,16 +138,36 @@ const sizes = [320, 390, 768, 1024, 1440];
         const moderator = await login('moderator');
         await status(moderator.ctx, paths.report, 405);
         await postAction(moderator.ctx, paths.report, 419);
-        await postAction(moderator.ctx, paths.report, 302, await csrf(moderator.page));
+        await go(moderator, '/reports');
+        await clickForm(moderator, paths.report);
+        await clickForm(moderator, '/reports/open/' + f.report);
+        await go(moderator, '/board/create');
+        await clickForm(moderator, '/board/cat/' + f.cat + '/up');
+        await clickForm(moderator, '/board/cat/' + f.cat + '/down');
+        await go(moderator, '/board/thread/' + f.thread + '?page=1');
+        await clickForm(moderator, '/board/thread/' + f.thread + '/switchclosestate/1');
+        await clickForm(moderator, '/board/thread/' + f.thread + '/switchclosestate/0');
         await postAction(moderator.ctx, paths.file, 403, await csrf(moderator.page));
         await status(moderator.ctx, paths.admin, 403, { headers: { Accept: 'application/json' } });
         const admin = await login('admin');
         await status(admin.ctx, paths.admin, 200);
         await status(admin.ctx, paths.file, 405);
         await postAction(admin.ctx, paths.file, 419);
-        await postAction(admin.ctx, paths.file, 302, await csrf(admin.page));
+        await go(admin, '/games/' + f.forbidden.game + '/gamefiles');
+        await clickForm(admin, paths.file);
+        await go(admin, '/news/' + f.news);
+        await clickForm(admin, '/news/' + f.news + '/approve/1');
+        await clickForm(admin, '/news/' + f.news + '/approve/0');
+        await go(admin, '/games/' + f.game.game + '/edit');
+        await clickForm(admin, '/tags/delete/game/' + f.game.game + '/' + f.tag);
+        assert.equal(await formAt(admin, '/tags/delete/game/' + f.game.game + '/' + f.tag).count(), 0);
+        await clickForm(admin, '/games/' + f.game.game + '/credit/' + f.credit + '/delete');
+        await go(admin, '/logo/admin');
+        await clickForm(admin, '/logo/admin/delete/' + f.logo);
         const siteOwner = await login('owner');
         await status(siteOwner.ctx, paths.admin, 200);
+        await go(siteOwner, '/users/perm/role/' + f.role);
+        await clickForm(siteOwner, '/users/perm/role/' + f.role + '/remove/' + f.permission);
         const banned = await login('banned');
         await status(banned.ctx, paths.add, 405);
         await postAction(banned.ctx, paths.add, 419);
@@ -137,10 +180,45 @@ const sizes = [320, 390, 768, 1024, 1440];
         await backup({ Authorization: 'Bearer ' + token }, { id: f.game.file, filename: '../fixture' }, 422);
         const response = await backup({ Authorization: 'Bearer ' + token }, { id: f.game.file }, 200);
         assert.equal(await response.text(), 'browser-test-archive\n');
-        const removeForm = owner.page.locator('form[action$="' + paths.remove + '"]');
-        await Promise.all([owner.page.waitForNavigation({ waitUntil: 'domcontentloaded' }), removeForm.locator('button[type=submit]').click()]);
+        await clickForm(owner, paths.remove);
         assert.equal((await owner.page.goto(target + paths.show)).status(), 200);
         assert.equal(await owner.page.locator('form[action$="' + paths.remove + '"]').count(), 0);
+        await go(owner, '/lists/' + f.users.user);
+        const modal = owner.page.locator('#modal-' + f.list);
+        const trigger = owner.page.locator('button[data-bs-target="#modal-' + f.list + '"]');
+        for (const width of sizes) {
+            await owner.page.setViewportSize({width, height: 900});
+            await trigger.click();
+            const confirm = modal.locator('button[type=submit]');
+            await confirm.waitFor({state:'visible'});
+            const rect = await confirm.boundingBox();
+            assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= width + 1, 'List confirmation at '+width);
+            await modal.locator('.modal-footer button[data-bs-dismiss="modal"]').click();
+            await modal.waitFor({state:'hidden'});
+            assert.equal(await trigger.count(), 1);
+            console.log('list delete confirmation viewport', width);
+        }
+        await owner.page.setViewportSize({width:390, height:900});
+        await trigger.click();
+        await clickForm(owner, '/lists/delete/' + f.list);
+        await owner.page.setViewportSize({width:1440, height:900});
+        await go(owner, '/savegames/manager/game/' + f.game.file);
+        await owner.page.locator('button[data-bs-target=".savegame-delete-' + f.save + '"]').click();
+        await clickForm(owner, paths.save + '/delete');
+        await status(owner.ctx, paths.save + '/download', 404, { headers: { Accept: 'application/json' } });
+        await go(owner, '/user_settings');
+        await clickForm(owner, '/user_settings/change/disable_widget_news/1');
+        await clickForm(owner, '/user_settings/change/disable_widget_news/0');
+        const logout = owner.page.locator('form[action$="/logout"]').first();
+        await logout.locator('xpath=ancestor::li[contains(@class,"dropdown")]').locator('[data-bs-toggle="dropdown"]').click();
+        const [logoutResponse] = await Promise.all([
+            owner.page.waitForResponse(r => r.url() === target + '/logout' && r.request().method() === 'POST'),
+            owner.page.waitForNavigation({waitUntil:'domcontentloaded'}),
+            logout.locator('button[type=submit]').click(),
+        ]);
+        assert.equal(logoutResponse.status(), 302);
+        console.log('browser form POST /logout 302');
+        await status(owner.ctx, '/user_settings', 302);
         console.log('isolated role/browser and backup HTTP contract passed');
     } finally {
         await browser.close();

@@ -124,7 +124,7 @@ class DatabaseHelper
      */
     public static function setOnline($where)
     {
-        if (\Auth::check()) {
+        if (request()->isMethod('GET') && \Auth::check()) {
             UserOnline::updateOrInsert([
                 'user_id' => \Auth::id(),
             ], [
