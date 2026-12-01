@@ -27,35 +27,42 @@ final class PlayerArchive
 
         try {
             abort_if($zip->numFiles > 100000, 413);
-            $stat = $zip->statName($member);
-            abort_unless(is_array($stat) && $stat['name'] === $member, 404);
-            abort_if($stat['size'] < 0 || $stat['size'] > self::MAX_MEMBER_BYTES, 413);
-            abort_unless(($stat['encryption_method'] ?? 0) === 0, 404);
-            // Unix ZIP entries can encode symlinks, directories and devices.
-            // Non-Unix creators have no portable Unix file-type information.
-            $opsys = $attributes = 0;
-            abort_unless($zip->getExternalAttributesIndex($stat['index'], $opsys, $attributes), 404);
-            if ($opsys === ZipArchive::OPSYS_UNIX) {
-                $type = ($attributes >> 16) & 0170000;
-                abort_unless($type === 0 || $type === 0100000, 404);
-            }
-
-            // Limit the actual decompressed bytes as well as declared size.
-            $stream = @$zip->getStreamIndex($stat['index']);
-            abort_unless(is_resource($stream), 404);
-            try {
-                $data = @stream_get_contents($stream, self::MAX_MEMBER_BYTES + 1);
-            } finally {
-                fclose($stream);
-            }
-            abort_unless(is_string($data), 404);
-            abort_if(strlen($data) > self::MAX_MEMBER_BYTES, 413);
-            abort_unless(strlen($data) === $stat['size']
-                && hash_equals(sprintf('%08x', $stat['crc']), hash('crc32b', $data)), 404);
-            return $data;
+            return $this->readOpenMember($zip, $member);
         } finally {
             $zip->close();
         }
+    }
+
+    /** Read and verify one member from an already bounded, read-only ZIP. */
+    public function readOpenMember(ZipArchive $zip, string $member): string
+    {
+        $this->validateMember($member);
+        $stat = $zip->statName($member);
+        abort_unless(is_array($stat) && $stat['name'] === $member, 404);
+        abort_if($stat['size'] < 0 || $stat['size'] > self::MAX_MEMBER_BYTES, 413);
+        abort_unless(($stat['encryption_method'] ?? 0) === 0, 404);
+        // Unix ZIP entries can encode symlinks, directories and devices.
+        // Non-Unix creators have no portable Unix file-type information.
+        $opsys = $attributes = 0;
+        abort_unless($zip->getExternalAttributesIndex($stat['index'], $opsys, $attributes), 404);
+        if ($opsys === ZipArchive::OPSYS_UNIX) {
+            $type = ($attributes >> 16) & 0170000;
+            abort_unless($type === 0 || $type === 0100000, 404);
+        }
+
+        // Limit the actual decompressed bytes as well as declared size.
+        $stream = @$zip->getStreamIndex($stat['index']);
+        abort_unless(is_resource($stream), 404);
+        try {
+            $data = @stream_get_contents($stream, self::MAX_MEMBER_BYTES + 1);
+        } finally {
+            fclose($stream);
+        }
+        abort_unless(is_string($data), 404);
+        abort_if(strlen($data) > self::MAX_MEMBER_BYTES, 413);
+        abort_unless(strlen($data) === $stat['size']
+            && hash_equals(sprintf('%08x', $stat['crc']), hash('crc32b', $data)), 404);
+        return $data;
     }
 
     public function validateMember(?string $member): void

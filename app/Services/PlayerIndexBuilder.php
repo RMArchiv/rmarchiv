@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Game;
 use App\Models\GamesFile;
 use App\Models\PlayerIndexjson;
 use Illuminate\Support\Facades\DB;
@@ -33,28 +34,7 @@ final class PlayerIndexBuilder
     /** Preview by default. Applying never overwrites an existing index. */
     public function build(int $id, bool $apply = false): array
     {
-        $file = $this->eligible($id);
-        $path = $this->archive->path($file->filename, 'games');
-        $before = stat($path);
-        if (!is_array($before) || $before['size'] <= 0 || $before['size'] > self::MAX_ARCHIVE_BYTES) {
-            throw new PlayerIndexRejected('Archive exceeds input limits.');
-        }
-        $rows = $this->inspect($path, (int) $file->game->maker_id);
-        $fingerprint = fn (array $stat) => array_intersect_key($stat, array_flip(['dev','ino','size','mtime','ctime']));
-        clearstatcache(true, $path);
-        $after = stat($path);
-        if (!is_array($after) || $fingerprint($before) !== $fingerprint($after)) {
-            throw new PlayerIndexRejected('Archive changed during inspection.');
-        }
-
-        return DB::transaction(function () use ($id, $file, $rows, $apply, $path, $before, $fingerprint) {
-            $current = $this->eligible($id, true);
-            clearstatcache(true, $path);
-            $stat = stat($path);
-            if ($current->filename !== $file->filename || (int) $current->game->maker_id !== (int) $file->game->maker_id
-                || !is_array($stat) || $fingerprint($stat) !== $fingerprint($before)) {
-                throw new PlayerIndexRejected('Archive relation changed during inspection.');
-            }
+        return $this->withValidatedIndex($id, function (GamesFile $current, string $path, array $rows) use ($id, $apply) {
             $existing = PlayerIndexjson::whereGamefileId($id)->orderBy('id')->limit(self::MAX_ENTRIES + 1)->get(['key','value','filename']);
             if ($existing->count() > self::MAX_ENTRIES) {
                 throw new PlayerIndexRejected('Existing index exceeds review limit.');
@@ -75,6 +55,43 @@ final class PlayerIndexBuilder
                 $state = 'created';
             }
             return ['state'=>$state, 'entries'=>count($rows), 'existing'=>$existing->count()];
+        });
+    }
+
+    /** Share the validated archive manifest and lock with derivative builders. */
+    public function withValidatedIndex(int $id, callable $callback): mixed
+    {
+        $file = $this->eligible($id);
+        $path = $this->archive->path($file->filename, 'games');
+        $before = stat($path);
+        if (!is_array($before) || $before['size'] <= 0 || $before['size'] > self::MAX_ARCHIVE_BYTES) {
+            throw new PlayerIndexRejected('Archive exceeds input limits.');
+        }
+        $rows = $this->inspect($path, (int) $file->game->maker_id);
+        $fingerprint = fn (array $stat) => array_intersect_key($stat, array_flip(['dev','ino','size','mtime','ctime']));
+        clearstatcache(true, $path);
+        $after = stat($path);
+        if (!is_array($after) || $fingerprint($before) !== $fingerprint($after)) {
+            throw new PlayerIndexRejected('Archive changed during inspection.');
+        }
+
+        return DB::transaction(function () use ($id, $file, $rows, $callback, $path, $before, $fingerprint) {
+            // Serialize with archive withdrawal/restoration and parent moderation.
+            Game::lockForUpdate()->findOrFail($file->game_id);
+            $current = $this->eligible($id, true);
+            clearstatcache(true, $path);
+            $stat = stat($path);
+            if ((int) $current->game_id !== (int) $file->game_id || $current->filename !== $file->filename || (int) $current->game->maker_id !== (int) $file->game->maker_id
+                || !is_array($stat) || $fingerprint($stat) !== $fingerprint($before)) {
+                throw new PlayerIndexRejected('Archive relation changed during inspection.');
+            }
+            $result = $callback($current, $path, $rows);
+            clearstatcache(true, $path);
+            $stat = stat($path);
+            if (!is_array($stat) || $fingerprint($stat) !== $fingerprint($before)) {
+                throw new PlayerIndexRejected('Archive changed during processing.');
+            }
+            return $result;
         });
     }
 
