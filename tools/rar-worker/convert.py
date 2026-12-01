@@ -1,4 +1,5 @@
 """Convert one RAR to a bounded, inert ZIP in a dedicated offline worker."""
+from contextlib import contextmanager
 import hashlib
 import io
 import json
@@ -232,6 +233,37 @@ def integrity_manifest(source, archive_format, input_size):
     raise Rejected("RAR end header missing")
 
 
+@contextmanager
+def private_stage(output):
+    """Clean up only our two fixed filenames; never recursively traverse."""
+    stage = Path(tempfile.mkdtemp(prefix=".staging-", dir=output))
+    fd = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        try:
+            yield stage
+        except BaseException:
+            try:
+                # The output is exclusively allocated to this worker. Do not
+                # touch a replaced stage or follow links while removing files.
+                opened = os.fstat(fd)
+                current = stage.lstat()
+                if (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino):
+                    raise Rejected("Staging directory changed; manual review required")
+                for name in ("derived.zip", "receipt.json"):
+                    try:
+                        os.unlink(name, dir_fd=fd)
+                    except FileNotFoundError:
+                        pass
+                # Unknown contents are never removed recursively, chmod'ed,
+                # or followed. A nonempty directory is an unapproved failure.
+                stage.rmdir()
+            except OSError:
+                raise Rejected("Staging cleanup incomplete; manual review required") from None
+            raise
+    finally:
+        os.close(fd)
+
+
 def convert(source, output, solid_decoder=None):
     import libarchive
 
@@ -259,8 +291,7 @@ def convert(source, output, solid_decoder=None):
 
     # Publish a directory containing ZIP and receipt only after all checks.
     # Staging is inside the private output mount; a killed worker may leave it.
-    with tempfile.TemporaryDirectory(prefix=".staging-", dir=output) as temp:
-        stage = Path(temp)
+    with private_stage(output) as stage:
         archive_path = stage / "derived.zip"
         explicit = set()
         directories = {}

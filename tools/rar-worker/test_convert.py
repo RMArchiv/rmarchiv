@@ -133,6 +133,73 @@ class PathValidationTest(unittest.TestCase):
             self.assertEqual(convert.digest(target), hashlib.sha256(b"fixture").hexdigest())
 
 
+class PrivateStageTest(unittest.TestCase):
+    def test_normal_failure_cleans_only_generated_files(self):
+        with tempfile.TemporaryDirectory() as work:
+            output = Path(work)
+            with self.assertRaisesRegex(convert.Rejected, "synthetic failure"):
+                with convert.private_stage(output) as stage:
+                    (stage / "derived.zip").write_bytes(b"partial")
+                    (stage / "receipt.json").write_bytes(b"partial")
+                    raise convert.Rejected("synthetic failure")
+            self.assertEqual(list(output.iterdir()), [])
+
+    def test_failure_unlinks_symlinks_without_touching_target(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            output = root / "output"
+            output.mkdir()
+            outside = root / "sentinel"
+            outside.write_bytes(b"unchanged")
+            outside.chmod(0o600)
+            before = outside.stat()
+            with self.assertRaisesRegex(convert.Rejected, "synthetic failure"):
+                with convert.private_stage(output) as stage:
+                    (stage / "derived.zip").symlink_to(outside)
+                    (stage / "receipt.json").symlink_to(root)
+                    raise convert.Rejected("synthetic failure")
+            self.assertEqual(list(output.iterdir()), [])
+            self.assertEqual(outside.read_bytes(), b"unchanged")
+            self.assertEqual(outside.stat().st_mode, before.st_mode)
+
+    def test_unknown_tree_and_replaced_stage_are_not_traversed(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            output = root / "output"
+            output.mkdir()
+            outside = root / "sentinel"
+            outside.mkdir()
+            (outside / "derived.zip").write_bytes(b"unchanged")
+            with self.assertRaisesRegex(convert.Rejected, "cleanup incomplete"):
+                with convert.private_stage(output) as stage:
+                    unknown = stage / "unknown"
+                    unknown.mkdir()
+                    (unknown / "link").symlink_to(outside)
+                    raise convert.Rejected("synthetic failure")
+            self.assertTrue((unknown / "link").is_symlink())
+            self.assertEqual((outside / "derived.zip").read_bytes(), b"unchanged")
+            with self.assertRaisesRegex(convert.Rejected, "directory changed"):
+                with convert.private_stage(output) as stage:
+                    moved = stage.with_name("moved")
+                    stage.rename(moved)
+                    stage.symlink_to(outside, target_is_directory=True)
+                    raise convert.Rejected("synthetic failure")
+            self.assertTrue(stage.is_symlink())
+            self.assertTrue(moved.is_dir())
+            self.assertEqual((outside / "derived.zip").read_bytes(), b"unchanged")
+
+    def test_successful_rename_keeps_complete_result(self):
+        with tempfile.TemporaryDirectory() as work:
+            output = Path(work)
+            with convert.private_stage(output) as stage:
+                (stage / "derived.zip").write_bytes(b"complete")
+                (stage / "receipt.json").write_bytes(b"receipt")
+                stage.rename(output / "result")
+            self.assertEqual(list(output.iterdir()), [output / "result"])
+            self.assertEqual((output / "result" / "derived.zip").read_bytes(), b"complete")
+            self.assertEqual((output / "result" / "receipt.json").read_bytes(), b"receipt")
+
+
 class RarConversionTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
