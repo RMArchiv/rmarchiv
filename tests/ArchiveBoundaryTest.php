@@ -51,7 +51,15 @@ final class ArchiveBoundaryTest extends TestCase
         Storage::disk('local')->delete('games/'.$uuid.'.zip');
         $this->assertDatabaseHas('games_files', ['id' => $game['file'], 'filename' => $record->filename]);
         $this->assertSame('original', Storage::disk('local')->get($record->filename));
+        $hash = DB::table('player_file_hashes')->insertGetId(['filehash'=>sha1('old fixture'),'supported'=>1,'description'=>'Fixture']);
+        DB::table('player_file_gamefile_rel')->insert(['gamefile_id'=>$game['file'],'file_hash_id'=>$hash,'orig_filename'=>'fixture']);
+        DB::table('player_indexjson')->insert(['gamefile_id'=>$game['file'],'key'=>'fixture','value'=>'fixture','filename'=>'fixture']);
+        $save = ArchiveFixtures::savegame($owner,$game['file']);
         $this->post($update, $data)->assertRedirect();
+        $this->assertDatabaseMissing('player_file_gamefile_rel',['gamefile_id'=>$game['file']]);
+        $this->assertDatabaseMissing('player_indexjson',['gamefile_id'=>$game['file']]);
+        $this->assertDatabaseHas('player_file_hashes',['id'=>$hash]);
+        $this->assertDatabaseHas('games_savegames',['id'=>$save]);
         $this->assertDatabaseHas('games_files', ['id' => $game['file'], 'filename' => 'games/'.$uuid.'.zip', 'release_version' => '1.1']);
         $this->assertSame($replacement, Storage::disk('local')->get('games/'.$uuid.'.zip'));
         $this->assertSame('original', Storage::disk('local')->get($record->filename));

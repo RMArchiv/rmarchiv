@@ -21,13 +21,16 @@ final class PlayerArchive
     {
         $this->validateMember($member);
         $path = $this->archive->path($archivePath, 'games');
+        abort_if(filesize($path) > StagedUpload::MAX_GAME_BYTES, 413);
         $zip = new ZipArchive();
         abort_unless(@$zip->open($path, ZipArchive::RDONLY) === true, 404);
 
         try {
+            abort_if($zip->numFiles > 100000, 413);
             $stat = $zip->statName($member);
             abort_unless(is_array($stat) && $stat['name'] === $member, 404);
             abort_if($stat['size'] < 0 || $stat['size'] > self::MAX_MEMBER_BYTES, 413);
+            abort_unless(($stat['encryption_method'] ?? 0) === 0, 404);
             // Unix ZIP entries can encode symlinks, directories and devices.
             // Non-Unix creators have no portable Unix file-type information.
             $opsys = $attributes = 0;
@@ -38,7 +41,7 @@ final class PlayerArchive
             }
 
             // Limit the actual decompressed bytes as well as declared size.
-            $stream = @$zip->getStream($member);
+            $stream = @$zip->getStreamIndex($stat['index']);
             abort_unless(is_resource($stream), 404);
             try {
                 $data = @stream_get_contents($stream, self::MAX_MEMBER_BYTES + 1);
@@ -47,7 +50,8 @@ final class PlayerArchive
             }
             abort_unless(is_string($data), 404);
             abort_if(strlen($data) > self::MAX_MEMBER_BYTES, 413);
-            abort_unless(strlen($data) === $stat['size'], 404);
+            abort_unless(strlen($data) === $stat['size']
+                && hash_equals(sprintf('%08x', $stat['crc']), hash('crc32b', $data)), 404);
             return $data;
         } finally {
             $zip->close();

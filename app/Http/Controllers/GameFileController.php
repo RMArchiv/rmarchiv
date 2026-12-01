@@ -284,7 +284,14 @@ class GameFileController extends Controller
                 $active->filesize = $upload['size'];
                 $active->extension = $upload['extension'];
                 $active->filename = $upload['filename'];
-                return $active->save();
+                if (!$active->save()) {
+                    throw new \RuntimeException('Archive replacement could not be persisted.');
+                }
+                // The old generated index belongs to the previous bytes. Keep
+                // original and hashed files, revoke stale derived associations.
+                \DB::table('player_indexjson')->where('gamefile_id', $active->id)->delete();
+                \DB::table('player_file_gamefile_rel')->where('gamefile_id', $active->id)->delete();
+                return true;
             });
         } else {
             \DB::transaction(function () use ($gamefile, $id) {

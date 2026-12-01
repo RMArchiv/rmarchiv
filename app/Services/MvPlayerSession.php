@@ -19,7 +19,7 @@ final class MvPlayerSession
         abort_unless(config('player.mv_runtime_enabled') && config('session.driver') === 'database', 503);
         $ticket = bin2hex(random_bytes(32));
         $bridge = bin2hex(random_bytes(32));
-        $record = ['user' => $user->id, 'file' => $file->id, 'bridge' => $bridge, 'session' => $sessionId];
+        $record = ['user' => $user->id, 'file' => $file->id, 'bridge' => $bridge, 'session' => $sessionId, 'archive' => hash('sha256', $file->filename ?? '')];
         // Read-only, single archive capability; never a website/session credential.
         Cache::put(self::PREFIX.hash('sha256', $ticket), $record, now()->addHours(2));
         return ['ticket' => $ticket, 'bridge' => $bridge];
@@ -38,6 +38,7 @@ final class MvPlayerSession
         $user = User::find($record['user']);
         $file = GamesFile::findOrFail($record['file']);
         abort_unless($user !== null && Gate::forUser($user)->allows('play', $file), 403);
+        abort_unless(is_string($record['archive'] ?? null) && hash_equals($record['archive'], hash('sha256', $file->filename ?? '')), 404);
         return [$file, $record['bridge'], $record];
     }
 

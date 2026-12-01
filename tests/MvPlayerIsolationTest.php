@@ -80,6 +80,9 @@ final class MvPlayerIsolationTest extends TestCase
         $this->getJson($base.'/missing.js')->assertNotFound();
         $this->postJson($base.'/index.html')->assertStatus(405);
 
+        DB::table('games_files')->where('id',$game['file'])->update(['filename'=>'games/replacement.zip']);
+        $this->getJson($base.'/index.html')->assertNotFound();
+        DB::table('games_files')->where('id',$game['file'])->update(['filename'=>'games/mv-isolation.zip']);
         DB::table('games_files')->where('id',$game['file'])->update(['forbidden'=>1]);
         $this->getJson($base.'/index.html')->assertForbidden();
         DB::table('games_files')->where('id',$game['file'])->update(['forbidden'=>0]);
