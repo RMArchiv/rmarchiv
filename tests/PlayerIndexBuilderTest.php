@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\Services\PlayerIndexBuilder;
+use App\Services\PlayerIndexReconcile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +20,10 @@ final class PlayerIndexBuilderTest extends TestCase
     {
         $user = ArchiveFixtures::account('index-fixture');
         $game = ArchiveFixtures::game($user);
+        DB::table('makers')->insertOrIgnore([
+            'id'=>$maker, 'title'=>'Synthetic engine', 'short'=>'fixture', 'website_url'=>'',
+            'user_id'=>$user->id, 'created_at'=>now(), 'updated_at'=>now(),
+        ]);
         DB::table('games')->where('id',$game['game'])->update(['maker_id'=>$maker]);
         $disk = Storage::disk('local');
         $disk->makeDirectory('games');
@@ -182,6 +187,153 @@ final class PlayerIndexBuilderTest extends TestCase
         });
         $this->artisan('player:createinfo',['file'=>(string)$game['file'],'--apply'=>true])->assertExitCode(1);
         $this->assertDatabaseCount('player_indexjson',0);
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+    }
+
+    public function test_confirmed_reconciliation_preserves_exact_ids_and_player_bytes(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members());
+        $id = $game['file'];
+        app(PlayerIndexBuilder::class)->build($id,true);
+        $table = DB::table('player_indexjson')->where('gamefile_id',$id);
+        $ldb = (clone $table)->where('filename','Game/RPG_RT.ldb')->first();
+        $lmt = (clone $table)->where('filename','Game/RPG_RT.lmt')->first();
+        (clone $table)->where('id',$ldb->id)->update(['value'=>'./RPG_RT.LDB']);
+        (clone $table)->where('filename','Game/Picture/Fixture.png')->delete();
+        $before = (clone $table)->orderBy('id')->get();
+        $saveId = ArchiveFixtures::savegame($user,$id);
+        $saveBefore = DB::table('games_savegames')->where('id',$saveId)->first();
+        $repair = app(PlayerIndexReconcile::class);
+        $preview = $repair->reconcile($id);
+        $this->assertSame('reconcile-ready',$preview['state']);
+        $this->assertSame(1,$preview['update_values']);
+        $this->assertSame(1,$preview['insert_missing']);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/',$preview['confirmation']);
+        $this->assertEquals($before,(clone $table)->orderBy('id')->get());
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true])
+            ->expectsOutput(json_encode($preview,JSON_THROW_ON_ERROR))->assertExitCode(0);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>str_repeat('0',64)])->assertExitCode(1);
+        $this->artisan('player:createinfo',['file'=>(string)$id,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,'--apply'=>true])
+            ->assertExitCode(1);
+        $this->assertEquals($before,(clone $table)->orderBy('id')->get());
+
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(0);
+        $this->assertDatabaseHas('player_indexjson',['id'=>$ldb->id,'key'=>$ldb->key,
+            'filename'=>$ldb->filename,'value'=>'.\\/rpg_rt.ldb']);
+        $this->assertDatabaseHas('player_indexjson',['id'=>$lmt->id,'key'=>$lmt->key,
+            'filename'=>$lmt->filename,'value'=>$lmt->value]);
+        $picture = (clone $table)->where('filename','Game/Picture/Fixture.png')->first();
+        $this->assertNotNull($picture);
+        $this->assertSame(4,(clone $table)->count());
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+        $response = $this->actingAs($user)->get('/player/'.$id.'/games/default/index.json');
+        $response->assertOk();
+        $this->assertSame((int)$ldb->id,$response->json()['./rpg_rt.ldb']);
+        $this->assertSame((int)$picture->id,$response->json()['picture/fixture']);
+        $this->get('/player/'.$id.'/games/default/'.$ldb->id)->assertOk()->assertContent('synthetic database');
+        $this->get('/player/'.$id.'/games/default/'.$picture->id)->assertOk()->assertContent('synthetic picture bytes');
+        $after = (clone $table)->orderBy('id')->get();
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+        $unchanged = $repair->reconcile($id);
+        $this->assertSame(0,$unchanged['update_values']);
+        $this->assertSame(0,$unchanged['insert_missing']);
+        $this->assertSame('unchanged',$repair->reconcile($id,$unchanged['confirmation'])['state']);
+        $this->assertEquals($after,(clone $table)->orderBy('id')->get());
+        $this->assertEquals($saveBefore,DB::table('games_savegames')->where('id',$saveId)->first());
+    }
+
+    public function test_reconciliation_blocks_ambiguous_mappings_and_stale_archive(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members());
+        $id = $game['file'];
+        app(PlayerIndexBuilder::class)->build($id,true);
+        $repair = app(PlayerIndexReconcile::class);
+        $table = DB::table('player_indexjson')->where('gamefile_id',$id);
+        $row = (clone $table)->where('filename','Game/RPG_RT.ldb')->first();
+        $preview = $repair->reconcile($id);
+        foreach ([
+            ['filename'=>null],
+            ['filename'=>'Game/RPG_RT.lmt'],
+            ['key'=>'./RPG_RT.LDB'],
+            ['value'=>'not an equivalent spelling'],
+        ] as $change) {
+            (clone $table)->where('id',$row->id)->update($change);
+            $before = (clone $table)->orderBy('id')->get();
+            $blocked = $repair->reconcile($id);
+            $this->assertSame('reconcile-blocked',$blocked['state']);
+            $this->assertArrayNotHasKey('confirmation',$blocked);
+            $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,
+                '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+            $this->assertEquals($before,(clone $table)->orderBy('id')->get());
+            (clone $table)->where('id',$row->id)->update(['key'=>$row->key,'value'=>$row->value,'filename'=>$row->filename]);
+        }
+        foreach ([$row->key,'legacy-extra'] as $key) {
+            $extra = DB::table('player_indexjson')->insertGetId([
+                'gamefile_id'=>$id,'key'=>$key,'value'=>$row->value,'filename'=>$row->filename,
+            ]);
+            $before = (clone $table)->orderBy('id')->get();
+            $this->assertSame('reconcile-blocked',$repair->reconcile($id)['state']);
+            $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,
+                '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+            $this->assertEquals($before,(clone $table)->orderBy('id')->get());
+            (clone $table)->where('id',$extra)->delete();
+        }
+
+        // A byte change outside the manifest (unindexed member) still invalidates approval.
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open(Storage::disk('local')->path($path)));
+        $this->assertTrue($zip->addFromString('Game/RPG_RT.exe','changed inert fixture'));
+        $this->assertTrue($zip->close());
+        $before = (clone $table)->orderBy('id')->get();
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])
+            ->expectsOutput('Reconciliation confirmation is stale; preview again.')->assertExitCode(1);
+        $this->assertEquals($before,(clone $table)->orderBy('id')->get());
+        $this->assertNotSame($bytes,Storage::disk('local')->get($path));
+        DB::table('games_files')->where('id',$id)->update(['forbidden'=>1]);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true])->assertExitCode(1);
+        $this->assertEquals($before,(clone $table)->orderBy('id')->get());
+    }
+
+    public function test_reconciliation_rolls_back_mixed_update_insert(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members());
+        $id = $game['file'];
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true])->assertExitCode(1);
+        app(PlayerIndexBuilder::class)->build($id,true);
+        $table = DB::table('player_indexjson')->where('gamefile_id',$id);
+        (clone $table)->where('filename','Game/RPG_RT.ldb')->update(['value'=>'./RPG_RT.LDB']);
+        (clone $table)->where('filename','Game/Picture/Fixture.png')->delete();
+        $preview = app(PlayerIndexReconcile::class)->reconcile($id);
+        $before = (clone $table)->orderBy('id')->get();
+        DB::listen(function ($query) {
+            if (str_starts_with(strtolower($query->sql),'insert into `player_indexjson`')) {
+                throw new \RuntimeException('Synthetic persistence failure.');
+            }
+        });
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);
+        $this->assertEquals($before,(clone $table)->orderBy('id')->get());
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+    }
+
+    public function test_mv_reconciliation_requires_separate_review(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture([
+            'Folder/www/index.html'=>'<p>synthetic fixture</p>',
+            'Folder/www/js/rpg_core.js'=>'/* fixture */',
+            'Folder/www/js/rpg_managers.js'=>'/* fixture */',
+        ],6);
+        app(PlayerIndexBuilder::class)->build($game['file'],true);
+        $before = DB::table('player_indexjson')->get();
+        $this->artisan('player:createinfo',['file'=>(string)$game['file'],'--reconcile'=>true])
+            ->expectsOutput('MV indexes require separate root review.')->assertExitCode(1);
+        $this->assertEquals($before,DB::table('player_indexjson')->get());
         $this->assertSame($bytes,Storage::disk('local')->get($path));
     }
 

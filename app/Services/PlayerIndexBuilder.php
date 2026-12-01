@@ -68,7 +68,7 @@ final class PlayerIndexBuilder
     }
 
     /** Share the validated archive manifest and lock with derivative builders. */
-    public function withValidatedIndex(int $id, callable $callback): mixed
+    public function withValidatedIndex(int $id, callable $callback, bool $verifyContent = false): mixed
     {
         $file = $this->eligible($id);
         $path = $this->archive->path($file->filename, 'games');
@@ -76,6 +76,7 @@ final class PlayerIndexBuilder
         if (!is_array($before) || $before['size'] <= 0 || $before['size'] > self::MAX_ARCHIVE_BYTES) {
             throw new PlayerIndexRejected('Archive exceeds input limits.');
         }
+        $digest = $verifyContent ? $this->archiveHash($path) : null;
         $rows = $this->inspect($path, (int) $file->game->maker_id);
         $fingerprint = fn (array $stat) => array_intersect_key($stat, array_flip(['dev','ino','size','mtime','ctime']));
         clearstatcache(true, $path);
@@ -84,7 +85,7 @@ final class PlayerIndexBuilder
             throw new PlayerIndexRejected('Archive changed during inspection.');
         }
 
-        return DB::transaction(function () use ($id, $file, $rows, $callback, $path, $before, $fingerprint) {
+        return DB::transaction(function () use ($id, $file, $rows, $callback, $path, $before, $fingerprint, $digest) {
             // Serialize with archive withdrawal/restoration and parent moderation.
             Game::lockForUpdate()->findOrFail($file->game_id);
             $current = $this->eligible($id, true);
@@ -94,7 +95,10 @@ final class PlayerIndexBuilder
                 || !is_array($stat) || $fingerprint($stat) !== $fingerprint($before)) {
                 throw new PlayerIndexRejected('Archive relation changed during inspection.');
             }
-            $result = $callback($current, $path, $rows);
+            $result = $callback($current, $path, $rows, $digest);
+            if ($digest !== null && !hash_equals($digest, $this->archiveHash($path))) {
+                throw new PlayerIndexRejected('Archive content changed during processing.');
+            }
             clearstatcache(true, $path);
             $stat = stat($path);
             if (!is_array($stat) || $fingerprint($stat) !== $fingerprint($before)) {
@@ -102,6 +106,15 @@ final class PlayerIndexBuilder
             }
             return $result;
         });
+    }
+
+    private function archiveHash(string $path): string
+    {
+        $digest = @hash_file('sha256', $path);
+        if (!is_string($digest)) {
+            throw new PlayerIndexRejected('Archive could not be verified.');
+        }
+        return $digest;
     }
 
     private function eligible(int $id, bool $lock = false): GamesFile

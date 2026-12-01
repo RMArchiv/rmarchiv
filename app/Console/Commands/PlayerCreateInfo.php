@@ -9,16 +9,17 @@ namespace App\Console\Commands;
 
 use App\Services\PlayerIndexBuilder;
 use App\Services\PlayerIndexRejected;
+use App\Services\PlayerIndexReconcile;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Illuminate\Console\Command;
 
 class PlayerCreateInfo extends Command
 {
-    protected $signature = 'player:createinfo {file? : Explicit gamefile ID} {--apply : Publish a new validated index} {--review : Report aggregate legacy index differences without writing}';
+    protected $signature = 'player:createinfo {file? : Explicit gamefile ID} {--apply : Publish a new validated index} {--review : Report aggregate legacy index differences without writing} {--reconcile : Preview narrowly scoped EasyRPG index reconciliation} {--confirm-reconcile= : Apply exactly the previewed reconciliation token}';
     protected $description = 'Inspect a single ZIP player index; preview by default';
 
-    public function handle(PlayerIndexBuilder $builder): int
+    public function handle(PlayerIndexBuilder $builder, PlayerIndexReconcile $reconcile): int
     {
         $file = (string) $this->argument('file');
         if (!preg_match('/\A[1-9][0-9]{0,9}\z/',$file) || (int) $file > 2147483647) {
@@ -26,7 +27,15 @@ class PlayerCreateInfo extends Command
             return self::FAILURE;
         }
         try {
-            $result = $builder->build((int) $file, (bool) $this->option('apply'), (bool) $this->option('review'));
+            $repair = (bool) $this->option('reconcile');
+            $confirmation = $this->option('confirm-reconcile');
+            if (($repair && ($this->option('apply') || $this->option('review')))
+                || (!$repair && $confirmation !== null)) {
+                throw new PlayerIndexRejected('Reconciliation requires its own preview or confirmed mode.');
+            }
+            $result = $repair
+                ? $reconcile->reconcile((int) $file, $confirmation)
+                : $builder->build((int) $file, (bool) $this->option('apply'), (bool) $this->option('review'));
         } catch (PlayerIndexRejected $e) {
             // Only fixed, application-authored validation messages.
             $this->error($e->getMessage());
@@ -43,6 +52,6 @@ class PlayerCreateInfo extends Command
             return self::FAILURE;
         }
         $this->line(json_encode($result, JSON_THROW_ON_ERROR));
-        return $result['state'] === 'existing-index-review' ? self::FAILURE : self::SUCCESS;
+        return in_array($result['state'], ['existing-index-review', 'reconcile-blocked'], true) ? self::FAILURE : self::SUCCESS;
     }
 }
