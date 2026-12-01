@@ -295,6 +295,8 @@ Route::group(['prefix' => 'events', 'middleware' => ['permission:admin-user']], 
 // TODO check for auth to reduce harm
 //Attachment Routen
 Route::post('attachment/upload', 'SubmitController@attachment_submit')->middleware('auth');
+Route::get('storage/attachments/{filename}', 'StoredContentController@attachment')->name('storage.attachment');
+Route::get('storage/resources/{filename}', 'StoredContentController@resource')->name('storage.resource');
 
 //Spezialrouten
 Route::group(['middleware' => ['permission:admin-user']], function () {

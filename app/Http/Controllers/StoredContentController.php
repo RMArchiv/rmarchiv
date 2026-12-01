@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Resource;
+use App\Services\ArchiveDownload;
+
+/**
+ * Compatibility URLs for intentionally public attachments and published resources.
+ * Never map the whole storage disk into the web root.
+ */
+final class StoredContentController extends Controller
+{
+    private const IMAGE_TYPES = [
+        IMAGETYPE_JPEG => 'image/jpeg',
+        IMAGETYPE_PNG => 'image/png',
+        IMAGETYPE_GIF => 'image/gif',
+        IMAGETYPE_WEBP => 'image/webp',
+    ];
+
+    private const HEADERS = [
+        'Cache-Control' => 'private, no-store',
+        'X-Content-Type-Options' => 'nosniff',
+        'Content-Security-Policy' => "sandbox; default-src 'none'",
+    ];
+
+    public function attachment(string $filename)
+    {
+        $path = app(ArchiveDownload::class)->path('attachments/'.$filename, 'attachments');
+        return $this->image($path);
+    }
+
+    public function resource(string $filename)
+    {
+        $relative = 'resources/'.$filename;
+        $resource = Resource::where('content_path', $relative)->where('content_type', '!=', 'url')->firstOrFail();
+        abort_unless($resource->content_path === $relative, 404);
+        $path = app(ArchiveDownload::class)->path($relative, 'resources');
+        if (in_array($resource->content_type, ['image', 'imagefile'], true)) {
+            return $this->image($path);
+        }
+
+        // All other resource types are downloads, not active same-origin content.
+        $response = response()->download($path, null, self::HEADERS + ['Content-Type' => 'application/octet-stream']);
+        $response->setPrivate();
+        return $response;
+    }
+
+    private function image(string $path)
+    {
+        $info = @getimagesize($path);
+        $mime = is_array($info) ? (self::IMAGE_TYPES[$info[2]] ?? null) : null;
+        abort_unless($mime !== null && (new \finfo(FILEINFO_MIME_TYPE))->file($path) === $mime, 404);
+        $response = response()->file($path, self::HEADERS + ['Content-Type' => $mime]);
+        $response->setPrivate();
+        return $response;
+    }
+}

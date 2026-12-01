@@ -41,6 +41,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `ac_tag/{term}` | `AutocompleteController@tag` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_user/{term}` | `AutocompleteController@user` | web | public username/ID only; search limits P01-06 |
 | POST | `attachment/upload` | `SubmitController@attachment_submit` | web, auth | auth; non-banned; raster image <=2 MiB; CSRF required; file security P01-04 |
+| GET\|HEAD | `storage/attachments/{filename}` | `StoredContentController@attachment` | web | public historical image URL; canonical attachments subtree; raster MIME only; no-store/nosniff |
+| GET\|HEAD | `storage/resources/{filename}` | `StoredContentController@resource` | web | exact published resource path; canonical resources subtree; raster preview or attachment; no-store/nosniff |
 | GET\|HEAD | `auth/oidc` | `Auth\OidcController@redirect` | web | OIDC start GET only (HEAD 405); provider/session lifecycle P01-05 |
 | GET\|HEAD | `auth/oidc/callback` | `Auth\OidcController@callback` | web | OIDC callback GET only (HEAD 405); signed issuer/sub, matching UserInfo subject, nonempty one-time state/nonce, verified same-email linking, no relink or repeated role grant; full P01-05 review remains |
 | GET\|HEAD | `awards` | `AwardController@index` | web | public; non-deleted award categories |
@@ -461,3 +463,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 - Backup-Readiness-Command zeigt ausschließlich Konfigurationsstatus ohne Secret; Dev-Konfiguration noch nicht einsatzbereit, unauthentifizierter POST 403. Externe Client-Abnahme #449 offen. Zusätzliche Tests für zu kurzen Dienst-Token, abgelaufene/zukünftige Downloadlinks und unveränderte Zähler.
 - Im Dev-Webserver existiert kein pauschales public/storage-Mapping; kontrollierte Auslieferung bestehender Anhänge/Ressourcen #466 offen. Kein globaler Storage-Symlink angelegt.
 - 104 Tests/1199 Assertions erfolgreich, keine Runtime-Routen geändert. Dev-Smoke 200/401/403. Keine echten Spiele ausgeführt oder Archive verändert.
+
+## Nachtrag — P01-04 Teil 2 (2026-12-01)
+
+- Zwei neue GET/HEAD-Routen für bestehende öffentliche Attachment- und Ressourcen-URLs; keine pauschale Storage-Freigabe. 315 Runtime-Routen (245 Web/Framework, 70 Dingo), RouteInventoryTest grün. Attachment: kanonischer flacher Pfad, Rasterbild-Erkennung und MIME-Abgleich; kein SVG/HTML. Ressource: exakter vorhandener nicht-URL-Datensatz und kanonischer flacher resources/-Pfad, Rastervorschau nur bei Bildtyp; sonst erzwungener Download als octet-stream. no-store/private, nosniff, CSP sandbox. Symlinks, fehlende Dateien, nicht publizierte Ressourcen und andere Storage-Teilbäume abgewiesen. Bestehende öffentliche Bildlinks bleiben bewusst öffentlich, keine kontextbezogene Privatheitsgarantie; #467 in P01-05. Kein globaler public/storage-Symlink zulässig. Keine Inhalts-/Quarantäne-Gesamtabnahme (P01-04.03).
+- 106 Tests/1246 Assertions, Chromium-Vorschau bei 320/390/768/1024/1440 px, tatsächlicher Datei-Download und Attachment-Upload/Abruf mit synthetischen Daten. Dev: Ressourcenliste 200, nicht vorhandene Attachment-/Ressourcen- und direkte Archivpfade 404. Read-only Aggregat: 9 lokale Ressourcen, alle im flachen resources/-Unterbaum; keine vollständige Prüfung historischer Dateiinhalte.

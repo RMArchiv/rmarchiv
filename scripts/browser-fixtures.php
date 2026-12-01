@@ -66,4 +66,20 @@ $archive = 'games/browser-fixture.zip';
 Storage::disk('local')->put($archive, "browser-test-archive\n");
 DB::table('games_files')->where('id', $game['file'])->update(['filename' => $archive, 'filesize' => strlen("browser-test-archive\n")]);
 DB::table('games_files')->where('id', $forbidden['file'])->update(['filename' => $archive]);
-echo json_encode(['users' => array_map(fn ($user) => $user->id, $roles), 'game' => $game, 'forbidden' => $forbidden, 'list' => $list, 'report' => $report, 'save' => $save, 'role' => $role, 'permission' => $permission, 'cat' => $cat, 'thread' => $thread, 'news' => $news, 'tag' => $tag, 'credit' => $credit, 'logo' => $logo], JSON_THROW_ON_ERROR).PHP_EOL;
+$image = imagecreatetruecolor(16, 16);
+ob_start();
+imagepng($image);
+$png = ob_get_clean();
+Storage::disk('local')->put('resources/browser-fixture.png', $png);
+Storage::disk('local')->put('resources/browser-fixture.zip', "synthetic resource archive\n");
+$resource = [];
+foreach (['image' => 'png', 'archive' => 'zip'] as $type => $extension) {
+    $resource[$type] = DB::table('resources')->insertGetId([
+        'type' => 'gfx', 'cat' => 'charset', 'user_id' => $roles['user']->id,
+        'title' => 'Browser fixture '.$type, 'desc_md' => 'Synthetic resource',
+        'desc_html' => '<p>Synthetic resource</p>', 'content_type' => $type,
+        'content_path' => 'resources/browser-fixture.'.$extension,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+}
+echo json_encode(['resources' => $resource, 'users' => array_map(fn ($user) => $user->id, $roles), 'game' => $game, 'forbidden' => $forbidden, 'list' => $list, 'report' => $report, 'save' => $save, 'role' => $role, 'permission' => $permission, 'cat' => $cat, 'thread' => $thread, 'news' => $news, 'tag' => $tag, 'credit' => $credit, 'logo' => $logo], JSON_THROW_ON_ERROR).PHP_EOL;

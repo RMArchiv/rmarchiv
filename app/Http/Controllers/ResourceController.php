@@ -176,6 +176,7 @@ class ResourceController extends Controller
                 'resources.type as type',
                 'resources.cat as cat',
                 'resources.title as title',
+                'resources.desc_md as desc_md',
                 'resources.desc_html as desc_html',
                 'resources.created_at as created_at',
                 'resources.content_type as content_type',
@@ -194,7 +195,7 @@ class ResourceController extends Controller
 
         $comments = \DB::table('comments')
             ->leftJoin('users', 'comments.user_id', '=', 'users.id')
-            ->select(['comments.id', 'comments.user_id', 'comments.comment_html', 'comments.created_at', 'users.name',
+            ->select(['comments.id', 'comments.user_id', 'comments.comment_md', 'comments.comment_html', 'comments.created_at', 'users.name',
                 'comments.vote_up', 'comments.vote_down', ])
             ->where('content_type', '=', \DB::raw("'resource'"))
             ->where('comments.deleted', 0)->whereNull('comments.deleted_at')

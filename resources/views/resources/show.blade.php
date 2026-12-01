@@ -20,10 +20,9 @@
                     </div>
                     <div class="card-body d-md-flex gap-4">
                         <div class="col-md-6">
-                            @if ($resource->content_type == 'url')
-                            @else
-                                <img src='{{ asset('storage/' . $resource->content_path) }}'
-                                    style="max-width: 400px; max-height: 400px" alt='' title='' />
+                            @if (in_array($resource->content_type, ['image', 'imagefile'], true))
+                                <img src="{{ asset('storage/' . $resource->content_path) }}"
+                                    class="img-fluid" style="max-height: 400px" alt="{{ $resource->title }}" />
                             @endif
                             <table class="gap-4 mt-2" id='table'>
                                 <tr>
@@ -44,12 +43,14 @@
                                 </tr>
                             </table>
                             @if ($resource->content_type == 'url')
-                                <a class="btn btn-secondary text-warning btn-lg my-4 w-75"
-                                    href="{{ $resource->content_path }}">{{ trans('app.website') }}</a>
+                                @if (filter_var($resource->content_path, FILTER_VALIDATE_URL) && in_array(strtolower(parse_url($resource->content_path, PHP_URL_SCHEME) ?? ''), ['http', 'https'], true))
+                                    <a class="btn btn-secondary text-warning btn-lg my-4 w-75"
+                                        href="{{ $resource->content_path }}" rel="noopener noreferrer">{{ trans('app.website') }}</a>
+                                @endif
                             @else
                                 <a class="btn btn-secondary text-warning btn-lg my-4 w-75"
                                     href="{{ asset('storage/' . $resource->content_path) }}" download
-                                    target="_blank">{{ trans('app.download') }}</a>
+                                    >{{ trans('app.download') }}</a>
                             @endif
                         </div>
 

@@ -28,6 +28,13 @@ class AuditAccessDefaults extends Command
             })->count(),
         ], JSON_THROW_ON_ERROR));
 
+        $resources = DB::table('resources')->where('content_type', '!=', 'url');
+        $this->line(json_encode([
+            'local_resource_records' => (clone $resources)->count(),
+            'outside_resources_prefix' => (clone $resources)->where('content_path', 'not like', 'resources/%')->count(),
+            'nested_resource_paths' => (clone $resources)->where('content_path', 'like', 'resources/%/%')->count(),
+        ], JSON_THROW_ON_ERROR));
+
         return self::SUCCESS;
     }
 }
