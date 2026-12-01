@@ -5,7 +5,13 @@ RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu/|http://de.archive.ubuntu.com/
            -e 's|http://security.ubuntu.com/ubuntu/|http://de.archive.ubuntu.com/ubuntu/|' \
            /etc/apt/sources.list.d/ubuntu.sources \
     && apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update \
-    && apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y --no-install-recommends python3 python3-libarchive-c \
+    && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Get::Always-Include-Phased-Updates=true dist-upgrade -y --no-remove --no-install-recommends \
+    && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y --no-install-recommends python3 python3-libarchive-c \
+    && remaining="$(LC_ALL=C apt-get -o APT::Get::Always-Include-Phased-Updates=true -s dist-upgrade)" \
+    && printf '%s\n' "$remaining" \
+    && printf '%s\n' "$remaining" | grep -Fx '0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.' \
+    && dpkg-query -W -f='${binary:Package}\t${Version}\n' > /worker-packages.tsv \
+    && chmod 0444 /worker-packages.tsv \
     && dpkg-query -W python3 python3-libarchive-c libarchive13t64 \
     && rm -rf /var/lib/apt/lists/*
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LANG=C.UTF-8

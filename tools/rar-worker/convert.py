@@ -352,12 +352,34 @@ def convert(source, output):
         return receipt
 
 
+def tighten_limit(kind, soft, hard):
+    """Never relax a stricter limit supplied by the worker supervisor."""
+    inherited_soft, inherited_hard = resource.getrlimit(kind)
+    if inherited_hard != resource.RLIM_INFINITY:
+        hard = min(hard, inherited_hard)
+    if inherited_soft != resource.RLIM_INFINITY:
+        soft = min(soft, inherited_soft)
+    resource.setrlimit(kind, (min(soft, hard), hard))
+
+
+def apply_process_limits(wall_seconds=180):
+    # The CLI always uses the default wall clock limit. The optional argument
+    # permits a short real-alarm test, not a configurable command-line override.
+    tighten_limit(resource.RLIMIT_CPU, 120, 125)
+    tighten_limit(resource.RLIMIT_FSIZE, 1100 * 1024 * 1024, 1100 * 1024 * 1024)
+    tighten_limit(resource.RLIMIT_NOFILE, 64, 64)
+    signal.signal(signal.SIGALRM, signal.SIG_DFL)
+    signal.alarm(wall_seconds)
+
+
 def main():
+    # Linux namespace PID 1 has special default signal semantics. Require
+    # a real init/supervisor so the kernel's CPU/alarm signals can stop us.
+    if os.getpid() == 1:
+        print("Worker requires an init supervisor (--init)", flush=True)
+        return 1
     # In addition to container limits, bound CPU, output file size and wall time.
-    resource.setrlimit(resource.RLIMIT_CPU, (120, 125))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (1100 * 1024 * 1024, 1100 * 1024 * 1024))
-    resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
-    signal.alarm(180)
+    apply_process_limits()
     logger = logging.getLogger("libarchive")
     logger.handlers = [RejectWarnings()]
     logger.propagate = False

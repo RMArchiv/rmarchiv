@@ -15,12 +15,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build RAR worker with complete signed package indexes
-        run: docker build --tag rmarchiv-rar-worker-ci tools/rar-worker
+        run: docker build --no-cache --tag rmarchiv-rar-worker-ci tools/rar-worker
+      - name: Record actual worker image and distribution package versions
+        run: |
+          docker image inspect --format '{{.Id}}' rmarchiv-rar-worker-ci
+          docker run --rm --init --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --memory 384m --memory-swap 384m --cpus 1 --pids-limit 32 \
+            --entrypoint /usr/bin/cat rmarchiv-rar-worker-ci /worker-packages.tsv
       - name: Isolated RAR4/RAR5 fixture tests
         run: >-
-          docker run --rm --network none --read-only
+          docker run --rm --init --network none --read-only
           --cap-drop ALL --security-opt no-new-privileges
-          --memory 384m --cpus 1 --pids-limit 32
+          --memory 384m --memory-swap 384m --cpus 1 --pids-limit 32
           --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m
           --entrypoint /usr/bin/python3 rmarchiv-rar-worker-ci
           -m unittest -v test_convert
@@ -28,16 +34,35 @@ jobs:
         run: docker build --target runtime-test --tag rmarchiv-rar-worker-runtime-ci tools/rar-worker
       - name: Actual CLI sandbox, scratch failure and process limits
         run: |
-          for mode in success quota limits; do
+          for mode in success quota limits enforced cgroup; do
             size=2m
             if [ "$mode" = quota ]; then size=4096; fi
-            docker run --rm --network none --read-only \
+            docker run --rm --init --network none --read-only \
               --cap-drop ALL --security-opt no-new-privileges \
-              --memory 384m --cpus 1 --pids-limit 32 \
+              --memory 384m --memory-swap 384m --cpus 1 --pids-limit 32 \
               --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
               --tmpfs "/output:rw,noexec,nosuid,nodev,size=$size,uid=65534,gid=65534,mode=0700" \
               rmarchiv-rar-worker-runtime-ci "$mode"
           done
+      - name: Verify actual container entrypoint rejects PID 1 and init delivers alarm
+        run: |
+          if output=$(docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --memory 384m --memory-swap 384m \
+            --cpus 1 --pids-limit 32 rmarchiv-rar-worker-ci); then
+            echo "Unsafe direct worker start unexpectedly succeeded"
+            exit 1
+          else
+            test "$?" -eq 1
+            test "$output" = "Worker requires an init supervisor (--init)"
+          fi
+          if docker run --rm --init --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --memory 384m --memory-swap 384m \
+            --cpus 1 --pids-limit 32 rmarchiv-rar-worker-runtime-ci probe-wall; then
+            echo "Expected the kernel alarm to stop the entrypoint"
+            exit 1
+          else
+            test "$?" -eq 142
+          fi
       - name: Fetch pinned public decoder regression fixtures (test data only)
         run: |
           mkdir -m 755 "$RUNNER_TEMP/rar-fixtures"
@@ -48,9 +73,9 @@ jobs:
           done
       - name: Offline compressed and solid reference tests (SHA-256 pinned)
         run: >-
-          docker run --rm --network none --read-only
+          docker run --rm --init --network none --read-only
           --cap-drop ALL --security-opt no-new-privileges
-          --memory 384m --cpus 1 --pids-limit 32
+          --memory 384m --memory-swap 384m --cpus 1 --pids-limit 32
           --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m
           --mount "type=bind,src=${{ runner.temp }}/rar-fixtures,dst=/fixtures,readonly"
           --entrypoint /usr/bin/python3 rmarchiv-rar-worker-runtime-ci
