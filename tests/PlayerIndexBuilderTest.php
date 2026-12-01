@@ -184,4 +184,49 @@ final class PlayerIndexBuilderTest extends TestCase
         $this->assertDatabaseCount('player_indexjson',0);
         $this->assertSame($bytes,Storage::disk('local')->get($path));
     }
+
+    public function test_legacy_review_classifies_differences_without_rewriting_rows(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members());
+        $id = $game['file'];
+        $builder = app(PlayerIndexBuilder::class);
+        $builder->build($id,true);
+        $table = DB::table('player_indexjson');
+        $exact = (clone $table)->where('filename','Game/RPG_RT.ldb')->first();
+        (clone $table)->where('filename','Game/RPG_RT.lmt')->update(['value'=>'historical value']);
+        (clone $table)->where('filename','Game/Map4444.lmu')->update(['filename'=>null]);
+        (clone $table)->where('filename','Game/Picture/Fixture.png')->update(['key'=>'PICTURE/fixture']);
+        foreach ([
+            ['key'=>$exact->key,'value'=>$exact->value,'filename'=>$exact->filename],
+            ['key'=>'legacy-alias','value'=>'legacy','filename'=>'Game/Picture/Fixture.png'],
+            ['key'=>'legacy-extra','value'=>'legacy','filename'=>null],
+        ] as $row) {
+            DB::table('player_indexjson')->insert([...$row,'gamefile_id'=>$id,'created_at'=>now(),'updated_at'=>now()]);
+        }
+        $before = DB::table('player_indexjson')->orderBy('id')->get();
+        $result = $builder->build($id,false,true);
+        $this->assertSame('existing-index-review',$result['state']);
+        $this->assertSame(4,$result['entries']);
+        $this->assertSame(7,$result['existing']);
+        $this->assertSame([
+            'exact_rows'=>2,'changed_value_rows'=>1,'changed_member_rows'=>1,
+            'changed_value_and_member_rows'=>0,'key_variant_rows'=>1,
+            'other_key_same_member_rows'=>1,'extra_rows'=>1,
+            'duplicate_key_rows'=>1,'missing_exact_keys'=>1,
+            'value_case_or_separator_only_rows'=>0,
+        ],$result['review']);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--review'=>true])
+            ->expectsOutput(json_encode($result,JSON_THROW_ON_ERROR))->assertExitCode(1);
+        $this->artisan('player:createinfo',['file'=>(string)$id,'--review'=>true,'--apply'=>true])
+            ->expectsOutput('Review and apply are mutually exclusive.')->assertExitCode(1);
+        $this->assertEquals($before,DB::table('player_indexjson')->orderBy('id')->get());
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+        $this->assertStringNotContainsString('Game/',json_encode($result,JSON_THROW_ON_ERROR));
+
+        DB::table('player_indexjson')->where('key','.\\/rpg_rt.lmt')->update(['value'=>'./RPG_RT.LMT']);
+        $caseOnly = $builder->build($id,false,true);
+        $this->assertSame(1,$caseOnly['review']['changed_value_rows']);
+        $this->assertSame(1,$caseOnly['review']['value_case_or_separator_only_rows']);
+        $this->assertSame('existing-index-review',$caseOnly['state']);
+    }
 }

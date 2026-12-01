@@ -32,9 +32,12 @@ final class PlayerIndexBuilder
     }
 
     /** Preview by default. Applying never overwrites an existing index. */
-    public function build(int $id, bool $apply = false): array
+    public function build(int $id, bool $apply = false, bool $review = false): array
     {
-        return $this->withValidatedIndex($id, function (GamesFile $current, string $path, array $rows) use ($id, $apply) {
+        if ($apply && $review) {
+            throw new PlayerIndexRejected('Review and apply are mutually exclusive.');
+        }
+        return $this->withValidatedIndex($id, function (GamesFile $current, string $path, array $rows) use ($id, $apply, $review) {
             $existing = PlayerIndexjson::whereGamefileId($id)->orderBy('id')->limit(self::MAX_ENTRIES + 1)->get(['key','value','filename']);
             if ($existing->count() > self::MAX_ENTRIES) {
                 throw new PlayerIndexRejected('Existing index exceeds review limit.');
@@ -54,7 +57,13 @@ final class PlayerIndexBuilder
                 }
                 $state = 'created';
             }
-            return ['state'=>$state, 'entries'=>count($rows), 'existing'=>$existing->count()];
+            $result = ['state'=>$state, 'entries'=>count($rows), 'existing'=>$existing->count()];
+            if ($review) {
+                $result['review'] = app(PlayerIndexReview::class)->compare(
+                    $rows, $existing->map(fn ($row) => $row->only(['key','value','filename']))->all()
+                );
+            }
+            return $result;
         });
     }
 

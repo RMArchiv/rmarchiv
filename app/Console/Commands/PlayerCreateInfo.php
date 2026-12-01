@@ -15,7 +15,7 @@ use Illuminate\Console\Command;
 
 class PlayerCreateInfo extends Command
 {
-    protected $signature = 'player:createinfo {file? : Explicit gamefile ID} {--apply : Publish a new validated index}';
+    protected $signature = 'player:createinfo {file? : Explicit gamefile ID} {--apply : Publish a new validated index} {--review : Report aggregate legacy index differences without writing}';
     protected $description = 'Inspect a single ZIP player index; preview by default';
 
     public function handle(PlayerIndexBuilder $builder): int
@@ -26,7 +26,7 @@ class PlayerCreateInfo extends Command
             return self::FAILURE;
         }
         try {
-            $result = $builder->build((int) $file, (bool) $this->option('apply'));
+            $result = $builder->build((int) $file, (bool) $this->option('apply'), (bool) $this->option('review'));
         } catch (PlayerIndexRejected $e) {
             // Only fixed, application-authored validation messages.
             $this->error($e->getMessage());
