@@ -68,6 +68,38 @@ class ReferenceConversionTest(unittest.TestCase):
             with zipfile.ZipFile(output / "result" / "derived.zip") as archive:
                 inspect(archive)
 
+    def test_rar4_solid_reference_is_explicitly_refused(self):
+        # Public 221-byte fixture from rarfile, pinned separately from the
+        # libarchive fixtures. The second member depends on the first.
+        with (FIXTURES / "rar3-solid.rar").open("rb") as handle:
+            raw = handle.read(222)
+        self.assertEqual(len(raw), 221)
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),
+                         "0944932546b994f282cdb3ac724112c312d406b4c1aecfe1eaf9e734e8f96aa2")
+        with tempfile.TemporaryDirectory() as work:
+            source = Path(work) / "source.rar"
+            source.write_bytes(raw)
+            output = Path(work) / "output"
+            output.mkdir()
+            # Record actual native support, separately from application
+            # policy. If the library gains support, review this test.
+            import libarchive
+            decoded = 0
+            with self.assertRaisesRegex(ArchiveError, "RAR solid archive support unavailable"):
+                with libarchive.file_reader(str(source), format_name="rar") as archive:
+                    for index, entry in enumerate(archive):
+                        data = b"".join(entry.get_blocks())
+                        self.assertEqual(index, 0)
+                        self.assertEqual(entry.pathname, "stest1.txt")
+                        self.assertEqual(len(data), 2048)
+                        self.assertEqual(binascii.crc32(data), 0xc5b7e6a2)
+                        decoded += 1
+            self.assertEqual(decoded, 1)
+            with self.assertRaisesRegex(convert.Rejected, "^RAR4 solid archives are not supported$"):
+                convert.convert(source, output)
+            self.assertEqual(list(output.iterdir()), [])
+            self.assertEqual(source.read_bytes(), raw)
+
     def test_rar5_compressed(self):
         def inspect(archive):
             self.assertEqual(archive.namelist(), ["test.bin"])

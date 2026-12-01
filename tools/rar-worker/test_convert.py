@@ -91,6 +91,37 @@ class PathValidationTest(unittest.TestCase):
                 with self.assertRaises(convert.Rejected):
                     convert.source_format(source)
 
+    def test_rar4_solid_flags_refused_before_decoder(self):
+        with tempfile.TemporaryDirectory() as work:
+            source = Path(work) / "source.rar"
+            raw = rar4([("fixture", b"fixture")])
+            main = len(convert.RAR4)
+            member = main + struct.unpack_from("<H", raw, main+5)[0]
+            # Archive-wide solid flag with a valid header CRC.
+            flagged = raw[:main] + block4(0x73, 0x0008, b"\0" * 6) + raw[member:]
+            source.write_bytes(flagged)
+            with self.assertRaisesRegex(convert.Rejected, "^RAR4 solid archives are not supported$"):
+                convert.source_format(source)
+            with self.assertRaisesRegex(convert.Rejected, "^RAR4 solid archives are not supported$"):
+                convert.integrity_manifest(source, "rar", len(flagged))
+            # A member-level solid flag must also fail when the main flag
+            # is absent, even for an otherwise valid stored-member fixture.
+            size = struct.unpack_from("<H", raw, member+5)[0]
+            flagged = (raw[:member] + block4(0x74, 0x8010, raw[member+7:member+size])
+                       + raw[member+size:])
+            source.write_bytes(flagged)
+            self.assertEqual(convert.source_format(source), "rar")
+            with self.assertRaisesRegex(convert.Rejected, "^RAR4 solid entries are not supported$"):
+                convert.integrity_manifest(source, "rar", len(flagged))
+            output = Path(work) / "output"
+            output.mkdir()
+            with patch("libarchive.file_reader") as decoder:
+                with self.assertRaisesRegex(convert.Rejected, "^RAR4 solid entries are not supported$"):
+                    convert.convert(source, output)
+                decoder.assert_not_called()
+            self.assertEqual(list(output.iterdir()), [])
+            self.assertEqual(source.read_bytes(), flagged)
+
     def test_fingerprint_rejects_links(self):
         with tempfile.TemporaryDirectory() as work:
             target = Path(work) / "target"

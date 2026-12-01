@@ -71,6 +71,9 @@ jobs:
               --output "$RUNNER_TEMP/rar-fixtures/$file" \
               "https://raw.githubusercontent.com/libarchive/libarchive/6468cd1f5c9b76e2c3b10cdd6938faf6b82823b6/libarchive/test/$file"
           done
+          curl --fail --silent --show-error --proto '=https' --max-time 30 --max-filesize 1048576 \
+            --output "$RUNNER_TEMP/rar-fixtures/rar3-solid.rar" \
+            "https://raw.githubusercontent.com/markokr/rarfile/d2f7df6fc843dae356fd6b0a85971dc36fd6e757/test/files/rar3-solid.rar"
       - name: Offline compressed and solid reference tests (SHA-256 pinned)
         run: >-
           docker run --rm --init --network none --read-only

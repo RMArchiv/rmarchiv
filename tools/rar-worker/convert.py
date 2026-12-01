@@ -90,6 +90,10 @@ def source_format(source):
             body = handle.read(size - 7)
             if len(body) != size - 7 or (zlib.crc32(header[2:] + body) & 0xffff) != crc:
                 raise Rejected("Damaged RAR4 main header")
+            # The RAR4 decoder cannot continue a solid dictionary across files.
+            # Reject explicitly rather than decoding a partial archive first.
+            if flags & 0x0008:
+                raise Rejected("RAR4 solid archives are not supported")
             return "rar"
         if magic == RAR5:
             checksum = handle.read(4)
@@ -150,6 +154,8 @@ def integrity_manifest(source, archive_format, input_size):
                 if zlib.crc32(header[2:] + body) & 0xffff != checksum:
                     raise Rejected("Damaged RAR4 header")
                 if first and kind == 0x73:
+                    if flags & 0x0008:
+                        raise Rejected("RAR4 solid archives are not supported")
                     first = False
                     continue
                 if kind == 0x7b and not flags & 1:
@@ -158,6 +164,8 @@ def integrity_manifest(source, archive_format, input_size):
                     raise Rejected("Unexpected data after RAR end")
                 if kind != 0x74 or first or flags & 0x107 or not flags & 0x8000 or len(body) < 25:
                     raise Rejected("Unsupported RAR4 entry header")
+                if flags & 0x0010:
+                    raise Rejected("RAR4 solid entries are not supported")
                 packed, expanded = struct.unpack_from("<II", body)
                 crc = struct.unpack_from("<I", body, 9)[0]
                 name_length = struct.unpack_from("<H", body, 19)[0]
