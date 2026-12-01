@@ -21,11 +21,13 @@ def block4(kind, flags, body=b""):
 def rar4(entries):
     data = convert.RAR4 + block4(0x73, 0, b"\0" * 6)
     for name, content in entries:
+        directory = content is None
+        content = b"" if directory else content
         name = name.encode("utf-8")
         body = struct.pack("<IIBIIBBHI", len(content), len(content), 3,
                            zlib.crc32(content), 0x50210000, 20, 0x30,
-                           len(name), 0o100644) + name
-        data += block4(0x74, 0x8000, body) + content
+                           len(name), 0o040755 if directory else 0o100644) + name
+        data += block4(0x74, 0x80e0 if directory else 0x8000, body) + content
     return data + block4(0x7B, 0)
 
 
@@ -46,9 +48,11 @@ def block5(body):
 def rar5(entries):
     data = convert.RAR5 + block5(b"\x01\x00\x00")
     for name, content in entries:
+        directory = content is None
+        content = b"" if directory else content
         name = name.encode("utf-8")
-        body = (b"\x02\x02" + vint(len(content)) + b"\x04"
-                + vint(len(content)) + vint(0o100644)
+        body = (b"\x02\x02" + vint(len(content)) + bytes([5 if directory else 4])
+                + vint(len(content)) + vint(0o040755 if directory else 0o100644)
                 + struct.pack("<I", zlib.crc32(content))
                 + b"\x00\x01" + vint(len(name)) + name)
         data += block5(body) + content
@@ -76,6 +80,9 @@ class PathValidationTest(unittest.TestCase):
                 convert.RAR4 + block4(0x73, 1, b"\0" * 6),
                 convert.RAR4 + block4(0x73, 0x80, b"\0" * 6),
                 convert.RAR5 + block5(b"\x01\x00\x01"),
+                convert.RAR5 + block5(b"\x01\x00\x02"),
+                convert.RAR5 + block5(b"\x01\x08\x00"),
+                convert.RAR5 + block5(b"\x01\x05\x10\x00"),
                 convert.RAR5 + block5(b"\x04\x00\x00"),
                 convert.RAR4,
                 b"not a RAR",
@@ -198,6 +205,47 @@ class RarConversionTest(unittest.TestCase):
             convert.convert(self.source, self.output)
         self.assertEqual(list(self.output.iterdir()), [])
         self.assertEqual(self.source.read_bytes(), raw)
+
+    def test_explicit_directories_and_conflicts(self):
+        for builder in (rar4, rar5):
+            for index, entries in enumerate([
+                [("Game", None), ("Game/Picture", None), *self.entries],
+                [("Game", None), ("game/Picture", None), *self.entries],
+                [("Game", None), ("Game", None), *self.entries],
+                [("Game", None), ("Game", b"conflict"), *self.entries],
+            ]):
+                with self.subTest(format=builder.__name__, case=index):
+                    output = self.root / f"{builder.__name__}-{index}"
+                    output.mkdir()
+                    raw = builder(entries)
+                    self.source.write_bytes(raw)
+                    if index:
+                        with self.assertRaises(convert.Rejected):
+                            convert.convert(self.source, output)
+                        self.assertEqual(list(output.iterdir()), [])
+                    else:
+                        receipt = convert.convert(self.source, output)
+                        self.assertEqual(receipt["files"], len(self.entries))
+                        with zipfile.ZipFile(output / "result" / "derived.zip") as archive:
+                            self.assertEqual(archive.namelist(), [name for name, _ in self.entries])
+                            for name, data in self.entries:
+                                self.assertEqual(archive.read(name), data)
+                    self.assertEqual(self.source.read_bytes(), raw)
+
+    def test_unsupported_service_headers_fail_closed(self):
+        raw4 = rar4(self.entries)
+        raw5 = rar5(self.entries)
+        cases = [
+            raw4[:-len(block4(0x7b, 0))] + block4(0x7a, 0) + block4(0x7b, 0),
+            raw5[:-len(block5(b"\x05\x00\x00"))] + block5(b"\x03\x00") + block5(b"\x05\x00\x00"),
+            raw5[:-len(block5(b"\x05\x00\x00"))] + block5(b"\x03\x04") + block5(b"\x05\x00\x00"),
+        ]
+        for raw in cases:
+            self.source.write_bytes(raw)
+            with self.assertRaises(convert.Rejected):
+                convert.convert(self.source, self.output)
+            self.assertEqual(list(self.output.iterdir()), [])
+            self.assertEqual(self.source.read_bytes(), raw)
 
     def test_limits_before_publication(self):
         self.source.write_bytes(rar4(self.entries))

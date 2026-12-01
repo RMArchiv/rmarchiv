@@ -24,6 +24,37 @@ jobs:
           --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m
           --entrypoint /usr/bin/python3 rmarchiv-rar-worker-ci
           -m unittest -v test_convert
+      - name: Build test-only immutable CLI fixture image
+        run: docker build --target runtime-test --tag rmarchiv-rar-worker-runtime-ci tools/rar-worker
+      - name: Actual CLI sandbox, scratch failure and process limits
+        run: |
+          for mode in success quota limits; do
+            size=2m
+            if [ "$mode" = quota ]; then size=4096; fi
+            docker run --rm --network none --read-only \
+              --cap-drop ALL --security-opt no-new-privileges \
+              --memory 384m --cpus 1 --pids-limit 32 \
+              --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
+              --tmpfs "/output:rw,noexec,nosuid,nodev,size=$size,uid=65534,gid=65534,mode=0700" \
+              rmarchiv-rar-worker-runtime-ci "$mode"
+          done
+      - name: Fetch pinned public decoder regression fixtures (test data only)
+        run: |
+          mkdir -m 755 "$RUNNER_TEMP/rar-fixtures"
+          for file in test_read_format_rar5_compressed.rar.uu test_read_format_rar5_multiple_files_solid.rar.uu test_read_format_rar_compress_normal.rar.uu test_read_format_rar_multi_lzss_blocks.rar.uu; do
+            curl --fail --silent --show-error --proto '=https' --max-time 30 --max-filesize 1048576 \
+              --output "$RUNNER_TEMP/rar-fixtures/$file" \
+              "https://raw.githubusercontent.com/libarchive/libarchive/6468cd1f5c9b76e2c3b10cdd6938faf6b82823b6/libarchive/test/$file"
+          done
+      - name: Offline compressed and solid reference tests (SHA-256 pinned)
+        run: >-
+          docker run --rm --network none --read-only
+          --cap-drop ALL --security-opt no-new-privileges
+          --memory 384m --cpus 1 --pids-limit 32
+          --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m
+          --mount "type=bind,src=${{ runner.temp }}/rar-fixtures,dst=/fixtures,readonly"
+          --entrypoint /usr/bin/python3 rmarchiv-rar-worker-runtime-ci
+          -m unittest -v test_reference
   verify:
     runs-on: ubuntu-latest
     services:

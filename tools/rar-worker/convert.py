@@ -106,12 +106,16 @@ def source_format(source):
             header = io.BytesIO(body)
             kind = vint(header)
             flags = vint(header)
-            if kind != 1 or flags & ~1:
+            # 0x04 means skip an unknown block on update, not split or encryption.
+            # Only known main/file/end types are accepted by the manifest.
+            if kind != 1 or flags & ~5:
                 raise Rejected("Unsupported RAR5 main header")
-            if flags & 1:
-                vint(header)  # extra-area size
-            if vint(header) & 1:
+            extra = vint(header) if flags & 1 else 0
+            archive_flags = vint(header)
+            if archive_flags & 3:
                 raise Rejected("Multi-volume RAR is not supported")
+            if archive_flags & ~0x1c or header.tell() != len(body) - extra:
+                raise Rejected("Unsupported RAR5 archive header fields")
             return "rar5"
         raise Rejected("Only standalone RAR4 and RAR5 archives are accepted")
 
@@ -174,7 +178,7 @@ def integrity_manifest(source, archive_format, input_size):
                     raise Rejected("Damaged RAR5 header")
                 header = io.BytesIO(body)
                 kind, flags = vint(header), vint(header)
-                if flags & ~3:
+                if flags & ~7:
                     raise Rejected("Unsupported RAR5 entry flags")
                 extra = vint(header) if flags & 1 else 0
                 packed = vint(header) if flags & 2 else 0
