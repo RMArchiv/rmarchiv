@@ -1,0 +1,3 @@
+# P01-03 — Abschluss
+
+2026-12-01: Remote-CI [46611883093](https://github.com/RMArchiv/rmarchiv/actions/runs/46611883093) success für 55ebe6fc3d4913d0b2361c863e26ed26dc6c811f. Alle sieben Teilissues #443–#448 und #464 geschlossen, Parent #393 geschlossen. Paket DONE, 3/52. Vollständige Evidenz und Rückrollstrategie siehe [Abnahme](2026-12-01-P01-03-http-browser-acceptance.md) und [HTTP-Vertrag](../HTTP-SEMANTICS.md). 102 Tests/1147 Assertions, 313 Routen, 19 Browser-POSTs, sechs synthetische Konten; Dev-Gast-Smoke. Externe Integrationen und fachliche Restaufgaben bleiben ihren Folgepaketen zugeordnet. Keine Produktionsfreigabe. Nächster Schritt P01-04 (#394).
