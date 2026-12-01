@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\ArchiveFixtures;
+
+final class RemainingAccessPolicyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function grant(string $role, string ...$permissions): void
+    {
+        $roleId = DB::table('user_roles')->where('name', $role)->value('id');
+        foreach ($permissions as $permission) {
+            $id = DB::table('user_permissions')->where('name', $permission)->value('id')
+                ?: DB::table('user_permissions')->insertGetId(['name' => $permission]);
+            DB::table('user_permission_role')->insertOrIgnore(['role_id' => $roleId, 'permission_id' => $id]);
+        }
+    }
+
+    public function test_award_relations_and_editor_permission(): void
+    {
+        $editor = ArchiveFixtures::account('award-editor', 'editor');
+        $member = ArchiveFixtures::account('award-member');
+        $this->grant('editor', 'create-games');
+        $game = ArchiveFixtures::game($editor);
+        $this->actingAs($member)->postJson('/awards/store/page', ['awardpage' => 'Fixture page'])->assertForbidden();
+        $this->actingAs($editor)->postJson('/awards/store/page', ['awardpage' => 'Fixture page', 'awardpageurl' => 'javascript:alert(1)'])->assertUnprocessable();
+        $this->post('/awards/store/page', ['awardpage' => 'Fixture page'])->assertRedirect();
+        $page = DB::table('award_pages')->where('title', 'Fixture page')->value('id');
+        $this->post('/awards/store/page', ['awardpage' => 'Other page'])->assertRedirect();
+        $other = DB::table('award_pages')->where('title', 'Other page')->value('id');
+        $this->post('/awards/store/cat', ['awardpage' => $page, 'awardname' => 'Fixture award', 'awarddate_year' => 2020, 'awarddate_month' => 0])->assertRedirect();
+        $cat = DB::table('award_cats')->where('title', 'Fixture award')->value('id');
+        $this->postJson('/awards/store/subcat', ['award' => "$other-$cat", 'awardsubcat' => 'Bad relation'])->assertNotFound();
+        $this->post('/awards/store/subcat', ['award' => "$page-$cat", 'awardsubcat' => 'Fixture category'])->assertRedirect();
+        $subcat = DB::table('award_subcats')->where('title', 'Fixture category')->value('id');
+        $data = ['game' => $game['game'], 'place' => 1, 'subcatid' => $subcat];
+        $this->postJson('/awards/gameadd', [...$data, 'game' => 999999999])->assertUnprocessable();
+        $this->post('/awards/gameadd', $data)->assertRedirect();
+        $this->post('/awards/gameadd', $data)->assertRedirect();
+        $this->assertSame(1, DB::table('games_awards')->where('game_id', $game['game'])->count());
+        $this->assertDatabaseHas('games_awards', ['award_page_id' => $page, 'award_cat_id' => $cat, 'award_subcat_id' => $subcat]);
+    }
+
+    public function test_faq_and_shoutbox_permission_validation_and_attribution(): void
+    {
+        \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);
+        $editor = ArchiveFixtures::account('faq-editor', 'editor');
+        $member = ArchiveFixtures::account('faq-member');
+        $this->grant('editor', 'create-faq', 'create-shoutbox');
+        $faq = ['cat' => 'Fixture', 'title' => 'Question', 'msg' => 'Answer'];
+        $this->actingAs($member)->postJson('/faq', $faq)->assertForbidden();
+        $this->postJson('/shoutbox', ['shout' => 'Unauthorized'])->assertForbidden();
+        $this->actingAs($editor)->post('/faq', $faq)->assertRedirect();
+        $id = DB::table('faq')->where('title', 'Question')->value('id');
+        $this->assertDatabaseHas('faq', ['id' => $id, 'user_id' => $editor->id, 'desc_md' => 'Answer']);
+        $this->postJson('/faq/999999999', $faq)->assertNotFound();
+        $this->post('/faq/'.$id, [...$faq, 'msg' => 'Updated'])->assertRedirect();
+        $this->assertDatabaseHas('faq', ['id' => $id, 'desc_md' => 'Updated']);
+        $this->postJson('/shoutbox', ['shout' => ['bad']])->assertUnprocessable();
+        $this->post('/shoutbox', ['shout' => 'Hello'])->assertRedirect();
+        $this->assertDatabaseHas('shoutbox', ['shout_md' => 'Hello', 'user_id' => $editor->id]);
+        $long = str_repeat('a', 300);
+        $this->post('/shoutbox', ['shout' => $long])->assertRedirect();
+        $this->assertDatabaseHas('shoutbox', ['shout_md' => $long]);
+        $this->postJson('/shoutbox', ['shout' => $long.'a'])->assertUnprocessable();
+    }
+
+    public function test_logo_vote_once_and_admin_removal_is_non_destructive(): void
+    {
+        \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);
+        $member = ArchiveFixtures::account('logo-member');
+        $admin = ArchiveFixtures::account('logo-admin', 'admin');
+        $this->grant('admin', 'admin-games');
+        $id = DB::table('logos')->insertGetId(['title' => 'Fixture logo', 'extension' => 'image/png', 'filename' => 'logos/fixture.png', 'user_id' => $member->id]);
+        $this->actingAs($member)->postJson('/logo/vote/'.$id, ['value' => 2])->assertUnprocessable();
+        $this->postJson('/logo/vote/999999999', ['value' => 1])->assertNotFound();
+        $this->post('/logo/vote/'.$id, ['value' => 1])->assertRedirect();
+        $this->post('/logo/vote/'.$id, ['value' => 0])->assertRedirect();
+        $this->assertSame(1, DB::table('logo_votes')->where('logo_id', $id)->count());
+        $this->assertDatabaseHas('logo_votes', ['logo_id' => $id, 'user_id' => $member->id, 'up' => 1]);
+        $this->getJson('/logo/admin/delete/'.$id)->assertForbidden();
+        $this->actingAs($admin)->get('/logo/admin/delete/'.$id)->assertRedirect();
+        $this->assertSoftDeleted('logos', ['id' => $id]);
+        $this->getJson('/api/v3/logos/'.$id)->assertNotFound();
+        $this->postJson('/logo/vote/'.$id, ['value' => 1])->assertNotFound();
+    }
+
+    public function test_uploads_require_existing_parent_and_authentication(): void
+    {
+        $editor = ArchiveFixtures::account('upload-editor', 'editor');
+        $this->grant('editor', 'create-games', 'create-game-screenshots');
+        $this->postJson('/attachment/upload', [])->assertUnauthorized();
+        $this->actingAs($editor)->postJson('/attachment/upload', [])->assertUnprocessable();
+        $this->post('/attachment/upload', ['upload' => UploadedFile::fake()->image('fixture.png')], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('success', 1);
+        $this->post('/games/999999999/gamefiles/upload', ['qqfile' => UploadedFile::fake()->createWithContent('fixture.zip', 'fixture')], ['Accept' => 'application/json'])->assertNotFound();
+        $this->postJson('/games/999999999/screenshot/upload/1', [])->assertNotFound();
+        $this->assertSame([], Storage::disk('local')->allFiles('temp'));
+    }
+
+    public function test_player_rejects_forbidden_files_and_foreign_index(): void
+    {
+        $user = ArchiveFixtures::account('player-member');
+        $allowed = ArchiveFixtures::game($user);
+        $foreign = ArchiveFixtures::game($user);
+        $forbidden = ArchiveFixtures::game($user, false, true);
+        $index = DB::table('player_indexjson')->insertGetId(['gamefile_id' => $foreign['file'], 'key' => 'fixture', 'value' => 'fixture', 'filename' => 'fixture']);
+        $this->actingAs($user)->getJson('/player/'.$allowed['file'].'/games/default/'.$index)->assertNotFound();
+        foreach ([
+            '/player/'.$forbidden['file'].'/play',
+            '/player/'.$forbidden['file'].'/games/default/index.json',
+            '/player/'.$forbidden['file'].'/games/default/'.$index,
+            '/player/'.$forbidden['file'].'/games/default/rtp/fixture.png',
+            '/playermv/'.$forbidden['file'].'/play',
+            '/playermv/'.$forbidden['file'].'/js/plugins/OrangeMouseData.js',
+        ] as $path) {
+            $this->getJson($path)->assertForbidden();
+        }
+        $this->getJson('/player/'.$allowed['file'].'/games/default/index.json')->assertOk();
+        $this->getJson('/playtime')->assertStatus(501);
+        $this->postJson('/easyticket/storeconsole', [])->assertStatus(501);
+    }
+}

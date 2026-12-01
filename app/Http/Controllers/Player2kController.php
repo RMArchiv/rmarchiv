@@ -20,7 +20,8 @@ class Player2kController extends Controller
     public function index($gamefileid)
     {
         if (\Auth::check()) {
-            $gamefile = GamesFile::whereId($gamefileid)->first();
+            $gamefile = GamesFile::findOrFail($gamefileid);
+            $this->authorize('play', $gamefile);
             $game = Game::whereId($gamefile->game_id)->first();
 
             return view('player.index', [
@@ -34,32 +35,42 @@ class Player2kController extends Controller
 
     public function deliver_files($gamefileid, $filename)
     {
-        $gf = GamesFile::whereId($gamefileid)->first();
-        $file = PlayerIndexjson::whereId($filename)->first();
+        $gf = GamesFile::findOrFail($gamefileid);
+        $this->authorize('play', $gf);
+        $file = PlayerIndexjson::whereGamefileId($gamefileid)->findOrFail($filename);
 
         $path = storage_path('app/public/'.$gf->filename);
         $zip = new \ZipArchive();
-        $zip->open($path);
-        $fp = $zip->getFromName($file->filename);
+        abort_unless($zip->open($path) === true, 404);
+        try {
+            $fp = $zip->getFromName($file->filename);
+        } finally {
+            $zip->close();
+        }
+        abort_if($fp === false, 404);
 
         return $fp;
     }
 
     public function deliver_rtp($gamefileid, $filename)
     {
+        $this->authorize('play', GamesFile::findOrFail($gamefileid));
+        abort_unless(preg_match('/\A[^\/\\\\\x00]+\z/', $filename) && !in_array($filename, ['.', '..'], true), 404);
         $headers = [
             'Content-Type' => 'application/octet-stream'
         ];
 
         $path = storage_path('app/public/rtp/'.$filename);
 
-        return response()->withHeaders($headers)->download($path);
+        abort_unless(is_file($path), 404);
+        return response()->download($path, null, $headers);
     }
 
     public function deliver_indexjson($gamefileid)
     {
+        $gamefile = GamesFile::findOrFail($gamefileid);
+        $this->authorize('play', $gamefile);
         $index = PlayerIndexjson::whereGamefileId($gamefileid)->get();
-        $gamefile = GamesFile::whereId($gamefileid)->first();
         $game = Game::whereId($gamefile->game_id)->first();
         $maker = '_'.$game->maker->short;
 

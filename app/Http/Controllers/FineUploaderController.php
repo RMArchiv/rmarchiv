@@ -15,6 +15,10 @@ class FineUploaderController extends Controller
      */
     public function endpoint(Request $request): JsonResponse
     {
+        $this->authorize('create', \App\Models\Game::class);
+        if ($request->route('id') !== null) {
+            \App\Models\Game::findOrFail($request->route('id'));
+        }
         $parts = $request->input('qqtotalparts', 1);
         if (!is_scalar($parts) || !in_array((string) $parts, ['1'], true)) {
             return response()->json(['success' => false, 'error' => 'Chunked uploads are not supported by this endpoint.'], 422);

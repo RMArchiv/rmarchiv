@@ -294,7 +294,7 @@ Route::group(['prefix' => 'events', 'middleware' => ['permission:admin-user']], 
 
 // TODO check for auth to reduce harm
 //Attachment Routen
-Route::post('attachment/upload', 'SubmitController@attachment_submit');
+Route::post('attachment/upload', 'SubmitController@attachment_submit')->middleware('auth');
 
 //Spezialrouten
 Route::group(['middleware' => ['permission:admin-user']], function () {

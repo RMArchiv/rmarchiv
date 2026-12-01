@@ -27,7 +27,8 @@ class LogoComposer
             ->leftJoin('users', 'logos.user_id', '=', 'users.id')
             ->leftJoin('logo_votes', 'logos.id', '=', 'logo_votes.logo_id')
             ->select(['logos.title', 'logos.filename', 'users.name', 'users.id'])
-            ->whereRaw('(logo_votes.up - logo_votes.down) > 0')
+            ->whereNull('logos.deleted_at')->whereNull('logo_votes.deleted_at')
+                    ->whereRaw('(logo_votes.up - logo_votes.down) > 0')
             ->inRandomOrder()
             ->first();
 

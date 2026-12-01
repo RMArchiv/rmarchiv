@@ -21,8 +21,7 @@
                 uploadUrl: '/attachment/upload',
                 withCredentials: true,
                 headers: {
-                    'X-CSRF-TOKEN': 'CSRF-Token',
-                    Authorization: '{{csrf_token()}}'
+                    'X-CSRF-TOKEN': @json(csrf_token())
                 }
             },
             initialData:`{{ $edit_text ?? "" }}`})

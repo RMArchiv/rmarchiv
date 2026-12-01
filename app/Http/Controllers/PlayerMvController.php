@@ -17,14 +17,17 @@ class PlayerMvController extends Controller
     public function index($gamefileid)
     {
         if (\Auth::check()) {
-            $gamefile = GamesFile::whereId($gamefileid)->first();
+            $gamefile = GamesFile::findOrFail($gamefileid);
+            $this->authorize('play', $gamefile);
             $path = storage_path('app/public/'.$gamefile->filename);
             $game = Game::whereId($gamefile->game_id)->first();
 
-            $index = PlayerIndexjson::whereGamefileId($gamefileid)->first();
+            $index = PlayerIndexjson::whereGamefileId($gamefileid)->firstOrFail();
             $zip = new \ZipArchive();
-            $zip->open($path);
+            abort_unless($zip->open($path) === true, 404);
             $fp = $zip->getFromName($index->value.'index.html');
+            $zip->close();
+            abort_if($fp === false, 404);
 
             return view('playermv.index', [
                 'gamefileid' => $gamefileid,
@@ -38,6 +41,8 @@ class PlayerMvController extends Controller
 
     public function deliver($gamefileid, $filename)
     {
+        $gf = GamesFile::findOrFail($gamefileid);
+        $this->authorize('play', $gf);
         // OrangeMouseData is broken outside of Chrome browser -_-
         if ($filename == 'js/plugins/OrangeMouseData.js') {
             $path = public_path('mv/'.$filename);
@@ -45,20 +50,21 @@ class PlayerMvController extends Controller
             return response()->download($path);
         }
 
-        $gf = GamesFile::whereId($gamefileid)->first();
         $index = PlayerIndexjson::whereGamefileId($gamefileid)->first();
 
         $path = storage_path('app/public/'.$gf->filename);
 
         $zip = new \ZipArchive();
-        $zip->open($path);
+        abort_unless($zip->open($path) === true, 404);
         $fp = $zip->getFromName($index->value.$filename);
+        $zip->close();
+        abort_if($fp === false, 404);
 
         $t = 'application/octet-stream';
         // Loading fails when js or css have wrong mimetype
-        if (ends_with($filename, '.js') == true) {
+        if (str_ends_with($filename, '.js')) {
             $t = 'application/javascript';
-        } elseif (ends_with($filename, '.css') == true) {
+        } elseif (str_ends_with($filename, '.css')) {
             $t = 'text/css';
         }
 

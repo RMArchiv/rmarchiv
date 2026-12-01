@@ -14,9 +14,14 @@ use Illuminate\Http\Request;
 
 class AwardController extends Controller
 {
+    private function authorizeEditor(): void
+    {
+        $this->authorize('create', \App\Models\Game::class);
+    }
+
     public function index()
     {
-        $awards = AwardCat::orderBy('year', 'desc')
+        $awards = AwardCat::whereNull('deleted_at')->orderBy('year', 'desc')
             ->orderBy('month', 'desc')
             ->get();
 
@@ -27,7 +32,7 @@ class AwardController extends Controller
 
     public function show($awardid)
     {
-        $award = AwardCat::whereId($awardid)->first();
+        $award = AwardCat::whereNull('deleted_at')->findOrFail($awardid);
 
         return view('awards.show', [
             'award' => $award,
@@ -36,6 +41,7 @@ class AwardController extends Controller
 
     public function create()
     {
+        $this->authorizeEditor();
         $pages = \DB::table('award_pages')
             ->orderBy('title')
             ->get();
@@ -63,9 +69,10 @@ class AwardController extends Controller
 
     public function gameadd($subcatid)
     {
-        $subcat = AwardSubcat::whereId($subcatid)->first();
+        $this->authorizeEditor();
+        $subcat = AwardSubcat::findOrFail($subcatid);
         // Get award model from catid.
-        $award = AwardCat::whereId($subcat->cat_id)->first();
+        $award = AwardCat::whereNull('deleted_at')->where('award_page_id', $subcat->page_id)->findOrFail($subcat->cat_id);
 
         return view('awards.gameadd', [
             'subcatid' => $subcatid,
@@ -75,16 +82,21 @@ class AwardController extends Controller
 
     public function gameadd_store(Request $request)
     {
+        $this->authorizeEditor();
         $this->validate($request, [
-            'game'     => 'required|numeric',
-            'place'    => 'required|numeric',
-            'subcatid' => 'required|numeric',
+            'game'     => 'required|integer|exists:games,id',
+            'place'    => 'required|integer|min:0|max:100000',
+            'desc' => 'nullable|string|max:255',
+            'subcatid' => 'required|integer|exists:award_subcats,id',
         ]);
 
         $subcat = \DB::table('award_subcats')
             ->where('id', '=', $request->get('subcatid'))
             ->first();
 
+        \App\Models\Game::findOrFail($request->input('game'));
+        AwardCat::whereNull('deleted_at')->where('award_page_id', $subcat->page_id)->findOrFail($subcat->cat_id);
+        abort_unless(\DB::table('award_pages')->whereNull('deleted_at')->where('id', $subcat->page_id)->exists(), 404);
         $check = \DB::table('games_awards')
             ->where('award_subcat_id', '=', $request->get('subcatid'))
             ->where('game_id', '=', $request->get('game'))
@@ -111,8 +123,10 @@ class AwardController extends Controller
 
     public function store_page(Request $request)
     {
+        $this->authorizeEditor();
         $this->validate($request, [
-            'awardpage' => 'required',
+            'awardpage' => 'required|string|max:255',
+            'awardpageurl' => 'nullable|url:http,https|max:255',
         ]);
 
         $check = \DB::table('award_pages')
@@ -122,7 +136,8 @@ class AwardController extends Controller
         if ($check->count() == 0) {
             \DB::table('award_pages')->insert([
                 'title'       => $request->get('awardpage'),
-                'website_url' => $request->get('awardpageurl'),
+                'website_url' => $request->input('awardpageurl') ?? '',
+                'short' => '',
                 'user_id'     => \Auth::id(),
                 'created_at'  => Carbon::now(),
             ]);
@@ -133,12 +148,15 @@ class AwardController extends Controller
 
     public function store_cat(Request $request)
     {
+        $this->authorizeEditor();
         $this->validate($request, [
-            'awardpage'      => 'required|not_in:0',
-            'awardname'      => 'required',
-            'awarddate_year' => 'required|not_in:0',
+            'awardpage'      => 'required|integer|exists:award_pages,id',
+            'awardname'      => 'required|string|max:255',
+            'awarddate_year' => 'required|integer|between:1900,2100',
+            'awarddate_month' => 'required|integer|between:0,12',
         ]);
 
+        abort_unless(\DB::table('award_pages')->whereNull('deleted_at')->where('id', $request->input('awardpage'))->exists(), 404);
         $check = \DB::table('award_cats')
             ->where('title', '=', $request->get('awardname'))
             ->where('year', '=', $request->get('awarddate_year'))
@@ -162,12 +180,15 @@ class AwardController extends Controller
 
     public function store_subcat(Request $request)
     {
+        $this->authorizeEditor();
         $this->validate($request, [
-            'award'       => 'required|not_in:0',
-            'awardsubcat' => 'required',
+            'award'       => 'required|string|regex:/\A[1-9][0-9]*-[1-9][0-9]*\z/',
+            'awardsubcat' => 'required|string|max:255',
         ]);
 
         $aw = explode('-', $request->get('award'));
+        AwardCat::whereNull('deleted_at')->where('award_page_id', $aw[0])->findOrFail($aw[1]);
+        abort_unless(\DB::table('award_pages')->whereNull('deleted_at')->where('id', $aw[0])->exists(), 404);
 
         $check = \DB::table('award_subcats')
             ->where('cat_id', '=', $aw[1])
@@ -178,6 +199,7 @@ class AwardController extends Controller
         if ($check->count() == 0) {
             \DB::table('award_subcats')->insert([
                 'title'      => $request->get('awardsubcat'),
+                'desc_md' => '', 'desc_html' => '',
                 'created_at' => Carbon::now(),
 
                 'cat_id'  => $aw[1],

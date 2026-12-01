@@ -1,6 +1,6 @@
 # Projektstatus — operative Wahrheit
 
-Stand: 2026-12-01. P01-01 abgeschlossen, P01-02 in Bearbeitung. Baseline: dev 051efcf9. 50 Pakete TODO, 1 IN_PROGRESS, 1 DONE. Nächster Schritt: **P01-02 fortsetzen: übrige Schreib-/Privatdatenrouten (Awards, FAQ, Logo, Shoutbox, Uploads, Player, Playtime) und abschließende Abnahme**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
+Stand: 2026-12-01. P01-01 abgeschlossen, P01-02 in Bearbeitung. Baseline: dev 051efcf9. 50 Pakete TODO, 1 IN_PROGRESS, 1 DONE. Nächster Schritt: **P01-02 fortsetzen: verbleibende Privat-/Schreibrouten, insbesondere Download-Service und Staging-Ownership, abschließende Zugriffsmatrix und Abnahme**, siehe [Phase 01](phases/01-stability-security.md). Keine Produktionsfreigabe. Vor Umsetzung erneut git status, aktuellen Branch und Isolation der Test-DB prüfen.
 
 ## Fortschritt
 DONE 1/52; IN_PROGRESS 1; BLOCKED 0; TODO 50; SKIPPED 0. Zähler bei jeder Statusänderung aktualisieren. Statuswerte: TODO, IN_PROGRESS, BLOCKED, DONE, SKIPPED (nur explizit freigegeben). DONE nur gemäß QUALITY und Paketabnahme. Nach jedem Schritt Handoff verlinken; keine Teilerledigung als DONE.
@@ -8,7 +8,7 @@ DONE 1/52; IN_PROGRESS 1; BLOCKED 0; TODO 50; SKIPPED 0. Zähler bei jeder Statu
 | ID | Status | Evidenz / Commit / Handoff |
 |---|---|---|
 | P01-01 | DONE | [CI #46536042319](https://github.com/RMArchiv/rmarchiv/actions/runs/46536042319), [Abnahme](handoffs/2026-12-01-P01-01-ci-acceptance.md) |
-| P01-02 | IN_PROGRESS | [Zugriffsmatrix](ACCESS-MATRIX.md), [Events, Webhooks und API](handoffs/2026-12-01-P01-02-integrations.md) |
+| P01-02 | IN_PROGRESS | [Zugriffsmatrix](ACCESS-MATRIX.md), [Awards, FAQ, Logos, Uploads und Player](handoffs/2026-12-01-P01-02-remaining-content.md) |
 | P01-03 | TODO | — |
 | P01-04 | TODO | — |
 | P01-05 | TODO | — |
@@ -62,11 +62,13 @@ DONE 1/52; IN_PROGRESS 1; BLOCKED 0; TODO 50; SKIPPED 0. Zähler bei jeder Statu
 
 ## Aktuelle Blocker / offene Entscheidungen
 - P01-01: GitHub CI für ecb56da8 vollständig grün; Paket-Abnahmekriterien erfüllt. Externe Legacy-Client- und Browser-E2E-Prüfungen nicht ausgeführt; als funktionsbezogene Prüfpunkte in P01-04 bzw. P01-08 festgehalten. Kein Produktionsrelease.
-- P01-02: 314 aktive Runtime-Routen (244 Web, 70 Dingo; zwölf bisher leere Event-Meetings-/Pictures-Routen entfernt). EventPolicy, Webhook-Secret-Grenze, Test-Routen geschützt, API-v3-Forum/Ratings/Messages/Events mit bestehenden Web-Regeln abgeglichen, Legacy-API-ID-Validierung und gesperrte Datei-Metadaten ausgefiltert. 60 Tests/459 Assertions erfolgreich. Übrige Schreib-/Privatdatenrouten und abschließende Abnahme offen; GET-Mutationen P01-03, Dateiinhalte/Download P01-04, Sichtbarkeit/NSFW P01-05. Externen Telegram-Webhook erst nach Secret-Konfiguration prüfen; historisch im Quellcode enthaltenen möglichen Zugangswert auf Gültigkeit prüfen und ggf. rotieren, kein Wert in Doku. Schemaabweichung News/Comments dokumentiert, keine Migration.
+- P01-02: 314 aktive Runtime-Routen (244 Web, 70 Dingo). Awards-/FAQ-/Shoutbox-Validierung, Logo-Stimmen und SoftDeletes, Upload-Authentifizierung und Parent-IDs, Player-Policy gegen gesperrte Gamefiles und falsche Index-IDs. 65 Tests/512 Assertions erfolgreich. Shoutbox-Kapazitätsmigration auf Dev registriert (Spalten bereits 1024, keine DDL/Datenänderung). Staging-Ownership und Download-Service-Grenze, übrige Privat-/Schreibrouten, abschließende Matrix und Abnahme offen. GET-Mutationen P01-03, Dateiinhalte/Download/ZIP-Pfade P01-04, Sichtbarkeit/NSFW P01-05. Externen Telegram-Webhook erst nach Secret-Konfiguration prüfen; möglichen historischen Zugangswert auf Gültigkeit prüfen und ggf. rotieren. News/Comments-Schemaabweichungen separat offen.
 - Authentifizierte Browserprüfung bisher nicht erfolgt; Testkonten, isolierte Testdaten und Browserzugriff im ersten passenden Paket einrichten.
 - GitHub-Authentifizierung und Push durch Nutzer eingerichtet. Regulärer Push nach origin dev nach geprüftem Commit freigegeben; keine Produktion.
 
 ## Letzte Übergabe
+[Awards, FAQ, Logos, Uploads und Player](handoffs/2026-12-01-P01-02-remaining-content.md)
+
 [Events, Webhooks und API](handoffs/2026-12-01-P01-02-integrations.md)
 
 [Administration, Einstellungen und Nachrichten](handoffs/2026-12-01-P01-02-accounts-messages.md)

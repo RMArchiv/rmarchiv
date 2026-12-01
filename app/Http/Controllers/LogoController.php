@@ -24,14 +24,14 @@ class LogoController extends Controller
 
         if (\Auth::check()) {
             $logos = \DB::table('logos')
-                ->leftJoin('logo_votes', 'logos.id', '=', 'logo_votes.logo_id')
+                ->whereNull('logos.deleted_at')
                 ->leftJoin('users', 'logos.user_id', '=', 'users.id')
                 ->select(['logos.id', 'logos.filename', 'logos.title', 'users.name', 'logos.user_id'])
                 ->whereNotExists(function ($query) {
                     $query->select(\DB::raw(1))
                         ->from('logo_votes')
                         ->whereRaw('logo_votes.logo_id = logos.id')
-                        ->whereRaw('logo_votes.user_id = '.\Auth::id());
+                        ->where('logo_votes.user_id', \Auth::id())->whereNull('logo_votes.deleted_at');
                 })
                 ->inRandomOrder()
                 ->first();
@@ -42,20 +42,20 @@ class LogoController extends Controller
 
     public function vote_add($id, Request $request)
     {
-        $lv = new LogoVote();
-        $lv->logo_id = $id;
-        $lv->user_id = \Auth::id();
-        if ($request->get('value') == 0) {
-            $lv->down = 1;
-            $lv->up = 0;
-        } else {
-            $lv->down = 0;
-            $lv->up = 1;
+        $data = $request->validate(['value' => 'required|in:0,1']);
+        $created = \DB::transaction(function () use ($id, $data) {
+            $logo = Logo::lockForUpdate()->findOrFail($id);
+            if (LogoVote::whereLogoId($id)->where('user_id', \Auth::id())->whereNull('deleted_at')->exists()) {
+                return false;
+            }
+            LogoVote::create(['logo_id' => $logo->id, 'user_id' => \Auth::id(),
+                'up' => (int) $data['value'], 'down' => 1 - (int) $data['value']]);
+            return true;
+        });
+        if ($created) {
+            \Cache::forget('header.random_logo');
+            event(new Obyx('logo-vote', \Auth::id()));
         }
-
-        $lv->save();
-
-        event(new Obyx('logo-vote', \Auth::id()));
 
         return \Redirect::back();
     }
@@ -69,14 +69,15 @@ class LogoController extends Controller
     }
 
     public function delete($id){
-        $logo = Logo::whereId($id)->first();
-        $logo->forceDelete();
+        $logo = Logo::findOrFail($id);
+        $logo->delete();
+        \Cache::forget('header.random_logo');
 
         return Redirect::action('LogoController@admin');
     }
 
     public function show_logo($id){
-        $s = Logo::whereId($id)->first();
+        $s = Logo::findOrFail($id);
 
         $filename = str_replace('logo/', 'logos/', $s->filename);
 
@@ -92,7 +93,7 @@ class LogoController extends Controller
             $response->setPublic();
         }
         else {
-            return response("logo not found", "404");
+            return response("logo not found", 404);
         }
         return $response;
     }

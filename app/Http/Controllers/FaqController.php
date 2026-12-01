@@ -26,6 +26,7 @@ class FaqController extends Controller
 
     public function create()
     {
+        abort_unless(\Auth::user()?->hasPermission('create-faq') && !\Auth::user()->isBanned(), 403);
         return view('faq.create', [
             'faqEntry' => new Faq(),
             'formAction' => url('faq'),
@@ -36,17 +37,21 @@ class FaqController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless(\Auth::user()?->hasPermission('create-faq') && !\Auth::user()->isBanned(), 403);
         $this->validate($request, [
-            'cat'   => 'required',
-            'title' => 'required',
-            'msg'   => 'required',
+            'cat'   => 'required|string|max:255',
+            'title' => 'required|string|max:255',
+            'msg'   => 'required|string|max:5000',
         ]);
+        $html = (string) \Markdown::convert($request->input('msg'));
+        abort_if(mb_strlen($html) > 6000, 422);
 
         \DB::table('faq')->insert([
+            'user_id' => \Auth::id(),
             'cat'       => $request->get('cat'),
             'title'     => $request->get('title'),
             'desc_md'   => $request->get('msg'),
-            'desc_html' => \Markdown::convertToHtml($request->get('msg')),
+            'desc_html' => $html,
         ]);
 
         return redirect()->action('FaqController@index');
@@ -54,6 +59,7 @@ class FaqController extends Controller
 
     public function edit($id)
     {
+        abort_unless(\Auth::user()?->hasPermission('create-faq') && !\Auth::user()->isBanned(), 403);
         $faqEntry = Faq::whereId($id)->firstOrFail();
 
         return view('faq.create', [
@@ -66,17 +72,20 @@ class FaqController extends Controller
 
     public function update(Request $request, $id)
     {
+        abort_unless(\Auth::user()?->hasPermission('create-faq') && !\Auth::user()->isBanned(), 403);
         $this->validate($request, [
-            'cat'   => 'required',
-            'title' => 'required',
-            'msg'   => 'required',
+            'cat'   => 'required|string|max:255',
+            'title' => 'required|string|max:255',
+            'msg'   => 'required|string|max:5000',
         ]);
 
         $faqEntry = Faq::whereId($id)->firstOrFail();
         $faqEntry->cat = $request->get('cat');
         $faqEntry->title = $request->get('title');
         $faqEntry->desc_md = $request->get('msg');
-        $faqEntry->desc_html = \Markdown::convertToHtml($request->get('msg'));
+        $html = (string) \Markdown::convert($request->input('msg'));
+        abort_if(mb_strlen($html) > 6000, 422);
+        $faqEntry->desc_html = $html;
         $faqEntry->save();
 
         return redirect()->action('FaqController@index');

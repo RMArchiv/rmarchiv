@@ -41,6 +41,7 @@ use Illuminate\Database\Eloquent\Model;
 class Logo extends Model
 {
     use \Venturecraft\Revisionable\RevisionableTrait;
+    use \Illuminate\Database\Eloquent\SoftDeletes;
     protected $table = 'logos';
 
     public $timestamps = true;
@@ -66,7 +67,7 @@ class Logo extends Model
 
     public function voteresult()
     {
-        $up = LogoVote::whereLogoId($this->id)->selectRaw('SUM(up) as sumup, SUM(down) as sumdown');
+        $up = LogoVote::whereLogoId($this->id)->whereNull('deleted_at')->selectRaw('SUM(up) as sumup, SUM(down) as sumdown');
 
         $res = $up->get(['sumup', 'sumdown']);
 

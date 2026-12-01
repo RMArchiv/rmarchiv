@@ -29,8 +29,8 @@ class SubmitController extends Controller
     public function logo_add(Request $request)
     {
         $this->validate($request, [
-            'file'     => 'required|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
-            'logoname' => 'required',
+            'file'     => 'required|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'logoname' => 'required|string|max:255',
         ]);
 
         $file = $request->file('file');
@@ -55,7 +55,9 @@ class SubmitController extends Controller
 
     public function attachment_submit(Request $request)
     {
+        abort_unless(\Auth::check() && !\Auth::user()->isBanned(), 403);
         \Debugbar::disable();
+        $request->validate(['upload' => 'required|image|mimes:jpeg,png,gif,webp|max:2048']);
         $file = $request->file('upload');
         if($file == null) {
             return response('Error during upload', 403);

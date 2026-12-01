@@ -67,7 +67,9 @@ class ScreenshotController extends Controller
     public function create($gameid, $screenid)
     {
         if (\Auth::check()) {
-            abort_if((int) $screenid < 1 || (int) $screenid > self::MAX_SCREENSHOT_COUNT, 404);
+            abort_unless(\Auth::user()->hasPermission('create-game-screenshots') && !\Auth::user()->isBanned(), 403);
+            Game::findOrFail($gameid);
+            abort_if(!ctype_digit((string) $screenid) || (int) $screenid < 1 || (int) $screenid > self::MAX_SCREENSHOT_COUNT, 404);
 
             $game = Game::whereId($gameid)->first();
 
@@ -84,7 +86,9 @@ class ScreenshotController extends Controller
     public function upload(Request $request, $gameid, $screenid)
     {
         if (\Auth::check()) {
-            abort_if((int) $screenid < 1 || (int) $screenid > self::MAX_SCREENSHOT_COUNT, 404);
+            abort_unless(\Auth::user()->hasPermission('create-game-screenshots') && !\Auth::user()->isBanned(), 403);
+            Game::findOrFail($gameid);
+            abort_if(!ctype_digit((string) $screenid) || (int) $screenid < 1 || (int) $screenid > self::MAX_SCREENSHOT_COUNT, 404);
 
             $this->validate($request, [
                 'file' => 'required|image|mimes:png|max:2048',
