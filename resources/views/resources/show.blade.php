@@ -212,7 +212,7 @@
                 </div>
             </div>
         </div>
-        @if (Auth::check())
+        @if(\Gate::allows('create', [\App\Models\Comment::class, 'resource']))
             <div class="row">
                 <div class="col-md-12">
                     <form method="POST" action="{{ action('CommentController@add') }}">

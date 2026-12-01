@@ -1,6 +1,6 @@
 # P01-02 — Routeninventar und Zugriffsmatrix (2026-12-01)
 
-Status: IN_PROGRESS. Runtime-Inventar aus dev.rmarchiv.de-Container (artisan route:list --json; artisan api:routes --json): 265 Web-/Framework-Routen und 70 Dingo-API-Routen. Die Middleware-Spalte gibt registrierte Routen-Middleware wieder, nicht sämtliche Controller-/Gate-Prüfungen; Dingo zeigt Controller-Middleware nicht zuverlässig an. REVIEW_PENDING bedeutet ausdrücklich nicht sicher/freigegeben. Keine Produktionsdaten.
+Status: IN_PROGRESS. Runtime-Inventar aus dev.rmarchiv.de-Container (artisan route:list --json; artisan api:routes --json): 256 Web-/Framework-Routen und 70 Dingo-API-Routen (neun nicht implementierte Developer-/CDC-Routen entfernt). Die Middleware-Spalte gibt registrierte Routen-Middleware wieder, nicht sämtliche Controller-/Gate-Prüfungen; Dingo zeigt Controller-Middleware nicht zuverlässig an. REVIEW_PENDING bedeutet ausdrücklich nicht sicher/freigegeben. Keine Produktionsdaten.
 
 ## Zielregeln für die ersten umgesetzten Bereiche
 
@@ -73,31 +73,22 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `board/thread/{threadid}/vote/update` | `BoardController@update_vote` | web, permission:create-threads | owner/mod + create-threads; formerly empty; explicit 405; no mutation |
 | GET\|HEAD | `captcha/api/{config?}` | `Mews\Captcha\CaptchaController@getCaptchaApi` | web | REVIEW_PENDING |
 | GET\|HEAD | `captcha/{config?}` | `Mews\Captcha\CaptchaController@getCaptcha` | web | REVIEW_PENDING |
-| GET\|HEAD | `cdc` | `CDCController@index` | web | REVIEW_PENDING |
-| POST | `cdc` | `CDCController@store` | web | REVIEW_PENDING |
-| GET\|HEAD | `cdc/create` | `CDCController@create` | web | REVIEW_PENDING |
+| GET\|HEAD | `cdc` | `CDCController@index` | web | public read |
+| POST | `cdc` | `CDCController@store` | web | admin-cdc; exact game title/subtitle; own attribution; sequential dedup |
+| GET\|HEAD | `cdc/create` | `CDCController@create` | web | admin-cdc |
 | GET\|HEAD | `cdc/success/{gameid}` | `MsgBoxController@cdc_add` | web | REVIEW_PENDING |
-| GET\|HEAD | `cdc/{cdc}` | `CDCController@show` | web | REVIEW_PENDING |
-| PUT\|PATCH | `cdc/{cdc}` | `CDCController@update` | web | REVIEW_PENDING |
-| DELETE | `cdc/{cdc}` | `CDCController@destroy` | web | REVIEW_PENDING |
-| GET\|HEAD | `cdc/{cdc}/edit` | `CDCController@edit` | web | REVIEW_PENDING |
-| POST | `comment` | `CommentController@add` | web, permission:create-news-comments\|create-game-comments | REVIEW_PENDING |
-| POST | `comment/delete/{comment_id}` | `CommentController@delete` | web, permission:admin-comments | REVIEW_PENDING |
-| POST | `comment/restore/{comment_id}` | `CommentController@restore` | web, permission:admin-comments | REVIEW_PENDING |
+| POST | `comment` | `CommentController@add` | web, permission:create-news-comments\|create-game-comments | create-game-comments OR create-news-comments; target exists/view allowed; one active vote per user |
+| POST | `comment/delete/{comment_id}` | `CommentController@delete` | web, permission:admin-comments | admin-comments; validated reason; hide and recalc game counters |
+| POST | `comment/restore/{comment_id}` | `CommentController@restore` | web, permission:admin-comments | admin-comments; restore and recalc game counters |
 | GET\|HEAD | `comment/success/{type}/{id}` | `MsgBoxController@comment_add` | web | REVIEW_PENDING |
 | GET\|HEAD | `data/off` | `TestController@off` | web | REVIEW_PENDING |
 | GET\|HEAD | `data/on` | `TestController@on` | web | REVIEW_PENDING |
 | GET\|HEAD | `data/onoff` | `TestController@onoff` | web | REVIEW_PENDING |
 | GET\|HEAD | `datenschutz` | `Closure` | web | REVIEW_PENDING |
-| GET\|HEAD | `developer` | `DeveloperController@index` | web | REVIEW_PENDING |
-| POST | `developer` | `DeveloperController@store` | web | REVIEW_PENDING |
-| GET\|HEAD | `developer/create` | `DeveloperController@create` | web | REVIEW_PENDING |
-| GET\|HEAD | `developer/index/{orderby?}/{direction?}` | `DeveloperController@index` | web | REVIEW_PENDING |
-| GET\|HEAD | `developer/{developer}` | `DeveloperController@show` | web | REVIEW_PENDING |
-| PUT\|PATCH | `developer/{developer}` | `DeveloperController@update` | web | REVIEW_PENDING |
-| DELETE | `developer/{developer}` | `DeveloperController@destroy` | web | REVIEW_PENDING |
-| GET\|HEAD | `developer/{developer}/edit` | `DeveloperController@edit` | web | REVIEW_PENDING |
-| GET\|HEAD | `developer/{id}/{orderby?}/{direction?}` | `DeveloperController@show` | web | REVIEW_PENDING |
+| GET\|HEAD | `developer` | `DeveloperController@index` | web | public read; sorting/legacy scope pending P01-05/06 |
+| GET\|HEAD | `developer/index/{orderby?}/{direction?}` | `DeveloperController@index` | web | public read; sorting/legacy scope pending P01-05/06 |
+| GET\|HEAD | `developer/{developer}` | `DeveloperController@show` | web | public; existing non-deleted developer; sorting/visibility P01-05/06 |
+| GET\|HEAD | `developer/{id}/{orderby?}/{direction?}` | `DeveloperController@show` | web | public; existing non-deleted developer; sorting/visibility P01-05/06 |
 | GET\|HEAD | `easyrpg/download/{hash}` | `Closure` | web | REVIEW_PENDING |
 | POST | `easyticket/storeconsole` | `EasyTicketController@store_consolelog` | web, auth | REVIEW_PENDING |
 | GET\|HEAD | `events` | `EventController@index` | web, permission:admin-user | REVIEW_PENDING |
@@ -187,14 +178,14 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `missing/gamefiles/{orderby?}/{direction?}` | `MissingController@index_gamefiles` | web | REVIEW_PENDING |
 | GET\|HEAD | `missing/gamescreens/{orderby?}/{direction?}` | `MissingController@index_gamescreens` | web | REVIEW_PENDING |
 | GET\|HEAD | `missing/notags/{orderby?}/{direction?}` | `MissingController@index_notags` | web | REVIEW_PENDING |
-| GET\|HEAD | `news` | `NewsController@index` | web | REVIEW_PENDING |
-| POST | `news` | `NewsController@store` | web | REVIEW_PENDING |
-| GET\|HEAD | `news/create` | `NewsController@create` | web | REVIEW_PENDING |
-| GET\|HEAD | `news/{id}/approve/{approve}` | `NewsController@approve` | web, permission:approve-news | REVIEW_PENDING |
-| GET\|HEAD | `news/{news}` | `NewsController@show` | web | REVIEW_PENDING |
-| PUT\|PATCH | `news/{news}` | `NewsController@update` | web | REVIEW_PENDING |
-| DELETE | `news/{news}` | `NewsController@destroy` | web | REVIEW_PENDING |
-| GET\|HEAD | `news/{news}/edit` | `NewsController@edit` | web | REVIEW_PENDING |
+| GET\|HEAD | `news` | `NewsController@index` | web | published plus own drafts; moderator sees drafts |
+| POST | `news` | `NewsController@store` | web | authenticated non-banned author; validated content; draft |
+| GET\|HEAD | `news/create` | `NewsController@create` | web | authenticated non-banned author |
+| GET\|HEAD | `news/{id}/approve/{approve}` | `NewsController@approve` | web, permission:approve-news | admin/owner/moderator + approve-news; 0/1 only; GET P01-03 |
+| GET\|HEAD | `news/{news}` | `NewsController@show` | web | published or author/moderator; unauthorized draft 404 |
+| PUT\|PATCH | `news/{news}` | `NewsController@update` | web | admin/owner/moderator; validated content; cache invalidate |
+| DELETE | `news/{news}` | `NewsController@destroy` | web | admin/owner/moderator; cache invalidate |
+| GET\|HEAD | `news/{news}/edit` | `NewsController@edit` | web | admin/owner/moderator |
 | POST | `password/email` | `Auth\ForgotPasswordController@sendResetLinkEmail` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
 | GET\|HEAD | `password/reset` | `Auth\ForgotPasswordController@showLinkRequestForm` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
 | POST | `password/reset` | `Auth\ResetPasswordController@reset` | web, App\Http\Middleware\RedirectIfAuthenticated | REVIEW_PENDING |
@@ -223,9 +214,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `reports/open/{id}` | `ReportController@open_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
 | GET\|HEAD | `reports/remark/{id}` | `ReportController@remark_ticket` | web | auth; UserReportPolicy: create, owner read, game moderation admin-games; GET mutations P01-03 |
 | GET\|HEAD | `resources` | `ResourceController@index` | web | REVIEW_PENDING |
-| POST | `resources/create` | `ResourceController@create_steps` | web, permission:create-games | REVIEW_PENDING |
-| GET\|HEAD | `resources/create` | `ResourceController@create` | web, permission:create-games | REVIEW_PENDING |
-| POST | `resources/create/store` | `ResourceController@store` | web, permission:create-games | REVIEW_PENDING |
+| POST | `resources/create` | `ResourceController@create_steps` | web, permission:create-games | create-games; step/type/input validation |
+| GET\|HEAD | `resources/create` | `ResourceController@create` | web, permission:create-games | create-games |
+| POST | `resources/create/store` | `ResourceController@store` | web, permission:create-games | create-games; validated type/step/URL or UUID/ext; staging ownership P01-04 |
 | GET\|HEAD | `resources/gfx` | `ResourceController@index_gfx` | web | REVIEW_PENDING |
 | GET\|HEAD | `resources/gfx/{cat}` | `ResourceController@index_gfx_cat` | web | REVIEW_PENDING |
 | GET\|HEAD | `resources/scripts` | `ResourceController@index_scripts` | web | REVIEW_PENDING |
@@ -235,7 +226,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `resources/tools` | `ResourceController@index_tools` | web | REVIEW_PENDING |
 | GET\|HEAD | `resources/tools/{cat}` | `ResourceController@index_tools_cat` | web | REVIEW_PENDING |
 | POST | `resources/upload` | `FineUploaderController@endpoint` | web, permission:create-games | REVIEW_PENDING |
-| GET\|HEAD | `resources/{type}/{cat}/{id}` | `ResourceController@show` | web | REVIEW_PENDING |
+| GET\|HEAD | `resources/{type}/{cat}/{id}` | `ResourceController@show` | web | public; exact type/category/id; deleted comments excluded |
 | POST | `savegame/manager/save/upload` | `SavegameManagerController@store` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
 | GET\|HEAD | `savegames/manager` | `SavegameManagerController@index` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
 | GET\|HEAD | `savegames/manager/game/{gamefile_id}` | `SavegameManagerController@show` | web, auth | auth; owner scoped; GamesSavegamePolicy; invalid IDs 404 |
@@ -339,8 +330,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `api/v3/users/me/lists/{id}/items` | `Api\v3\UserListsController@addItem` | [] | api.token on writes; UserListPolicy update (owner only); public reads |
 | DELETE | `api/v3/users/me/lists/{id}/items/{itemId}` | `Api\v3\UserListsController@removeItem` | [] | api.token on writes; UserListPolicy update (owner only); public reads |
 | GET\|HEAD | `api/v3/users/me/downloads` | `Api\v3\UsersController@downloads` | [] | REVIEW_PENDING |
-| GET\|HEAD | `api/v3/comments` | `Api\v3\CommentsController@index` | [] | REVIEW_PENDING |
-| POST | `api/v3/comments` | `Api\v3\CommentsController@store` | [] | REVIEW_PENDING |
+| GET\|HEAD | `api/v3/comments` | `Api\v3\CommentsController@index` | [] | public target exists; published news only; active comments only |
+| POST | `api/v3/comments` | `Api\v3\CommentsController@store` | [] | api.token + same comment permissions as web; validated target/payload; published news only |
 | GET\|HEAD | `api/v3/forum/categories` | `Api\v3\ForumController@categories` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/forum/threads` | `Api\v3\ForumController@threads` | [] | REVIEW_PENDING |
 | GET\|HEAD | `api/v3/forum/threads/{id}` | `Api\v3\ForumController@thread` | [] | REVIEW_PENDING |
@@ -380,3 +371,11 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 - BoardCatPolicy: admin-board plus bisherige admin/owner/moderator-Rolle für Kategorieverwaltung einschließlich Sortierung. BoardThreadPolicy: create-threads, create-posts bei offenen Threads, mod-threads bei Moderation, Thread-Autor oder Moderator für Titeländerungen und Umfrageerstellung. BoardPostPolicy: create-posts plus Autor oder mod-threads; Parent-ID und versteckte Formular-IDs geprüft. Bestehende eigene Beiträge auch bei geschlossenem Thread editierbar, neue Antworten/Umfragen/Stimmen bei geschlossenem Thread abgewiesen. Threadanlage und Antwort transaktional, Moderation und Threadverschiebung getestet. Die alte create_thread-Route (vorher fehlende Methode) führt zur bestehenden Kategorieansicht mit Formular. update_vote war leer, liefert autorisiert jetzt 405, verändert keine vorhandenen Stimmen; keine neue Poll-Edit-Funktion in P01-02. Abstimmen bzw. eigene Stimme ändern bleibt möglich (create-threads wie bisher); maximal eine neue Umfrage pro Thread; leere Antworten werden nicht gespeichert; Thread-Lock verhindert konkurrierende Poll-Erstellung/Stimmen desselben Threads. Altbestand/mehrfache bestehende Votes nicht bereinigt.
 - Tags und Gamecredits: create-games bleibt gemeinschaftliches Redaktionsrecht. Tag-Zieltypen game/news/resource wie zuvor, Ziele müssen existieren, Relation nicht pro Benutzer duplizieren; bestehende Mehrfachrelationen beim expliziten Entfernen einer Spiel-Tag-Zuordnung gemeinsam entfernen. Credit-Zielspiel, Nutzername und Credittyp müssen existieren; Löschung nur im korrekten Spiel. Sequenzielle Duplikate verhindert, globale Unique-Indizes und Datenbereinigung separat prüfen. Public Tag-Sortierung/NSFW bleiben P01-05/P01-06. Keine neuen DB-Migrationen.
 - Verifiziert: 44 Tests/287 Assertions; 6 neue ForumAccessPolicyTest-Tests. Dev /board, /board/thread/115, /tags, /games/2759 200; geschützte Gastzugriffe 403; fehlende Kategorie 404. CI des Vorgängers 0ad830a7 erfolgreich (46540314308). Authentifizierte Browserprüfung ausstehend; GET-Schreibaktionen P01-03.
+
+## Nachtrag: News, Entwickler, CDC, Ressourcen, Kommentare (01.12.2026)
+- NewsPolicy: authentifizierte nicht gebannte Mitglieder dürfen einreichen, immer als Entwurf; Entwürfe nur Autor und admin/owner/moderator, öffentlich nur approved=1. Bestehende Moderationsrollen für Edit/Delete beibehalten, Freigabe zusätzlich approve-news (wie bestehende Route); Freigabewert 0/1. UI an Policies angepasst, Homepage-News-Cache bei Änderung/Freigabe/Löschung invalidiert. Andere News-Kanäle im nächsten Visibility-Review prüfen.
+- CDC (Coup de coeur): admin-cdc wie bisherige Navigation, Titel und Untertitel zusammen statt OR, existierendes Spiel, sequenzielle Duplikate desselben Users verhindert; Autocomplete-Selector korrigiert. Developer-Ressource bisher nur Index/Show implementiert, CDC Index/Create/Store; neun nicht implementierte Routen entfernt. Entwicklerzuordnungen create-games, validierte Entwickler-ID bei Löschung und Spielbezug; wiederholte Anlage derselben Zuordnung erzeugt keinen weiteren Datensatz. Alte API-Developer-Routen und Sichtbarkeit weiter prüfen.
+- Ressourcen: create-games Policy; vorhandene Wizard-Schritte 2–5, Typen gfx/sfx/scripts/tools, Contenttypen url/audio/video/image/archive; HTTP(S)-URL oder syntaktisch gültige UUID/Extension; Detail-URL muss Typ/Kategorie/ID treffen. Staging-Eigentum/MIME/Dateiverbrauch bleiben P01-04. Kategorie-Feinregeln und Browser-Wizard-E2E offen.
+- Kommentare: bisherige OR-Berechtigung create-game-comments/create-news-comments für alle vier Typen erhalten (keine unangekündigte Rollenänderung), jetzt auch API v3. Zieltyp/ID/Existenz/News-Freigabe und Payload geprüft, API-403/404/422 explizit; Moderator admin-comments; moderativ gelöschte Kommentare in den vier Detailansichten und öffentlichen API-Listen ausgeblendet, Game-Aggregate bei Änderung synchronisiert, neueste aktive Stimme pro Nutzer; alte Daten/Logs nicht pauschal geändert. Weitere Kommentar-Kanäle, historische Daten und NSFW in Folgepaketen prüfen. Neue Markdown-Ausgabe verbietet unsichere Links, begrenzt Verschachtelung auf 50; keine Aussage über historische HTML-Sicherheit oder InlineBoxHelper/TextColor.
+- Schema-Drift: Live Dev news_md/news_html varchar(9999), ursprüngliche Migration varchar(255); comments_md/html live LONGTEXT, Migration varchar(5000/6000). Validierung orientiert sich bei News an tatsächlicher Dev-Kapazität, Tests mit kurzen synthetischen News. Lange News auf frischen Installationen benötigen eine additive Schemaangleichung; keine unautorisierte DB-Änderung in diesem Schritt. Kein vollständiger Browser-E2E.
+- 49 Tests/346 Assertions; Vorgänger-CI 46541941282 erfolgreich; Live-Gast-Smoke für News, Developer, CDC, Ressourcen, Spiele 200, geschützte Formulare 403, fehlender Developer und API-Ziel 404.

@@ -21,59 +21,71 @@ class CommentController extends Controller
 {
     public function delete(Request $request, $comment_id)
     {
-        $c = Comment::whereId($comment_id)->first();
-        $c->deleted = 1;
-        $c->delete_reason = $request->get('reason');
-        $c->save();
-
+        $comment = Comment::findOrFail($comment_id);
+        $this->authorize('moderate', $comment);
+        $data = $request->validate(['reason' => 'required|string|max:5000']);
+        $this->changeModeration($comment, 1, $data['reason']);
         return redirect()->back();
     }
 
     public function restore(Request $request, $comment_id)
     {
-        $c = Comment::whereId($comment_id)->first();
-        $c->deleted = 0;
-        $c->delete_reason = '';
-        $c->save();
-
+        $comment = Comment::findOrFail($comment_id);
+        $this->authorize('moderate', $comment);
+        $this->changeModeration($comment, 0, '');
         return redirect()->back();
+    }
+
+    private function changeModeration(Comment $comment, int $deleted, string $reason): void
+    {
+        \DB::transaction(function () use ($comment, $deleted, $reason) {
+            $game = $comment->content_type === 'game'
+                ? \App\Models\Game::lockForUpdate()->find($comment->content_id) : null;
+            $comment->deleted = $deleted;
+            $comment->delete_reason = $reason;
+            $comment->save();
+            if ($game) {
+                DatabaseHelper::setVotesAndComments($game->id);
+            }
+        });
     }
 
     public function add(Request $request)
     {
-        $comment = new Comment();
-
-        $comment->user_id = Auth::id();
-        $comment->content_id = $request->get('content_id');
-        $comment->content_type = $request->get('content_type');
-        $comment->comment_md = $request->get('msg');
-        $comment->comment_html = Markdown::convert($request->get('msg'));
-
-        $rate = $request->get('rating');
-        $allowedToRate = CheckRateableHelper::checkRateable($comment->content_type, $comment->content_id, Auth::id());
-
-        if ($rate == 'up' && $allowedToRate) {
-            $comment->vote_up = 1;
-            $comment->vote_down = 0;
-            event(new Obyx('rating', \Auth::id()));
-        } elseif ($rate == 'down' && $allowedToRate) {
-            $comment->vote_up = 0;
-            $comment->vote_down = 1;
-            event(new Obyx('rating', \Auth::id()));
-        } else {
-            $comment->vote_up = 0;
-            $comment->vote_down = 0;
+        $data = $request->validate([
+            'content_id' => 'required|integer|min:1',
+            'content_type' => 'required|in:game,news,resource,event',
+            'msg' => 'required|string|max:5000',
+            'rating' => 'nullable|in:up,down,neut',
+        ]);
+        $type = $data['content_type'];
+        $id = (int) $data['content_id'];
+        $this->authorize('create', [Comment::class, $type]);
+        $target = \App\Services\CommentTarget::find($type, $id);
+        abort_unless($target, 404);
+        $html = (string) Markdown::convert($data['msg']);
+        abort_if(mb_strlen($html) > 6000, 422);
+        $rated = \DB::transaction(function () use ($type, $id, $target, $data, $html) {
+            $target->newQuery()->lockForUpdate()->findOrFail($id);
+            $rate = $data['rating'] ?? 'neut';
+            $allowed = CheckRateableHelper::checkRateable($type, $id, Auth::id());
+            $up = (int) ($allowed && $rate === 'up');
+            $down = (int) ($allowed && $rate === 'down');
+            Comment::create([
+                'user_id' => Auth::id(), 'content_type' => $type, 'content_id' => $id,
+                'comment_md' => $data['msg'], 'comment_html' => $html,
+                'vote_up' => $up, 'vote_down' => $down, 'deleted' => 0, 'delete_reason' => '',
+            ]);
+            if ($type === 'game') {
+                DatabaseHelper::setVotesAndComments($id);
+            }
+            return $up || $down;
+        });
+        if ($rated) {
+            event(new Obyx('rating', Auth::id()));
         }
-
-        $comment->save();
-
-        event(new Obyx('comment', \Auth::id()));
-
-        if ($request->get('content_type') == 'game') {
-            DatabaseHelper::setVotesAndComments($request->get('content_id'));
-        }
-
-        return redirect()->action('MsgBoxController@comment_add', [$request->get('content_type'), $request->get('content_id')]);
+        event(new Obyx('comment', Auth::id()));
+        return redirect()->action('MsgBoxController@comment_add', [$type, $id]);
     }
 
     // Alternative function to checkRateable

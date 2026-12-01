@@ -198,7 +198,7 @@ class GameController extends Controller
     {
         $this->authorize('update', Game::findOrFail($id));
         $this->validate($request, [
-            'developer' => 'required',
+            'developer' => 'required|string|max:255',
         ]);
 
         $devid = DatabaseHelper::developerId_from_developerName($request->get('developer'));
@@ -206,12 +206,9 @@ class GameController extends Controller
             $devid = DatabaseHelper::developer_add_and_get_developerId($request->get('developer'));
         }
 
-        \DB::table('games_developer')->insert([
-            'user_id'      => \Auth::id(),
-            'game_id'      => $id,
-            'developer_id' => $devid,
-            'created_at'   => Carbon::now(),
-        ]);
+        \DB::table('games_developer')->updateOrInsert([
+            'game_id' => $id, 'developer_id' => $devid,
+        ], fn ($exists) => $exists ? [] : ['user_id' => \Auth::id(), 'created_at' => Carbon::now()]);
 
         return redirect()->action('GameController@edit', [$id]);
     }
@@ -340,10 +337,9 @@ class GameController extends Controller
     public function destroy_developer(Request $request, $id)
     {
         $this->authorize('update', Game::findOrFail($id));
-        \DB::table('games_developer')
-            ->where('game_id', '=', $id)
-            ->where('developer_id', '=', $request->get('devid'))
-            ->delete();
+        $data = $request->validate(['devid' => 'required|integer|min:1']);
+        $deleted = \DB::table('games_developer')->where('game_id', $id)->where('developer_id', $data['devid'])->delete();
+        abort_if($deleted === 0, 404);
 
         return redirect()->action('GameController@edit', [$id]);
     }

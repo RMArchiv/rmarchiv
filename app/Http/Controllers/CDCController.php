@@ -35,6 +35,7 @@ class CDCController extends Controller
      */
     public function create()
     {
+        $this->authorize('create', GamesCoupdecoeur::class);
         return view('cdc.create');
     }
 
@@ -47,26 +48,27 @@ class CDCController extends Controller
      */
     public function store(Request $request)
     {
+        $this->authorize('create', GamesCoupdecoeur::class);
         $this->validate($request, [
-            'gamename' => 'required',
+            'gamename' => 'required|string|max:511',
         ]);
 
         // Prüfen ob das Spiel auch wirklich existiert
-        $title = explode(' -=- ', $request->get('gamename'));
+        $title = explode(' -=- ', $request->get('gamename'), 2);
 
         if (count($title) == 1) {
             $game = Game::whereTitle($title[0])
                 ->first();
         } else {
             $game = Game::whereTitle($title[0])
-                ->orWhere('subtitle', '=', $title[1])
+                ->where('subtitle', '=', $title[1])
                 ->first();
         }
 
-        \DB::table('games_coupdecoeur')->insert([
+        abort_unless($game, 404);
+        GamesCoupdecoeur::firstOrCreate([
             'game_id'    => $game->id,
             'user_id'    => \Auth::id(),
-            'created_at' => Carbon::now(),
         ]);
 
         return redirect()->action('MsgBoxController@cdc_add', [$game->id]);

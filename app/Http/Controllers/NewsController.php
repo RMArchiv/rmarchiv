@@ -1,177 +1,94 @@
 <?php
-
-/*
- * rmarchiv.de
- * (c) 2016-2017 by Marcel 'ryg' Hering
- */
-
 namespace App\Http\Controllers;
 
 use App\Models\News;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 
 class NewsController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function index()
     {
-        /*
-        $news = \DB::table('news')
-            ->leftJoin('users', 'news.user_id', '=', 'users.id')
-            ->leftJoin('comments', function ($join) {
-                $join->on('comments.content_id', '=', 'news.id');
-                $join->on('comments.content_type', '=', \DB::raw("'news'"));
-            })
-            ->select(['news.id', 'news.title', 'news.user_id', 'users.name', 'news.created_at', 'news.approved', 'news.news_html'])
-            ->selectRaw('COUNT(comments.id) as counter')
-            ->orderBy('news.created_at', 'desc')
-            ->groupBy('news.id')
-            ->get();
-*/
-
-        $news = News::orderBy('created_at', 'desc')->paginate(25);
-
-        return view('news.index', [
-            'news' => $news,
-        ]);
+        $query = News::query();
+        $user = Auth::user();
+        if (!$user || !$user->hasRole(['admin', 'owner', 'moderator'])) {
+            $query->where(function ($q) use ($user) {
+                $q->where('approved', 1);
+                if ($user) {
+                    $q->orWhere('user_id', $user->id);
+                }
+            });
+        }
+        return view('news.index', ['news' => $query->orderByDesc('created_at')->paginate(25)]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function create()
     {
-        if (\Auth::check()) {
-            return view('news.create');
-        }
+        $this->authorize('create', News::class);
+        return view('news.create');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param \Illuminate\Http\Request $request
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function store(Request $request)
     {
-        if (\Auth::check()) {
-                $n = new News();
-                $n->news_category = $request->get('cat');
-                $n->user_id = \Auth::id();
-                $n->news_md = $request->get('msg');
-                $n->news_html = \Markdown::convertToHtml($request->get('msg'));
-                $n->title = $request->get('title');
-                $n->approved = 0;
-
-                $n->save();
-
-                return redirect()->action('NewsController@show', $n->id);
-        } else {
-            return redirect()->action('IndexController@index');
-        }
+        $this->authorize('create', News::class);
+        $data = $this->validatedContent($request);
+        $news = News::create([...$data, 'user_id' => Auth::id(), 'approved' => 0]);
+        return redirect()->action('NewsController@show', $news->id);
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param int $id
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function show($id)
     {
-        $news = News::whereId($id)->first();
-
-        return view('news.show', [
-            'news' => $news,
-        ]);
+        $news = News::findOrFail($id);
+        abort_unless(Gate::allows('view', $news), 404);
+        return view('news.show', ['news' => $news]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param int $id
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function edit($id)
     {
-        if (\Auth::check()) {
-            if (\Auth::user()->hasRole(['admin', 'owner', 'moderator'])) {
-                $news = News::whereId($id)->first();
-
-                return view('news.edit', [
-                    'news' => $news,
-                ]);
-            } else {
-                return redirect()->action('IndexController@index');
-            }
-        } else {
-            return redirect()->action('IndexController@index');
-        }
+        $news = News::findOrFail($id);
+        $this->authorize('update', $news);
+        return view('news.edit', ['news' => $news]);
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @param int                      $id
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function update(Request $request, $id)
     {
-        if (\Auth::user()->hasRole(['admin', 'owner', 'moderator'])) {
-            $this->validate($request, [
-                'title' => 'required',
-                'msg'   => 'required',
-                'cat'   => 'required',
-            ]);
-
-            $news = News::whereId($id)->first();
-
-            $news->title = $request->get('title');
-            $news->news_md = $request->get('msg');
-            $news->news_html = \Markdown::convertToHtml($request->get('msg'));
-            $news->news_category = $request->get('cat');
-            $news->save();
-        }
-
+        $news = News::findOrFail($id);
+        $this->authorize('update', $news);
+        $news->update($this->validatedContent($request));
+        Cache::forget('home.news');
         return redirect()->action('NewsController@show', $id);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param int $id
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function destroy($id)
     {
-        if (\Auth::user()->hasRole(['admin', 'owner', 'moderator'])) {
-            $news = News::whereId($id)->first();
-            $news->delete();
-        }
-
+        $news = News::findOrFail($id);
+        $this->authorize('delete', $news);
+        $news->delete();
+        Cache::forget('home.news');
         return redirect()->action('NewsController@index');
     }
 
     public function approve($id, $approve)
     {
-        if (\Auth::user()->hasRole(['admin', 'owner', 'moderator'])) {
-            $news = News::whereId($id)->first();
-            $news->approved = $approve;
-            $news->save();
-        }
-
+        $news = News::findOrFail($id);
+        $this->authorize('approve', $news);
+        abort_unless(in_array((string) $approve, ['0', '1'], true), 404);
+        $news->approved = (int) $approve;
+        $news->save();
+        Cache::forget('home.news');
         return redirect()->action('NewsController@show', $id);
+    }
+
+    private function validatedContent(Request $request): array
+    {
+        $data = $request->validate([
+            'title' => 'required|string|max:255', 'cat' => 'required|string|max:255',
+            'msg' => 'required|string|max:9999',
+        ]);
+        $html = (string) \Markdown::convert($data['msg']);
+        abort_if(mb_strlen($html) > 9999, 422);
+        return ['title' => $data['title'], 'news_category' => $data['cat'], 'news_md' => $data['msg'], 'news_html' => $html];
     }
 }

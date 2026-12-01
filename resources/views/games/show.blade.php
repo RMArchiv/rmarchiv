@@ -326,13 +326,13 @@
                             </div>
                         </div>
                     </div>
-                    @if($game->comments()->count() > 0)
+                    @if($game->comments()->where('deleted', 0)->count() > 0)
                         <div class="row mt-4">
                             <div class="col-md-12">
                                 <div class="card">
                                     <div class="card-header">{{ trans('app.comments') }}</div>
                                     <div class="card-body">
-                                        @foreach($game->comments()->get() as $comment)
+                                        @foreach($game->comments()->where('deleted', 0)->get() as $comment)
                                             <div class="media">
                                                 <div class="media-left">
                                                     <a href='{{ url('users', $comment->user_id) }}'
@@ -404,7 +404,7 @@
                             <div class="card">
                                 <div class="card-header">{{ trans('app.add_comment') }}</div>
                                 <div class="card-body">
-                                    @permission(('create-game-comments'))
+                                    @can('create', [\App\Models\Comment::class, 'game'])
                                     <form method="POST" action="{{action('CommentController@add')}}">
                                         @csrf
                                     <input type="hidden" name='content_id' value="{{ $game->id }}">
@@ -441,7 +441,7 @@
                                     </form>
                                     @else
                                         {{ trans('app.your_permissions_are_too_low') }}
-                                    @endpermission
+                                    @endcan
                                 </div>
                             </div>
                         </div>

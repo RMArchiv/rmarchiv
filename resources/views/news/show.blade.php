@@ -8,7 +8,7 @@
                     <div class="btn-toolbar float-end">
                         <div class="btn-group">
                             @if(Auth::check())
-                                @if(Auth::user()->settings->is_admin)
+                                @if(Auth::user()->settings?->is_admin && \Gate::allows('delete', $news))
                                     <a class="btn btn-primary" href="javascript:void(0);" onclick="event.currentTarget.querySelector('form').submit();">
                                         <form action="{{ url('/news', $news->id) }}" method="post">
                                             {{ csrf_field() }}
@@ -17,16 +17,16 @@
                                         <span class="fa fa-trash"></span>
                                     </a>
                                 @endif
-                                @permission(('edit-news'))
+                                @can('approve', $news)
                                 @if($news->approved == 1)
                                     <a class="btn btn-primary" href="{{ url('news/'.$news->id.'/approve/0') }}"><span class="fa fa-minus"></span></a>
                                 @else
                                     <a class="btn btn-primary" href="{{ url('news/'.$news->id.'/approve/1') }}"><span class="fa fa-plus"></span></a>
                                 @endif
-                                @endpermission
-                                @permission(('edit-news'))
+                                @endcan
+                                @can('update', $news)
                                 <a class="btn btn-primary" href="{{ action('NewsController@edit', $news->id) }}"><span class="fa fa-edit"></span></a>
-                                @endpermission
+                                @endcan
                             @endif
                         </div>
                     </div>
@@ -59,13 +59,13 @@
                 </div>
             </div>
         </div>
-        @if($news->comments()->count() > 0)
+        @if($news->comments()->where('deleted', 0)->count() > 0)
             <div class="row">
                 <div class="col-md-12 mb-3">
                     <div class="card">
                         <div class="card-header">{{ trans('app.comments') }}</div>
                         <div class="card-body">
-                            @foreach($news->comments()->get() as $comment)
+                            @foreach($news->comments()->where('deleted', 0)->get() as $comment)
                                 <div class="media">
                                     <div class="media-left">
                                         <a href='{{ url('users', $comment->user_id) }}'
@@ -133,7 +133,7 @@
                 <div class="card">
                     <div class="card-header">{{ trans('app.add_comment') }}</div>
                     <div class="card-body">
-                        @permission(('create-game-comments'))
+                        @can('create', [\App\Models\Comment::class, 'news'])
                         <form action="{{action('CommentController@add')}}" method="POST">
                             @csrf
 
@@ -162,7 +162,7 @@
                         </form>
                         @else
                             {{ trans('app.your_permissions_are_too_low') }}
-                        @endpermission
+                        @endcan
                     </div>
                 </div>
             </div>

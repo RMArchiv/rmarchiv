@@ -80,8 +80,8 @@
 
                 <div class='rmarchivtbl' id='rmarchivbox_prodcomments'>
                     <h2>{{trans('app.comments')}}</h2>
-                    @if($event->comments->count() > 0)
-                        @foreach($event->comments as $comment)
+                    @if($event->comments->where('deleted', 0)->count() > 0)
+                        @foreach($event->comments->where('deleted', 0) as $comment)
                             <div class='comment cite-{{ $comment->user_id }}' id='c{{ $comment->id }}'>
                                 <div class='content'>
                                     {!! $comment->comment_html !!}
@@ -124,7 +124,7 @@
                     </div>
                 </div>
 
-                @if(Auth::check())
+                @if(\Gate::allows('create', [\App\Models\Comment::class, 'event']))
                     <div class='rmarchivtbl' id='rmarchivbox_prodpost'>
                         <h2>kommentar hinzufügen</h2>
                         <form method="POST" action="{{ action("CommentController@add") }}">

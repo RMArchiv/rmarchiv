@@ -33,7 +33,7 @@
                                     </div>
                                 </li>
                             @else
-                                @permission(('edit-news'))
+                                @can('view', $item)
                                 <li class="list-group-item active media" style="margin-top: 0px;">
                                     <a class="float-end" href="{{ route('news.show', $item->id) }}"><span class="badge">{{ $item->comments->count() }}</span></a>
                                     <a class="float-start" href="{{ url('users', $item->user->id) }}"><img class="media-object img-rounded" width="42px" src="//{{ config('app.avatar_path') }}?size=42&gender=male&id={{ $item->user->id }}" alt="{{ $item->user->name }}"></a>
@@ -48,7 +48,7 @@
                                         </div>
                                     </div>
                                 </li>
-                                @endpermission
+                                @endcan
                             @endif
                         @endforeach
                     </ul>

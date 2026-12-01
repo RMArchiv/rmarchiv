@@ -119,12 +119,12 @@ Route::get('search/{orderby?}/{direction?}/{query?}', 'SearchController@index');
 Route::post('search', 'SearchController@search');
 
 //Entwickler Routen
-Route::resource('developer', 'DeveloperController');
+Route::resource('developer', 'DeveloperController')->only(['index', 'show']);
 Route::get('developer/index/{orderby?}/{direction?}', 'DeveloperController@index')->name('developer.index.sorted');
 Route::get('developer/{id}/{orderby?}/{direction?}', 'DeveloperController@show');
 
 //CDC Routen
-Route::resource('cdc', 'CDCController');
+Route::resource('cdc', 'CDCController')->only(['index', 'create', 'store']);
 
 //Ressource Routen
 Route::get('resources', 'ResourceController@index')->name('resources');

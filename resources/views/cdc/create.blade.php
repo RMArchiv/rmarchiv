@@ -38,7 +38,7 @@
                             Coup de coeur hinzufügen
                         </div>
                         <div class="card-body">
-                            <div class="form-group" id="gamename">
+                            <div class="form-group" id="row_game">
                                 <label for="gamename" class="col-lg-2 col-form-label">Spiel</label>
                                 <input type="text" class="d-none auto form-control" name="gamename" id="gamename">
                                 <div class="searchbar"></div>

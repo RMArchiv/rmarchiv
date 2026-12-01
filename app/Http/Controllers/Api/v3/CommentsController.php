@@ -24,15 +24,16 @@ class CommentsController extends Controller
     {
         \Debugbar::disable();
 
-        $type = (string) $request->query('type', '');
-        $contentId = (int) $request->query('id', 0);
-        $allowed = ['game', 'news', 'resource', 'event'];
-
-        if ($contentId <= 0 || ! in_array($type, $allowed, true)) {
-            return response()->json([
-                'status_code' => 422,
-                'message' => 'type and id are required.',
-            ], 422);
+        $validator = \Validator::make($request->query(), [
+            'type' => 'required|in:game,news,resource,event', 'id' => 'required|integer|min:1',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['status_code' => 422, 'message' => 'Invalid comment target.'], 422);
+        }
+        $type = $request->query('type');
+        $contentId = (int) $request->query('id');
+        if (!\App\Services\CommentTarget::find($type, $contentId, true)) {
+            return response()->json(['status_code' => 404, 'message' => 'Content not found.'], 404);
         }
 
         $comments = Comment::where('content_type', '=', $type)
@@ -67,28 +68,38 @@ class CommentsController extends Controller
     {
         \Debugbar::disable();
 
-        $type = (string) $request->input('type', '');
-        $contentId = (int) $request->input('id', 0);
-        $message = (string) $request->input('comment', '');
-        $allowed = ['game', 'news', 'resource', 'event'];
-
-        if ($contentId <= 0 || ! in_array($type, $allowed, true) || trim($message) === '') {
-            return response()->json([
-                'status_code' => 422,
-                'message' => 'type, id and comment are required.',
-            ], 422);
+        $validator = \Validator::make($request->all(), [
+            'type' => 'required|in:game,news,resource,event', 'id' => 'required|integer|min:1',
+            'comment' => 'required|string|max:5000',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['status_code' => 422, 'message' => 'Invalid comment.'], 422);
         }
-
-        $comment = new Comment();
-        $comment->user_id = Auth::id();
-        $comment->content_id = $contentId;
-        $comment->content_type = $type;
-        $comment->comment_md = $message;
-        $comment->comment_html = Markdown::convert($message);
-        $comment->vote_up = 0;
-        $comment->vote_down = 0;
-        $comment->deleted = 0;
-        $comment->save();
+        $type = $request->input('type');
+        $contentId = (int) $request->input('id');
+        if (\Gate::denies('create', [Comment::class, $type])) {
+            return response()->json(['status_code' => 403, 'message' => 'Not allowed to comment.'], 403);
+        }
+        $target = \App\Services\CommentTarget::find($type, $contentId, true);
+        if (!$target) {
+            return response()->json(['status_code' => 404, 'message' => 'Content not found.'], 404);
+        }
+        $html = (string) Markdown::convert($request->input('comment'));
+        if (mb_strlen($html) > 6000) {
+            return response()->json(['status_code' => 422, 'message' => 'Rendered comment too long.'], 422);
+        }
+        $comment = \DB::transaction(function () use ($target, $type, $contentId, $request, $html) {
+            $target->newQuery()->lockForUpdate()->findOrFail($contentId);
+            $comment = Comment::create([
+                'user_id' => Auth::id(), 'content_type' => $type, 'content_id' => $contentId,
+                'comment_md' => $request->input('comment'), 'comment_html' => $html,
+                'vote_up' => 0, 'vote_down' => 0, 'deleted' => 0, 'delete_reason' => '',
+            ]);
+            if ($type === 'game') {
+                \App\Helpers\DatabaseHelper::setVotesAndComments($contentId);
+            }
+            return $comment;
+        });
 
         return response()->json([
             'status_code' => 201,

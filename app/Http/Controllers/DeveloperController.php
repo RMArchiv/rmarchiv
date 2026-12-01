@@ -47,6 +47,7 @@ class DeveloperController extends Controller
      */
     public function show($id, $orderby = 'title', $direction = 'asc')
     {
+        \App\Models\Developer::whereNull('deleted_at')->findOrFail($id);
         $games = Game::with('developers')
             ->leftJoin('games_developer as gd', 'gd.game_id', '=', 'games.id')
             ->Join('developer', 'gd.developer_id', '=', 'developer.id')

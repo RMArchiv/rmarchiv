@@ -91,7 +91,9 @@ class ResourceController extends Controller
     private function getResourceListing(Request $request, ?string $type = null, ?string $category = null)
     {
         $sort = $request->query('sort', 'created_at');
-        $direction = strtolower($request->query('direction', 'desc')) === 'asc' ? 'asc' : 'desc';
+        $sort = is_string($sort) ? $sort : 'created_at';
+        $requestedDirection = $request->query('direction', 'desc');
+        $direction = is_string($requestedDirection) && strtolower($requestedDirection) === 'asc' ? 'asc' : 'desc';
 
         $sortMap = [
             'type' => 'resources.type',
@@ -116,6 +118,7 @@ class ResourceController extends Controller
             ->leftJoin('comments', function ($join) {
                 $join->on('comments.content_id', '=', 'resources.id');
                 $join->on('comments.content_type', '=', \DB::raw("'resource'"));
+                $join->where('comments.deleted', 0)->whereNull('comments.deleted_at');
             })
             ->select([
                 'resources.id as resid',
@@ -160,11 +163,13 @@ class ResourceController extends Controller
 
     public function show($type, $cat, $id)
     {
+        Resource::where('type', $type)->where('cat', $cat)->findOrFail($id);
         $resource = \DB::table('resources')
             ->leftJoin('users', 'resources.user_id', '=', 'users.id')
             ->leftJoin('comments', function ($join) {
                 $join->on('comments.content_id', '=', 'resources.id');
                 $join->on('comments.content_type', '=', \DB::raw("'resource'"));
+                $join->where('comments.deleted', 0)->whereNull('comments.deleted_at');
             })
             ->select([
                 'resources.id as id',
@@ -192,6 +197,7 @@ class ResourceController extends Controller
             ->select(['comments.id', 'comments.user_id', 'comments.comment_html', 'comments.created_at', 'users.name',
                 'comments.vote_up', 'comments.vote_down', ])
             ->where('content_type', '=', \DB::raw("'resource'"))
+            ->where('comments.deleted', 0)->whereNull('comments.deleted_at')
             ->where('content_id', '=', $id)
             ->orderBy('created_at', 'asc')->get();
 
@@ -203,11 +209,14 @@ class ResourceController extends Controller
 
     public function create()
     {
+        $this->authorize('create', Resource::class);
         return view('resources.create');
     }
 
     public function create_steps(Request $request)
     {
+        $this->authorize('create', Resource::class);
+        $request->validate(['step' => 'required|integer|between:2,4', 'type' => 'required|in:gfx,sfx,scripts,tools', 'cat' => 'required_if:step,3,4|nullable|string|max:255', 'title' => 'required_if:step,4|nullable|string|max:255', 'desc' => 'required_if:step,4|nullable|string|max:4000', 'content_type' => 'required_if:step,4|nullable|in:url,audio,video,image,archive']);
         return view('resources.create', [
             'request' => $request,
         ]);
@@ -215,22 +224,29 @@ class ResourceController extends Controller
 
     public function store(Request $request)
     {
+        $this->authorize('create', Resource::class);
         $this->validate($request, [
-            'step'         => 'required',
-            'type'         => 'required|not_in:0',
-            'cat'          => 'required|not_in:0',
-            'title'        => 'required',
-            'desc'         => 'required',
-            'content_type' => 'required',
+            'step'         => 'required|in:5',
+            'type'         => 'required|in:gfx,sfx,scripts,tools',
+            'cat'          => 'required|string|max:255|not_in:0',
+            'title'        => 'required|string|max:255',
+            'desc'         => 'required|string|max:4000',
+            'msg'          => 'nullable|string|max:4000',
+            'content_type' => 'required|in:url,audio,video,image,archive',
         ]);
 
+        $description = $request->input('msg') ?? $request->input('desc');
+        $html = (string) \Markdown::convert($description);
+        abort_if(mb_strlen($html) > 6000, 422);
         if ($request->get('content_type') == 'url') {
+            $request->validate(['url' => 'required|url:http,https|max:1000']);
             if (filter_var($request->get('url'), FILTER_VALIDATE_URL)) {
                 $content_path = $request->get('url');
             } else {
                 return back()->withInput();
             }
         } else {
+            $request->validate(['uuid' => 'required|uuid', 'ext' => 'required|regex:/\A[a-z0-9]{1,16}\z/']);
             $storagetemp = 'temp/'.$request->get('uuid').'/file';
             $storagedest = 'resources/'.$request->get('uuid').'.'.$request->get('ext');
 
@@ -249,8 +265,8 @@ class ResourceController extends Controller
         $res->cat = $request->get('cat');
         $res->user_id = \Auth::id();
         $res->title = $request->get('title');
-        $res->desc_md = $request->get('msg');
-        $res->desc_html = \Markdown::convert($request->get('msg'));
+        $res->desc_md = $description;
+        $res->desc_html = $html;
         $res->content_path = $content_path;
         $res->content_type = $request->get('content_type');
         $res->save();

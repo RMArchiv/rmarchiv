@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\ArchiveFixtures;
+
+final class EditorialAccessPolicyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function grant(string $role, string ...$permissions): void
+    {
+        $roleId = DB::table('user_roles')->where('name', $role)->value('id');
+        foreach ($permissions as $permission) {
+            $id = DB::table('user_permissions')->where('name', $permission)->value('id')
+                ?: DB::table('user_permissions')->insertGetId(['name' => $permission]);
+            DB::table('user_permission_role')->insertOrIgnore(['role_id' => $roleId, 'permission_id' => $id]);
+        }
+    }
+
+    private function token($user): array
+    {
+        $token = 'editorial-fixture-'.$user->id;
+        DB::table('users')->where('id', $user->id)->update(['api_token' => hash('sha256', $token)]);
+        return ['Authorization' => 'Bearer '.$token];
+    }
+
+    public function test_news_submission_visibility_and_approval(): void
+    {
+        $author = ArchiveFixtures::account('news-author');
+        $other = ArchiveFixtures::account('news-other');
+        $moderator = ArchiveFixtures::account('news-moderator', 'moderator');
+        $this->grant('moderator', 'approve-news', 'edit-news');
+        $data = ['title' => 'Unpublished fixture', 'cat' => 'General', 'msg' => 'Fixture body'];
+        $this->postJson('/news', $data)->assertForbidden();
+        $this->actingAs($author)->post('/news', $data)->assertRedirect();
+        $id = DB::table('news')->where('title', $data['title'])->value('id');
+        $this->assertDatabaseHas('news', ['id' => $id, 'approved' => 0, 'user_id' => $author->id]);
+        $this->get('/news/'.$id)->assertOk();
+        $this->actingAs($other)->getJson('/news/'.$id)->assertNotFound();
+        $this->get('/news')->assertOk()->assertDontSee('Unpublished fixture');
+        $this->putJson('/news/'.$id, $data)->assertForbidden();
+        $this->deleteJson('/news/'.$id)->assertForbidden();
+        $this->actingAs($moderator)->getJson('/news/'.$id.'/approve/2')->assertNotFound();
+        $this->get('/news/'.$id.'/approve/1')->assertRedirect();
+        $this->actingAs($other)->get('/news/'.$id)->assertOk();
+        $this->actingAs($moderator)->put('/news/'.$id, [...$data, 'title' => 'Approved fixture'])->assertRedirect();
+        $this->assertDatabaseHas('news', ['id' => $id, 'title' => 'Approved fixture', 'approved' => 1]);
+        $this->get('/news/'.$id.'/approve/0')->assertRedirect();
+        $this->actingAs($other)->getJson('/news/'.$id)->assertNotFound();
+    }
+
+    public function test_cdc_permission_exact_title_and_no_duplicate(): void
+    {
+        $editor = ArchiveFixtures::account('cdc-editor', 'cdc-editor');
+        $other = ArchiveFixtures::account('cdc-other');
+        $this->grant('cdc-editor', 'admin-cdc');
+        $a = ArchiveFixtures::game($editor);
+        $b = ArchiveFixtures::game($editor);
+        DB::table('games')->where('id', $a['game'])->update(['title' => 'Fixture A', 'subtitle' => 'First']);
+        DB::table('games')->where('id', $b['game'])->update(['title' => 'Fixture B', 'subtitle' => 'Second']);
+        $this->actingAs($other)->postJson('/cdc', ['gamename' => 'Fixture A -=- First'])->assertForbidden();
+        $this->actingAs($editor)->postJson('/cdc', ['gamename' => 'Fixture A -=- Second'])->assertNotFound();
+        $this->post('/cdc', ['gamename' => 'Fixture B -=- Second'])->assertRedirect();
+        $this->post('/cdc', ['gamename' => 'Fixture B -=- Second'])->assertRedirect();
+        $this->assertSame(1, DB::table('games_coupdecoeur')->count());
+        $this->assertDatabaseHas('games_coupdecoeur', ['game_id' => $b['game'], 'user_id' => $editor->id]);
+    }
+
+    public function test_developer_relations_require_editor_and_matching_game(): void
+    {
+        $editor = ArchiveFixtures::account('dev-editor', 'editor');
+        $other = ArchiveFixtures::account('dev-other');
+        $this->grant('editor', 'create-games');
+        $a = ArchiveFixtures::game($editor);
+        $b = ArchiveFixtures::game($editor);
+        $developer = DB::table('developer')->insertGetId(['name' => 'Fixture developer', 'short' => '', 'website_url' => '', 'user_id' => $editor->id]);
+        $url = '/games/'.$a['game'].'/developer';
+        $this->actingAs($other)->postJson($url, ['developer' => 'Fixture developer'])->assertForbidden();
+        $this->actingAs($editor)->post($url, ['developer' => 'Fixture developer'])->assertRedirect();
+        $this->post($url, ['developer' => 'Fixture developer'])->assertRedirect();
+        $this->assertSame(1, DB::table('games_developer')->where('game_id', $a['game'])->count());
+        $this->postJson('/games/'.$b['game'].'/developer/delete', ['devid' => $developer])->assertNotFound();
+        $this->post($url.'/delete', ['devid' => $developer])->assertRedirect();
+        $this->assertDatabaseMissing('games_developer', ['game_id' => $a['game'], 'developer_id' => $developer]);
+        $this->getJson('/developer/999999999')->assertNotFound();
+    }
+
+    public function test_web_and_api_comment_rights_and_moderation(): void
+    {
+        \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);
+        $writer = ArchiveFixtures::account('comment-writer', 'writer');
+        $other = ArchiveFixtures::account('comment-other');
+        $moderator = ArchiveFixtures::account('comment-mod', 'moderator');
+        $this->grant('writer', 'create-game-comments');
+        $this->grant('moderator', 'admin-comments');
+        $game = ArchiveFixtures::game($writer);
+        $data = ['content_type' => 'game', 'content_id' => $game['game'], 'msg' => 'Fixture comment', 'rating' => 'up'];
+        $this->actingAs($other)->postJson('/comment', $data)->assertForbidden();
+        $this->actingAs($writer)->postJson('/comment', [...$data, 'content_id' => 999999999])->assertNotFound();
+        $this->postJson('/comment', [...$data, 'content_type' => 'user'])->assertUnprocessable();
+        $this->post('/comment', $data)->assertRedirect();
+        $this->post('/comment', [...$data, 'msg' => 'Second comment'])->assertRedirect();
+        $id = DB::table('comments')->where('comment_md', 'Fixture comment')->value('id');
+        $this->assertSame(1, (int) DB::table('comments')->where('content_id', $game['game'])->sum('vote_up'));
+        $this->postJson('/comment/delete/'.$id, ['reason' => 'Not allowed'])->assertForbidden();
+        $this->actingAs($moderator)->post('/comment/delete/'.$id, ['reason' => 'Moderated'])->assertRedirect();
+        $this->assertDatabaseHas('comments', ['id' => $id, 'deleted' => 1]);
+        $this->assertDatabaseHas('games', ['id' => $game['game'], 'voteup' => 0, 'comments' => 1]);
+        $this->getJson('/api/v3/comments?type=game&id='.$game['game'])->assertOk()->assertJsonCount(1, 'data');
+        $this->post('/comment/restore/'.$id)->assertRedirect();
+        $this->assertDatabaseHas('comments', ['id' => $id, 'deleted' => 0]);
+        $this->assertDatabaseHas('games', ['id' => $game['game'], 'voteup' => 1, 'comments' => 2]);
+        $api = ['type' => 'game', 'id' => $game['game'], 'comment' => 'API comment'];
+        $this->postJson('/api/v3/comments', $api, $this->token($other))->assertForbidden();
+        $headers = $this->token($writer);
+        $this->postJson('/api/v3/comments', [...$api, 'id' => 999999999], $headers)->assertNotFound();
+        $this->postJson('/api/v3/comments', [...$api, 'comment' => ['bad']], $headers)->assertUnprocessable();
+        $this->postJson('/api/v3/comments', $api, $headers)->assertCreated();
+        $this->assertDatabaseHas('comments', ['user_id' => $writer->id, 'comment_md' => 'API comment']);
+        $this->getJson('/api/v3/comments?type=game&id=999999999')->assertNotFound();
+    }
+
+    public function test_resource_creation_checks_permission_types_and_url(): void
+    {
+        \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);
+        $editor = ArchiveFixtures::account('resource-editor', 'editor');
+        $other = ArchiveFixtures::account('resource-other');
+        $this->grant('editor', 'create-games');
+        $data = ['step' => 5, 'type' => 'gfx', 'cat' => 'charset', 'title' => 'Fixture resource',
+            'desc' => 'Fixture description', 'content_type' => 'url', 'url' => 'https://example.invalid/resource'];
+        $this->actingAs($other)->postJson('/resources/create/store', $data)->assertForbidden();
+        $this->actingAs($editor)->postJson('/resources/create/store', [...$data, 'type' => 'invalid'])->assertUnprocessable();
+        $this->postJson('/resources/create/store', [...$data, 'url' => 'file:///etc/passwd'])->assertUnprocessable();
+        $this->postJson('/resources/create/store', [...$data, 'content_type' => 'archive', 'uuid' => '../invalid', 'ext' => 'zip'])->assertUnprocessable();
+        $this->post('/resources/create/store', $data)->assertRedirect(route('resources'));
+        $id = DB::table('resources')->where('title', 'Fixture resource')->value('id');
+        $this->assertDatabaseHas('resources', ['id' => $id, 'user_id' => $editor->id, 'desc_md' => 'Fixture description']);
+        $this->getJson('/resources/sfx/charset/'.$id)->assertNotFound();
+    }
+}

@@ -170,13 +170,14 @@ class Game extends Model
     {
         // Retrieve collection of the newest comment with an vote by each user
         $newCommentVotesPerUser = $this->comments()
-            ->select(["user_id", "comment_md", "vote_up", "vote_down", DB::raw('MAX(created_at) AS max_created_at')])
+            ->select(['id', 'user_id', 'vote_up', 'vote_down', 'created_at'])
+            ->where('deleted', 0)
             ->where('content_id', $this->id)
             ->where((function (Builder $query) {
                 $query->orWhere("vote_up", "=", 1)->orWhere("vote_down", "=", 1);;
             }))
-            ->groupBy('user_id')
-            ->get();
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->get()->unique('user_id');
 
         $vote['up'] = 0;
         $vote['down'] = 0;

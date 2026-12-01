@@ -37,7 +37,7 @@ class DatabaseHelper
                 'voteup'   => $game->votes['up'],
                 'votedown' => $game->votes['down'],
                 'avg'      => $game->votes['avg'],
-                'comments' => $game->comments()->count(),
+                'comments' => $game->comments()->where('deleted', 0)->count(),
             ]);
     }
 
