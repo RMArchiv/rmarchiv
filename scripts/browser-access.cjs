@@ -228,7 +228,7 @@ const sizes = [320, 390, 768, 1024, 1440];
         await clickForm(owner, '/user_settings/change/disable_widget_news/1');
         await clickForm(owner, '/user_settings/change/disable_widget_news/0');
         const logout = owner.page.locator('form[action$="/logout"]').first();
-        await logout.locator('xpath=ancestor::li[contains(@class,"dropdown")]').locator('[data-bs-toggle="dropdown"]').click();
+        await owner.page.locator('#rm-account-menu > summary').click();
         const [logoutResponse] = await Promise.all([
             owner.page.waitForResponse(r => r.url() === target + '/logout' && r.request().method() === 'POST'),
             owner.page.waitForNavigation({waitUntil:'domcontentloaded'}),

@@ -79,6 +79,25 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.ok(cookies.some(c => c.name === sessionName));
         assert.ok(!cookies.some(c => c.name === 'rmarchiv_cookie' || c.name === 'XSRF-TOKEN'));
 
+        // One authenticated menu at every breakpoint; no duplicate logout form.
+        await page.setViewportSize({width:390,height:844});
+        await page.locator('.rm-nav-ready').waitFor();
+        const mobileNav = page.locator('#rm-navigation');
+        await page.locator('.rm-nav-toggle').focus();
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(()=>document.querySelector('.rm-nav-toggle').getAttribute('aria-expanded')==='true');
+        await mobileNav.locator('#rm-account-menu > summary').focus();
+        await page.keyboard.press('Enter');
+        assert.ok(await mobileNav.locator('a[href$="/user_settings"]').isVisible());
+        assert.ok(await mobileNav.locator('a[href$="/messages"]').isVisible());
+        assert.equal(await mobileNav.locator('#rm-admin-menu').count(),0);
+        assert.equal(await page.locator('form[action$="/logout"]').count(),1);
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(()=>document.querySelector('.rm-nav-toggle').getAttribute('aria-expanded')==='false');
+        await page.setViewportSize({width:1440,height:900});
+        console.log('Isolated member mobile navigation and role menu passed.');
+
         // Real settings form: default off, explicit opt-in, then revoke.
         const checkbox = page.locator('#show_nsfw');
         assert.equal(await checkbox.isChecked(), false);

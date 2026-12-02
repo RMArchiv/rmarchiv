@@ -35,7 +35,7 @@ const widths = [320, 390, 768, 1024, 1440];
                     }
                     assert.ok(overflow <= 1, path + ' overflow ' + overflow);
                     const logo = await page.locator('.rm-header-logo').count();
-                    if (logo) assert.equal(Math.round((await page.locator('.rm-header-logo').boundingBox()).height), 100);
+                    if (logo) assert.equal(Math.round((await page.locator('.rm-header-logo').boundingBox()).height), 64);
                 }
                 async function interaction(name) {
                     await page.waitForTimeout(150);

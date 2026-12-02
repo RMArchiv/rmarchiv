@@ -1,4 +1,4 @@
-<div class="mt-1 mb-1">
+<div class="rm-brand">
     @php
         try {
             $logo = \Illuminate\Support\Facades\Cache::remember('header.random_logo', now()->addMinutes(10), function () {
@@ -15,13 +15,14 @@
             $logo = null;
         }
     @endphp
-    @if($logo)
-    <a href="/">
-        <img class="rm-header-logo mx-auto d-block w-100" height="100" src="{{ route('logo.show', $logo->logoid) }}" alt="Logo: {{ $logo->title }}"/>
+    <a class="rm-brand-link" href="{{ url('/') }}" aria-label="{{ __('navigation.home') }} – RMArchiv">
+        @if($logo)
+            <img class="rm-header-logo" height="64" src="{{ route('logo.show', $logo->logoid) }}" alt="{{ $logo->title }}">
+        @else
+            <span class="rm-brand-fallback">RMArchiv</span>
+        @endif
     </a>
-    <p class="text-center small d-sm-none mb-1">logo '{{ $logo->title }}' by <a href='{{ url('users', $logo->id) }}' class='user'>{{ $logo->name }}</a> :: {{ config('app.name') }} is brought to you with love.</p>
-    <p class="text-center d-none d-sm-block">logo '{{ $logo->title }}' by <a href='{{ url('users', $logo->id) }}' class='user'>{{ $logo->name }}</a> :: {{ config('app.name') }} is brought to you with love.</p>
-    @else
-        <p class="text-center">No Logo until now!</p>
+    @if($logo)
+        <div class="rm-logo-credit">{{ $logo->title }} · @if($logo->id)<a href="{{ url('users', $logo->id) }}">{{ $logo->name }}</a>@endif</div>
     @endif
 </div>

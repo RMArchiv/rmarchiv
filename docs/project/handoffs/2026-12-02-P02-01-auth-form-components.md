@@ -18,3 +18,7 @@ Datum 2026-12-02. Ausgangsrevision 6b6637a8, dev sauber und origin/dev identisch
 ## Fortsetzung / Rückrolle
 
 Neue CI prüfen, konkrete Regressionen beheben. Danach unabhängige Header-/Navigationsteilaufgabe P02-02 nach ADR-0007 beginnen, insbesondere Reflow/Zoom, alte Ziele, Rollenmenüs und Tastatur; verbleibende vollständige Paket-/Accessibility-Abnahme belegen. Kein DONE ohne ursprüngliche Voraussetzungen. Rückrolle gezielter Commit-Revert, npm run build, view:clear; keine Schema- oder Authdatenänderung.
+
+## CI-Abnahme
+
+CI 46857091293 für 032b0112 vollständig success (217 Tests/4022 Assertions, isolierter HTTPS-Browser einschließlich Fehlerlogin). #509 geschlossen. CSS-Zoom-Reflow-Befund durch #510 erneut erfolgreich geprüft; vollständige native Zoom-/Screenreader- und P01-08-Gate-Abnahme offen. P02-01 BLOCKED, keine Freigabe. Unabhängige P02-02-Navigation gemäß ADR-0007 begonnen.

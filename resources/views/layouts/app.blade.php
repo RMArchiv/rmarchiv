@@ -61,6 +61,7 @@
 
 {{--  @include('_partials.header') --}}
 @include('_partials.navigation', ['part' => 'toppart'])
+<main id="rm-main-content" tabindex="-1">
 
 @if(Auth::check())
     @if(Auth::user()->isBanned())
@@ -103,6 +104,7 @@
 
 
 {{-- @include('_partials.navigation', ['part' => 'bottompart']) --}}
+</main>
 @include('_partials.footer')
 
 @include('cookie-consent::index')
