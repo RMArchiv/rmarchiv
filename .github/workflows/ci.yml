@@ -200,6 +200,35 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: vendor/bin/phpunit
+      - name: Isolated HTTPS browser session regression
+        env:
+          APP_URL: https://dev.rmarchiv.de:8443
+          APP_DEBUG: "false"
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          DB_TEST_DATABASE: rmarchiv_test
+          DB_TEST_USERNAME: rmarchiv_test
+          DB_TEST_PASSWORD: rmarchiv-test-only
+          SESSION_SECURE_COOKIE: "true"
+          TRUSTED_PROXIES: 127.0.0.1
+          MAIL_DRIVER: array
+          DEBUGBAR_ENABLED: "false"
+          MODEL_CACHE_ENABLED: "false"
+        run: |
+          php scripts/ci-session-fixture.php
+          npm install --prefix "$RUNNER_TEMP/rm-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/rm-browser/node_modules/.bin/playwright" install chromium --with-deps
+          cp scripts/browser-session-ci.cjs "$RUNNER_TEMP/rm-browser/"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=dev.rmarchiv.de' -keyout "$RUNNER_TEMP/test-tls.key" -out "$RUNNER_TEMP/test-tls.crt" >/dev/null 2>&1
+          php -S 127.0.0.1:8000 -t public server.php >"$RUNNER_TEMP/session-web.log" 2>&1 &
+          web_pid=$!
+          python3 scripts/ci-https-proxy.py "$RUNNER_TEMP/test-tls.crt" "$RUNNER_TEMP/test-tls.key" &
+          proxy_pid=$!
+          trap 'kill "$web_pid" "$proxy_pid" 2>/dev/null || true' EXIT
+          for i in {1..20}; do
+            if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
+            sleep 1
+          done
+          node "$RUNNER_TEMP/rm-browser/browser-session-ci.cjs"
       - name: Composer security audit
         if: always()
         run: composer audit --locked
