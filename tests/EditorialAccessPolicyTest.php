@@ -114,16 +114,28 @@ final class EditorialAccessPolicyTest extends TestCase
         $editor = ArchiveFixtures::account('cdc-editor', 'cdc-editor');
         $other = ArchiveFixtures::account('cdc-other');
         $this->grant('cdc-editor', 'admin-cdc');
+        $this->get('/cdc')->assertOk()->assertSee('data-state="empty"', false)->assertDontSee(route('cdc.create'));
         $a = ArchiveFixtures::game($editor);
         $b = ArchiveFixtures::game($editor);
         DB::table('games')->where('id', $a['game'])->update(['title' => 'Fixture A', 'subtitle' => 'First']);
         DB::table('games')->where('id', $b['game'])->update(['title' => 'Fixture B', 'subtitle' => 'Second']);
-        $this->actingAs($other)->postJson('/cdc', ['gamename' => 'Fixture A -=- First'])->assertForbidden();
+        $this->actingAs($other)->getJson('/cdc/create')->assertForbidden();
+        $this->postJson('/cdc', ['gamename' => 'Fixture A -=- First'])->assertForbidden();
+        $this->actingAs($editor)->get('/cdc/create')->assertOk()
+            ->assertSee('rm-cdc-form', false)->assertSee('for="gamename"', false);
+        $invalid = str_repeat('x', 512);
+        $this->from('/cdc/create')->post('/cdc', ['gamename'=>$invalid])
+            ->assertRedirect('/cdc/create')->assertSessionHasErrors('gamename');
+        $this->get('/cdc/create')->assertOk()->assertSee('id="gamename-error"', false)
+            ->assertSee('value="'.$invalid.'"', false);
         $this->actingAs($editor)->postJson('/cdc', ['gamename' => 'Fixture A -=- Second'])->assertNotFound();
         $this->post('/cdc', ['gamename' => 'Fixture B -=- Second'])->assertRedirect();
         $this->post('/cdc', ['gamename' => 'Fixture B -=- Second'])->assertRedirect();
         $this->assertSame(1, DB::table('games_coupdecoeur')->count());
         $this->assertDatabaseHas('games_coupdecoeur', ['game_id' => $b['game'], 'user_id' => $editor->id]);
+        $this->get('/cdc')->assertOk()->assertSee('rm-catalog-row', false)
+            ->assertSee('rm-cdc-awarded', false)->assertSee('Fixture B')->assertSee(route('cdc.create'));
+        $this->actingAs($other)->get('/cdc')->assertOk()->assertSee('Fixture B')->assertDontSee(route('cdc.create'));
     }
 
     public function test_developer_relations_require_editor_and_matching_game(): void

@@ -673,3 +673,10 @@ body { font-size: var(--rm-body-size); }
 .rm-directory-count { display: inline-block; font-variant-numeric: tabular-nums; color: var(--rm-muted); }
 .rm-directory-sort { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .4rem; min-height: 44px; }
 .rm-directory .pagination { margin-bottom: 0; }
+
+// Coup de Cœur history and optional autocomplete enhancement.
+.rm-cdc-form { max-width: 48rem; }
+.rm-cdc-form .searchbar, .rm-cdc-form .aa-Autocomplete, .rm-cdc-form .aa-Form,
+.rm-cdc-form .aa-InputWrapper, .rm-cdc-form .aa-Input { min-width: 0; max-width: 100%; }
+.rm-cdc-form .form-control { min-height: 44px; }
+.rm-cdc-awarded { color: var(--rm-accent); font-weight: 600; }

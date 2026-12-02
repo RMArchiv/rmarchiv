@@ -16,6 +16,9 @@
             @if($game->catalogDevelopers->isNotEmpty())<span><x-util.devlinks :developers="$game->catalogDevelopers" /></span>@endif
         </div>
         <div class="rm-catalog-meta">
+            @isset($awardedAt)
+                <span class="rm-cdc-awarded"><i class="fa fa-calendar" aria-hidden="true"></i> {{ __('cdc.awarded') }} <time datetime="{{ $awardedAt->toAtomString() }}">{{ $awardedAt->copy()->locale(app()->getLocale())->isoFormat('LL') }}</time></span>
+            @endisset
             <span>{{ __('app.release_date') }}: {{ $game->catalogReleaseDate() }}</span>
             <span>{{ __('app.addition_date') }} {{ \Carbon\Carbon::parse($game->created_at)->diffForHumans() }}</span>
             <span><i class="fa fa-thumbs-up" aria-hidden="true"></i> <span class="visually-hidden">{{ __('app.rate_up') }}</span>{{ $game->voteup ?? 0 }}</span>

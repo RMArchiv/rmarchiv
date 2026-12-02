@@ -269,6 +269,28 @@ const sessionName = '__Host-rmarchiv-dev-session';
             editorPage.waitForURL(url => url.pathname !== '/login'),
             editorPage.locator('form[action$="/login"] button[type=submit]').click(),
         ]);
+        // CDC: preserve native input and verify optional autocomplete selection.
+        assert.equal((await editorPage.goto(origin+'/cdc/create')).status(),200);
+        const cdcForm = editorPage.locator('.rm-cdc-form');
+        const cdcSearch = cdcForm.locator('#row_game input');
+        await cdcSearch.waitFor({state:'visible'});
+        for(const width of [320,390,768,1024,1440]){
+            await editorPage.setViewportSize({width,height:900});
+            for(const theme of ['classic','modern']){
+                await editorPage.locator('#rm-theme-footer').selectOption(theme);
+                assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'CDC form overflow '+width+' '+theme);
+            }
+        }
+        await cdcSearch.fill('Synthetic Public Game');
+        await editorPage.locator('.aa-Item').filter({hasText:'Synthetic Public Game'}).first().click();
+        assert.equal(await cdcForm.locator('#gamename').inputValue(),'Synthetic Public Game');
+        await Promise.all([
+            editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
+            cdcForm.locator('button[type=submit]').click(),
+        ]);
+        assert.equal((await editorPage.goto(origin+'/cdc')).status(),200);
+        assert.ok(await editorPage.locator('.rm-catalog-row').filter({hasText:'Synthetic Public Game'}).locator('.rm-cdc-awarded time').isVisible());
+        console.log('Isolated CDC search selection, submission and history passed.');
         // Shoutbox: warm home and history, post from the existing home form.
         await editorPage.goto(origin+'/', {waitUntil:'domcontentloaded'});
         const shoutForm = editorPage.locator('.rm-shout-form');

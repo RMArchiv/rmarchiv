@@ -1,68 +1,46 @@
 @extends('layouts.app')
-@section('pagetitle', 'Coup de coeur hinzufügen')
+@section('pagetitle', __('app.add_coupdecoeur'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>Coup de coeur hinzufügen</h1>
-                    {!! Breadcrumbs::render('cdc.create') !!}
+        <x-common.page-heading :title="__('app.add_coupdecoeur')" :eyebrow="__('app.coupdecoeur')" icon="fa-star">
+            {!! Breadcrumbs::render('cdc.create') !!}
+        </x-common.page-heading>
+        <x-common.form-errors />
+        <form action="{{ route('cdc.store') }}" method="POST" class="rm-cdc-form">
+            @csrf
+            <div class="card rm-editorial-form">
+                <div class="card-body">
+                    <div class="rm-field" id="row_game" hidden>
+                        <label class="form-label" for="rm-cdc-suggestion">{{ __('cdc.search') }}</label>
+                        <div class="searchbar"></div>
+                    </div>
+                    <x-common.field name="gamename" :label="__('app.game')" :help="__('cdc.exact_title')" required maxlength="511" />
+                </div>
+                <div class="card-footer rm-form-actions">
+                    <a class="btn btn-secondary" href="{{ route('cdc.index') }}">{{ __('app.cancel') }}</a>
+                    <button class="btn btn-primary" type="submit">{{ __('app.submit') }}</button>
                 </div>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12">
-                @if (count($errors) > 0)
-                    <div class="row">
-                        <div class="alert alert-dismissible alert-warning">
-                            <button type="button" class="close" data-bs-dismiss="alert">&times;</button>
-                            <h4>Fehler!</h4>
-                            <p>
-                            <ul>
-                                @foreach($errors->all() as $error)
-                                    <li><strong>{{ $error }}</strong></li>
-                                @endforeach
-                            </ul>
-                            </p>
-                        </div>
-                    </div>
-                @endif
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12">
-                <form class="well form-horizontal" action="{{ url('cdc') }}" method="post" enctype="multipart/form-data">
-                    {{ csrf_field() }}
-                    <div class="card">
-                        <div class="card-header">
-                            Coup de coeur hinzufügen
-                        </div>
-                        <div class="card-body">
-                            <div class="form-group" id="row_game">
-                                <label for="gamename" class="col-lg-2 col-form-label">Spiel</label>
-                                <input type="text" class="d-none auto form-control" name="gamename" id="gamename">
-                                <div class="searchbar"></div>
-                            </div>
-                            <script type="module">
-                                createAutocomplete({
-                                    apiPath: ()=>{return "ac_games"},
-                                    placeholder: "{{ trans('app.search') }}",
-                                    searchbarSelector:"#row_game .searchbar",
-                                    noResults:'{{ trans('app.game_not_found') }}',
-                                    type:"list",
-                                    action:"find",
-                                    inputSelector:"#row_game .auto",
-                                    limit:5,
-                                    additionalProps:{}
-                                });
-                            </script>
-                        </div>
-                        <div class="card-footer">
-                            <button type="submit" class="btn btn-primary">Senden</button>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
+        </form>
+        <script type="module">
+            createAutocomplete({
+                apiPath: () => 'ac_games',
+                placeholder: @json(__('app.search')),
+                searchbarSelector: '#row_game .searchbar',
+                noResults: @json(__('app.game_not_found')),
+                type: 'list',
+                action: 'find',
+                inputSelector: '#gamename',
+                changeInputOnChange: false,
+                limit: 5,
+                additionalProps: { detachedMediaQuery: 'none', id: 'rm-cdc-suggestion' }
+            });
+            const suggestions = document.querySelector('#row_game');
+            const suggestionInput = suggestions.querySelector('input');
+            if (suggestionInput) {
+                suggestions.querySelector('label').htmlFor = suggestionInput.id;
+                suggestions.hidden = false;
+            }
+        </script>
     </div>
 @endsection
