@@ -20,6 +20,16 @@ final class InlineBoxHelper
         return (string) \Markdown::convert($markdown);
     }
 
+    /** Plain, bounded teasers do not expand game embeds or output article HTML. */
+    public static function plainExcerpt(?string $markdown, ?string $legacyHtml = null, int $limit = 180): string
+    {
+        $html = self::markdownHtml($markdown, $legacyHtml);
+        $html = preg_replace('/<\/(?:p|div|li|h[1-6]|blockquote|pre|tr)>|<br\s*\/?>/i', ' ', $html);
+        $plain = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $plain = preg_replace('/\s+/u', ' ', $plain) ?? '';
+        return \Illuminate\Support\Str::limit(trim($plain), $limit, '…');
+    }
+
     /**
      * Expand legacy markup only in text, not in HTML attributes, links or code.
      * CommonMark produces escaped text and attributes before this step.

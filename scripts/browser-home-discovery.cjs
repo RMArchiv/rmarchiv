@@ -23,11 +23,17 @@ const origin = 'https://dev.rmarchiv.de';
                         overflow: document.documentElement.scrollWidth - innerWidth,
                         hero: document.querySelector('#rm-home-title').getBoundingClientRect().width,
                         cards: document.querySelectorAll('.rm-home-game-card').length,
+                        news: [...document.querySelectorAll('.rm-home-news-card')].map(e=>({height:e.getBoundingClientRect().height,excerpt:e.querySelector('p')?.textContent.length||0,link:!!e.querySelector('h3 a[href]')})),
+                        pageHeight: document.documentElement.scrollHeight,
+                        layoutColumns: getComputedStyle(document.querySelector('.rm-home-layout')).gridTemplateColumns.split(' ').length,
                         order: !!(document.querySelector('.rm-home-discovery').compareDocumentPosition(document.querySelector('.rm-home-community')) & Node.DOCUMENT_POSITION_FOLLOWING),
                         ids: [...document.querySelectorAll('.rm-home [id]')].map(e=>e.id)
                     }));
                     assert.ok(metrics.overflow <= 1, JSON.stringify({width,theme,metrics}));
                     assert.ok(metrics.hero > 0 && metrics.cards > 0 && metrics.order);
+                    assert.equal(metrics.layoutColumns,1);
+                    assert.ok(metrics.news.every(n=>n.excerpt<=181 && n.link),JSON.stringify(metrics.news));
+                    if(width>=1024) assert.ok(metrics.news.every(n=>n.height<=330),JSON.stringify(metrics.news));
                     assert.equal(new Set(metrics.ids).size, metrics.ids.length);
                     const card = page.locator('.rm-home-game-link').first();
                     assert.ok(await card.getAttribute('href'));
@@ -36,7 +42,7 @@ const origin = 'https://dev.rmarchiv.de';
                     await page.locator('.rm-home-actions a[href="#rm-global-term"]').click();
                     assert.ok(await page.locator('#rm-global-term').evaluate(e=>e===document.activeElement));
                     assert.equal(failed.length,0,JSON.stringify(failed));
-                    console.log(JSON.stringify({width,theme,cards:metrics.cards,overflow:metrics.overflow}));
+                    console.log(JSON.stringify({width,theme,cards:metrics.cards,news:metrics.news.length,maxNewsHeight:Math.max(0,...metrics.news.map(n=>n.height)),pageHeight:metrics.pageHeight,overflow:metrics.overflow}));
                 }
             } finally { await context.close(); }
         }

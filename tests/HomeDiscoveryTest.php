@@ -63,6 +63,29 @@ final class HomeDiscoveryTest extends TestCase
         $this->get('/')->assertOk()->assertSee('Synthetic Restricted Game')->assertDontSee('Home Hidden Fixture');
     }
 
+    public function test_news_teasers_are_bounded_plain_text_and_preserve_full_article_links(): void
+    {
+        $owner = ArchiveFixtures::account('home-news-owner');
+        $body = '**Visible introduction** ' . str_repeat('Long article paragraph. ', 40) . 'Unique end of full article';
+        $id = DB::table('news')->insertGetId([
+            'title' => 'Teaser fixture', 'news_md' => $body,
+            'news_html' => '<script>alert(1)</script>', 'news_category' => 'General',
+            'user_id' => $owner->id, 'approved' => 1, 'created_at' => now(),
+        ]);
+        DB::table('news')->insert([
+            'title' => 'Private draft fixture', 'news_md' => 'Draft', 'news_html' => '',
+            'news_category' => 'General', 'user_id' => $owner->id, 'approved' => 0, 'created_at' => now(),
+        ]);
+        $response = $this->get('/')->assertOk()
+            ->assertSee('id="rm-home-news"', false)->assertSee('Teaser fixture')
+            ->assertSee('Visible introduction')->assertSee(url('/news/'.$id))
+            ->assertDontSee('Unique end of full article')->assertDontSee('Private draft fixture')
+            ->assertDontSee('<script>alert(1)</script>', false);
+        $this->get('/news/'.$id)->assertOk()->assertSee('Unique end of full article');
+        $this->actingAs($owner)->post('/user_settings/change/disable_widget_news/1')->assertRedirect(route('user-settings'));
+        $this->get('/')->assertOk()->assertDontSee('id="rm-home-news"', false)->assertDontSee('Teaser fixture');
+    }
+
     public function test_empty_catalog_omits_empty_discovery_sections(): void
     {
         $this->get('/')->assertOk()

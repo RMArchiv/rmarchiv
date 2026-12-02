@@ -82,6 +82,7 @@ class UserSettingsController extends Controller
         $set = $this->settings();
         $set->{$setting} = (int) $value;
         $set->save();
+        Auth::user()->unsetRelation('settings');
         return redirect()->route('user-settings');
     }
 

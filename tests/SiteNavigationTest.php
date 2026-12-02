@@ -59,6 +59,35 @@ final class SiteNavigationTest extends TestCase
         }
     }
 
+    public function test_message_shortcut_counts_unread_individual_messages_for_current_account_only(): void
+    {
+        $reader = ArchiveFixtures::account('navigation-pn-reader');
+        $sender = ArchiveFixtures::account('navigation-pn-sender');
+        $outsider = ArchiveFixtures::account('navigation-pn-outsider');
+        $thread = \Cmgmyr\Messenger\Models\Thread::create(['subject' => 'Navigation PN fixture']);
+        $thread->addParticipant([$reader->id, $sender->id]);
+        foreach (['First', 'Second'] as $body) {
+            \Cmgmyr\Messenger\Models\Message::create(['thread_id' => $thread->id, 'user_id' => $sender->id, 'body' => $body]);
+        }
+        \Cmgmyr\Messenger\Models\Message::create(['thread_id' => $thread->id, 'user_id' => $reader->id, 'body' => 'Own']);
+        $deleted = \Cmgmyr\Messenger\Models\Message::create(['thread_id' => $thread->id, 'user_id' => $sender->id, 'body' => 'Deleted']);
+        $deleted->delete();
+        $this->actingAs($reader);
+        $dom = $this->nav();
+        $shortcut = $dom->query('//a[contains(@class,"rm-message-shortcut")]')->item(0);
+        $this->assertSame(url('/messages'), $shortcut->getAttribute('href'));
+        $this->assertSame('2 unread messages', $shortcut->getAttribute('aria-label'));
+        $this->assertSame('2', trim($shortcut->textContent));
+        $this->assertSame(1, $dom->query('.//i[contains(@class,"fa-envelope")][@aria-hidden="true"]', $shortcut)->length);
+        $this->actingAs($outsider);
+        $dom = $this->nav();
+        $this->assertSame(0, $dom->query('//a[contains(@class,"rm-message-shortcut")]//span[contains(@class,"rm-message-count")]')->length);
+        $thread->markAsRead($reader->id);
+        $this->actingAs($reader);
+        $dom = $this->nav();
+        $this->assertSame(0, $dom->query('//a[contains(@class,"rm-message-shortcut")]//span[contains(@class,"rm-message-count")]')->length);
+    }
+
     public function test_member_editor_and_moderator_see_only_eligible_actions(): void
     {
         $member = ArchiveFixtures::account('navigation-member');

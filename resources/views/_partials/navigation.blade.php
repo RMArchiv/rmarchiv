@@ -1,6 +1,6 @@
 @php
     $viewer = Auth::user();
-    $unread = $viewer ? $viewer->newThreadsCount() : 0;
+    $unread = $viewer ? $viewer->unreadMessagesCount() : 0;
     $canManage = $viewer && $viewer->can('managePermissions', \App\Models\User::class);
     $canBoard = $viewer && $viewer->hasPermission('admin-board');
     $canCdc = $viewer && $viewer->can('create', \App\Models\GamesCoupdecoeur::class);
@@ -26,7 +26,10 @@
             @guest
                 <x-common.nav-link path="/login" :label="__('app.login')" />
             @else
-                <x-common.nav-link path="/messages" :label="__('navigation.messages')">@if($unread > 0) <span class="badge">{{ $unread }}</span>@endif</x-common.nav-link>
+                <a class="rm-nav-link rm-message-shortcut" href="{{ url('/messages') }}" aria-label="{{ trans_choice('navigation.unread_messages', $unread, ['count' => $unread]) }}" title="{{ trans_choice('navigation.unread_messages', $unread, ['count' => $unread]) }}" @if(request()->is('messages', 'messages/*')) aria-current="page" @endif>
+                    <i class="fa fa-envelope" aria-hidden="true"></i>
+                    @if($unread > 0)<span class="badge rm-message-count" aria-hidden="true">{{ $unread }}</span>@endif
+                </a>
             @endguest
             <button type="button" class="btn btn-secondary rm-nav-toggle" data-bs-toggle="offcanvas" data-bs-target="#rm-navigation" aria-controls="rm-navigation"><i class="fa fa-bars" aria-hidden="true"></i> {{ __('navigation.menu') }}</button>
         </div>

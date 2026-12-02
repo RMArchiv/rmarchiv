@@ -29,6 +29,11 @@ const sizes=process.argv.slice(2).map(Number);
      const discover=nav.locator('details').nth(0), community=nav.locator('details').nth(1);
      await discover.locator('summary').focus();await page.keyboard.press('Enter');
      assert.ok(await discover.locator('a[href$="/tags"]').isVisible());
+     if(width>=992){
+      const panel=discover.locator('.rm-nav-panel');
+      const geometry=await panel.evaluate(e=>{const r=e.getBoundingClientRect(),s=e.previousElementSibling.getBoundingClientRect();return {width:r.width,left:r.left,right:r.right,top:r.top,anchorBottom:s.bottom,columns:getComputedStyle(e).gridTemplateColumns.split(' ').length};});
+      assert.ok(geometry.width<=360 && geometry.left>=0 && geometry.right<=width && Math.abs(geometry.top-geometry.anchorBottom)<=1 && geometry.columns===1,JSON.stringify(geometry));
+     }
      await check();
      await page.keyboard.press('Escape');
      assert.equal(await discover.getAttribute('open'),null);

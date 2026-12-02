@@ -11,6 +11,7 @@ return [
     'account' => 'Mi cuenta',
     'administration' => 'Administración',
     'messages' => 'Mensajes',
+    'unread_messages' => '{0} No hay mensajes sin leer|{1} :count mensaje sin leer|[2,*] :count mensajes sin leer',
     'profile' => 'Mi perfil',
     'reported_games' => 'Juegos denunciados',
     'manage_logos' => 'Gestionar logotipos',

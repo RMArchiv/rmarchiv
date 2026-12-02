@@ -12,7 +12,21 @@ function initialize() {
     drawer.addEventListener('hidden.bs.offcanvas', () => toggle.setAttribute('aria-expanded', 'false'));
     const groups = [...header.querySelectorAll('.rm-nav-group')];
     const closeGroups = except => groups.forEach(group => { if (group !== except) group.open = false; });
-    groups.forEach(group => group.addEventListener('toggle', () => { if (group.open) closeGroups(group); }));
+    const positionPanel = group => {
+        const panel = group.querySelector('.rm-nav-panel');
+        panel.style.removeProperty('--rm-nav-offset');
+        if (!group.open || !window.matchMedia('(min-width: 992px)').matches) return;
+        const rect = panel.getBoundingClientRect();
+        const offset = Math.min(0, document.documentElement.clientWidth - 8 - rect.right) + Math.max(0, 8 - rect.left);
+        panel.style.setProperty('--rm-nav-offset', offset + 'px');
+    };
+    groups.forEach(group => group.addEventListener('toggle', () => {
+        if (group.open) {
+            closeGroups(group);
+            positionPanel(group);
+        }
+    }));
+    window.addEventListener('resize', () => groups.filter(group => group.open).forEach(positionPanel));
     document.addEventListener('click', event => { if (!event.target.closest('.rm-nav-group')) closeGroups(); });
     drawer.addEventListener('keydown', event => {
         if (event.key !== 'Escape') return;
