@@ -71,13 +71,17 @@ class ReportsController extends Controller
             return response()->json(['status_code' => 404, 'message' => 'Reported content not found.'], 404);
         }
 
-        $report = UserReport::create([
-            'user_id' => Auth::id(),
-            'content_id' => $contentId,
-            'content_type' => $type,
-            'reason' => $reason,
-            'closed' => 0,
-        ]);
+        $report = \DB::transaction(function () use ($contentId, $type, $reason) {
+            $report = UserReport::create([
+                'user_id' => Auth::id(),
+                'content_id' => $contentId,
+                'content_type' => $type,
+                'reason' => $reason,
+                'closed' => 0,
+            ]);
+            app(\App\Services\ContentAttachments::class)->bind($report, Auth::user());
+            return $report;
+        });
 
         return response()->json([
             'status_code' => 201,

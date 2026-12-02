@@ -34,7 +34,11 @@ class NewsController extends Controller
     {
         $this->authorize('create', News::class);
         $data = $this->validatedContent($request);
-        $news = News::create([...$data, 'user_id' => Auth::id(), 'approved' => 0]);
+        $news = \DB::transaction(function () use ($data) {
+            $news = News::create([...$data, 'user_id' => Auth::id(), 'approved' => 0]);
+            app(\App\Services\ContentAttachments::class)->bind($news, Auth::user());
+            return $news;
+        });
         return redirect()->action('NewsController@show', $news->id);
     }
 
@@ -56,7 +60,13 @@ class NewsController extends Controller
     {
         $news = News::findOrFail($id);
         $this->authorize('update', $news);
-        $news->update($this->validatedContent($request));
+        $data = $this->validatedContent($request);
+        \DB::transaction(function () use ($id, $data) {
+            $news = News::lockForUpdate()->findOrFail($id);
+            $this->authorize('update', $news);
+            $news->update($data);
+            app(\App\Services\ContentAttachments::class)->bind($news, Auth::user());
+        });
         Cache::forget('home.news');
         return redirect()->action('NewsController@show', $id);
     }

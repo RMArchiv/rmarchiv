@@ -34,7 +34,8 @@
                                 <input class="form-control" name="title" id="title" value=""/>
                                 <span> [<span class="req">req</span>]</span>
                             </div>
-                            @include('_partials.markdown_editor')
+                            @include('_partials.markdown_editor', ['uploadUrl' => route('attachment.content', ['context' => 'news'], false)])
+                            <p class="form-text">{{ __('content_media.news_help') }}</p>
                             <div class="form-group" id="row_msg">
                                 <label for="cat">{{ trans('app.news_category') }}:</label>
                                 <input class="form-control" name="cat" id="cat" value="" placeholder="allgemein"/>

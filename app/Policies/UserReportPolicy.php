@@ -12,6 +12,12 @@ class UserReportPolicy
         return !$user->isBanned();
     }
 
+    public function view(User $user, UserReport $report): bool
+    {
+        return !$user->isBanned()
+            && ((int) $report->user_id === (int) $user->id || $this->moderate($user, $report));
+    }
+
     public function moderate(User $user, UserReport $report): bool
     {
         return in_array($report->content_type, $this->moderationTypes($user), true);

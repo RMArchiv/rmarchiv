@@ -40,7 +40,12 @@
                                             <div><strong>{{ $report->reportedSubject() }}</strong></div>
                                             <div class="text-muted small">{{ $report->reportedExcerpt() }}</div>
                                         </td>
-                                        <td>{{ $report->reason }}</td>
+                                        <td>
+                                {{ $report->reason }}
+                                @foreach(\App\Services\ContentAttachments::names($report->reason) as $filename)
+                                    <div><a href="{{ route('storage.content-attachment', $filename) }}">{{ __('content_media.open_image') }} {{ $loop->iteration }}</a></div>
+                                @endforeach
+                            </td>
                                         <td>
                                             @if($report->closed)
                                                 <span class="badge text-bg-success">{{ trans('app.done') }}</span>

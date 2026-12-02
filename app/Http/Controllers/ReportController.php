@@ -41,13 +41,13 @@ class ReportController extends Controller
         $this->authorize('create', UserReport::class);
         Game::visibleTo(\Auth::user())->findOrFail($gameid);
         $request->validate(['msg' => 'required|string|max:5000']);
-        $r = new UserReport();
-        $r->content_id = $gameid;
-        $r->content_type = 'game';
-        $r->reason = $request->get('msg');
-        $r->user_id = \Auth::id();
-        $r->closed = 0;
-        $r->save();
+        \DB::transaction(function () use ($request, $gameid) {
+            $r = UserReport::create([
+                'content_id' => $gameid, 'content_type' => 'game',
+                'reason' => $request->input('msg'), 'user_id' => \Auth::id(), 'closed' => 0,
+            ]);
+            app(\App\Services\ContentAttachments::class)->bind($r, \Auth::user());
+        });
 
         return redirect()->action('ReportController@index_user');
     }
@@ -114,13 +114,13 @@ class ReportController extends Controller
         $content = ReportTarget::find($data['content_type'], (int) $data['content_id']);
         abort_unless($content, 404);
 
-        $report = new UserReport();
-        $report->content_id = $content->id;
-        $report->content_type = $data['content_type'];
-        $report->reason = $data['reason'];
-        $report->user_id = \Auth::id();
-        $report->closed = 0;
-        $report->save();
+        \DB::transaction(function () use ($content, $data) {
+            $report = UserReport::create([
+                'content_id' => $content->id, 'content_type' => $data['content_type'],
+                'reason' => $data['reason'], 'user_id' => \Auth::id(), 'closed' => 0,
+            ]);
+            app(\App\Services\ContentAttachments::class)->bind($report, \Auth::user());
+        });
 
         return redirect()->back();
     }

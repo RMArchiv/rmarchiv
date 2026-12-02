@@ -79,13 +79,14 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await page.waitForFunction(() => window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized === 'ready');
         assert.equal(await page.locator('#msg').getAttribute('data-upload-url'), '/attachment/message');
         await page.locator('#inputSubject').fill('CI private image');
-        await page.evaluate(async () => {
+        const uploadFixture = browserPage => browserPage.evaluate(async () => {
             const canvas = document.createElement('canvas');
             canvas.width = canvas.height = 16;
             canvas.getContext('2d').fillRect(0, 0, 16, 16);
             const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
             window.rmarchivEditors.msg.execute('uploadImage', { file: [new File([blob], 'fixture.png', { type: 'image/png' })] });
         });
+        await uploadFixture(page);
         await page.waitForFunction(() => window.rmarchivEditors.msg.getData().includes('/storage/message-attachments/'));
         const body = await page.evaluate(() => window.rmarchivEditors.msg.getData());
         const privatePath = body.match(/\/storage\/message-attachments\/[a-f0-9-]+\.png/)[0];
@@ -113,8 +114,40 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal(media.status, 200);
         assert.equal(media.cache, 'no-store, private');
         assert.equal(media.type, 'image/png');
-        await recipientContext.close();
         console.log('Isolated private message image upload and recipient access passed.');
+
+        // News drafts and reports use private context-specific upload endpoints.
+        for (const kind of ['news', 'report']) {
+            let path = '/news/create';
+            if (kind === 'report') {
+                const catalog = await page.evaluate(async () => (await fetch('/api/v3/games')).json());
+                const game = catalog.data.find(game => game.title === 'Synthetic Public Game');
+                assert.ok(game);
+                path = '/reports/add/game/' + game.id;
+            }
+            assert.equal((await page.goto(origin + path, { waitUntil: 'domcontentloaded' })).status(), 200);
+            await page.waitForFunction(() => window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized === 'ready');
+            assert.equal(await page.locator('#msg').getAttribute('data-upload-url'), '/attachment/content/' + kind);
+            if (kind === 'news') {
+                await page.locator('#title').fill('CI private news image');
+                await page.locator('#cat').fill('General');
+            }
+            await uploadFixture(page);
+            await page.waitForFunction(() => window.rmarchivEditors.msg.getData().includes('/storage/content-attachments/'));
+            const markdown = await page.evaluate(() => window.rmarchivEditors.msg.getData());
+            const mediaPath = markdown.match(/\/storage\/content-attachments\/[a-f0-9-]+\.png/)[0];
+            assert.equal((await fetchMedia(page, mediaPath)).status, 200);
+            assert.equal((await fetchMedia(recipientPage, mediaPath)).status, 404);
+            await Promise.all([
+                page.waitForURL(url => kind === 'news' ? /^\/news\/\d+$/.test(url.pathname) : url.pathname === '/reports'),
+                page.locator('form:has(#msg) input[type=submit]').click(),
+            ]);
+            assert.equal((await fetchMedia(page, mediaPath)).status, 200);
+            assert.equal((await fetchMedia(recipientPage, mediaPath)).status, 404);
+            assert.ok((await page.content()).includes(mediaPath));
+            console.log('Isolated private ' + kind + ' image upload and owner access passed.');
+        }
+        await recipientContext.close();
 
         // Replaying the pre-login guest session cannot authenticate a second browser.
         const replay = await newContext();

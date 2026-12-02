@@ -28,7 +28,12 @@
                             </td>
                             <td><time datetime='{{ $r->created_at }}' title='{{ $r->created_at }}'>{{ \Carbon\Carbon::parse($r->created_at)->diffForHumans() }}</time></td>
                             <td>{{ $r->reportedSubject() }}</td>
-                            <td>{{ $r->reason }}</td>
+                            <td>
+                                {{ $r->reason }}
+                                @foreach(\App\Services\ContentAttachments::names($r->reason) as $filename)
+                                    <div><a href="{{ route('storage.content-attachment', $filename) }}">{{ __('content_media.open_image') }} {{ $loop->iteration }}</a></div>
+                                @endforeach
+                            </td>
                             <td>{{ $r->closed }}</td>
                             <td>{{ $r->closed_remarks }}</td>
                             <td><time datetime='{{ $r->closed_at }}' title='{{ $r->closed_at }}'>{{ \Carbon\Carbon::parse($r->closed_at)->diffForHumans() }}</time></td>

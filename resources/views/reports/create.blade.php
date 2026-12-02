@@ -66,7 +66,8 @@
                                 {{ trans('app.report_game') }}
                             </div>
                             <div class="card-body">
-                                @include('_partials.markdown_editor')
+                                @include('_partials.markdown_editor', ['uploadUrl' => route('attachment.content', ['context' => 'report'], false)])
+                                <p class="form-text">{{ __('content_media.report_help') }}</p>
                             </div>
                             <div class="card-footer">
                                 <input type="submit" value="{{trans('app.submit')}}" class="btn btn-primary">

@@ -1,0 +1,7 @@
+<?php
+
+return [
+    'news_help' => 'New images are visible only to you before saving (up to 24 hours). Afterwards they follow the news publication status. Existing public image links remain public.',
+    'report_help' => 'New images are visible only to you before submitting (up to 24 hours), then only to you and authorized moderators. Existing public image links remain public.',
+    'open_image' => 'Open attachment',
+];

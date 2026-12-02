@@ -62,6 +62,13 @@ return [
             'throw' => true,
         ],
 
+        'content_attachments' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/content-media'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         'message_attachments' => [
             'driver' => 'local',
             'root' => storage_path('app/private/message-media'),

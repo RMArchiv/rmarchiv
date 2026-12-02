@@ -17,3 +17,7 @@ Datum 2026-12-02. Ausgangsrevision c3f97443, dev sauber und origin/dev identisch
 ## Fortsetzung / Rückrolle
 
 #454/#467 offen: neue CI und restliche konkret nachweisbare Ausgabe-/Medienpfade, insbesondere News-Entwürfe/Reports/weitere private Medienkontexte und historischer Bestand, Player-/Datei-Abhängigkeit, reale autorisierte Abnahme, Cache-/Performance-Budget P01-07. Globale Statistiksemantik ist bewusst öffentlich statt kontospezifisch; historische Gesamtarchiv-/Moderationszahlen bleiben einer getrennten Admin-Ansicht vorbehalten. Keine Produktionsfreigabe. Gezielter Revert und view:clear, cache:forget home.stats/home.news; keine DB-/Storage-Rückmigration.
+
+## CI-Abnahme
+
+CI 46827502982 für 46ff027e vollständig success, PHPUnit 199 Tests/3485 Assertions, HTTPS-Session/NSFW-/PN-Browser und RAR-Worker grün. #454 bleibt für konkrete übrige Ausgabe- und Gesamtprüfungen offen. Nächster Schritt #467 Redaktionsmedien.

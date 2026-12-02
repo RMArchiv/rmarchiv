@@ -39,7 +39,8 @@
                             </div>
                             <div class="form-group">
                                 <label for="msg" class="col-lg-2 col-form-label">{{ trans('app.news') }}</label>
-                                @include('_partials.markdown_editor', ['edit_text' => $news->news_md])
+                                @include('_partials.markdown_editor', ['edit_text' => $news->news_md, 'uploadUrl' => route('attachment.content', ['context' => 'news'], false)])
+                                <p class="form-text">{{ __('content_media.news_help') }}</p>
                             </div>
                             <div class="form-group">
                                 <label for="cat" class="col-lg-2 col-form-label">{{ trans('app.news_category') }}: *</label>
