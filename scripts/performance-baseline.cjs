@@ -4,7 +4,7 @@ const { performance } = require('node:perf_hooks');
 const assert = require('node:assert/strict');
 const origin = 'https://dev.rmarchiv.de';
 const routes = ['/', '/games', '/search/title/asc/Mond', '/developer', '/makers', '/resources',
-    '/awards', '/board', '/stats', '/faq', '/tags', '/login', '/games/2759', '/games/999999999'];
+    '/awards', '/board', '/board/cat/1', '/stats', '/faq', '/tags', '/login', '/games/2759', '/games/999999999'];
 const expected = path => path === '/games/999999999' ? 404 : 200;
 const quantile = (values, q) => [...values].sort((a, b) => a - b)[Math.ceil(values.length * q) - 1];
 const round = value => Math.round(value * 10) / 10;

@@ -8,7 +8,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\BoardPost;
-use App\Models\BoardThreadsTracker;
 use App\Models\Developer;
 use App\Models\GamesFile;
 use App\Models\GamesDeveloper;
@@ -110,21 +109,7 @@ class IndexController extends Controller
                 ->limit(10)
                 ->get();
 
-            if ($isAuthenticated && $threads->isNotEmpty()) {
-                $trackers = BoardThreadsTracker::where('user_id', $user->id)
-                    ->whereIn('thread_id', $threads->pluck('id'))
-                    ->get()
-                    ->keyBy('thread_id');
-
-                $unreadThreadIds = $threads
-                    ->filter(function ($thread) use ($trackers) {
-                        $tracker = $trackers->get($thread->id);
-
-                        return ! $tracker || Carbon::parse($tracker->last_read)->lt(Carbon::parse($thread->last_created_at));
-                    })
-                    ->pluck('id')
-                    ->all();
-            }
+            $unreadThreadIds = \App\Support\BoardUnread::ids($threads, $user?->id);
         }
 
         $topusers = collect();

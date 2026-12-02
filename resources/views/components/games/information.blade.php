@@ -1,3 +1,4 @@
+@props(['game', 'votes', 'releaseDate', 'popularity'])
 <div class="d-flex w-100">
     <div class="w-100">
 
@@ -44,23 +45,18 @@
                 <i class="fa fa-palette"></i>
             </div>
             <div class="d-flex px-2 border-bottom border-rm-base w-100 align-items-center text-wrap flex-wrap">
-                @foreach ($game->developers as $dev)
-                    <a class="" href="{{ url('developer', $dev->developer_id) }}">{{ $dev->developer->name }}</a>
-                    @if ($dev != $game->developers->last())
-                        <span>&nbsp::&nbsp</span>
-                    @endif
-                @endforeach
+                <x-util.devlinks :developers="$game->catalogDevelopers" />
             </div>
         </div>
 
         {{-- release --}}
-        @if (strlen(\App\Helpers\DatabaseHelper::getReleaseDateFromGameId($game->id)) > 0)
+        @if (strlen($releaseDate) > 0)
             <div class="d-flex align-items-stretch">
                 <div class="px-1 px-lg-3 py-2 bg-rm-back align-self-stretch d-flex align-items-center">
                     <i class="fa fa-calendar-days"></i>
                 </div>
                 <div class="d-flex px-2 border-bottom border-rm-base w-100 align-items-center">
-                    {{ \App\Helpers\DatabaseHelper::getReleaseDateFromGameId($game->id) }}</div>
+                    {{ $releaseDate }}</div>
             </div>
         @endif
 
@@ -124,19 +120,14 @@
 
 
         {{-- popularity --}}
-        @php
-            $perc = \App\Helpers\MiscHelper::getPopularity(
-                $game->views,
-                \App\Helpers\DatabaseHelper::getGameViewsMax(),
-            );
-        @endphp
+
         <div class="d-flex align-items-center">
             <div class="px-1 px-lg-3 py-2 bg-rm-back align-self-stretch d-flex align-items-center"><i class="fa fa-meteor"></i>
             </div>
 
             <div class="w-100 py-1 gap-1 d-flex flex-column px-2 border-bottom border-rm-base">
                 <span class="fw-semibold">{{ trans('app.popularity') }}</span>
-                <x-common.progressbar :percent="$perc" hasText="true" />
+                <x-common.progressbar :percent="$popularity" hasText="true" />
                 <span class="fw-semibold">
                     {{ trans('app.profile_views') }}</span> {{ number_format($game->views, 0, ',', '.') }}
             </div>
@@ -149,26 +140,26 @@
             </div>
             <div class="w-100 d-flex flex-column gap-1 border-bottom border-rm-base p-2 py-1">
                 <div class="justify-self-start">
-                    @if ($game->votes['up'] > $game->votes['down'])
+                    @if ($votes['up'] > $votes['down'])
                         <img src='/assets/rate_up.gif' width="18px" alt='good' />
-                    @elseif($game->votes['up'] < $game->votes['down'])
+                    @elseif($votes['up'] < $votes['down'])
                         <img src='/assets/rate_down.gif' width="18px" alt='bad' />
-                    @elseif($game->votes['down'] == $game->votes['down'])
+                    @elseif($votes['up'] == $votes['down'])
                         <img src='/assets/rate_neut.gif' width="18px" alt='ok' />
                     @else
                         <img src='/assets/rate_neut.gif' width="18px" alt='ok' />
                     @endif
                     <small>
                         &nbsp;{{ ((floatval($game->avg) + 1) / 2) * 100 ?? 0 }}%
-                        ({{ $game->votes['up'] ?? 0 }}|{{ $game->votes['down'] ?? 0 }})
+                        ({{ $votes['up'] ?? 0 }}|{{ $votes['down'] ?? 0 }})
                     </small>
                 </div>
                 <div>
                     <div class="progress border">
                         <div class="bg-primary progress-bar"
-                            style="width: {{ number_format((($game->votes['up'] + 0) / 1) * 100 ?? 0, 2) }}%;"></div>
+                            style="width: {{ number_format((($votes['up'] + 0) / 1) * 100 ?? 0, 2) }}%;"></div>
                         <div class="bg-danger-subtle progress-bar"
-                            style="width: {{ number_format((($game->votes['down'] + 0) / 1) * 100 ?? 0, 2) }}%;"></div>
+                            style="width: {{ number_format((($votes['down'] + 0) / 1) * 100 ?? 0, 2) }}%;"></div>
                     </div>
                 </div>
             </div>

@@ -89,3 +89,38 @@ Wiederholte SQL-Zeit (ms) nachher: / 124.4 und 66.99; /games 101.17 und 72.35; S
 Desktop-Browser (2 frische Kontexte je Route, gleiches Profil): / LCP 268–544 ms, CLS 0.226–0.250, Transfer 967286–970008 Bytes (Bilder 647499–650375, 10); /games LCP 484–596 ms, CLS 0.188–0.205, Transfer 1538084–1538652 Bytes (Bilder 1206903–1207456, 30). Kein Overflow, alle Statuscodes 200. Bildgewicht gegenüber Baseline deutlich höher; Ursache nicht belegt (u.a. dynamische Zufallsauswahl/Cache-/Bestandsvarianz möglich). Keine Bild-/CSS-/JS-Änderung in diesem Commit. #507 muss Vergleich mit stabilen Bild-URLs, Cache-Hit/Miss und festem Profil untersuchen. Nicht als bestandenes 10%-Gate ausgeben.
 
 Vorläufige isolierte CI-Budgets in CatalogQueryBudgetTest: /awards <=10 (genau eine award_pages-Abfrage), /games <=24, Suche <=20 (je eine games_developer-Abfrage), Profil <=32 (eine user_obyx-Aggregation); synthetische Fixtures. Neue CI ausstehend. Detail-/Forum-/Profil-Messungen und EXPLAIN, INP und Layoutstabilität bleiben offen.
+
+## Nachmessung — Detail- und Forumabfragen (#506)
+
+Datum 2026-12-02, Anwendungscode nach 2a0fed05. CI 46837995075 vollständig success (208 Tests/3710 Assertions). Neue Querybudgets für Detail und Forum in CI ausstehend. Identisches Profil wie oben. 4 + 3 Routen mit jeweils 11 HTTP-Abrufen, 77/77 erwartete Statuscodes.
+
+| Route | SQL vorher → nachher | größte Wiederholung vorher → nachher | HTTP p50 vorher → nachher (ms) | HTTP p95 vorher → nachher (ms) | HTML vorher → nachher (Bytes) |
+|---|---:|---:|---:|---:|---:|
+| /games/2759 | 42 → 20–21 | 9 → 2 | 98.5 → 120.1 / 79.2 | 121.4 → 436.5 / 185.9 | 55658 → 55575 |
+| /board | 15 → 6 | 8 → 2 | 66.4 → 66.0 / 62.2 | 101.4 → 131.1 / 84.6 | 22207 → 22192 |
+| /board/cat/1 | nicht erhoben → 9 | nicht erhoben → 2 | nicht erhoben → 67.9 | nicht erhoben → 347.8 | nicht erhoben → 65743 |
+| /search/title/asc/Mond | 23 → 14 | 9 → 2 | 92.0 → 82.5 / 91.7 | 114.2 → 130.9 / 109.4 | 44998 → 44713 |
+
+SQL Detail 8.25–52.86 ms, Forum 22.19–28.52 ms, Kategorie 22.41 ms. Startseite unverändert 30 Queries. Suche-p95 bei Wiederholung wieder innerhalb des Ausgangsbudgets, Detail-p95 trotz Wiederholung erhöht; keine vollständige Performance-Abnahme. Bei n=10 p95 = Maximum, DEV parallel genutzter Host. Keine behauptete kausale HTTP-Beschleunigung allein aus Queryzahl.
+
+### Ausführungspläne (Plain EXPLAIN, keine tatsächlichen Laufzeitzeilen)
+
+Reproduktion: docker exec rmarchiv_web_dev php /var/www/scripts/performance-query-sample.php /games --explain. Option erfasst höchstens acht SELECT-Formen der bekannten Tabellen im laufenden DEV-Gastrequest, Ausgabe nur Hash/Plan, keine SQL-Texte/Bindings. Sechs Routen geprüft: /games/2759, /board, /board/cat/1, /games, /search/title/asc/Mond, /tags.
+
+- Detail: games PRIMARY const 1, games_developer_game_id_index ref 1, developer PRIMARY eq_ref 1, games_files_game_id_index ref 1 mit Sortierung, tag_relations_content_id_index ref 6. Globale Max-Views-Abfrage Full Scan ca. 3283 geschätzte Zeilen (bereits kurz gecached).
+- Forum: board_cats Scan 8 Zeilen, posts_count via board_posts_cat_id_index ref mit geschätzt 272 Zeilen. Kategorie: board_threads_cat_id_index range ca. 32 mit filesort, board_poll_thread_id_index ref 1 und board_posts_thread_id_index ref ca. 14; Kategorie PRIMARY const.
+- Katalog: game-/developer-/tag-Zuordnungen nutzen vorhandene game_id/content_id/PK-Indizes. Game-Filter-/Sortier-/Count-Abfragen Scan geschätzt 3283, Tag-Facetten Scan tag_relations ca. 13382 mit temporary/filesort. Suche LIKE mit führendem Prozentzeichen Scan games ca. 3283 und filesort; B-Tree auf Titel allein behebt substring-Semantik nicht. /tags Scan tags ca. 1209, tag_relations ca. 13382; korrelierte Zählung nutzt tag_relations_tag_id_index (geschätzt 13) und games PRIMARY. Optimierung der Tag-Facetten und Suchstrategie im Rahmen der tatsächlichen #507/P03-Arbeit; kein unbewiesener Index, kein ANALYZE TABLE oder DDL.
+- Plan-Zeilen sind Optimizer-Schätzungen, keine tatsächlichen Row Counts. Keine Indexmigration auf Basis kleiner DEV-Datenmenge ohne reproduzierbaren Vorteil.
+
+### Zusätzliche Browser-Baseline (zwei frische Kontexte je Profil/Route)
+
+| Profil / Route | LCP (ms) | CLS | Load (ms) | Transfer (Bytes) |
+|---|---:|---:|---:|---:|
+| Desktop /games/2759 | 276–324 | 0.396–0.415 | 361–456 | 728000–730132 |
+| Desktop /board | 164–176 | 0.083–0.122 | 128–157 | 341250–341294 |
+| Desktop /board/cat/1 | 148 | 0.091 | 131–136 | 343468–343476 |
+| Mobil /games/2759 | 560–564 | 0.008–0.010 | 909–922 | 780143–781287 |
+| Mobil /board | 468–832 | 0.008 | 639–960 | 341275–341278 |
+| Mobil /board/cat/1 | 508–516 | 0.007–0.008 | 665–685 | 343457–343471 |
+
+Erster gedrosselter Mobilaufruf Detail mit 30-s-Timeout bei load, anschließend alle sechs Mobilnavigationen erfolgreich in frischem Container. Desktop sechs erfolgreich. Kein Overflow. Kein früherer identischer Detail-/Forum-Browserwert verfügbar; ergänzende Baseline, nicht als Vorher-Nachher-Verbesserung werten. Desktop-Detail-CLS besonders auffällig, #507. Container entfernt. INP und stabiler Bildvergleich weiterhin offen.

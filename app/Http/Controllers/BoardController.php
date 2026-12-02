@@ -24,7 +24,7 @@ class BoardController extends Controller
 {
     public function index()
     {
-        $cats = BoardCat::with('last_user', 'threads')->orderBy('order')->get();
+        $cats = BoardCat::with('last_user:id,name')->withCount('posts')->orderBy('order')->get();
 
         return view('board.index', [
             'cats' => $cats,
@@ -33,7 +33,7 @@ class BoardController extends Controller
 
     public function show_cat($catid)
     {
-        $thr = BoardThread::with('user', 'cat', 'last_user', 'posts')
+        $thr = BoardThread::with('user:id,name', 'last_user:id,name')->withCount('posts')->withExists('votes')
             ->whereCatId($catid)
             ->orderBy('board_threads.pinned', 'desc')
             ->orderBy('board_threads.last_created_at', 'desc')
@@ -41,8 +41,10 @@ class BoardController extends Controller
             ->paginate(25);
 
         $cat = BoardCat::findOrFail($catid);
+        $unreadThreadIds = \App\Support\BoardUnread::ids($thr->getCollection(), \Auth::id());
 
         return view('board.threads.index', [
+            'unreadThreadIds' => $unreadThreadIds,
             'threads' => $thr,
             'cat'     => $cat,
         ]);
@@ -102,11 +104,11 @@ class BoardController extends Controller
         $votes = null;
 
         if ($poll) {
-            $pollanswers = BoardPollAnswer::with('votes')->wherePollId($poll->id)->get();
-            $polls = BoardPollVote::wherePollId($poll->id)->get();
-            $votecount = $polls->count();
-
-            $votes = $polls->where('user_id', '=', \Auth::id());
+            $pollanswers = BoardPollAnswer::withCount('votes')->wherePollId($poll->id)->get();
+            $votecount = BoardPollVote::wherePollId($poll->id)->count();
+            $votes = \Auth::check()
+                ? BoardPollVote::wherePollId($poll->id)->where('user_id', \Auth::id())->get()
+                : collect();
 
             if ($votes->count() != 0) {
                 $canvote = 0;
@@ -161,9 +163,11 @@ class BoardController extends Controller
         };
 
         $boardPosts = $countByUser('board_posts');
-        $games = $countByUser('games');
+        // Public contribution counters follow the public archive, independent of opt-in.
+        $games = $countByUser('games', fn ($query) => \App\Support\GameVisibility::apply($query));
         $gamefiles = $countByUser('games_files', function ($query) {
-            $query->whereNull('deleted_at');
+            $query->whereNull('deleted_at')->where('forbidden', 0)
+                ->whereIn('game_id', \App\Models\Game::catalogVisible()->select('games.id'));
         });
         $developers = $countByUser('developer', function ($query) {
             $query->whereNull('deleted_at');

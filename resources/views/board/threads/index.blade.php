@@ -19,20 +19,20 @@
                     <ul class="list-group">
                         @foreach($threads as $thread)
                             <li class="list-group-item media" style="margin-top: 0px;">
-                                <a class="float-end" href="{{ route('board.thread.show', $thread->id) }}"><span class="badge">{{ $thread->posts->count() }}</span></a>
+                                <a class="float-end" href="{{ route('board.thread.show', $thread->id) }}"><span class="badge">{{ $thread->posts_count }}</span></a>
                                 <a class="float-start" href="{{ url('users', $thread->user->id) }}"><img class="me-3" width="42px" src="//{{ config('app.avatar_path') }}?size=42&gender=male&id={{ $thread->user->id }}" alt="{{ $thread->user->name }}"></a>
                                 <div class="thread-info">
                                     <div class="media-heading">
                                         @if($thread->closed == 1)
                                             <i class="fa fa-lock text-danger"></i>
                                         @endif
-                                        @if(\App\Models\BoardPoll::whereThreadId($thread->id)->count() != 0)
+                                        @if($thread->votes_exists)
                                             <i class="fa fa-signal fa-rotate-270"></i>
                                         @endif
-                                        <a @if(\App\Helpers\DatabaseHelper::isThreadUnread($thread->id) === true) style="font-weight: bold;" @endif href="{{ route('board.thread.show', $thread->id) }}">{{ $thread->title }}</a>
+                                        <a @if(in_array($thread->id, $unreadThreadIds, true)) style="font-weight: bold;" @endif href="{{ route('board.thread.show', $thread->id) }}">{{ $thread->title }}</a>
                                     </div>
                                     <div class="media-body" style="font-size: 12px;">
-                                        <a href="{{ route('board.cat.show', $cat->id) }}"><span @if(\App\Helpers\DatabaseHelper::isThreadUnread($thread->id) === true) style="font-weight: bold;" @endif>{{ $cat->title }}</span></a>
+                                        <a href="{{ route('board.cat.show', $cat->id) }}"><span @if(in_array($thread->id, $unreadThreadIds, true)) style="font-weight: bold;" @endif>{{ $cat->title }}</span></a>
                                         <span> • </span>
                                         {{ trans('app.created_at') }}
                                         <time datetime='{{ $thread->created_at }}' title='{{ $thread->created_at }}'>{{ \Carbon\Carbon::parse($thread->created_at)->diffForHumans() }}</time>

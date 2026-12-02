@@ -202,7 +202,16 @@ class GameController extends Controller
      */
     public function show($id)
     {
-        $game = Game::with('developers')->visibleTo(\Auth::user())->findOrFail($id);
+        $game = Game::with([
+            'maker', 'catalogDevelopers', 'gamefiles.language', 'license', 'tags.tag',
+            'user:id,name', 'awards.cat', 'awards.page', 'awards.subcat',
+            'credits.user:id,name', 'credits.type',
+        ])->visibleTo(\Auth::user())->findOrFail($id);
+        $visibleComments = $game->comments()->where('deleted', 0)->get();
+        $gameVotes = Game::votesFromVisibleComments($visibleComments);
+        $releaseDate = $game->catalogReleaseDate();
+        $popularity = \App\Helpers\MiscHelper::getPopularity($game->views, DatabaseHelper::getGameViewsMax());
+        $hasForbiddenFiles = $game->gamefiles->contains(fn ($file) => !$file->trashed() && (int) $file->forbidden === 1);
         $screenshots = Screenshot::whereGameId($id)
             ->orderBy('screenshot_id')
             ->get();
@@ -214,6 +223,11 @@ class GameController extends Controller
         return view('games.show', [
             'game' => $game,
             'screenshots' => $screenshots,
+            'visibleComments' => $visibleComments,
+            'gameVotes' => $gameVotes,
+            'releaseDate' => $releaseDate,
+            'popularity' => $popularity,
+            'hasForbiddenFiles' => $hasForbiddenFiles,
             'maxScreenshotCount' => $this->maxScreenshotCount,
         ]);
     }

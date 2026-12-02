@@ -18,3 +18,7 @@ Datum 2026-12-02. Ausgangsrevision d6c55a49, dev sauber und origin/dev identisch
 ## Nächster Schritt / Rückrolle
 
 CI prüfen und Regressionen beheben. Begrenzte übrige N+1-Messung mit vorhandenen Scripts, Detail-/Forum-Abfragen und tatsächliche Querypläne ohne ungeprüfte Indexmigration, danach #507. Such-p95 und Bildgewicht mit stabilen Messbedingungen wiederholen; keine pauschale Cache-/Sicherheitslockerung. Bei Code-Rollback gezielt diesen Commit revertieren und view:clear, keine DB-Rückmigration. Keine Produktionsfreigabe.
+
+## CI-Abnahme
+
+CI 46837995075 für 2a0fed05 vollständig success (208 Tests/3710 Assertions, HTTPS-/Medien-Browser und Worker). Alle drei neuen Querybudget-/Rollenregressionen bestanden. #506 bis Detail-/Forum-Folgeprüfung offen.

@@ -49,7 +49,7 @@
                     <div class="row mt-4">
                         <div class='col-lg-6'>
                             {{-- screenshots --}}
-                            @if(\App\Models\GamesFile::whereGameId($game->id)->where("forbidden", '=', 1)->get()->count() != 0)
+                            @if($hasForbiddenFiles)
                             <div class="row">
                                 <div class="col-md-12">
                                     <div class="card text-white bg-danger">
@@ -189,7 +189,7 @@
                                             @endif
 
                                         </div>
-                                        <x-games.information :game="$game" />
+                                        <x-games.information :game="$game" :votes="$gameVotes" :release-date="$releaseDate" :popularity="$popularity" />
                                     </div>
                                 </div>
                                 <div class="col-lg-6">
@@ -322,13 +322,13 @@
                             </div>
                         </div>
                     </div>
-                    @if($game->comments()->where('deleted', 0)->count() > 0)
+                    @if($visibleComments->isNotEmpty())
                         <div class="row mt-4">
                             <div class="col-md-12">
                                 <div class="card">
                                     <div class="card-header">{{ trans('app.comments') }}</div>
                                     <div class="card-body">
-                                        @foreach($game->comments()->where('deleted', 0)->get() as $comment)
+                                        @foreach($visibleComments as $comment)
                                             <div class="media">
                                                 <div class="media-left">
                                                     <a href='{{ url('users', $comment->user_id) }}'

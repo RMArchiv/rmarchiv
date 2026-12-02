@@ -10,7 +10,7 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 $paths = ['/', '/games', '/search/title/asc/Mond', '/developer', '/makers', '/resources',
-    '/awards', '/board', '/stats', '/faq', '/tags', '/login', '/games/2759', '/games/999999999'];
+    '/awards', '/board', '/board/cat/1', '/stats', '/faq', '/tags', '/login', '/games/2759', '/games/999999999'];
 $path = $argv[1] ?? '';
 if (!in_array($path, $paths, true)) {
     fwrite(STDERR, "Only fixed DEV guest routes are allowed.\n");
@@ -34,11 +34,18 @@ if (config('app.url') !== 'https://dev.rmarchiv.de'
 $count = 0;
 $sqlMs = 0.0;
 $shapes = [];
-DB::listen(function ($query) use (&$count, &$sqlMs, &$shapes) {
+$explain = ($argv[2] ?? '') === '--explain';
+$selects = [];
+DB::listen(function ($query) use (&$count, &$sqlMs, &$shapes, &$selects, $explain) {
     $count++;
     $sqlMs += $query->time;
     $key = hash('sha256', $query->sql);
     $shapes[$key] = ($shapes[$key] ?? 0) + 1;
+    if ($explain && count($selects) < 8 && $query->connectionName === 'mysql'
+        && preg_match('/^\s*select\b/i', $query->sql)
+        && preg_match('/\b(?:from|join)\s+`(?:games|games_files|developer|board_cats|board_threads|board_posts|award_cats|tag_relations|tags)`/i', $query->sql)) {
+        $selects[$key] ??= [$query->sql, $query->bindings];
+    }
 });
 $start = hrtime(true);
 $response = $kernel->handle($request);
@@ -54,4 +61,15 @@ echo json_encode([
     'largest_repeat_count' => $shapes ? max($shapes) : 0,
     'kernel_ms' => round((hrtime(true) - $start) / 1e6, 2),
 ], JSON_THROW_ON_ERROR).PHP_EOL;
+// Plain EXPLAIN only, never ANALYZE. No SQL or bindings in output.
+if ($explain && $status === $expected) {
+    foreach ($selects as $shape => [$sql, $bindings]) {
+        $rows = DB::connection('mysql')->select('EXPLAIN '.$sql, $bindings);
+        echo json_encode(['shape' => substr($shape, 0, 12), 'plan' => array_map(static fn ($row) => [
+            'table' => $row->table ?? null, 'type' => $row->type ?? null,
+            'key' => $row->key ?? null, 'rows_estimate' => $row->rows ?? null,
+            'extra' => $row->Extra ?? null,
+        ], $rows)], JSON_THROW_ON_ERROR).PHP_EOL;
+    }
+}
 exit($status === $expected ? 0 : 1);

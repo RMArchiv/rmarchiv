@@ -194,11 +194,8 @@ class Game extends Model
     /** Preserve legacy release-date fallback using the already-loaded files. */
     public function catalogReleaseDate(): string
     {
-        if (!$this->release_date) {
-            return '';
-        }
         try {
-            if (\Carbon\Carbon::parse($this->release_date)->year !== -1) {
+            if ($this->release_date && \Carbon\Carbon::parse($this->release_date)->year !== -1) {
                 return (string) $this->release_date;
             }
             $file = $this->gamefiles->reject(fn ($file) => $file->trashed())
@@ -229,6 +226,20 @@ class Game extends Model
             ->orderByDesc('created_at')->orderByDesc('id')
             ->get()->unique('user_id');
 
+        return self::summarizeVotes($newCommentVotesPerUser);
+    }
+
+    /** Latest non-moderated vote per user, with id as a deterministic tie breaker. */
+    public static function votesFromVisibleComments(\Illuminate\Support\Collection $comments): array
+    {
+        return self::summarizeVotes($comments
+            ->filter(fn ($comment) => (int) $comment->deleted === 0 && !$comment->trashed()
+                && ((int) $comment->vote_up === 1 || (int) $comment->vote_down === 1))
+            ->sortBy([['created_at', 'desc'], ['id', 'desc']])->unique('user_id'));
+    }
+
+    private static function summarizeVotes($newCommentVotesPerUser): array
+    {
         $vote['up'] = 0;
         $vote['down'] = 0;
         foreach ($newCommentVotesPerUser as $comment) {

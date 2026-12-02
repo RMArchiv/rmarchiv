@@ -103,9 +103,9 @@
                                         {{ $ans->title }}
                                     @endif
                                 </strong>
-                                <span class="float-end">{{  round(\App\Helpers\MiscHelper::getPopularity($ans->votes->count(), $votecount)) }}%</span>
+                                <span class="float-end">{{  round(\App\Helpers\MiscHelper::getPopularity($ans->votes_count, $votecount)) }}%</span>
                                 <div class="progress progress-danger">
-                                    <div class="progress-bar" style="width: {{ \App\Helpers\MiscHelper::getPopularity($ans->votes->count(), $votecount) }}%;"></div>
+                                    <div class="progress-bar" style="width: {{ \App\Helpers\MiscHelper::getPopularity($ans->votes_count, $votecount) }}%;"></div>
                                 </div>
                                 </form>
                             @endif
