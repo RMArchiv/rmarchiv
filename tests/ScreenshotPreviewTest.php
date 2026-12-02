@@ -55,6 +55,32 @@ final class ScreenshotPreviewTest extends TestCase
             ->assertSee($prefix.'preview/1/960', false)->assertSee($prefix.'show/1/1', false);
     }
 
+    public function test_missing_file_uses_placeholder_but_invalid_paths_and_hidden_games_still_fail(): void
+    {
+        $owner = ArchiveFixtures::account('missing-preview-owner');
+        $game = ArchiveFixtures::game($owner);
+        $path = $this->image($game['game'], $owner->id, 'missing', 320, 240);
+        Storage::disk('local')->delete($path);
+        $url = '/games/'.$game['game'].'/screenshot/preview/1/240';
+        $placeholder = $this->get('/games/'.$game['game'].'/screenshot/preview/2/240')->assertOk();
+        $response = $this->get($url)->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg')
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertSame($placeholder->getContent(), $response->getContent());
+        $this->assertFalse(Storage::disk('local')->exists($path));
+
+        $directory = Storage::disk('local')->path('screenshots');
+        symlink($directory.'/does-not-exist.png', $directory.'/broken-link.png');
+        foreach (['screenshots/broken-link.png', 'screenshots/../missing.png', 'attachments/missing.png'] as $invalid) {
+            DB::table('screenshots')->where('game_id', $game['game'])->update(['filename' => $invalid]);
+            $this->get($url)->assertNotFound();
+        }
+        unlink($directory.'/broken-link.png');
+        DB::table('screenshots')->where('game_id', $game['game'])->update(['filename' => $path]);
+        DB::table('games')->where('id', $game['game'])->update(['is_banned' => 1]);
+        $this->get($url)->assertNotFound();
+    }
+
     public function test_preview_visibility_is_rechecked_and_non_screenshot_paths_are_denied(): void
     {
         $owner = ArchiveFixtures::account('preview-restricted-owner');

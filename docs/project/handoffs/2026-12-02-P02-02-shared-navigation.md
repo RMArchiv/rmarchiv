@@ -16,6 +16,10 @@ Datum 2026-12-02. Ausgangsrevision 032b0112, dev sauber und origin/dev identisch
 - scripts/browser-auth-forms.cjs bei 1440 erneut mit 200%-CSS-Zoom: alle vier Auth-Ansichten in beiden Themes ohne vorherigen Navigationsüberlauf, 8 erfolgreiche Prüfungen, drei Sprachen. Keine native Browserzoom- oder Screenreader-Gesamtabnahme, keine echte Live-Anmeldung. Neu ergänzte CI-Browserdatei konnte nach Ablauf des temporären Containers nicht erneut per node --check geprüft werden; CI muss sie ausführen. Neue Rollenregressionen noch nicht bestanden behaupten.
 - #510/#400 offen bis CI und konkrete Abnahme. P02-02 IN_PROGRESS; P01-04/05/06/07 und P02-01 BLOCKED. Keine Produktion, keine DB-Änderung.
 
+## Nachtrag 2026-12-02
+
+CI [46864812204](https://github.com/RMArchiv/rmarchiv/actions/runs/46864812204) für 33045473 vollständig success (verify einschließlich PHPUnit/HTTPS-Browser und rar-worker). Teilaufgabe #510 geschlossen. Parent #400 bleibt IN_PROGRESS; vollständige Live-Rollen-/native Zoom-/Screenreader-Abnahme und ursprüngliche Abhängigkeit bleiben offen. Akute Screenshot-Regression separat #511.
+
 ## Fortsetzung / Rückrolle
 
 CI prüfen, konkrete Regressionen beheben. Begrenzte Navigationsabnahme (insbesondere Rollen, native Zoom/Screenreader und bestehende Links) dokumentieren, dann unabhängige Startseitenarbeit P02-03 gemäß ADR-0007. Kein DONE ohne ursprüngliche Paketabhängigkeiten. Rückrolle gezielter Commit-Revert, npm run build und view:clear; keine Datenbank-Rückmigration.

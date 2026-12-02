@@ -72,8 +72,9 @@ class ScreenshotController extends Controller
         Game::visibleTo(\Auth::user())->findOrFail($gameid);
         $screenshot = Screenshot::whereGameId($gameid)->where('screenshot_id', $screenid)->first();
         $path = $screenshot
-            ? app(\App\Services\ArchiveDownload::class)->path($screenshot->filename, 'screenshots')
-            : public_path('assets/no_image.png');
+            ? app(\App\Services\ArchiveDownload::class)->pathOrMissing($screenshot->filename, 'screenshots')
+            : null;
+        $path ??= public_path('assets/no_image.png');
         $info = @getimagesize($path);
         abort_unless(is_array($info) && in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_GIF, IMAGETYPE_WEBP], true)
             && $info[0] > 0 && $info[1] > 0 && $info[0] <= 4096 && $info[1] <= 4096

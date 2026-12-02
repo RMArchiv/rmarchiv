@@ -114,6 +114,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-05.04 | [#505](https://github.com/RMArchiv/rmarchiv/issues/505) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Protokollgrenzen und Fehlerszenarien prüfen |
 | P01-07.01 | [#506](https://github.com/RMArchiv/rmarchiv/issues/506) | [#397](https://github.com/RMArchiv/rmarchiv/issues/397) | N+1-Abfragen und Querybudgets in Katalog und Profilen |
 | P01-07.02 | [#507](https://github.com/RMArchiv/rmarchiv/issues/507) | [#397](https://github.com/RMArchiv/rmarchiv/issues/397) | Seitengewicht und Layoutstabilität messen und verbessern |
+| P01-07.03 | [#511](https://github.com/RMArchiv/rmarchiv/issues/511) | [#397](https://github.com/RMArchiv/rmarchiv/issues/397) | Sichere Platzhalter bei fehlenden Screenshot-Vorschaudateien |
 | P02-01.01 | [#508](https://github.com/RMArchiv/rmarchiv/issues/508) | [#399](https://github.com/RMArchiv/rmarchiv/issues/399) | Gemeinsame Design-Tokens und optionales Modern-Theme |
 | P02-01.02 | [#509](https://github.com/RMArchiv/rmarchiv/issues/509) | [#399](https://github.com/RMArchiv/rmarchiv/issues/399) | Gemeinsame Formularfelder und semantische Statusanzeigen |
 | P02-02.01 | [#510](https://github.com/RMArchiv/rmarchiv/issues/510) | [#400](https://github.com/RMArchiv/rmarchiv/issues/400) | Gemeinsamer Header, Rollenmenüs und mobile Navigation |
