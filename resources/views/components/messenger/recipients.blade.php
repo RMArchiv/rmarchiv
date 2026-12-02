@@ -1,34 +1,39 @@
+@php
+    $eligible = collect($users)->concat($latestUsers)->concat($preselect)->unique('id');
+    $oldRecipients = old('recipients');
+    $selectedRecipients = is_array($oldRecipients)
+        ? $eligible->filter(fn ($user) => in_array((string) $user->id, array_map('strval', array_filter($oldRecipients, 'is_scalar')), true))
+        : collect($preselect);
+    $selectedIds = $selectedRecipients->pluck('id')->map(fn ($id) => (string) $id)->all();
+@endphp
 <div class="recipient-section">
-
-    {{-- recipient list --}}
-    <div class="input-group mb-2">
-        <label for="select"
-            class="input-group-text">{{ trans('app.recipients') }}*</label>
-        <div id="recipient-list" class="form-control d-flex gap-1 flex-wrap ">
-        @foreach ($preselect as $user)
+    <div class="mb-2" role="group" aria-labelledby="rm-recipient-label">
+        <span class="form-label d-block" id="rm-recipient-label">{{ __('app.recipients') }}</span>
+        <div id="recipient-list" class="form-control d-flex gap-1 flex-wrap">
+        @foreach ($selectedRecipients as $user)
             <button type="button" data-userid="{{ $user->id }}" data-username="{{ $user->name }}"
             onclick="removeRecipient(event)"
             class="btn-group btn btn-secondary d-flex flex-shrink gap-2 align-items-center"
             data-toggle="buttons">
-                <input id="{{$user->name.'-'.$user->id}}" class="d-none form-check-input" type="checkbox" autocomplete="off"
-                    name="recipients[]" value="{{ $user->id}}" checked="true">
-                <div class="btn-secondary fa fa-xmark w-auto"></div>
-                <label for="{{$user->name.'-'.$user->id}}" class="">{{$user->name}}</label>
+                <input type="hidden" name="recipients[]" value="{{ $user->id }}">
+                <i class="fa fa-xmark" aria-hidden="true"></i>
+                <span class="rm-recipient-name">{{ $user->name }}</span>
+                <span class="visually-hidden">{{ __('app.delete') }}</span>
             </button>
         @endforeach
         </div>
 
     </div>
     {{-- template for recipient button --}}
-    <template>
+    <template id="rm-recipient-template">
         <button data-userid="0" data-username=""
             class="btn-group btn btn-secondary d-flex flex-shrink gap-2 align-items-center"
             type="button"
             data-toggle="buttons">
-            <input id="" class="d-none form-check-input" type="checkbox" autocomplete="off"
-                name="recipients[]" value="0">
-            <div class="btn-secondary fa fa-xmark w-auto"></div>
-            <label for="" class=""></label>
+            <input type="hidden" name="recipients[]" value="0">
+            <i class="fa fa-xmark" aria-hidden="true"></i>
+            <span class="rm-recipient-name"></span>
+            <span class="visually-hidden">{{ __('app.delete') }}</span>
         </button>
     </template>
 
@@ -68,7 +73,7 @@
                 class="btn-group mb-1" data-toggle="buttons">
                 <label class="btn btn-secondary d-flex gap-2 align-items-center lh-1">
                     <input class="form-check-input" type="checkbox" autocomplete="off" name="recipients[]"
-                        value="{{ $user->id }}"> {{ $user->name }}
+                        value="{{ $user->id }}" @if(in_array((string) $user->id, $selectedIds, true)) checked disabled @endif> {{ $user->name }}
                 </label>
             </div>
         @endforeach

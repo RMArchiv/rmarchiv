@@ -576,3 +576,44 @@ body { font-size: var(--rm-body-size); }
   .rm-user-list-games .rm-catalog-actions { align-items: flex-start; }
   .rm-profile-summary { grid-template-columns: minmax(0, 5rem) minmax(0, 1fr); }
 }
+
+// Editorial article, messenger and account settings.
+.rm-editorial-prose { min-width: 0; overflow-wrap: anywhere; line-height: 1.65; }
+.rm-editorial-prose img, .rm-editorial-prose video { max-width: 100%; height: auto; }
+.rm-editorial-prose pre { max-width: 100%; overflow-x: auto; }
+.rm-editorial-prose table { display: block; max-width: 100%; overflow-x: auto; }
+.rm-news-comment { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem 0; border-bottom: 1px solid var(--rm-page-edge); }
+.rm-news-comment:last-child { border-bottom: 0; }
+.rm-news-comment .media-body { flex: 1; min-width: 0; }
+.rm-comment-actions { display: inline-flex; flex-wrap: wrap; }
+.rm-pm-thread { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: .8rem; align-items: start; padding: 1rem; }
+.rm-pm-thread .thread-info { grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
+.rm-pm-avatar { grid-column: 1; grid-row: 1; }
+.rm-pm-avatar img { border-radius: .55rem; margin: 0 !important; }
+.rm-pm-count { grid-column: 3; grid-row: 1; }
+.rm-pm-thread .media-heading { font-size: 1rem; font-weight: 600; margin-bottom: .35rem; }
+.rm-pm-meta { color: var(--rm-muted); font-size: .82rem; line-height: 1.6; }
+.rm-pm-unread { border-inline-start: 3px solid var(--rm-accent); background: var(--rm-raised); }
+.rm-pm-conversation { display: grid; gap: .85rem; margin-bottom: 0; }
+.rm-pm-message { width: min(100%, 48rem); justify-self: start; padding: 1rem; border: 1px solid var(--rm-page-edge); border-radius: .85rem; background: var(--rm-page-panel); overflow-wrap: anywhere; }
+.rm-pm-message.rm-pm-own { justify-self: end; border-inline-end: 3px solid var(--rm-accent); background: var(--rm-raised); }
+.rm-pm-message .media { display: flex; gap: .5rem; align-items: start; }
+.rm-pm-message .media-body { min-width: 0; flex: 1; }
+.rm-pm-message .media-object { border-radius: .4rem; }
+.rm-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: 1rem; align-items: start; }
+.rm-settings-panel { min-width: 0; scroll-margin-top: 1rem; }
+.rm-settings-panel .form-control, .rm-settings-panel .form-select, .rm-settings-panel .btn { min-height: 44px; }
+.rm-settings-panel .form-group { margin-bottom: .75rem; }
+.rm-settings-panel .card-body { overflow-wrap: anywhere; }
+.rm-settings-action { display: flex; justify-content: flex-end; }
+.rm-setting-row { display: flex; flex-direction: row-reverse; gap: .6rem; align-items: center; justify-content: space-between; overflow-wrap: anywhere; }
+.rm-setting-row .rm-settings-action { flex-shrink: 0; }
+.recipient-section, .recipient-section .input-group, .recipient-section #recipient-list { min-width: 0; }
+.recipient-section #recipient-list { flex-wrap: wrap; }
+.recipient-section [data-username] { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+@media (max-width: 575.98px) {
+  .rm-pm-thread { grid-template-columns: 38px minmax(0, 1fr) auto; gap: .5rem; padding: .8rem; }
+  .rm-pm-avatar img { max-width: 38px; }
+  .rm-pm-message { padding: .75rem; width: 100%; }
+  .rm-setting-row { flex-wrap: wrap; }
+}

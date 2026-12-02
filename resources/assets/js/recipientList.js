@@ -5,19 +5,20 @@ export function setupCheckBoxes(listSelector = "") {
 
         // toggle elements recpient list
         for (const selection of selectionList) {
+            const target = selection.closest('[data-username]');
+            const targetId = target?.dataset?.userid;
+            const targetName = target?.dataset?.username;
+            // After enhancement only the selected chips submit recipients.
+            selection.removeAttribute('name');
+            selection.disabled = false;
+            selection.checked = !!getSelectedBox(targetId);
             selection.addEventListener("change", () => {
-                const targetId = selection.closest('[data-username]')?.dataset?.userid
-                const targetName = selection.closest('[data-username]')?.dataset?.username
-                const recipients = document.querySelectorAll(`${"#recipient-list"} > [data-username]`);
-                let hasElement = false;
-                for (const element of recipients) {
-                    if (element.dataset.userid == targetId) {
-                        element.remove();
-                        hasElement = true;
-                    }
-                }
-                if (hasElement === false) {
-                    if (targetId && targetName) createRecipient(targetId, targetName)
+                if (selection.checked && targetId && targetName) {
+                    createRecipient(targetId, targetName);
+                } else {
+                    getSelectedBox(targetId)?.remove();
+                    setCheckbox(false, ".total-overview", targetId);
+                    setCheckbox(false, ".latest-overview", targetId);
                 }
             });
         }
@@ -59,15 +60,12 @@ export function selectedRecipient(params, inputSelector) {
 export function createRecipient(id, name) {
     if (getSelectedBox(id)) { }
     else {
-        let temp = document.getElementsByTagName("template")[0];
+        let temp = document.getElementById("rm-recipient-template");
         let clon = temp.content.cloneNode(true)?.querySelector('button');
         clon.dataset.username = name;
         clon.dataset.userid = id;
         clon.querySelector("input").setAttribute("value", id);
-        clon.querySelector("input").setAttribute("id", name + "-" + id);
-        clon.querySelector("input").setAttribute("checked", true);
-        clon.querySelector("label").innerText = name;
-        clon.querySelector("label").setAttribute("for", name + "-" + id);
+        clon.querySelector(".rm-recipient-name").textContent = name;
         clon.addEventListener("click", (event) => removeRecipient(event));
         document.querySelector("#recipient-list").appendChild(clon);
         setCheckbox(true, ".total-overview", id)

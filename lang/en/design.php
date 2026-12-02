@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'empty_messages' => 'No private messages yet.',
+    'setting_enabled' => 'Enabled',
+    'setting_disabled' => 'Disabled',
     'empty_game_list' => 'No games in this list yet.',
     'empty_lists' => 'No lists yet.',
     'reply' => 'Reply',

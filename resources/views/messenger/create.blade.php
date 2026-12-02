@@ -2,33 +2,23 @@
 @section('pagetitle', trans('app.create_new_pm'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.create_new_pm') }}</h1>
-                    {!! Breadcrumbs::render('messages.create') !!}
-                </div>
-            </div>
-        </div>
+        <x-common.page-heading :title="__('app.create_new_pm')" :eyebrow="__('app.private_massages')" icon="fa-envelope">
+            {!! Breadcrumbs::render('messages.create') !!}
+        </x-common.page-heading>
+        <x-common.form-errors />
         @if (Auth::check())
             <div class="row">
                 <div class="col-md-12">
                     <form action="{{ route('messages.store') }}" method="POST" class="form-horizontal">
                         @csrf
-                        <div class="card">
+                        <div class="card rm-editorial-form">
                             <div class="card-header">
                                 {{ trans('app.create_new_pm') }}
                             </div>
                             <div class="card-body">
+                                <x-common.field name="subject" id="inputSubject" :label="__('app.subject')" required maxlength="255" />
                                 <div class="form-group">
-                                    <label for="inputSubject"
-                                        class="col-lg-2 col-form-label">{{ trans('app.subject') }}</label>
-                                    <div class="">
-                                        <input type="text" class="form-control" id="inputSubject" name="subject">
-                                    </div>
-                                </div>
-                                <div class="form-group">
-                                    <label for="textArea" class="col-lg-2 col-form-label">{{ trans('app.message') }}</label>
+                                    <label for="msg" class="form-label">{{ trans('app.message') }}</label>
                                     <div class="">
                                         @include('_partials/markdown_editor', ['uploadUrl' => route('attachment.message', [], false)])
                                         <p class="form-text">{{ __('message_media.help') }}</p>

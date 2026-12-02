@@ -37,7 +37,14 @@ final class EditorialAccessPolicyTest extends TestCase
         $this->grant('moderator', 'approve-news', 'edit-news');
         $data = ['title' => 'Unpublished fixture', 'cat' => 'General', 'msg' => 'Fixture body'];
         $this->postJson('/news', $data)->assertForbidden();
-        $this->actingAs($author)->post('/news', $data)->assertRedirect();
+        $this->actingAs($author)->get('/news/create')->assertOk()
+            ->assertSee('rm-editorial-form', false)->assertSee('for="msg"', false);
+        $this->from('/news/create')->post('/news', [...$data, 'cat' => ''])
+            ->assertRedirect('/news/create')->assertSessionHasErrors('cat');
+        $this->get('/news/create')->assertOk()->assertSee('value="Unpublished fixture"', false)
+            ->assertSee('Fixture body')->assertSee('id="cat-error"', false);
+        $this->assertDatabaseMissing('news', ['title' => $data['title']]);
+        $this->post('/news', $data)->assertRedirect();
         $id = DB::table('news')->where('title', $data['title'])->value('id');
         $this->assertDatabaseHas('news', ['id' => $id, 'approved' => 0, 'user_id' => $author->id]);
         $this->get('/news/'.$id)->assertOk();
@@ -45,7 +52,9 @@ final class EditorialAccessPolicyTest extends TestCase
         $this->get('/news')->assertOk()->assertDontSee('Unpublished fixture');
         $this->putJson('/news/'.$id, $data)->assertForbidden();
         $this->deleteJson('/news/'.$id)->assertForbidden();
-        $this->actingAs($moderator)->postJson('/news/'.$id.'/approve/2')->assertNotFound();
+        $this->actingAs($moderator)->get('/news/'.$id.'/edit')->assertOk()
+            ->assertSee('rm-editorial-form', false)->assertSee('value="Unpublished fixture"', false);
+        $this->postJson('/news/'.$id.'/approve/2')->assertNotFound();
         $this->post('/news/'.$id.'/approve/1')->assertRedirect();
         $this->actingAs($other)->get('/news/'.$id)->assertOk();
         $this->actingAs($moderator)->put('/news/'.$id, [...$data, 'title' => 'Approved fixture'])->assertRedirect();

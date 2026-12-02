@@ -70,10 +70,11 @@ final class ForumAccessPolicyTest extends TestCase
         $a = $this->thread($owner, 'Topic');
         $b = $this->thread($owner, 'Other category');
         $url = '/board/thread/'.$a['thread'];
-        $this->get($url)->assertOk()->assertSee('rm-forum-post', false)
+        $this->get($url)->assertRedirect(url($url.'?page=1'));
+        $this->get($url.'?page=1')->assertOk()->assertSee('rm-forum-post', false)
             ->assertDontSee('href="#thread-reply"', false)
             ->assertDontSee('data-rmarchiv-editor', false);
-        $this->actingAs($other)->get($url)->assertOk()
+        $this->actingAs($other)->get($url.'?page=1')->assertOk()
             ->assertSee('href="#thread-reply"', false)->assertSee('for="msg"', false)
             ->assertSee('data-rmarchiv-editor', false);
         $this->postJson($url, ['catid' => $b['cat'], 'msg' => 'Wrong category'])->assertNotFound();
@@ -83,7 +84,7 @@ final class ForumAccessPolicyTest extends TestCase
         $this->postJson($url.'/edit/'.$reply->id, ['thread_id' => $a['thread'], 'post_id' => $reply->id, 'msg' => 'Edited', 'title' => 'Hijacked'])->assertForbidden();
         $this->assertDatabaseHas('board_threads', ['id' => $a['thread'], 'title' => 'Topic']);
         DB::table('board_threads')->where('id', $a['thread'])->update(['closed' => 1]);
-        $this->get($url)->assertOk()->assertDontSee('href="#thread-reply"', false)
+        $this->get($url.'?page=1')->assertOk()->assertDontSee('href="#thread-reply"', false)
             ->assertDontSee('data-rmarchiv-editor', false);
         $this->postJson($url, ['catid' => $a['cat'], 'msg' => 'Closed reply'])->assertForbidden();
         $this->assertDatabaseMissing('board_posts', ['content_md' => 'Closed reply']);

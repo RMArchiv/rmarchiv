@@ -34,6 +34,12 @@ final class MessageAttachmentTest extends TestCase
         $this->postJson('/attachment/message')->assertUnauthorized();
         $this->actingAs($sender)->get('/messages/create')->assertOk()
             ->assertSee('data-upload-url="/attachment/message"', false);
+        $this->from('/messages/create')->post('/messages', [
+            'subject' => 'Retained fixture subject', 'msg' => '', 'recipients' => [$recipient->id],
+        ])->assertRedirect('/messages/create')->assertSessionHasErrors('msg');
+        $this->get('/messages/create')->assertOk()->assertSee('value="Retained fixture subject"', false)
+            ->assertSee('name="recipients[]" value="'.$recipient->id.'"', false);
+        $this->assertDatabaseCount((new Thread())->getTable(), 0);
         $url = $this->upload();
         $name = basename($url);
         $this->assertStringStartsWith('/storage/message-attachments/', $url);
@@ -57,7 +63,10 @@ final class MessageAttachmentTest extends TestCase
         ])->assertRedirect('/messages');
         $message = Message::where('body', $body)->firstOrFail();
         $this->assertDatabaseHas('message_attachments', ['filename' => $name, 'message_id' => $message->id]);
+        $this->get('/messages')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('rm-pm-thread', false)->assertSee('Private fixture');
         $this->get('/messages/'.$message->thread_id.'?page=1')->assertOk()->assertSee($url, false)
+            ->assertHeader('Cache-Control', 'no-store, private')->assertSee('rm-pm-own', false)
             ->assertSee('data-upload-url="/attachment/message"', false);
         $this->get($url)->assertOk();
         $this->actingAs($recipient)->get($url)->assertOk();

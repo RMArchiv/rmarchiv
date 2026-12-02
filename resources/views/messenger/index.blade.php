@@ -2,20 +2,12 @@
 @section('pagetitle', trans('app.private_massages'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.private_massages') }}
-                        <div class='btn-toolbar float-end'>
-                            <div class='btn-group'>
-                                <a role="button" href="{{ action('MessagesController@create') }}" class="btn btn-primary"><span class="fa fa-plus"></span></a>
-                            </div>
-                        </div>
-                    </h1>
-                    {!! Breadcrumbs::render('messages') !!}
-                </div>
-            </div>
-        </div>
+        <x-common.page-heading :title="__('app.private_massages')" :eyebrow="__('navigation.account')" icon="fa-envelope">
+            <x-slot:actions>
+                <x-common.iconbutton icon="fa fa-plus" class="btn-primary" :href="route('messages.create')">{{ __('app.create_new_pm') }}</x-common.iconbutton>
+            </x-slot:actions>
+            {!! Breadcrumbs::render('messages') !!}
+        </x-common.page-heading>
         <div class="row">
             <div class="col-md-12">
                 <div class="card">
@@ -23,18 +15,16 @@
                         {{ $threads->links('vendor.pagination.bootstrap-4') }}
                     </div>
                     <ul class="list-group">
-                        @foreach($threads as $thread)
-                            <li class="list-group-item media" style="margin-top: 0px;">
-                                <a class="float-end" href="{{ route('messages.show', $thread->id) }}"><span class="badge badge-info">{{ App\Models\MessengerMessage::whereThreadId($thread->id)->count() }}</span></a>
-                                <a class="float-start" href="{{ url('users', $thread->creator()->id) }}"><img class="media-object me-3" width="42px" src="//{{ config('app.avatar_path') }}?size=42&gender=male&id={{ $thread->creator()->id }}" alt="{{ $thread->creator()->name }}"></a>
+                        @forelse($threads as $thread)
+                            <li @class(['list-group-item', 'rm-pm-thread', 'rm-pm-unread' => $thread->isUnread($currentUserId)])>
+                                <a class="rm-pm-count" href="{{ route('messages.show', $thread->id) }}"><span class="badge badge-info">{{ $thread->messages()->count() }}</span></a>
+                                @if($creator = $thread->creator())
+                                    @if($creator->id)
+                                        <a class="rm-pm-avatar" href="{{ url('users', $creator->id) }}"><img class="media-object me-3" width="42" height="42" src="//{{ config('app.avatar_path') }}?size=42&gender=male&id={{ $creator->id }}" alt="{{ $creator->name }}"></a>
+                                    @endif
+                                @endif
                                 <div class="thread-info">
                                     <div class="media-heading">
-                                        @if($thread->closed == 1)
-                                            <i class="fa fa-lock text-danger"></i>
-                                        @endif
-                                        @if(\App\Models\BoardPoll::whereThreadId($thread->id)->count() != 0)
-                                            <i class="fa fa-signal fa-rotate-270"></i>
-                                        @endif
                                         <a href="{{ route('messages.show', $thread->id) }}">
                                             <span @if($thread->isUnread($currentUserId) === true) style="font-weight: bold;" @endif>
                                                 @if($thread->subject == '')
@@ -45,10 +35,10 @@
                                             </span>
                                         </a>
                                     </div>
-                                    <div class="media-body" style="font-size: 12px;">
+                                    <div class="rm-pm-meta">
                                         @if($thread->isUnread($currentUserId) === true)
-                                            <div class="float-end">
-                                        <span class="label label-danger">
+                                            <div>
+                                        <span class="rm-status-badge" data-state="info">
                                                 {{ trans('app.new_message_available') }}
                                         </span>
                                             </div>
@@ -62,6 +52,7 @@
                                         {{ trans('app.participants') }}:
                                         @foreach(App\Models\MessengerParticipant::whereThreadId($thread->id)->get() as $pp)
                                             @php $user = \App\Models\User::whereId($pp->user_id)->first() @endphp
+                                            @continue(!$user)
                                             <a href='{{ url('users', $user->id) }}' class='usera' title="{{ $user->name }}">
                                                 <img width="16px" class="img-rounded" src='//{{ config('app.avatar_path') }}?size=16&gender=male&id={{ $user->id }}' alt="{{ $user->name }}"/>
                                             </a> <a href='{{ url('users', $user->id) }}' class='user'>{{ $user->name }}</a>
@@ -69,7 +60,9 @@
                                     </div>
                                 </div>
                             </li>
-                        @endforeach
+                        @empty
+                            <li class="list-group-item">{{ __('design.empty_messages') }}</li>
+                        @endforelse
                     </ul>
                     <div class="card-footer">
                         {{ $threads->links('vendor.pagination.bootstrap-4') }}

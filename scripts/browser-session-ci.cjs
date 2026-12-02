@@ -127,12 +127,34 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await page.goto(origin + '/games', { waitUntil: 'domcontentloaded' });
         assert.ok(!(await page.content()).includes('Synthetic Restricted Game'));
 
+        // Check the settings layout without submitting any extra changes.
+        await page.goto(origin + '/user_settings', {waitUntil:'domcontentloaded'});
+        for (const width of [320,390,768,1024,1440]) {
+            await page.setViewportSize({width,height:900});
+            for (const theme of ['classic','modern']) {
+                await page.locator('#rm-theme-footer').selectOption(theme);
+                assert.equal(await page.locator('.rm-settings-panel').count(),8);
+                assert.equal(await page.locator('#settings-password #passwordold').count(),1);
+                assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'settings overflow '+width+' '+theme);
+            }
+        }
+        await page.setViewportSize({width:1440,height:900});
+
         // Real CKEditor upload in an isolated private message.
         const recipients = await page.evaluate(async () => (await fetch('/ac_user/ci-browser-recipient')).json());
         assert.equal(recipients.length, 1);
         await page.goto(origin + '/messages/create?preselect[]=' + recipients[0].id, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized === 'ready');
         assert.equal(await page.locator('#msg').getAttribute('data-upload-url'), '/attachment/message');
+        for (const width of [320,390,768,1024,1440]) {
+            await page.setViewportSize({width,height:900});
+            for (const theme of ['classic','modern']) {
+                await page.locator('#rm-theme-footer').selectOption(theme);
+                assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'message compose overflow '+width+' '+theme);
+                assert.ok(await page.locator('label[for="inputSubject"]').isVisible());
+            }
+        }
+        await page.setViewportSize({width:1440,height:900});
         await page.locator('#inputSubject').fill('CI private image');
         const uploadFixture = (browserPage, editorName = 'msg') => browserPage.evaluate(async name => {
             const canvas = document.createElement('canvas');
@@ -169,7 +191,29 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal(media.status, 200);
         assert.equal(media.cache, 'no-store, private');
         assert.equal(media.type, 'image/png');
-        console.log('Isolated private message image upload and recipient access passed.');
+        await page.goto(origin+'/messages');
+        assert.equal(await page.locator('.rm-pm-thread').count(),1);
+        const conversation = await page.locator('.rm-pm-thread .media-heading a').getAttribute('href');
+        assert.equal((await page.goto(conversation)).status(),200);
+        assert.equal(await page.locator('.rm-pm-own').count(),1);
+        assert.ok(await page.locator('#pm-reply').isVisible());
+        await recipientPage.goto(origin+'/messages');
+        assert.equal(await recipientPage.locator('.rm-pm-unread').count(),1);
+        await recipientPage.goto(conversation);
+        assert.equal(await recipientPage.locator('.rm-pm-own').count(),0);
+        // Selecting a recent recipient must not submit the same ID twice.
+        await page.goto(origin+'/messages/create?preselect[]='+recipients[0].id);
+        const recent = page.locator('.latest-overview input[value="'+recipients[0].id+'"]');
+        await recent.waitFor();
+        await page.waitForFunction(()=>!document.querySelector('.latest-overview input')?.hasAttribute('name'));
+        assert.equal(await recent.isChecked(),true);
+        const selected = () => page.locator('form[action$="/messages"]').evaluate(form=>new FormData(form).getAll('recipients[]'));
+        assert.deepEqual(await selected(),[String(recipients[0].id)]);
+        await recent.uncheck();
+        assert.deepEqual(await selected(),[]);
+        await recent.check();
+        assert.deepEqual(await selected(),[String(recipients[0].id)]);
+        console.log('Isolated private message image upload, recipient access and conversation layout passed.');
 
         // News drafts and reports use private context-specific upload endpoints.
         for (const kind of ['news', 'report']) {
@@ -195,7 +239,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
             assert.equal((await fetchMedia(recipientPage, mediaPath)).status, 404);
             await Promise.all([
                 page.waitForURL(url => kind === 'news' ? /^\/news\/\d+$/.test(url.pathname) : url.pathname === '/reports'),
-                page.locator('form:has(#msg) input[type=submit]').click(),
+                page.locator('form:has(#msg) :is(input,button)[type=submit]').click(),
             ]);
             assert.equal((await fetchMedia(page, mediaPath)).status, 200);
             assert.equal((await fetchMedia(recipientPage, mediaPath)).status, 404);

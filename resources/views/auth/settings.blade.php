@@ -2,16 +2,20 @@
 @section('pagetitle', trans('app.user_settings'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.user_settings') }}</h1>
-                    {!! Breadcrumbs::render('user.settings') !!}
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
+        <x-common.page-heading :title="__('app.user_settings')" :eyebrow="__('navigation.account')" icon="fa-cog">
+            {!! Breadcrumbs::render('user.settings') !!}
+        </x-common.page-heading>
+        <x-common.form-errors />
+        <nav class="rm-game-section-nav" aria-label="{{ __('app.user_settings') }}">
+            <a href="#settings-visibility">{{ __('visibility.heading') }}</a>
+            <a href="#settings-language">{{ __('app.language') }}</a>
+            <a href="#settings-home">{{ __('app.indexpage_widget_settings') }}</a>
+            <a href="#settings-password">{{ __('app.change_password') }}</a>
+            <a href="#settings-username">{{ __('app.change_username') }}</a>
+        </nav>
+        <div class="rm-settings-grid">
+        <section class="rm-settings-panel" id="settings-visibility">
+            <div>
                 <form method="POST" action="{{ route('user-settings.nsfw') }}">
                     @csrf
                     <div class="card">
@@ -36,9 +40,9 @@
                     </div>
                 </form>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
+        </section>
+        <section class="rm-settings-panel" id="settings-avatar">
+            <div>
                 <form action="//{{ config('app.avatar_path') }}/upload.php" method="post" enctype="multipart/form-data">
                     @csrf
                     <div class="card">
@@ -50,12 +54,12 @@
                         <div class="card-body">
                             <div class="form-group">
                                 <label for="file">{{ trans('app.upload_file') }}</label>
-                                <input type="file" id="file" name="file">
+                                <input type="file" class="form-control" id="file" name="file">
                                 <p class="form-text">160*160px MAX! (gif,png,jpg)</p>
                             </div>
                         </div>
-                        <div class="card-footer">
-                            <div class="float-end">
+                        <div class="card-footer rm-form-actions">
+                            <div class="rm-settings-action">
                                 <input class="btn btn-primary" type="submit"
                                        value="{{ trans('app.submit') }}">
                             </div>
@@ -64,9 +68,9 @@
                     </div>
                 </form>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
+        </section>
+        <section class="rm-settings-panel" id="settings-language">
+            <div>
                 <form method="POST" action="{{ action('UserSettingsController@change_language')}}">
                     @csrf
                 <div class="card">
@@ -92,8 +96,8 @@
                             </div>
                         </div>
                     </div>
-                    <div class="card-footer">
-                        <div class="float-end">
+                    <div class="card-footer rm-form-actions">
+                        <div class="rm-settings-action">
                             <input class="btn btn-primary" type="submit" value="{{ trans('app.submit') }}">
                         </div>
                         <div class="clearfix"></div>
@@ -101,9 +105,9 @@
                 </div>
                 </form>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
+        </section>
+        <section class="rm-settings-panel" id="settings-download">
+            <div>
                 <form method="POST" action="{{ action('UserSettingsController@change_download_template') }}">
                     @csrf
                 <div class="card">
@@ -116,7 +120,7 @@
                                 <div class="form-group d-flex flex-column">
                                     <label for="download_template">Download template:</label>
 
-                                    <input class="form-control" name="download_template" id="download_template" type="text" value="{{ $settings->download_template }}"/>
+                                    <input class="form-control" name="download_template" id="download_template" type="text" aria-describedby="download_templateHelp" value="{{ is_scalar(old('download_template', $settings->download_template)) ? old('download_template', $settings->download_template) : '' }}"/>
                                     <small id="download_templateHelp" class="form-text text-muted">
                                         Possible Strings:<br>
                                         {title} - Gametitle<br>
@@ -135,8 +139,8 @@
                             </div>
                         </div>
                     </div>
-                    <div class="card-footer">
-                        <div class="float-end">
+                    <div class="card-footer rm-form-actions">
+                        <div class="rm-settings-action">
                             <input class="btn btn-primary" type="submit" value="{{ trans('app.submit') }}">
                         </div>
                         <div class="clearfix"></div>
@@ -144,9 +148,9 @@
                 </div>
                 </form>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
+        </section>
+        <section class="rm-settings-panel" id="settings-home">
+            <div>
                 <div class="card">
                     <div class="card-header">
                         {{ trans('app.indexpage_widget_settings') }}
@@ -154,17 +158,17 @@
                     <ul class="list-group">
                         @foreach(\App\Http\Controllers\UserSettingsController::HOME_SECTIONS as $s)
                             @if(\Illuminate\Support\Str::startsWith($s, 'disable_widget_'))
-                                <li class="list-group-item">
-                                    <div class="float-end">
+                                <li class="list-group-item rm-setting-row">
+                                    <div class="rm-settings-action">
                                         @if( Auth::user()->settings->getAttributeValue($s) == 0 )
                                             <form method="POST" action="{{ action('UserSettingsController@change_setting', [$s, 1]) }}" class="d-inline">
                                                 @csrf
-                                                <button type="submit" class="btn btn-link p-0" aria-label="{{ trans('app.widget.'.$s) }}: {{ trans('app.disable') }}"><span class="fa fa-plus-square" aria-hidden="true"></span></button>
+                                                <button type="submit" class="btn btn-secondary btn-sm" aria-label="{{ trans('app.widget.'.$s) }}: {{ trans('app.disable') }}"><i class="fa fa-check" aria-hidden="true"></i> {{ __('design.setting_enabled') }}</button>
                                             </form>
                                         @else
                                             <form method="POST" action="{{ action('UserSettingsController@change_setting', [$s, 0]) }}" class="d-inline">
                                                 @csrf
-                                                <button type="submit" class="btn btn-link p-0" aria-label="{{ trans('app.widget.'.$s) }}: {{ trans('app.enable') }}"><span class="fa fa-minus-square" aria-hidden="true"></span></button>
+                                                <button type="submit" class="btn btn-outline-secondary btn-sm" aria-label="{{ trans('app.widget.'.$s) }}: {{ trans('app.enable') }}"><i class="fa fa-minus" aria-hidden="true"></i> {{ __('design.setting_disabled') }}</button>
                                             </form>
                                         @endif
                                     </div>
@@ -175,9 +179,9 @@
                     </ul>
                 </div>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
+        </section>
+        <section class="rm-settings-panel" id="settings-rows">
+            <div>
                 <form method="POST" action="{{ action('UserSettingsController@store_rowsPerPage')}}">
                     @csrf
                 <div class="card">
@@ -185,18 +189,6 @@
                         {{ trans('app.rows_per_page') }}
                     </div>
                     <div class="card-body">
-                        @if (count($errors) > 0)
-                            <div class="rmarchivtbl errorbox">
-                                <h2>{{ trans('app.rows_per_page') }}</h2>
-                                <div class="content">
-                                    <ul>
-                                        @foreach ($errors->all() as $error)
-                                            <li><strong>{{ $error }}</strong></li>
-                                        @endforeach
-                                    </ul>
-                                </div>
-                            </div>
-                        @endif
 
                         <div class="form-group">
                             <label for="row_dev">{{ trans('app.devs_per_row') }}</label>
@@ -223,8 +215,8 @@
                             </select>
                         </div>
                     </div>
-                    <div class="card-footer">
-                        <div class="float-end">
+                    <div class="card-footer rm-form-actions">
+                        <div class="rm-settings-action">
                             <input class="btn btn-primary" type="submit" value="{{ trans('app.submit') }}">
                         </div>
                         <div class="clearfix"></div>
@@ -232,9 +224,9 @@
                 </div>
                 </form>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
+        </section>
+        <section class="rm-settings-panel" id="settings-password">
+            <div>
                 <form method="POST" action="{{ action('UserSettingsController@store_password') }}">
                     @csrf
                 <div class="card">
@@ -242,34 +234,13 @@
                         {{ trans('app.change_password') }}
                     </div>
                     <div class="card-body">
-                        @if (count($errors) > 0)
-                            <div class="rmarchivtbl errorbox">
-                                <h2>{{ trans('app.change_password') }}</h2>
-                                <div class="content">
-                                    <ul>
-                                        @foreach ($errors->all() as $error)
-                                            <li><strong>{{ $error }}</strong></li>
-                                        @endforeach
-                                    </ul>
-                                </div>
-                            </div>
-                        @endif
 
-                        <div class="form-group">
-                            <label for="passwordold">{{ trans('app.old_password') }} *</label>
-                            <input class="form-control" name="passwordold" id="passwordold" type="password" value=""/>
-                        </div>
-                        <div class="form-group">
-                            <label for="password1">{{ trans('app.new_password') }} *</label>
-                            <input class="form-control" name="password1" id="password1" type="password" value=""/>
-                        </div>
-                        <div class="form-group">
-                            <label for="password2">{{ trans('app.new_password_confirm') }} *</label>
-                            <input class="form-control" name="password2" id="password2" type="password" value=""/>
-                        </div>
+                        <x-common.field name="passwordold" :label="__('app.old_password')" type="password" autocomplete="current-password" required :restore="false" />
+                        <x-common.field name="password1" :label="__('app.new_password')" type="password" autocomplete="new-password" required :restore="false" />
+                        <x-common.field name="password2" :label="__('app.new_password_confirm')" type="password" autocomplete="new-password" required :restore="false" />
                     </div>
-                    <div class="card-footer">
-                        <div class="float-end">
+                    <div class="card-footer rm-form-actions">
+                        <div class="rm-settings-action">
                             <input class="btn btn-primary" type="submit" value="{{ trans('app.submit') }}">
                         </div>
                         <div class="clearfix"></div>
@@ -277,9 +248,9 @@
                 </div>
                 </form>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
+        </section>
+        <section class="rm-settings-panel" id="settings-username">
+            <div>
                 <form method="POST" action="{{ action('UserSettingsController@change_username') }}">
                     @csrf
                 <div class="card">
@@ -287,30 +258,12 @@
                         {{ trans('app.change_username') }}
                     </div>
                     <div class="card-body">
-                        @if (count($errors) > 0)
-                            <div class="rmarchivtbl errorbox">
-                                <h2>{{ trans('app.change_username') }}</h2>
-                                <div class="content">
-                                    <ul>
-                                        @foreach ($errors->all() as $error)
-                                            <li><strong>{{ $error }}</strong></li>
-                                        @endforeach
-                                    </ul>
-                                </div>
-                            </div>
-                        @endif
 
-                        <div class="form-group">
-                            <label for="usernameold">{{ trans('app.old_username') }} *</label>
-                            <input class="form-control" name="usernameold" id="usernameold" type="text" value=""/>
-                        </div>
-                        <div class="form-group">
-                            <label for="usernamenew">{{ trans('app.new_username') }} *</label>
-                            <input class="form-control" name="usernamenew" id="usernamenew" type="text" value=""/>
-                        </div>
+                        <x-common.field name="usernameold" :label="__('app.old_username')" required />
+                        <x-common.field name="usernamenew" :label="__('app.new_username')" required />
                     </div>
-                    <div class="card-footer">
-                        <div class="float-end">
+                    <div class="card-footer rm-form-actions">
+                        <div class="rm-settings-action">
                             <input class="btn btn-primary" type="submit" value="{{ trans('app.submit') }}">
                         </div>
                         <div class="clearfix"></div>
@@ -318,7 +271,7 @@
                 </div>
                 </form>
             </div>
+        </section>
         </div>
     </div>
-
 @endsection

@@ -45,7 +45,9 @@ final class AccountAccessPolicyTest extends TestCase
     {
         $user = ArchiveFixtures::account('password-user');
         $hash = $user->password;
-        $this->actingAs($user)->post('/user_settings/password', [
+        $this->actingAs($user)->get('/user_settings')->assertOk()
+            ->assertSee('id="settings-password"', false)->assertSee('for="passwordold"', false);
+        $this->post('/user_settings/password', [
             'passwordold' => 'wrong-password', 'password1' => 'new-fixture-pass', 'password2' => 'new-fixture-pass',
         ])->assertRedirect()->assertSessionHasErrors('passwordold');
         $this->assertSame($hash, $user->fresh()->password);
@@ -54,6 +56,8 @@ final class AccountAccessPolicyTest extends TestCase
         ])->assertRedirect()->assertSessionHasErrors('password1');
         $this->assertNull(session()->getOldInput('passwordold'));
         $this->assertNull(session()->getOldInput('password1'));
+        $this->get('/user_settings')->assertOk()->assertSee('id="password1-error"', false)
+            ->assertDontSee('value="short"', false)->assertDontSee('value="fixture-password-not-for-deployment"', false);
         $this->assertSame($hash, $user->fresh()->password);
         $this->post('/user_settings/password', [
             'passwordold' => 'fixture-password-not-for-deployment', 'password1' => 'new-fixture-pass', 'password2' => 'new-fixture-pass',
