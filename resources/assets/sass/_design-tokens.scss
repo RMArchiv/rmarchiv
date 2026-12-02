@@ -768,3 +768,19 @@ body { font-size: var(--rm-body-size); }
 .rm-gamefile-upload .qq-upload-list, .rm-gamefile-upload .qq-file-info, .rm-gamefile-upload .qq-file-name { max-width:100%; min-width:0; overflow-wrap:anywhere; }
 .rm-gamefile-upload .qq-upload-list li { max-width:100%; width:auto; }
 .rm-gamefile-empty { grid-column:1/-1; }
+
+// Editorial relation lists and screenshot slot navigation.
+.rm-edit-relation-list { list-style:none; margin:0 0 1rem; padding:0; }
+.rm-edit-relation-list li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; border-bottom:1px solid var(--rm-border); padding:.75rem 0; overflow-wrap:anywhere; }
+.rm-edit-relation-list li:last-child { border-bottom:0; }
+.rm-edit-relation-form,.rm-edit-search { max-width:42rem; }
+.rm-edit-search .searchbar,.rm-edit-search .aa-Form,.rm-edit-search .aa-InputWrapper,.rm-edit-search .aa-Input { min-width:0; max-width:100%; }
+.rm-screenshot-slots { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,8.5rem),1fr)); gap:.65rem; }
+.rm-screenshot-slot { display:flex; flex-direction:column; gap:.25rem; min-width:0; padding:.5rem; border:1px solid var(--rm-border); border-radius:.6rem; text-decoration:none; overflow-wrap:anywhere; color:inherit; }
+.rm-screenshot-slot[aria-current="page"] { border-color:var(--rm-accent); outline:2px solid var(--rm-accent); }
+.rm-screenshot-slot img,.rm-screenshot-slot-placeholder { width:100%; height:auto; aspect-ratio:4/3; object-fit:contain; background:var(--rm-bg); border-radius:.3rem; }
+.rm-screenshot-slot-placeholder { display:grid; place-items:center; }
+.rm-screenshot-slot small { color:var(--rm-muted); }
+.rm-screenshot-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; gap:1rem; }
+.rm-screenshot-current { width:100%; height:auto; aspect-ratio:4/3; object-fit:contain; background:var(--rm-bg); }
+@media(max-width:767.98px) { .rm-screenshot-layout { grid-template-columns:minmax(0,1fr); } }

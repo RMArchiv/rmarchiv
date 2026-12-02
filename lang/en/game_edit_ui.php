@@ -1,0 +1,27 @@
+<?php
+
+return [
+    'no_developers' => 'No developers linked.',
+    'no_tags' => 'No tags assigned.',
+    'no_credits' => 'No contributors linked.',
+    'search_user' => 'Find user (optional)',
+    'user_help' => 'Enter the exact username of an existing account.',
+    'search_help' => 'Select a suggestion to copy it into the form.',
+    'visibility' => 'Homepage visibility',
+    'visibility_help' => 'This setting affects the homepage only, not the general visibility of the game.',
+    'visible' => 'Visible',
+    'hidden' => 'Hidden',
+    'screenshots' => 'Manage screenshots',
+    'screenshot_intro' => 'Choose an image slot to add or replace a screenshot.',
+    'slots' => 'Image slots',
+    'slot_count' => ':count of :total slots occupied',
+    'title_screen' => 'Title screen',
+    'slot' => 'Screenshot :number',
+    'occupied' => 'Occupied',
+    'empty_slot' => 'No image yet',
+    'current_image' => 'Current screenshot',
+    'preview_restricted' => 'Preview unavailable',
+    'replace' => 'Replace image',
+    'png_help' => 'PNG files only, up to 2 MiB. Select the file again after an error.',
+    'replace_help' => 'The new image replaces the current screenshot. The previous archived image is retained.',
+];

@@ -5,6 +5,10 @@
         <x-common.page-heading :title="$game->title" :description="$game->subtitle" :eyebrow="__('app.edit_game')" icon="fa-edit">
             <x-slot:actions>
                 <x-common.iconbutton icon="fa fa-arrow-left" :href="url('games', $game->id)">{{ __('design.back_to_game') }}</x-common.iconbutton>
+                <a class="btn btn-secondary" href="{{ route('gamefiles.index', $game->id) }}">{{ __('app.gamefiles') }}</a>
+                @if(Auth::user()->hasPermission('create-game-screenshots') && !Auth::user()->isBanned())
+                    <a class="btn btn-secondary" href="{{ route('screenshot.create', [$game->id,1]) }}">{{ __('game_edit_ui.screenshots') }}</a>
+                @endif
             </x-slot:actions>
             {!! Breadcrumbs::render('game-edit', $game) !!}
         </x-common.page-heading>
@@ -82,9 +86,9 @@
                     </div>
                     <div class="card-body">
                         <label class="form-label" for="msg">{{ __('app.description') }}</label>
-                        @include('_partials.markdown_editor', ['edit_text' => $game->desc_md, 'uploadUrl' => route('attachment.content', ['context' => 'game'], false)])
+                        @include('_partials.markdown_editor', ['edit_text' => $game->desc_md, 'editorError'=>$errors->has('msg'), 'uploadUrl' => route('attachment.content', ['context' => 'game'], false)])
                         <p class="form-text">{{ __('content_media.game_help') }}</p>
-                        @error('msg')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                        @error('msg')<div class="invalid-feedback d-block" id="msg-error">{{ $message }}</div>@enderror
                     </div>
 
                     <div class="card-header" id="edit-links">{{ __('app.links') }}</div>
@@ -100,202 +104,101 @@
             </div>
         </div>
         </form>
-        <div class="row">
-            <div class="col-md-12 mt-3">
-                <div class="card">
-                    <div class="card-header" id="edit-developers">
-                        {{trans('app.developers')}}
-                    </div>
-                    <div class="card-body">
-                        <div class="form-horizontal">
-                            @foreach($game->developers as $dev)
-                                <div id="row_dev_{{ $dev->developer->id }}">
-                                    <form method="POST" action="{{ route('games.developer.delete', $game->id) }}">
-                                        @csrf
-                                        <input type="hidden" name="devid" value="{{$dev->developer->id}}">
-                                        <span>{{$dev->developer->name}}</span>
-                                        <input type="submit" class="btn btn-secondary" aria-label="{{trans('app.delete')}}: {{ $dev->developer->name }}" value="{{trans('app.delete')}}">
-                                    </form>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                    <div class="card-header">
-                        {{trans('app.add_developer')}}
-                    </div>
-                    <div class="card-body">
-                        <form method="POST" action="{{ route('games.developer.store', $game->id) }}">
-                            @csrf
-                            <div class="form-group" id="row_developer">
-                                <label for="developer" class="col-lg-2 col-form-label">{{trans('app.developer')}}</label>
-                                <div class="col-lg-10 autocomplete">
-                                    <input autocomplete="off" type="text" class="d-none auto form-control" id="developer" name="developer" value="">
-                                    <div id="searchbar"></div>
-                                    <div id="searchcontainer"></div>
-                                </div>
-                            </div>
-                            <input class="btn btn-primary" type="submit" value="{{trans('app.submit')}}">
-
-                            <script type="module">
-                                createAutocomplete({
-                                    apiPath: ()=>{return "ac_developer"},
-                                    placeholder: "{{ trans('app.search') }}",
-                                    searchbarSelector:"#row_developer #searchbar",
-                                    panelSelector:"#searchcontainer",
-                                    noResults:'{{ trans('app.developer_not_found') }}',
-                                    type:"list",
-                                    action:"find",
-                                    limit:5,
-                                    inputSelector:".autocomplete #developer",
-                                    additionalProps:{}})
-                            </script>
-                        </form>
-                    </div>
-                </div>
+        <section class="card mt-3 rm-edit-relations" aria-labelledby="edit-developers">
+            <h2 class="card-header h5 mb-0" id="edit-developers">{{ __('app.developers') }}</h2>
+            <div class="card-body">
+                <ul class="rm-edit-relation-list">
+                    @forelse($game->developers as $dev)
+                        @if($dev->developer)
+                        <li id="row_dev_{{ $dev->developer->id }}">
+                            <a href="{{ url('developer', $dev->developer->id) }}">{{ $dev->developer->name }}</a>
+                            <form method="POST" action="{{ route('games.developer.delete', $game->id) }}" onsubmit="return confirm(this.dataset.confirm)" data-confirm="{{ __('app.confirm_delete') }}">
+                                @csrf
+                                <input type="hidden" name="devid" value="{{ $dev->developer->id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="{{ __('app.delete') }}: {{ $dev->developer->name }}">{{ __('app.delete') }}</button>
+                            </form>
+                        </li>
+                        @endif
+                    @empty
+                        <li class="text-muted">{{ __('game_edit_ui.no_developers') }}</li>
+                    @endforelse
+                </ul>
+                @include('games._relation-search', ['target'=>'developer','endpoint'=>'ac_developer','searchLabel'=>__('game_submission.search_label'),'noResults'=>__('app.developer_not_found')])
+                <form method="POST" action="{{ route('games.developer.store', $game->id) }}" class="rm-edit-relation-form">
+                    @csrf
+                    <x-common.field name="developer" :label="__('app.developer')" :help="__('game_submission.developer_help')" required maxlength="255" autocomplete="off" />
+                    <button class="btn btn-primary" type="submit">{{ __('app.add_developer') }}</button>
+                </form>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mt-3">
-                <div class="card">
-                    <div class="card-header" id="edit-tags">
-                        {{ trans('app.added_tags') }}
-                    </div>
-                    <ul class="list-group">
-                        @foreach($game->tags as $t)
-                            <li class="list-group-item">
-                                {{ $t->tag->title }}
-                                <div class="badge">
-                                    <x-common.confirm-delete :action="action('TaggingController@delete_gametag', [$game->id, $t->tag->id])" button-class="btn btn-sm btn-secondary" />
-                                </div>
-                            </li>
+        </section>
+        <section class="card mt-3" aria-labelledby="edit-tags">
+            <h2 class="card-header h5 mb-0" id="edit-tags">{{ __('app.added_tags') }}</h2>
+            <div class="card-body">
+                <ul class="rm-edit-relation-list">
+                    @forelse($game->tags as $t)
+                        @if($t->tag)
+                            <li><span>{{ $t->tag->title }}</span><x-common.confirm-delete :action="action('TaggingController@delete_gametag', [$game->id, $t->tag->id])" /></li>
+                        @endif
+                    @empty
+                        <li class="text-muted">{{ __('game_edit_ui.no_tags') }}</li>
+                    @endforelse
+                </ul>
+            </div>
+        </section>
+        <section class="card mt-3 rm-edit-relations" aria-labelledby="edit-credits">
+            <h2 class="card-header h5 mb-0" id="edit-credits">{{ __('app.user_credits') }}</h2>
+            <div class="card-body">
+                <ul class="rm-edit-relation-list">
+                    @forelse($game->credits as $credit)
+                        <li><div>
+                            @if($credit->user)<a href="{{ url('users', $credit->user_id) }}">{{ $credit->user->name }}</a>@else #{{ $credit->user_id }} @endif
+                            <small class="d-block text-muted">{{ $credit->type?->title ?? '–' }}</small>
+                        </div><x-common.confirm-delete :action="route('gamecredits-delete', [$game->id, $credit->id])" /></li>
+                    @empty
+                        <li class="text-muted">{{ __('game_edit_ui.no_credits') }}</li>
+                    @endforelse
+                </ul>
+                @include('games._relation-search', ['target'=>'user','endpoint'=>'ac_user','searchLabel'=>__('game_edit_ui.search_user'),'noResults'=>__('app.user_not_found')])
+                <form method="POST" action="{{ route('gamecredits.store', $game->id) }}" class="rm-edit-relation-form">
+                    @csrf
+                    <x-common.field name="user" :label="__('app.username')" :help="__('game_edit_ui.user_help')" required autocomplete="off" />
+                    <x-common.select-field name="credit" :label="__('app.credits_type')" required>
+                        <option value="">{{ __('app.choose_credits_type') }}</option>
+                        @foreach($credittypes as $ct)
+                            <option value="{{ $ct->id }}" @selected(is_scalar(old('credit')) && (string)old('credit') === (string)$ct->id)>{{ $ct->title }}</option>
                         @endforeach
-                    </ul>
-                </div>
+                    </x-common.select-field>
+                    <button type="submit" class="btn btn-primary">{{ __('app.add_credits') }}</button>
+                </form>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mt-3">
-                <div class="card">
-                    <div class="card-header" id="edit-credits">
-                        {{trans('app.user_credits')}}
-                    </div>
-                    <ul class="list-group">
-                        @foreach($game->credits as $credit)
-                            <li class="list-group-item">
-                                <a class='usera' href='{{ url('users', $credit->user_id) }}' title="{{ $credit->user->name }}">
-                                    <img alt="{{ $credit->user->name }}" class='avatar' src='//{{ config('app.avatar_path') }}?gender=male&id={{ $credit->user_id }}'>
-                                </a>
-                                <span class='prod'><a href='{{ url('users', $credit->user_id) }}' class='user'>{{ $credit->user->name }}</a></span>
-                                - {{ $credit->type->title }}
-                                <div class="badge">
-                                    <x-common.confirm-delete :action="route('gamecredits-delete', [$game->id, $credit->id])" button-class="btn btn-sm btn-primary" />
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
-                    <div class="card-header">
-                        {{trans('app.add_credits')}}
-                    </div>
-                    <div class="card-body">
-                        <form method="POST" action="{{ route('gamecredits.store', $game->id) }}" class="form-horizontal">
-                            @csrf
-                            <div class="form-group" id="row_user">
-                                <label for="user" class="col-lg-2 col-form-label">{{trans('app.username')}}:</label>
-                                <div class="col-lg-10 autocomplete">
-                                    <input autocomplete="off" class="d-none auto form-control" name="user" id="user" placeholder="{{trans('app.username')}}" value=""/>
-                                    <div id="user-searchbar"></div>
-                                    <div id="user-searchcontainer"></div>
-                                </div>
-                            </div>
-                            <div class="form-group" id="row_credittype">
-                                <label for="credit" class="col-lg-2 col-form-label">{{trans('app.credits_type')}}:</label>
-                                <div class="col-lg-10">
-                                    <select name='credit' id='credit' class="form-select">
-                                        <option value="0">{{trans('app.choose_credits_type')}}</option>
-                                        @foreach(\App\Models\UserCreditType::get() as $ct)
-                                            <option value="{{ $ct->id }}">{{$ct->title}}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            </div>
-                            <input class="btn btn-primary" type="submit" value="{{trans('app.submit')}}">
-                            <script type="module">
-                                createAutocomplete({
-                                    apiPath: ()=>{return "ac_user"},
-                                    placeholder: "{{ trans('app.search') }}",
-                                    searchbarSelector:"#user-searchbar",
-                                    panelSelector:"#user-searchcontainer",
-                                    noResults:'{{ trans('app.user_not_found') }}',
-                                    type:"list",
-                                    action:"find",
-                                    limit:5,
-                                    inputSelector:".autocomplete #user",
-                                    additionalProps:{}})
-                            </script>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
+        </section>
         @can('changeVisibility', $game)
-        <div class="row">
-            <div class="col-md-12 mt-3">
-                <div class="card">
-                    <form method="POST" action="{{ route('games.invisible', $game->id) }}">
-                        @csrf
-                        <div class="card-header">
-                            {{ __('Invisible on Start Page') }}
-                        </div>
-                        <div class="card-body">
-                            <div class="form-group" id="row_invisible">
-                                <label for="invisible" class="col-lg-2 col-form-label">{{ __('Unsichtbar auf Startseite') }}:</label>
-                                <div class="col-lg-10">
-                                    <select name='invisible' id='invisible' class="form-select">
-                                        @if($game->invisible_on_start_page == 1)
-                                            <option value="0">Sichtbar</option>
-                                            <option selected="selected" value="1">Unsichtbar</option>
-                                        @else
-                                            <option selected="selected" value="0">Sichtbar</option>
-                                            <option value="1">Unsichtbar</option>
-                                        @endif
-
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="card-footer">
-                            <input class="btn btn-primary" type="submit" value="{{trans('app.submit')}}">
-                        </div>
-                    </form>
+        <section class="card mt-3" aria-labelledby="edit-visibility">
+            <h2 class="card-header h5 mb-0" id="edit-visibility">{{ __('game_edit_ui.visibility') }}</h2>
+            <form method="POST" action="{{ route('games.invisible', $game->id) }}">
+                @csrf
+                <div class="card-body">
+                    <x-common.select-field name="invisible" :label="__('game_edit_ui.visibility')" :help="__('game_edit_ui.visibility_help')">
+                        <option value="0" @selected((int)$game->invisible_on_start_page === 0)>{{ __('game_edit_ui.visible') }}</option>
+                        <option value="1" @selected((int)$game->invisible_on_start_page === 1)>{{ __('game_edit_ui.hidden') }}</option>
+                    </x-common.select-field>
                 </div>
-            </div>
-        </div>
+                <div class="card-footer rm-form-actions"><button type="submit" class="btn btn-primary">{{ __('app.submit') }}</button></div>
+            </form>
+        </section>
         @endcan
         @can('delete', $game)
-        <div class="row">
-            <div class="col-md-12 mt-3">
-                <div class="card">
-                    <form method="POST" action="{{ route('games.destroy', $game->id) }}">
-                        @method("DELETE")
-                        @csrf
-                        <div class="card-header">
-                            {{trans('app.delete_game')}}
-                        </div>
-                        <div class="card-body">
-                            <div class="form-group">
-                                <label for="confirm" class="col-lg-2 col-form-label">{{trans('app.enter_confirm_plus_id')}}</label>
-                                <div class="col-lg-10">
-                                    <input class="form-control" name="confirm" id="confirm" placeholder="CONFIRM+1014" value=""/>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="card-footer">
-                            <input class="btn btn-primary" type="submit" value="{{trans('app.submit')}}">
-                        </div>
-                    </form>
+        <section class="card mt-3 border-danger" aria-labelledby="edit-delete">
+            <h2 class="card-header h5 mb-0" id="edit-delete">{{ __('app.delete_game') }}</h2>
+            <form method="POST" action="{{ route('games.destroy', $game->id) }}">
+                @method('DELETE')
+                @csrf
+                <div class="card-body">
+                    <x-common.field name="confirm" :label="__('app.enter_confirm_plus_id')" :placeholder="'CONFIRM+'.$game->id" :restore="false" required />
                 </div>
-            </div>
-        </div>
+                <div class="card-footer rm-form-actions"><button type="submit" class="btn btn-danger">{{ __('app.delete_game') }}</button></div>
+            </form>
+        </section>
         @endcan
     </div>
 @endsection

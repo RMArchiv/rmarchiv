@@ -213,8 +213,9 @@ class GameController extends Controller
         $popularity = \App\Helpers\MiscHelper::getPopularity($game->views, DatabaseHelper::getGameViewsMax());
         $hasForbiddenFiles = $game->gamefiles->contains(fn ($file) => !$file->trashed() && (int) $file->forbidden === 1);
         $screenshots = Screenshot::whereGameId($id)
-            ->orderBy('screenshot_id')
-            ->get();
+            ->whereBetween('screenshot_id', [1, $this->maxScreenshotCount])
+            ->orderBy('screenshot_id')->orderBy('id')
+            ->get()->unique('screenshot_id')->values();
 
         if (request()->isMethod('GET')) {
             event(new GameView($id));
@@ -251,15 +252,9 @@ class GameController extends Controller
             ->orderBy('title')
             ->get();
 
-        $credittypes = [];
-        foreach ($creds as $cred) {
-            $credittypes[$cred->id]['title'] = $cred->title;
-            $credittypes[$cred->id]['id'] = $cred->id;
-        }
-
         $licenses = License::get();
 
-        $game = Game::whereId($id)->first();
+        $game = Game::with(['developers.developer','tags.tag','credits.user:id,name','credits.type'])->findOrFail($id);
 
         return view('games.edit', [
             'game'     => $game,
@@ -267,7 +262,7 @@ class GameController extends Controller
             //'developers'  => $developers,
             'langs'    => $langs,
             'licenses' => $licenses,
-            //'credittypes' => $credittypes,
+            'credittypes' => $creds,
             //'credits'     => $credits,
             //'tags' => $tags,
         ]);

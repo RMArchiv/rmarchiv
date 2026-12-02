@@ -108,12 +108,16 @@ class ScreenshotController extends Controller
             Game::findOrFail($gameid);
             abort_if(!ctype_digit((string) $screenid) || (int) $screenid < 1 || (int) $screenid > self::MAX_SCREENSHOT_COUNT, 404);
 
-            $game = Game::whereId($gameid)->first();
+            $game = Game::findOrFail($gameid);
+            $occupiedSlots = Screenshot::whereGameId($gameid)->pluck('screenshot_id')->map(fn ($slot) => (int) $slot)->unique()->values()->all();
 
             return view('screenshots.create', [
                 'gameid'   => $gameid,
-                'screenid' => $screenid,
+                'screenid' => (int) $screenid,
                 'game'     => $game,
+                'occupiedSlots' => $occupiedSlots,
+                'maxSlots' => self::MAX_SCREENSHOT_COUNT,
+                'previewAllowed' => Game::visibleTo(\Auth::user())->whereKey($gameid)->exists(),
             ]);
         } else {
             return redirect()->back();

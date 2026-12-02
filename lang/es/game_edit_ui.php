@@ -1,0 +1,27 @@
+<?php
+
+return [
+    'no_developers' => 'No hay desarrolladores vinculados.',
+    'no_tags' => 'No hay etiquetas asignadas.',
+    'no_credits' => 'No hay colaboradores vinculados.',
+    'search_user' => 'Buscar usuario (opcional)',
+    'user_help' => 'Introduce el nombre exacto de una cuenta existente.',
+    'search_help' => 'Selecciona una sugerencia para copiarla al formulario.',
+    'visibility' => 'Visibilidad en la página de inicio',
+    'visibility_help' => 'Este ajuste afecta solo a la página de inicio, no a la visibilidad general del juego.',
+    'visible' => 'Visible',
+    'hidden' => 'Oculto',
+    'screenshots' => 'Gestionar capturas',
+    'screenshot_intro' => 'Elige una posición para añadir o reemplazar una captura.',
+    'slots' => 'Posiciones de imagen',
+    'slot_count' => ':count de :total posiciones ocupadas',
+    'title_screen' => 'Pantalla de título',
+    'slot' => 'Captura :number',
+    'occupied' => 'Ocupada',
+    'empty_slot' => 'Sin imagen',
+    'current_image' => 'Captura actual',
+    'preview_restricted' => 'Vista previa no disponible',
+    'replace' => 'Reemplazar imagen',
+    'png_help' => 'Solo archivos PNG de hasta 2 MiB. Vuelve a seleccionar el archivo si ocurre un error.',
+    'replace_help' => 'La nueva imagen reemplaza la captura actual. Se conserva la imagen anterior del archivo.',
+];

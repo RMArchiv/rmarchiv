@@ -1,0 +1,27 @@
+<?php
+
+return [
+    'no_developers' => 'Keine Entwickler zugeordnet.',
+    'no_tags' => 'Keine Tags zugeordnet.',
+    'no_credits' => 'Keine Mitwirkenden zugeordnet.',
+    'search_user' => 'Benutzer suchen (optional)',
+    'user_help' => 'Gib den exakten Benutzernamen eines vorhandenen Kontos ein.',
+    'search_help' => 'Wähle einen Vorschlag, um ihn in das Formular zu übernehmen.',
+    'visibility' => 'Sichtbarkeit auf der Startseite',
+    'visibility_help' => 'Diese Einstellung betrifft nur die Startseite, nicht die allgemeine Sichtbarkeit des Spiels.',
+    'visible' => 'Sichtbar',
+    'hidden' => 'Ausgeblendet',
+    'screenshots' => 'Screenshots verwalten',
+    'screenshot_intro' => 'Wähle einen Bildplatz, um einen Screenshot hinzuzufügen oder zu ersetzen.',
+    'slots' => 'Bildplätze',
+    'slot_count' => ':count von :total Bildplätzen belegt',
+    'title_screen' => 'Titelbild',
+    'slot' => 'Screenshot :number',
+    'occupied' => 'Belegt',
+    'empty_slot' => 'Noch kein Bild',
+    'current_image' => 'Aktueller Screenshot',
+    'preview_restricted' => 'Vorschau nicht verfügbar',
+    'replace' => 'Bild ersetzen',
+    'png_help' => 'Nur PNG-Dateien bis 2 MiB. Nach einem Fehler muss die Datei erneut ausgewählt werden.',
+    'replace_help' => 'Der bisherige Screenshot wird durch das neue Bild ersetzt. Das bisherige Archivbild bleibt gespeichert.',
+];

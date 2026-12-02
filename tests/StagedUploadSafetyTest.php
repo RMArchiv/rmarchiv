@@ -146,11 +146,20 @@ final class StagedUploadSafetyTest extends TestCase
         $game = ArchiveFixtures::game($user);
         $this->actingAs($user);
         $url = '/games/'.$game['game'].'/screenshot/upload/1';
+        $create = '/games/'.$game['game'].'/screenshot/create/1';
+        $this->get($create)->assertOk()->assertSee('rm-screenshot-slots',false)
+            ->assertSee(route('screenshot.create', [$game['game'],16]))
+            ->assertSee('accept="image/png"',false)->assertSee(__('game_edit_ui.empty_slot'));
+        $this->from($create)->post($url, [])->assertRedirect($create)->assertSessionHasErrors('file');
+        $this->get($create)->assertOk()->assertSee('id="screenshot-error"',false);
+        $this->get('/games/'.$game['game'].'/screenshot/create/17')->assertNotFound();
         $disk = Storage::disk('local');
         $this->post($url, ['file'=>UploadedFile::fake()->image('fixture.png', 32, 32)])->assertRedirect();
         $old = DB::table('screenshots')->where('game_id', $game['game'])->first();
         $this->assertNotNull($old);
         $disk->assertExists($old->filename);
+        $this->get($create)->assertOk()->assertSee(__('game_edit_ui.replace'))
+            ->assertSee(route('screenshot.preview',[$game['game'],1,960]));
         $this->post($url, ['file'=>UploadedFile::fake()->image('replacement.png', 48, 48)])->assertRedirect();
         $new = DB::table('screenshots')->where('game_id', $game['game'])->first();
         $this->assertSame($old->id, $new->id);
@@ -158,6 +167,12 @@ final class StagedUploadSafetyTest extends TestCase
         $this->assertDatabaseCount('screenshots',1);
         $disk->assertExists([$old->filename,$new->filename]);
         $this->get('/games/'.$game['game'].'/screenshot/show/1/1')->assertOk()->assertHeader('Content-Type','image/png');
+        // A sparse slot must be reachable in the public gallery by its actual ID.
+        DB::table('screenshots')->where('id',$new->id)->update(['screenshot_id'=>16]);
+        $this->get('/games/'.$game['game'])->assertOk()
+            ->assertSee(route('screenshot.preview',[$game['game'],16,960]))
+            ->assertSee(route('screenshot.create',[$game['game'],1]));
+        DB::table('screenshots')->where('id',$new->id)->update(['screenshot_id'=>1]);
         \App\Models\Screenshot::saving(fn () => false);
         $this->post($url, ['file'=>UploadedFile::fake()->image('failed.png', 64, 64)])->assertStatus(500);
         $this->assertDatabaseHas('screenshots',['id'=>$old->id,'filename'=>$new->filename]);

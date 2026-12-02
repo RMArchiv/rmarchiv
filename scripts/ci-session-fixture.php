@@ -41,7 +41,7 @@ $account = \Tests\Support\ArchiveFixtures::account('ci-browser-session');
 \Tests\Support\ArchiveFixtures::account('ci-browser-recipient');
 \Tests\Support\ArchiveFixtures::account('ci-browser-editor', 'ci-content-editor');
 $role = \DB::table('user_roles')->where('name', 'ci-content-editor')->value('id');
-foreach (['create-games', 'admin-user', 'create-game-comments', 'create-faq', 'create-shoutbox', 'admin-cdc', 'admin-comments'] as $permission) {
+foreach (['create-games', 'admin-user', 'create-game-comments', 'create-faq', 'create-shoutbox', 'admin-cdc', 'admin-comments', 'create-game-screenshots'] as $permission) {
     $id = \DB::table('user_permissions')->where('name', $permission)->value('id')
         ?: \DB::table('user_permissions')->insertGetId(['name' => $permission]);
     \DB::table('user_permission_role')->insertOrIgnore(['role_id' => $role, 'permission_id' => $id]);
@@ -54,6 +54,7 @@ foreach (['shoutbox', 'resource-add'] as $reason) {
     'name'=>'CI existing developer', 'short'=>'', 'website_url'=>'', 'user_id'=>$account->id,
     'created_at'=>now(), 'updated_at'=>now(),
 ]);
+\DB::table('user_credit_types')->insert(['title'=>'CI contributor']);
 $publicGame = \Tests\Support\ArchiveFixtures::game($account);
 \Tests\Support\ArchiveFixtures::game($account, true);
 $comment = \DB::table('comments')->insertGetId([

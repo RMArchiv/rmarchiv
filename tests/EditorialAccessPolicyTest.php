@@ -188,6 +188,33 @@ final class EditorialAccessPolicyTest extends TestCase
         $this->assertDatabaseCount('developer', 2);
     }
 
+    public function test_game_edit_relation_forms_keep_search_separate_and_support_native_input(): void
+    {
+        $editor = ArchiveFixtures::account('relation-editor', 'editor');
+        $member = ArchiveFixtures::account('relation-member');
+        $this->grant('editor', 'create-games');
+        $fixture = ArchiveFixtures::game($editor);
+        $base = '/games/'.$fixture['game'];
+        $type = DB::table('user_credit_types')->insertGetId(['title'=>'Synthetic credit']);
+        $this->actingAs($member)->get($base.'/edit')->assertForbidden();
+        $response = $this->actingAs($editor)->get($base.'/edit')->assertOk()
+            ->assertSee(route('gamefiles.index', $fixture['game']))
+            ->assertDontSee(route('screenshot.create', [$fixture['game'],1]));
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($response->getContent(), LIBXML_NONET);
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(2,$xpath->query('//*[@id="rm-relation-developer" or @id="rm-relation-user"]')->length);
+        $this->assertSame(0,$xpath->query('//*[@id="rm-relation-developer" or @id="rm-relation-user"]/ancestor::form')->length);
+        $this->assertSame(2,$xpath->query('//form//input[@required][@id="developer" or @id="user"]')->length);
+        $this->post($base.'/developer',['developer'=>'Synthetic relation developer'])->assertRedirect($base.'/edit');
+        $this->from($base.'/edit')->post($base.'/credit',['user'=>'Missing member','credit'=>$type])
+            ->assertRedirect($base.'/edit')->assertSessionHasErrors('user');
+        $this->get($base.'/edit')->assertOk()->assertSee('value="Missing member"',false)->assertSee('id="user-error"',false);
+        $this->post($base.'/credit',['user'=>$member->name,'credit'=>$type])->assertRedirect($base.'/edit');
+        $this->assertDatabaseHas('user_credits',['game_id'=>$fixture['game'],'user_id'=>$member->id,'credit_type_id'=>$type]);
+        $this->get($base.'/edit')->assertOk()->assertSee('Synthetic relation developer')->assertSee('Synthetic credit');
+    }
+
     public function test_developer_relations_require_editor_and_matching_game(): void
     {
         $editor = ArchiveFixtures::account('dev-editor', 'editor');

@@ -71,18 +71,19 @@
                                                 @if(count($screenshots) > 0)
                                                 <div class="carousel-content-container position-relative">
                                                     <div class="carousel-inner">
-                                                        @for($i = 1; $i <= count($screenshots); $i++)
-                                                            <div class="{{'carousel-item ' . ($i==1 ? 'active':'')}}">
-                                                                <img onerror="this.onerror=null; this.src='/assets/no_image.png'"  class="d-block w-100 rm-feature-preview" width="960" height="720" @if($i > 1) loading="lazy" @endif decoding="async" src='{{ route('screenshot.preview', [$game->id, $i, 960]) }}'
+                                                        @foreach($screenshots as $screen)
+                                                            @php($i = $screen->screenshot_id)
+                                                            <div class="{{'carousel-item ' . ($loop->first ? 'active':'')}}">
+                                                                <img onerror="this.onerror=null; this.src='/assets/no_image.png'"  class="d-block w-100 rm-feature-preview" width="960" height="720" @if(!$loop->first) loading="lazy" @endif decoding="async" src='{{ route('screenshot.preview', [$game->id, $i, 960]) }}'
                                                                             alt="{{ __('design.gallery_image', ['number' => $i]) }}"/>
                                                             <div class="mt-2 d-flex gap-2">
                                                                 <x-common.iconbutton showtextfrom="lg" icon="fa fa-expand" :href="route('screenshot.show', [$game->id, $i, $i])">{{ trans('app.show_original_size') }}</x-common.iconbutton>
-                                                                @permission('create-game-screenshots')
+                                                                @if(Auth::check() && Auth::user()->hasPermission('create-game-screenshots') && !Auth::user()->isBanned())
                                                                     <x-common.iconbutton showtextfrom="lg" icon="fa fa-upload" :href="route('screenshot.create', [$game->id, $i])">{{ $i==1 ? trans('app.upload.replace.titlescreen') : trans('app.upload.replace.screenshot')}}</x-common.iconbutton>
-                                                                @endpermission
+                                                                @endif
                                                             </div>
                                                         </div>
-                                                        @endfor
+                                                        @endforeach
                                                     @if($videoUrl)
                                                             <div class="carousel-item w-100 h-fit">
                                                                 <x-common.external-embed provider="YouTube" :url="$videoUrl" />
@@ -108,32 +109,27 @@
                                                     @endif
                                                 @endif
                                                 <div class="rm-game-thumbnails">
-                                                    @for($i = 1; $i <= count($screenshots); $i++)
-                                                        <button type="button" data-bs-target="#screenshot-carousel-fade" data-bs-slide-to="{{$i-1}}"  class="rm-game-thumbnail carousel-control {{' ' . ($i==1 ? 'active':'')}} btn btn-link p-0">
+                                                    @foreach($screenshots as $screen)
+                                                            @php($i = $screen->screenshot_id)
+                                                        <button type="button" data-bs-target="#screenshot-carousel-fade" data-bs-slide-to="{{ $loop->index }}"  class="rm-game-thumbnail carousel-control {{' ' . ($loop->first ? 'active':'')}} btn btn-link p-0">
                                                             <img  onerror="this.onerror=null; this.src='/assets/no_image.png'" class="w-100 d-block rm-gallery-preview" width="240" height="180" loading="lazy" decoding="async" src='{{ route('screenshot.preview', [$game->id, $i, 240]) }}'
                                                                         alt="{{ __('design.gallery_image', ['number' => $i]) }}"/>
                                                         </button>
-                                                    @endfor
+                                                    @endforeach
                                                     @if($videoUrl && count($screenshots) > 0)
                                                         <button type="button" aria-label="{{ trans('app.trailer') }}" data-bs-target="#screenshot-carousel-fade" data-bs-slide-to="{{count($screenshots)}}"  class="rm-game-thumbnail position-relative d-flex align-items-center justify-content-center btn btn-secondary">
                                                         <i class="fa fa-video fs-4"></i>
                                                         </button>
                                                     @endif
 
-                                                    @if(count($screenshots) < $maxScreenshotCount)
-                                                        @permission('create-game-screenshots')
-                                                        <a href="{{ route('screenshot.create', [$game->id, count($screenshots)+1]) }}" aria-label="{{ __('app.upload.titlescreen') }}" class="rm-game-thumbnail position-relative d-flex align-items-center justify-content-center btn btn-secondary">
-                                                            <i class="fa fa-image fs-4"></i>
-                                                            <div class="w-100 h-100 position-absolute top-0">
-                                                            <div style="width:12px; height:13px" class="me-1 end-0 bg-black fs-4 position-absolute">
-                                                            </div>
-                                                            <i style="font-size:15px !important" class="end-0 text-white fs-4 fa fa-square-plus position-absolute"></i>
-                                                            </div>
+                                                    @if(Auth::check() && Auth::user()->hasPermission('create-game-screenshots') && !Auth::user()->isBanned())
+                                                        @php($freeSlot = collect(range(1, $maxScreenshotCount))->diff($screenshots->pluck('screenshot_id'))->first() ?? 1)
+                                                        <a href="{{ route('screenshot.create', [$game->id, $freeSlot]) }}" aria-label="{{ __('game_edit_ui.screenshots') }}" title="{{ __('game_edit_ui.screenshots') }}" class="rm-game-thumbnail d-flex align-items-center justify-content-center btn btn-secondary">
+                                                            <i class="fa fa-images fs-4" aria-hidden="true"></i>
                                                         </a>
-                                                        @endpermission
                                                     @endif
 
-                                                    @if(Auth::check() && !$videoUrl)
+@if(Auth::check() && !$videoUrl)
                                                         @can('update', $game)
                                                         <a href="{{ route('games.edit', ['game' => $game->id]) }}#trailer" aria-label="{{ __('app.trailer') }}" class="rm-game-thumbnail position-relative d-flex align-items-center justify-content-center btn btn-secondary">
                                                         <i class="fa fa-video fs-4"></i>
