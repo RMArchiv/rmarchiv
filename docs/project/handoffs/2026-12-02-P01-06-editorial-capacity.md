@@ -12,3 +12,7 @@ Datum 2026-12-02. Ausgangsrevision e769e549, Branch dev. #502 Katalogänderungen
 ## Fortsetzung / Rückrollpfad
 
 CI des gemeinsamen Paketcommits und zuvor #502 prüfen. #456 erst schließen, wenn isolierte Regressionstests einschließlich frischer Migration bestanden sind. Falls CI fehlschlägt, Ursache korrigieren. Keine absichtliche Verkleinerung in down(): alte Anwendung bleibt mit größerer Kapazität kompatibel; Revert des Codes darf keine Spaltendaten kürzen. Auf anderen Installationen vor tatsächlichem ALTER Backup und DB-Schema prüfen. #455 Proxy-Vertrauensgrenze und authentifizierte Redirects, Drittinhalte/Consent, Sichtbarkeit/SEO und Browserabnahme bleiben offen. P01-04 weiterhin BLOCKED, DONE 3/52. Keine Produktionsfreigabe.
+
+## CI-Nachtrag
+
+CI 46777453532 (e769e549) und 46777921133 (dd2fa43a) beide vollständig success, PHPUnit success. #502 und #456 mit Evidenz geschlossen. Parent #396 bleibt IN_PROGRESS. Nachfolgende lesende DEV-Prüfung: HTTPS /login setzt Session- und XSRF-Cookies mit gemeinsamer Parent-Domain, Secure, SameSite=Lax und Session HttpOnly; DEV-Isolation der Cookie-Konfiguration unter #455 prüfen und korrigieren, ohne alte Produktionscookies zu löschen. Keine Cookie-Werte gespeichert. Proxy-Vertrauensgrenze und authentifizierte Redirect-Abnahme weiterhin offen.
