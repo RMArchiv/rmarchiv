@@ -41,6 +41,12 @@ const origin = 'https://dev.rmarchiv.de';
                     if(width===1440) assert.ok(metrics.pageHeight<3000,JSON.stringify(metrics));
                     if(width>=1024) assert.ok(metrics.news.every(n=>n.height<=330),JSON.stringify(metrics.news));
                     assert.equal(new Set(metrics.ids).size, metrics.ids.length);
+                    const history = page.locator('section[aria-labelledby="rm-home-history"]');
+                    if(await history.count()){
+                        assert.equal(await history.locator('time[datetime]').count(),1);
+                        assert.match(await history.locator('time').getAttribute('datetime'),/^\d{4}-\d{2}-\d{2}$/);
+                        assert.ok(await history.locator('.rm-landing-row-link').getAttribute('href'));
+                    }
                     const card = page.locator('.rm-home-game-link').first();
                     assert.ok(await card.getAttribute('href'));
                     await card.focus();
@@ -48,7 +54,7 @@ const origin = 'https://dev.rmarchiv.de';
                     await page.locator('.rm-home-actions a[href="#rm-global-term"]').click();
                     assert.ok(await page.locator('#rm-global-term').evaluate(e=>e===document.activeElement));
                     assert.equal(failed.length,0,JSON.stringify(failed));
-                    console.log(JSON.stringify({width,theme,cards:metrics.cards,news:metrics.news.length,maxNewsHeight:Math.max(0,...metrics.news.map(n=>n.height)),pageHeight:metrics.pageHeight,overflow:metrics.overflow}));
+                    console.log(JSON.stringify({width,theme,cards:metrics.cards,news:metrics.news.length,maxNewsHeight:Math.max(0,...metrics.news.map(n=>n.height)),pageHeight:metrics.pageHeight,overflow:metrics.overflow,history:await history.count(),historyHeading:await history.count()?await history.locator('h2').textContent():null}));
                 }
             } finally { await context.close(); }
         }

@@ -563,7 +563,7 @@ return [
     'disable_widget_cdc'           => 'Coup de Coeur widget',
     'disable_widget_comments'      => 'Last comments widget',
     'disable_widget_gamesadded'    => 'Newest added games widget',
-    'disable_widget_gamesreleased' => 'Newest games widget',
+    'disable_widget_gamesreleased' => 'Releases and historical highlights',
     'disable_widget_msg'           => 'PM-Widget',
     'disable_widget_news'          => 'News widget',
     'disable_widget_obyx'          => 'Top Obyx widget',

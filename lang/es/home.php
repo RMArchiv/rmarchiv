@@ -23,5 +23,8 @@ return [
     'open_shoutbox' => 'Abrir shoutbox',
     'read_more' => 'Leer más',
     'read_news' => 'Leer más: :title',
+    'anniversary' => 'Hoy hace :count año|Hoy hace :count años',
+    'historical_find' => 'Hallazgo histórico del archivo',
+    'recorded_release' => 'Lanzamiento registrado:',
     'view_all' => 'Ver todos',
 ];

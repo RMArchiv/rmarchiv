@@ -52,7 +52,9 @@ class IndexController extends Controller
             ? $this->baseHomeGameQuery($allowNsfw)->orderByDesc('avg')->orderByDesc('voteup')->orderBy('id')->limit(4)->get()
             : collect();
 
-        $homeGames = new Collection([...$latestadded, ...$latestreleased, ...$topalltime, ...array_filter([$featured])]);
+        // The release preference also controls the historical release panel.
+        $historical = $widgets['latestreleased'] ? $this->historicalRelease($allowNsfw) : null;
+        $homeGames = new Collection([...$latestadded, ...$latestreleased, ...$topalltime, ...array_filter([$featured, $historical['game'] ?? null])]);
         $homeGames->loadMissing(['maker:id,title,short', 'language:id,name,short',
             'screenshots' => fn ($query) => $query->select('id', 'game_id', 'screenshot_id', 'filename')->where('screenshot_id', 1),
         ]);
@@ -96,7 +98,7 @@ class IndexController extends Controller
 
         return view('index.index', array_merge($stats, compact(
             'widgets', 'cdc', 'featured', 'latestadded', 'latestreleased', 'topalltime',
-            'previewGameIds', 'news', 'threads', 'unreadThreadIds', 'shoutbox'
+            'previewGameIds', 'news', 'threads', 'unreadThreadIds', 'shoutbox', 'historical'
         )));
     }
 
@@ -106,6 +108,34 @@ class IndexController extends Controller
             'id', 'title', 'subtitle', 'maker_id', 'lang_id', 'created_at',
             'release_date', 'release_type', 'voteup', 'avg', 'invisible_on_start_page', 'nsfw',
         ])->catalogVisible($allowNsfw)->where('games.invisible_on_start_page', 0);
+    }
+
+    private function historicalRelease(bool $allowNsfw): ?array
+    {
+        $today = now()->startOfDay();
+        // Use the same documented release field/type as the recent-release
+        // section. Unknown dates and future/current-year releases are not anniversaries.
+        $base = $this->baseHomeGameQuery($allowNsfw)
+            ->where('release_type', '!=', 99)
+            ->whereBetween('release_date', ['1900-01-01', $today->copy()->startOfYear()->subDay()->toDateString()]);
+        $validDate = static function (Game $game): bool {
+            $date = (string) $game->release_date;
+            return preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $date, $parts)
+                && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]);
+        };
+        $game = (clone $base)->whereMonth('release_date', $today->month)
+            ->whereDay('release_date', $today->day)
+            ->orderBy('release_date')->orderBy('id')->limit(12)->get()->first($validDate);
+        $anniversary = $game !== null;
+        if (!$game) {
+            // An explicitly labelled dated archive find, not a fictional anniversary.
+            $game = (clone $base)->orderBy('release_date')->orderBy('id')->limit(12)->get()->first($validDate);
+        }
+        return $game ? [
+            'game' => $game,
+            'anniversary' => $anniversary,
+            'years' => $today->year - (int) substr($game->release_date, 0, 4),
+        ] : null;
     }
 
     private function getRandomVisibleGame(bool $allowNsfw): ?Game

@@ -102,6 +102,44 @@ final class HomeDiscoveryTest extends TestCase
         $this->get('/')->assertOk()->assertDontSee('id="rm-home-news"', false)->assertDontSee('Teaser fixture');
     }
 
+    public function test_history_uses_real_anniversaries_and_an_explicit_fallback(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-02 12:00:00'));
+        $owner = ArchiveFixtures::account('history-owner');
+        $viewer = ArchiveFixtures::account('history-viewer');
+        $make = function (string $title, string $date, array $extra = []) use ($owner): int {
+            $entry = ArchiveFixtures::game($owner);
+            DB::table('games')->where('id', $entry['game'])->update([
+                'title'=>$title, 'release_date'=>$date,
+                'release_type'=>DB::table('games_files')->where('id', $entry['file'])->value('release_type'),
+                ...$extra,
+            ]);
+            return $entry['game'];
+        };
+        $fallback = $make('Dated archive find', '1999-03-05');
+        $this->get('/')->assertOk()->assertViewHas('historical', fn ($h) => !$h['anniversary'] && $h['game']->id === $fallback)
+            ->assertSee('id="rm-home-history"', false)->assertSee('datetime="1999-03-05"', false);
+        $match = $make('Real anniversary', '2005-12-02');
+        $make('Hidden anniversary', '1998-12-02', ['invisible_on_start_page'=>1]);
+        $restricted = $make('Restricted anniversary', '1997-12-02', ['nsfw'=>1]);
+        $make('Deleted anniversary', '1996-12-02', ['deleted_at'=>now()]);
+        $make('Banned anniversary', '1995-12-02', ['is_banned'=>1]);
+        $make('Unknown release', '1994-12-02', ['release_type'=>99]);
+        $make('Current year release', '2026-12-02');
+        $make('Future release', '2027-12-02');
+        $this->get('/')->assertOk()
+            ->assertViewHas('historical', fn ($h) => $h['anniversary'] && $h['years'] === 21 && $h['game']->id === $match)
+            ->assertSee('datetime="2005-12-02"', false)
+            ->assertDontSee('Hidden anniversary')->assertDontSee('Restricted anniversary')->assertDontSee('Deleted anniversary')->assertDontSee('Banned anniversary');
+        $this->actingAs($viewer)->post('/user_settings/nsfw', ['show_nsfw'=>1])->assertRedirect();
+        $this->get('/')->assertOk()
+            ->assertViewHas('historical', fn ($h) => $h['game']->id === $restricted && $h['years'] === 29);
+        $this->post('/user_settings/change/disable_widget_gamesreleased/1')->assertRedirect(route('user-settings'));
+        $this->get('/')->assertOk()->assertViewHas('historical', null)
+            ->assertDontSee('id="rm-home-history"', false);
+        $this->travelBack();
+    }
+
     public function test_empty_catalog_omits_empty_discovery_sections(): void
     {
         $this->get('/')->assertOk()
@@ -111,7 +149,8 @@ final class HomeDiscoveryTest extends TestCase
             ->assertDontSee('id="rm-home-featured"', false)
             ->assertDontSee('id="rm-home-random"', false)
             ->assertDontSee('id="rm-home-classics"', false)
-            ->assertDontSee('id="rm-home-month"', false);
+            ->assertDontSee('id="rm-home-month"', false)
+            ->assertDontSee('id="rm-home-history"', false);
         foreach (['en', 'es'] as $locale) {
             $this->assertSame(array_keys(require lang_path('de/home.php')), array_keys(require lang_path($locale.'/home.php')));
         }

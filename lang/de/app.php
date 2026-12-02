@@ -566,7 +566,7 @@ return [
         'disable_widget_cdc' => 'Coup de Coeur Widget',
         'disable_widget_comments' => 'Letzte-Kommentare-Widget',
         'disable_widget_gamesadded' => 'Hinzugefügte-Spiele-Widget',
-        'disable_widget_gamesreleased' => 'Aktuelle-Spiele-Widget',
+        'disable_widget_gamesreleased' => 'Veröffentlichungen und historischer Rückblick',
         'disable_widget_msg' => 'PN-Widget',
         'disable_widget_news' => 'News-Widget',
         'disable_widget_obyx' => 'Top-Obyx-Widget',

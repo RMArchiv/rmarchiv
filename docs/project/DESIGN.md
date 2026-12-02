@@ -86,3 +86,7 @@ Gemeinsamer Seitenkopf und bestehende Breadcrumbs, responsive Verzeichnis-Karten
 ### Ressourcen-Assistent: Dateizweig (#520)
 
 Vorhandene FineUploader-Oberfläche im Assistenten nutzt Theme-Tokens für Auswahlbutton, Fokus und Dropzone; statische Dialog-/Bedienelemente sind de/en/es lokalisiert, initiales natives Dateifeld erhält zugänglichen Namen. Unveränderte Staging-, Größen-/Format-, Rechte- und Publish-Regeln. Legacy-FineUploader-/Server-Fehlermeldungen können weiterhin Englisch enthalten. Isolierter Browsernachweis für tatsächlichen Upload und Veröffentlichung zusätzlich zur URL-Variante erforderlich.
+
+### Historischer Rückblick auf der Startseite (#524)
+
+Ein zusätzlicher kompakter Panel im vorhandenen Entdeckungsraster, kein neues Layoutsystem. Grundlage ist das erfasste Spiel-Veröffentlichungsdatum (wie bei den bisherigen Releases); unbekannte Typen, nicht gültige Daten, das aktuelle Jahr und zukünftige Daten nicht als Jahrestag ausgeben. Bei gleichem Monat/Tag aus früheren Jahren wird der älteste gültige Treffer mit tatsächlicher Jahresdifferenz angezeigt; andernfalls ausdrücklich historischer Archivfund mit erfasstem Datum. Bei fehlendem geeigneten Datum kein Panel. Bestehende GameVisibility, Startseitenausschlüsse, Preview-Fallback und Release-Präferenz berücksichtigen. Keine neue Einstellung oder Spielbarkeitsbehauptung. Auswahl begrenzt, stabil nach Datum/ID, ohne neue gespeicherte Daten. Texte de/en/es und vorhandene Einstellungsbeschriftung aktualisiert.

@@ -544,7 +544,7 @@ return [
     'disable_widget_cdc'           => 'Bloque de destacados',
     'disable_widget_comments'      => 'Bloque de últimos comentarios',
     'disable_widget_gamesadded'    => 'Bloque de juegos añadidos más recientes',
-    'disable_widget_gamesreleased' => 'Bloque de juegos publicados más recientes',
+    'disable_widget_gamesreleased' => 'Lanzamientos y retrospectiva histórica',
     'disable_widget_msg'           => 'Bloque de mensajes privados',
     'disable_widget_news'          => 'Bloque de noticias',
     'disable_widget_obyx'          => 'Bloque de top Obyx',

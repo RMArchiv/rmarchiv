@@ -23,5 +23,8 @@ return [
     'open_shoutbox' => 'Shoutbox öffnen',
     'read_more' => 'Weiterlesen',
     'read_news' => 'Weiterlesen: :title',
+    'anniversary' => 'Heute vor :count Jahr|Heute vor :count Jahren',
+    'historical_find' => 'Historischer Archivfund',
+    'recorded_release' => 'Erfasste Veröffentlichung:',
     'view_all' => 'Alle ansehen',
 ];

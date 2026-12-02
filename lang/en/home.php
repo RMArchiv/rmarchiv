@@ -23,5 +23,8 @@ return [
     'open_shoutbox' => 'Open shoutbox',
     'read_more' => 'Read more',
     'read_news' => 'Read more: :title',
+    'anniversary' => 'One year ago today|:count years ago today',
+    'historical_find' => 'Historical archive find',
+    'recorded_release' => 'Recorded release:',
     'view_all' => 'View all',
 ];

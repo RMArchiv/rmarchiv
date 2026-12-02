@@ -69,13 +69,16 @@
                 </section>
             @endif
 
-            @if($latestreleased->isNotEmpty() || $topalltime->isNotEmpty())
+            @if($latestreleased->isNotEmpty() || $topalltime->isNotEmpty() || $historical)
                 <div class="rm-landing-pair">
                     @if($latestreleased->isNotEmpty())
                         @include('index._partials.landing-list', ['games' => $latestreleased, 'sectionId' => 'rm-home-releases', 'heading' => __('home.latest_releases'), 'browseUrl' => url('/games/index/release_date/desc'), 'icon' => 'fa-calendar'])
                     @endif
                     @if($topalltime->isNotEmpty())
                         @include('index._partials.landing-list', ['games' => $topalltime, 'sectionId' => 'rm-home-classics', 'heading' => __('home.popular'), 'browseUrl' => url('/games/index/avg/desc'), 'icon' => 'fa-star'])
+                    @endif
+                    @if($historical)
+                        @include('index._partials.historical-release')
                     @endif
                 </div>
             @endif
