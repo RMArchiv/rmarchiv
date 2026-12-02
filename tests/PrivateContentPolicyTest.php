@@ -199,11 +199,11 @@ final class PrivateContentPolicyTest extends TestCase
         $this->actingAs($other)->getJson('/savegames/manager/save/'.$save.'/download')->assertNotFound();
         $this->postJson('/savegames/manager/save/'.$save.'/delete')->assertNotFound();
         $this->assertDatabaseHas('games_savegames', ['id' => $save, 'user_id' => $owner->id]);
-        $this->get('/savegames/manager')->assertOk()->assertSee(__('savegames_ui.empty'))->assertDontSee('rm-savegame-version',false);
-        $this->actingAs($owner)->get('/savegames/manager')->assertOk()->assertSee('rm-savegame-version',false)
+        $this->get('/savegames/manager')->assertOk()->assertSee(__('savegames_ui.empty'))->assertDontSee('class="card rm-savegame-version"',false);
+        $this->actingAs($owner)->get('/savegames/manager')->assertOk()->assertSee('class="card rm-savegame-version"',false)
             ->assertSee('Synthetic Public Game');
         $path = '/savegames/manager/game/'.$game['file'];
-        $this->get($path)->assertOk()->assertSee('rm-savegame-slot',false)
+        $this->get($path)->assertOk()->assertSee('class="card rm-savegame-slot"',false)
             ->assertSee(__('savegames_ui.metadata_unavailable'))->assertSee('for="file"',false)
             ->assertSee('for="slot"',false);
         $this->from($path)->post('/savegame/manager/save/upload',['gamefile_id'=>$game['file'],'slot'=>2],['Accept'=>'text/html'])
