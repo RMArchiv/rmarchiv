@@ -1,0 +1,15 @@
+# Übergabe P01-07 — messbare Performance-Baseline
+
+Datum 2026-12-02, Anwendungscode 4fb40c1f, dev sauber und origin/dev identisch zu Beginn. CI 46833901738 vollständig success, 205 Tests/3675 Assertions und beide Jobs inklusive sieben Medienkontexte im isolierten HTTPS-Browser. P01-05 BLOCKED, nicht DONE: tatsächliche Datei-/Player-Abhängigkeit, OIDC-/Session-Betreibernachweise und historische Medienklassifikation fehlen. Begrenztes Restreview: PlayerController-Varianten nutzen bestehende play-Policy und zentrale Game-Sichtbarkeit; bestehendes Forum/Listen bleiben öffentlich. Abnahmematrix aktualisiert; #395/#453/#454/#467 bleiben offen.
+
+## Umsetzung und Evidenz
+
+- P01-07 als unabhängige Messarbeit gemäß ADR-0007 begonnen; keine Aktivierung abhängiger Features, kein vorzeitiges Phase-01-Gate. Keine Änderung der Anwendungslogik, kein Schema-/Asset-/Dependency-Update.
+- scripts/performance-baseline.cjs: feste DEV-Gastrouten, sequenzielles HTTP mit first + 10 Wiederholungen, nearest-rank p50/p95 und HTML/TTFB; Playwright mit zwei frischen Kontexten pro Profil/Route, Desktop/Mobil-Drosselung, LCP/CLS/Bild-/Transferwerte, Drittanfragen blockiert. Node-Syntaxprüfung im temporären Browsercontainer grün, echte Ausführung.
+- scripts/performance-query-sample.php: CLI-only, feste DEV-Routen und APP_URL/DB-Host-Guard, aggregierte SQL-Zähler/Zeiten/Queryformen ohne SQL/Bindings oder Body. PHP-Lint grün; DB-Host/DEV-Netz zuvor geprüft. 14 SQL-Stichproben plus drei Zusatzproben.
+- Vollständige Messmatrix, Methode, Einschränkungen, Reproduktion und vorläufiger Regressionsvertrag in P01-07-BASELINE.md. 154/154 HTTP-Abrufe erwartete Statuscodes; 16 echte Chromium-Navigationen, alle LCP <2500ms, Desktop-CLS bei drei Kernseiten >0.1. /stats p95 698.3ms; /awards 56 Queries (51 gleiche Form), /games 38 (20 gleiche Form), /tags 372400 HTML-Bytes. Temporärer Browsercontainer entfernt. Keine Nutzer-/Produktionsdaten, keine destruktiven Tests, keine Cache-Flushs. Vorherwerte sind keine Lasttest-/CWV-Feldmessung, keine garantierte Cold-Server-Messung, INP fehlt noch.
+- #506 N+1/Querybudgets und #507 Seitengewicht/Layoutstabilität angelegt und in ISSUES.md zugeordnet. Konkrete Codebefunde (AwardController awardpage, Katalog-Row devlinks/Relationen, Profil-Blade) im Baseline-Dokument. #397 in progress.
+
+## Nächster Schritt / Rückrolle
+
+Zuerst #506 Awards- und Katalog-Queries beseitigen, sichtbare Ergebnisse und Rechte unverändert, isolierte Regressionen und wiederholte Vorher/Nachher-Proben. Danach Profil, Startseite, Forum/Details entsprechend belegtem Bedarf. #507 mit ursprünglichen UI-Paketen abstimmen, EXPLAIN vor Indexänderungen, repräsentative Browser-Interaktion für INP und tatsächliche Querybudgets. Keine unbegründete weitere Sicherheitsvertiefung. P01-07 bleibt IN_PROGRESS, #397/#506/#507 offen; vollständige Abnahme braucht blockierte Abhängigkeiten und Vorher/Nachher-Matrix. Rückrolle nur Messskripte/Dokumentation revertieren, keine Laufzeit-/DB-Rückmigration notwendig. DEV-Anwendungsstand unverändert, keine Produktion.

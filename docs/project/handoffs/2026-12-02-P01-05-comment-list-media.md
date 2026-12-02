@@ -18,3 +18,7 @@ Datum 2026-12-02. Ausgangsrevision 4de1691d, dev sauber und origin/dev identisch
 ## Nächster Schritt
 
 CI prüfen, konkrete Regressionen beheben. Restprüfung gemäß neuer Abnahmematrix abschließen, Status anhand tatsächlicher Blocker setzen. Anschließend unabhängige P01-07-Baseline (reine Messung) gemäß ADR-0007, keine Produktivfreigabe.
+
+## CI-Abnahme
+
+CI 46833901738 für 4fb40c1f vollständig success (205 Tests/3675 Assertions, beide Jobs und isolierter HTTPS-Browser mit sieben Medienkontexten, einschließlich Kommentar-/Listen-Drafts und Fremdkonto-Ablehnung). P01-05 BLOCKED bis ursprüngliche Datei-/Player-Abhängigkeit, reale Provider-/Session-Abnahme und historische Medienentscheidung geklärt sind. #454/#467 nicht voreilig geschlossen. Unabhängige P01-07-Messung gemäß ADR-0007 begonnen.
