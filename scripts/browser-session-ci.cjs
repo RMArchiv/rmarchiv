@@ -181,6 +181,40 @@ const sessionName = '__Host-rmarchiv-dev-session';
         ]);
         await page.setViewportSize({width:1440,height:900});
         console.log('Isolated contribution hub, logo validation and upload passed.');
+        // The freshly submitted synthetic logo is the only vote candidate.
+        assert.equal((await page.goto(origin+'/logo/vote',{waitUntil:'domcontentloaded'})).status(),200);
+        const voteCard=page.locator('[data-logo-vote]');
+        assert.equal(await voteCard.locator('h2').textContent(),'CI logo fixture');
+        await voteCard.locator('img').evaluate(img=>img.decode());
+        await contributeLayout('logo vote');
+        await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),voteCard.locator('button[value="1"]').click()]);
+        assert.ok(await page.locator('[data-logo-empty]').isVisible());
+        await contributeLayout('logo vote empty');
+        assert.equal((await page.goto(origin+'/logo/admin',{waitUntil:'domcontentloaded'})).status(),403);
+        const logoAdminContext=await newContext();
+        const logoAdmin=await logoAdminContext.newPage();
+        await logoAdmin.goto(origin+'/login',{waitUntil:'domcontentloaded'});
+        await logoAdmin.locator('#email').fill('ci-logo-admin@example.invalid');
+        await logoAdmin.locator('#password').fill('fixture-password-not-for-deployment');
+        await Promise.all([logoAdmin.waitForNavigation({waitUntil:'domcontentloaded'}),logoAdmin.locator('form[action$="/login"] button[type=submit]').click()]);
+        assert.equal((await logoAdmin.goto(origin+'/logo/admin',{waitUntil:'domcontentloaded'})).status(),200);
+        const adminLogo=logoAdmin.locator('[data-logo-card]').filter({hasText:'CI logo fixture'});
+        assert.equal(await adminLogo.locator('[data-logo-up]').textContent(),'1 positive votes');
+        assert.equal(await adminLogo.locator('[data-logo-down]').textContent(),'0 negative votes');
+        for(const width of [320,390,768,1024,1440]){
+            await logoAdmin.setViewportSize({width,height:900});
+            for(const theme of ['classic','modern']){
+                await logoAdmin.locator('#rm-theme-footer').selectOption(theme);
+                await logoAdmin.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                assert.ok(await logoAdmin.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'Logo admin overflow '+width+' '+theme);
+            }
+        }
+        await adminLogo.locator('summary').click();
+        await Promise.all([logoAdmin.waitForNavigation({waitUntil:'domcontentloaded'}),adminLogo.locator('button[type=submit]').click()]);
+        assert.equal(await adminLogo.count(),0);
+        await logoAdminContext.close();
+        await page.setViewportSize({width:1440,height:900});
+        console.log('Isolated logo vote, counts, role boundary and confirmed removal passed.');
         // Own saves: actual export, slot validation, upload and confirmed deletion.
         assert.equal((await page.goto(origin+'/savegames/manager')).status(),200);
         assert.equal(await page.locator('.rm-savegame-version').count(),1);
@@ -191,9 +225,15 @@ const sessionName = '__Host-rmarchiv-dev-session';
         const saveCard=page.locator('.rm-savegame-slot');
         assert.equal(await saveCard.count(),1);
         const exportUrl=await saveCard.locator('a[href$="/download"]').getAttribute('href');
-        const exported=await context.request.get(exportUrl);
-        assert.equal(exported.status(),200);
-        assert.equal(await exported.text(),'synthetic-save-data');
+        // Fetch through Chromium: APIRequestContext does not inherit Chromium's loopback DNS mapping.
+        const readExport = path => page.evaluate(async url => {
+            if (new URL(url, location.origin).origin !== location.origin) throw new Error('Unexpected export origin');
+            const response = await fetch(url, {redirect:'error'});
+            return {status:response.status, bytes:Array.from(new Uint8Array(await response.arrayBuffer()))};
+        }, path);
+        const exported=await readExport(exportUrl);
+        assert.equal(exported.status,200);
+        assert.equal(Buffer.from(exported.bytes).toString(),'synthetic-save-data');
         const saveForm=page.locator('#savegame-upload form');
         await saveForm.locator('#slot').selectOption('2');
         await saveForm.locator('#file').evaluate(el=>el.removeAttribute('required'));
@@ -205,9 +245,9 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),saveForm.locator('button[type=submit]').click()]);
         assert.equal(await saveCard.count(),2);
         const uploaded=saveCard.filter({has:page.locator('h3', {hasText:/2$/})});
-        const uploadedExport=await context.request.get(await uploaded.locator('a[href$="/download"]').getAttribute('href'));
-        assert.equal(uploadedExport.status(),200);
-        assert.equal(Buffer.compare(await uploadedExport.body(),Buffer.concat([Buffer.from([11]),Buffer.from('LcfSaveData')])),0);
+        const uploadedExport=await readExport(await uploaded.locator('a[href$="/download"]').getAttribute('href'));
+        assert.equal(uploadedExport.status,200);
+        assert.equal(Buffer.compare(Buffer.from(uploadedExport.bytes),Buffer.concat([Buffer.from([11]),Buffer.from('LcfSaveData')])),0);
         await uploaded.locator('summary').click();
         await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),uploaded.locator('button[type=submit]').click()]);
         assert.equal(await saveCard.count(),1);

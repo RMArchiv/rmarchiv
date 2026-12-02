@@ -128,3 +128,7 @@ Vorhandene redaktionelle Spielmetadaten und POST-Verträge beibehalten, Entwickl
 ### Spielstandverwaltung (#538)
 
 Redaktionelle Seitenköpfe und responsive Versions-/Spielstandkarten, eigene gespeicherte Versionen mit echten Zählern und Zeitangaben, Metadatenfallback für unlesbare LSD/MV-Daten; Export und bestätigte Löschung bleiben verfügbar. Native Uploadsektion für LSD mit 47-KiB-Limit, Slot 1–15, Belegungshinweis, bestehender Überschreibwarnung und Feldfehlern/Alteingabe, keine erneute Auswahl privater Datei nach Fehler. Keine Uploadaktion bei zurückgezogenen Versionen. Bestehende Eigentums-/Export-/Player-Verträge und Mutation unverändert. Kein neuer Player-Kompatibilitätsnachweis, keine neue Bibliotheksfunktion vorgezogen. de/en/es.
+
+### Logo-Abstimmung und Verwaltung (#539)
+
+Gemeinsamer Seitenkopf, responsive Vorschau mit Titel/Autor, native lesbare Vote-POST-Aktionen und gemeinsamer Leerzustand. Administrationskarten zeigen echte aktive positive/negative Stimmen über aggregierte Relation, 24 Einträge je Seite, bestehende Bootstrap-Pagination, bestätigte SoftDelete-Aktion. de/en/es, beide Themes. Keine Erweiterung von Rechten, Upload-, Abstimmungs- oder Bildauslieferungsvertrag; keine Änderung von Originaldateien.

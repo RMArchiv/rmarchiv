@@ -65,6 +65,11 @@ class Logo extends Model
         return $this->belongsToMany('App\Models\LogoVote');
     }
 
+    public function activeVotes()
+    {
+        return $this->hasMany(LogoVote::class, 'logo_id')->whereNull('deleted_at');
+    }
+
     public function voteresult()
     {
         $up = LogoVote::whereLogoId($this->id)->whereNull('deleted_at')->selectRaw('SUM(up) as sumup, SUM(down) as sumdown');

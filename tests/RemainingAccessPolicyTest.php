@@ -139,14 +139,20 @@ final class RemainingAccessPolicyTest extends TestCase
         $admin = ArchiveFixtures::account('logo-admin', 'admin');
         $this->grant('admin', 'admin-games');
         $id = DB::table('logos')->insertGetId(['title' => 'Fixture logo', 'extension' => 'image/png', 'filename' => 'logos/fixture.png', 'user_id' => $member->id]);
-        $this->actingAs($member)->postJson('/logo/vote/'.$id, ['value' => 2])->assertUnprocessable();
+        $this->actingAs($member)->get('/logo/vote')->assertOk()->assertSee('data-logo-vote', false)->assertSee('Fixture logo');
+        $this->get('/logo/admin')->assertForbidden();
+        $this->postJson('/logo/vote/'.$id, ['value' => 2])->assertUnprocessable();
         $this->postJson('/logo/vote/999999999', ['value' => 1])->assertNotFound();
         $this->post('/logo/vote/'.$id, ['value' => 1])->assertRedirect();
         $this->post('/logo/vote/'.$id, ['value' => 0])->assertRedirect();
         $this->assertSame(1, DB::table('logo_votes')->where('logo_id', $id)->count());
         $this->assertDatabaseHas('logo_votes', ['logo_id' => $id, 'user_id' => $member->id, 'up' => 1]);
+        $this->get('/logo/vote')->assertOk()->assertSee('data-logo-empty', false)->assertDontSee('data-logo-vote', false);
         $this->postJson('/logo/admin/delete/'.$id)->assertForbidden();
-        $this->actingAs($admin)->post('/logo/admin/delete/'.$id)->assertRedirect();
+        DB::table('logo_votes')->insert(['logo_id'=>$id,'user_id'=>$admin->id,'up'=>0,'down'=>1,'deleted_at'=>now()]);
+        $this->actingAs($admin)->get('/logo/admin')->assertOk()->assertSee('data-logo-card="'.$id.'"', false)
+            ->assertSee(__('logo_ui.up', ['count'=>1]))->assertSee(__('logo_ui.down', ['count'=>0]));
+        $this->post('/logo/admin/delete/'.$id)->assertRedirect();
         $this->assertSoftDeleted('logos', ['id' => $id]);
         $this->getJson('/api/v3/logos/'.$id)->assertNotFound();
         $this->postJson('/logo/vote/'.$id, ['value' => 1])->assertNotFound();

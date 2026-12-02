@@ -61,7 +61,10 @@ class LogoController extends Controller
     }
 
     public function admin(){
-        $logos = Logo::all();
+        $logos = Logo::query()
+            ->withSum('activeVotes as votes_up', 'up')
+            ->withSum('activeVotes as votes_down', 'down')
+            ->orderByDesc('id')->paginate(24);
 
         return view('logo.admin', [
                 'logos' => $logos,
