@@ -11,7 +11,8 @@ return [
      * The name of the cookie in which we store if the user
      * has agreed to accept the conditions.
      */
-    'cookie_name' => 'laravel_cookie_consent',
+    'cookie_name' => \App\Support\SiteEnvironment::isDevelopmentUrl((string) env('APP_URL', ''))
+        ? '__Host-rmarchiv-dev-consent' : 'laravel_cookie_consent',
 
     /*
      * Set the cookie duration in days.  Default is 365 * 20.

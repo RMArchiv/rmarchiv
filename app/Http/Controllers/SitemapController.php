@@ -1,85 +1,86 @@
 <?php
 
-/*
- * rmarchiv.de
- * (c) 2016-2017 by Marcel 'ryg' Hering
- */
-
 namespace App\Http\Controllers;
 
-use Sitemap;
+use App\Models\BoardThread;
+use App\Models\Developer;
 use App\Models\Game;
 use App\Models\News;
 use App\Models\User;
-use App\Models\Developer;
-use App\Models\BoardThread;
+use App\Support\SiteEnvironment;
+use Sitemap;
 
 class SitemapController extends Controller
 {
+    private function requirePublicSite(): void
+    {
+        abort_unless(SiteEnvironment::isPublic(request()), 404);
+    }
+
+    private function publicUrl(string $route, array $parameters = []): string
+    {
+        return SiteEnvironment::canonical(
+            \Illuminate\Http\Request::create(route($route, $parameters, false))
+        );
+    }
+
     public function index()
     {
-        Sitemap::addSitemap(route('sitemap.users'));
-        Sitemap::addSitemap(route('sitemap.games'));
-        Sitemap::addSitemap(route('sitemap.developer'));
-        Sitemap::addSitemap(route('sitemap.board'));
-        Sitemap::addSitemap(route('sitemap.news'));
-
+        $this->requirePublicSite();
+        foreach (['users', 'games', 'developer', 'board', 'news'] as $name) {
+            Sitemap::addSitemap($this->publicUrl('sitemap.'.$name));
+        }
         return Sitemap::index();
     }
 
     public function users()
     {
-        $users = User::all();
-
-        foreach ($users as $user) {
-            Sitemap::addTag(route('users.show', $user->id), $user->created_at, 'monthly', '0.8');
+        $this->requirePublicSite();
+        foreach (User::query()->whereNull('banned_at')->select('id', 'created_at')->cursor() as $user) {
+            Sitemap::addTag($this->publicUrl('users.show', [$user->id]), $user->created_at, 'monthly', '0.8');
         }
-
         return Sitemap::render();
     }
 
     public function games()
     {
-        $games = Game::all();
-
-        foreach ($games as $game) {
-            $tag = Sitemap::addTag(url('games', $game->id), $game->created_at, 'monthly', '0.8');
-            $tag->addImage(route('screenshot.show', [$game->id, 1]), 'Titlescreen');
+        $this->requirePublicSite();
+        // Sitemap is deliberately conservative, independent of the visitor's session.
+        foreach (Game::query()->whereNull('deleted_at')->where('is_banned', 0)
+            ->where('nsfw', 0)->where('client_visible', 1)->where('invisible_on_start_page', 0)
+            ->select('id', 'created_at')->cursor() as $game) {
+            $tag = Sitemap::addTag($this->publicUrl('games.show', [$game->id]), $game->created_at, 'monthly', '0.8');
+            $tag->addImage($this->publicUrl('screenshot.show', [$game->id, 1]), 'Titlescreen');
         }
-
         return Sitemap::render();
     }
 
     public function developer()
     {
-        $dev = Developer::all();
-
-        foreach ($dev as $d) {
-            Sitemap::addTag(url('developer', $d->id), $d->created_at, 'monthly', '0.8');
+        $this->requirePublicSite();
+        foreach (Developer::query()->whereNull('deleted_at')->select('id', 'created_at')->cursor() as $developer) {
+            Sitemap::addTag($this->publicUrl('developer.show', [$developer->id]), $developer->created_at, 'monthly', '0.8');
         }
-
         return Sitemap::render();
     }
 
     public function board()
     {
-        $threads = BoardThread::all();
-
-        foreach ($threads as $thread) {
-            Sitemap::addTag(route('board.thread.show', $thread->id), $thread->last_created_at, 'daily', '0.8');
+        $this->requirePublicSite();
+        foreach (BoardThread::query()->whereHas('cat')->whereHas('posts')
+            ->select('id', 'updated_at')->cursor() as $thread) {
+            Sitemap::addTag($this->publicUrl('board.thread.show', [$thread->id]).'?page=1', $thread->updated_at, 'daily', '0.8');
         }
-
         return Sitemap::render();
     }
 
     public function news()
     {
-        $news = News::all()->where('approved', '=', 1);
-
-        foreach ($news as $new) {
-            Sitemap::addTag(url('news', $new->id), $new->created_at, 'monthly', '0.8');
+        $this->requirePublicSite();
+        foreach (News::query()->where('approved', 1)->whereNull('deleted_at')
+            ->select('id', 'created_at')->cursor() as $news) {
+            Sitemap::addTag($this->publicUrl('news.show', [$news->id]), $news->created_at, 'monthly', '0.8');
         }
-
         return Sitemap::render();
     }
 }

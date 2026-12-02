@@ -115,6 +115,8 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-06.02 | [#456](https://github.com/RMArchiv/rmarchiv/issues/456) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | News- und Kommentar-Schemaabweichungen prüfen |
 | P01-06.03 | [#501](https://github.com/RMArchiv/rmarchiv/issues/501) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | DEV-Indexierung, Metadaten und Telemetrie trennen |
 | P01-06.04 | [#502](https://github.com/RMArchiv/rmarchiv/issues/502) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | Katalogsortierung und Filter stabilisieren |
+| P01-06.05 | [#503](https://github.com/RMArchiv/rmarchiv/issues/503) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | Drittinhalte erst nach Aktivierung laden |
+| P01-06.06 | [#504](https://github.com/RMArchiv/rmarchiv/issues/504) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | Sitemap nach Umgebung und Sichtbarkeit abgrenzen |
 | P01-08.01 | [#457](https://github.com/RMArchiv/rmarchiv/issues/457) | [#398](https://github.com/RMArchiv/rmarchiv/issues/398) | Autorisierte Live-Integrations- und Browserabnahme |
 | P01-08.02 | [#459](https://github.com/RMArchiv/rmarchiv/issues/459) | [#398](https://github.com/RMArchiv/rmarchiv/issues/398) | Abhängigkeits- und Release-Audit abschließen |
 | P02-03.01 | [#460](https://github.com/RMArchiv/rmarchiv/issues/460) | [#401](https://github.com/RMArchiv/rmarchiv/issues/401) | Shoutbox-Aktualisierung auf Dev nachprüfen |

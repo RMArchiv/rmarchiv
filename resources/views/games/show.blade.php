@@ -4,6 +4,7 @@
     @if($game)
         @php
             $thumbnailWidth = '12.5%';
+            $videoUrl = \App\Support\ExternalEmbed::youtube($game->youtube);
         @endphp
         <div class="container">
             <div class="row">
@@ -91,18 +92,13 @@
                                                             </div>
                                                         </div>
                                                         @endfor
-                                                    @if($game->youtube)
-                                                        @php
-                                                            $vid = str_replace('watch?v=', "embed/", $game->youtube);
-                                                        @endphp
+                                                    @if($videoUrl)
                                                             <div class="carousel-item w-100 h-fit">
-                                                                <div class="ratio ratio-16x9">
-                                                                    <iframe class="embed-responsive-item" src="{{ $vid }}" frameborder="0" allowfullscreen></iframe>
-                                                                </div>
+                                                                <x-common.external-embed provider="YouTube" :url="$videoUrl" />
                                                             </div>
                                                     @endif
                                                     </div>
-                                                    @if(count($screenshots) > 1)
+                                                    @if(count($screenshots) > 1 || $videoUrl)
                                                         <a class="carousel-control-prev" style="max-height: 90%" type="button" data-bs-target="#screenshot-carousel-fade" data-bs-slide="prev">
                                                             <span style="text-shadow: 0px 0px 10px rgba(0, 0, 0, 1);" class="bg-black w-auto rounded-pill p-1  fa fa-arrow-left" aria-hidden="true"></span>
                                                             <span class="visually-hidden">Previous</span>
@@ -116,6 +112,9 @@
                                                 @else
                                                 <img class="d-block w-100" style="" src='{{ route('screenshot.show', [$game->id, 1]) }}'
                                                     alt='{{ trans('app.titlescreen') }}' title='{{ trans('app.titlescreen') }}'/>
+                                                    @if($videoUrl)
+                                                        <x-common.external-embed provider="YouTube" :url="$videoUrl" />
+                                                    @endif
                                                 @endif
                                                 <div class="d-flex flex-wrap mt-2 row-gap-1">
                                                     @for($i = 1; $i <= count($screenshots); $i++)
@@ -124,11 +123,8 @@
                                                                         alt='{{ $i==1 ? trans('app.screenshot'):trans('app.titlescreen') }}' title='{{ $i==1 ? trans('app.screenshot'):trans('app.titlescreen') }}'/>
                                                         </button>
                                                     @endfor
-                                                    @if($game->youtube)
-                                                        @php
-                                                            $vid = str_replace('watch?v=', "embed/", $game->youtube);
-                                                        @endphp
-                                                        <button type="button" data-bs-target="#screenshot-carousel-fade" data-bs-slide-to="{{count($screenshots)}}" style="width:{{ $thumbnailWidth }}" class=" position-relative d-flex align-items-center justify-content-center btn btn-secondary">
+                                                    @if($videoUrl && count($screenshots) > 0)
+                                                        <button type="button" aria-label="{{ trans('app.trailer') }}" data-bs-target="#screenshot-carousel-fade" data-bs-slide-to="{{count($screenshots)}}" style="width:{{ $thumbnailWidth }}" class=" position-relative d-flex align-items-center justify-content-center btn btn-secondary">
                                                         <i class="fa fa-video fs-4"></i>
                                                         </button>
                                                     @endif
@@ -144,7 +140,7 @@
                                                         </a>
                                                     @endif
 
-                                                    @if(Auth::check() && (!isset($game->youtube) || strlen($game->youtube) == 0))
+                                                    @if(Auth::check() && !$videoUrl)
                                                         <a href="{{ route('games.edit', ['game' => $game->id]) }}#trailer" title={{trans('app.upload.titlescreen')}} style="width:{{ $thumbnailWidth }}" class=" position-relative d-flex align-items-center justify-content-center btn btn-secondary">
                                                         <i class="fa fa-video fs-4"></i>
                                                             <div class="w-100 h-100 position-absolute top-0">

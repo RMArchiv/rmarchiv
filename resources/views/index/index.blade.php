@@ -66,7 +66,7 @@
                     <div class="col-md-12">
                         <div class="card">
                             <div class="card-body">
-                                <iframe src="https://discordapp.com/widget?id=269382903450959872&theme=dark" width="100%" height="500" allowtransparency="true" frameborder="0" loading="lazy"></iframe>
+                                <x-common.external-embed provider="Discord" :url="\App\Support\ExternalEmbed::DISCORD" />
                             </div>
                         </div>
                     </div>

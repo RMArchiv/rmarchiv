@@ -12,9 +12,7 @@
                     <div class="card-body">
                         <p><a href="{{ url('/') }}">Deutsche Version</a></p>
                         <p>ATTENTION! PLAY THE SONG WHILE READING THE TEXT BELOW!</p>
-                        <p>
-                            <iframe width="560" height="315" src="https://www.youtube.com/embed/jU-323rNfsc" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-                        </p>
+                        <x-common.external-embed provider="YouTube" :url="\App\Support\ExternalEmbed::youtube('https://www.youtube.com/embed/jU-323rNfsc')" />
                         <p>Hello everyone,</p>
 
                         <p>It&#39;s a beautiful and warm day here in Germany. I have a late shift and was able to celebrate my daughter&#39;s birthday this morning. That definitely sounds like a wonderful start to the day. Doesn&#39;t it?</p>
@@ -53,7 +51,7 @@
 
                         <p>ryg</p>
 
-                        <p><iframe src="https://discord.com/widget?id=269382903450959872&theme=dark" width="350" height="500" allowtransparency="true" frameborder="0" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"></iframe></p>
+                        <x-common.external-embed provider="Discord" :url="\App\Support\ExternalEmbed::DISCORD" />
                     </div>
                 </div>
             </div>

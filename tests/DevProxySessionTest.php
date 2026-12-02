@@ -71,7 +71,7 @@ final class DevProxySessionTest extends TestCase
             'session.secure' => true,
             'session.same_site' => 'lax',
             'auth.guards.web.driver' => 'isolated-session',
-            'laravel-cookie-consent.cookie_name' => '__Host-rmarchiv-dev-consent',
+            'cookie-consent.cookie_name' => '__Host-rmarchiv-dev-consent',
         ]);
         Auth::forgetGuards();
         $this->app->forgetInstance('session.store');
