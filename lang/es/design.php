@@ -1,6 +1,16 @@
 <?php
 
 return [
+    'game_history' => 'Historial del juego',
+    'game_sections' => 'Secciones del juego',
+    'download_unavailable' => 'Descarga no disponible',
+    'withdrawn_files' => 'Este juego contiene descargas retiradas',
+    'withdrawn_files_help' => 'Al menos un archivo fue denunciado y retirado de las descargas públicas.',
+    'previous_image' => 'Imagen anterior',
+    'next_image' => 'Imagen siguiente',
+    'gallery_image' => 'Captura :number',
+    'back_to_game' => 'Volver al juego',
+    'makerpendium_url' => 'Artículo de Makerpendium (URL)',
     'apply_filters' => 'Aplicar filtros',
     'sort_asc' => 'Ascendente',
     'sort_desc' => 'Descendente',

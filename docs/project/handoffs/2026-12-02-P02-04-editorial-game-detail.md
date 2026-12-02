@@ -1,0 +1,16 @@
+# Übergabe P02-04 — Spieledetail und Bearbeitung (#517)
+
+Datum 2026-12-02. Ausgang 93749003, dev/origin/dev sauber. CI 46898986227 vollständig success, #516 geschlossen. Nutzerfreigabe zur redaktionellen Gestaltung aus vorherigem Schritt gilt. #517 vor Änderungen angelegt, P02-04 IN_PROGRESS nach ADR-0007.
+
+## Umsetzung
+- Games/show: gemeinsame PageHeading mit Titel/Untertitel, Download-Sprungaktion, bestehender Listenaktion, Historie/Edit nach Rechteprüfung. Native Sprunglinks zu vier Bereichen mit Browser-URL/History; keine JS-Pflicht. 7:5 Galerie-/Informationsspalten, Infos/Downloads und Awards/Credits in unabhängigen Panels, responsive Thumbnail-Geometrie und echte lokalisierte Carousel-Buttons. Gesperrte Dateien bleiben ohne Downloadlink und mit Text/Icon sowie Grund. Leere Dateiliste mit vorhandenem Text. Vorherigen effektiv auf Maker 2 begrenzten Player-Einstieg nicht auf weitere Engines ausgedehnt, verbotene Dateien nicht als Play-Aktion angeboten, bestehende Play-Policy geprüft. Screenshot-Upload-Links an vorhandene Route-Permission angepasst, Trailer-Edit-Link an Update-Policy. Beschreibung vollständig statt fehleranfälliger HTML-Substring-/innerHTML-Duplizierung. Keine Änderung der Datei-/Player-Endpunkte oder Daten.
+- Games/edit: gemeinsamer Seitenkopf und Sprunglinks, FormErrors, gemeinsame Field/SelectField-Komponenten, eindeutige Titel-/Untertitel-IDs, Labels für alle Datumsfelder, responsives Grid, old-Werte für Text-/Select-/Datum-/Markdown-Eingaben, Feldfehler und aria-describedby. Neue UI-Texte in de/en/es. Bestehende Form-Namen, IDs für JS/Upload, PUT/CSRF, Zusatzformulare, Rechte und Controller unverändert. Kein Eingriff in bestehende fachliche Datums-/Lizenzvalidierung, keine Migration.
+- Gemeinsame Gestaltung dokumentiert. Keine Produktion, keine neue Dependency.
+
+## Prüfungen und Grenzen
+- Vite-Build erfolgreich, view:clear, DEV Detail HTTP 200. scripts/browser-performance-ui.cjs in fünf Viewports: Filter, Statistikcharts und vorhandene Galerie erfolgreich. scripts/browser-game-detail.cjs in 320/390/768/1024/1440 Classic und Modern: 10 Kombinationen grün, genau ein H1, vier Sprungziele, Hash/History, Tastatur-Galerie, kein Dokument-Overflow, kein Gast-Editlink. Drittanfragen blockiert, keine realen Downloads oder Logins.
+- Neue GameEditorialLayoutTest prüft erlaubte/gesperrte Downloadlinks, Gast/Mitglied/Edit-Rechte und Validierungsfehler mit Werteerhalt und eindeutigen IDs/Datumsauswahl. Isolierter CI-Sessionbrowser zusätzlich für Game-Edit in beiden Themes/fünf Viewports erweitert. Diese neue CI ist noch ausstehend, keine erfolgreiche authentifizierte Abnahme behauptet.
+- Keine vollständige native Zoom-/Screenreader-Abnahme, kein echtes DEV-Editkonto verwendet. Bestehende Galerie-Slotlogik und weitergehende Detail-/Player-Kompatibilitätsarbeit bleiben #407/P08-01. P02-04 und #517 nicht DONE vor CI. Weitere Detail-/Formularansichten (Ressourcen/Forum/Listen/Profile) sowie P02-03-Restumfang offen; ursprüngliche Paketgates unverändert.
+
+## Rückrolle / Fortsetzung
+Gezielter Revert des Teilcommits, npm run build und view:clear, keine DB-Rückmigration. CI prüfen/Fehler beheben und #517 nach belegtem Abschluss schließen, dann verbleibende Ansichten in freigegebenem Layout migrieren.

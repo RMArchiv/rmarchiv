@@ -3,70 +3,61 @@
 @section('content')
     @if($game)
         @php
-            $thumbnailWidth = '12.5%';
             $videoUrl = \App\Support\ExternalEmbed::youtube($game->youtube);
         @endphp
         <div class="container">
-            <div class="row">
-                <div class="col-md-12">
-                    <div class="page-header d-flex flex-row justify-content-between">
-                        <h1>
-                            <span id='title'><big>{{ $game->title }}</big>@if($game->subtitle) :: {{ $game->subtitle }}@endif</span>
-                        </h1>
-                        @if(Auth::check())
-                            <div class='btn-toolbar align-self-start'>
-                                <div class='btn-group'>
-                                    @if(Auth::check())
-                                        <div class="btn-group">
-                                            <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ trans('app.userlist') }}">
-                                                <span class="fa fa-list" aria-hidden="true"></span>
-                                            </button>
-                                            <div class="dropdown-menu dropdown-menu-end">
-                                                <a class="dropdown-item" href="{{ url('lists/create') }}">{{ trans('app.create_userlist') }}</a>
-                                                @foreach(Auth::user()->userlists as $list)
-                                                    <form method="POST" action="{{ route('lists.add_game', [$list->id, $game->id]) }}" class="m-0">
-                                                        @csrf
-                                                        <button type="submit" class="dropdown-item">{{ $list->title }}</button>
-                                                    </form>
-                                                @endforeach
-                                            </div>
-                                        </div>
-                                        @permission(('create-games'))
-                                        <a href="{{ route('history.game.index', ['id' => $game->id]) }}" role='button' class='btn btn-primary'><span class="fa fa-history"></span></a>
-                                        <a href="{{ route('games.edit', ['game' => $game->id]) }}" role="button" class="btn btn-primary"><span class="fa fa-edit"></span></a>
-                                        @endpermission
-                                    @endif
-
-                                </div>
+            <x-common.page-heading :title="$game->title" :description="$game->subtitle" :eyebrow="__('home.archive')" icon="fa-gamepad" class="rm-game-heading">
+                <x-slot:actions>
+                    <a class="btn btn-primary" href="#game-downloads"><i class="fa fa-download" aria-hidden="true"></i> {{ __('app.downloads') }}</a>
+                    @auth
+                        <div class="dropdown">
+                            <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fa fa-list" aria-hidden="true"></i> {{ __('app.userlist') }}
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end">
+                                <a class="dropdown-item" href="{{ url('lists/create') }}">{{ __('app.create_userlist') }}</a>
+                                @foreach(Auth::user()->userlists as $list)
+                                    <form method="POST" action="{{ route('lists.add_game', [$list->id, $game->id]) }}" class="m-0">
+                                        @csrf
+                                        <button type="submit" class="dropdown-item">{{ $list->title }}</button>
+                                    </form>
+                                @endforeach
                             </div>
-                        @endif
-                    </div>
-                </div>
+                        </div>
+                        @permission(('create-games'))
+                            <x-common.iconbutton icon="fa fa-history" :href="route('history.game.index', ['id' => $game->id])">{{ __('design.game_history') }}</x-common.iconbutton>
+                            <x-common.iconbutton icon="fa fa-edit" :href="route('games.edit', ['game' => $game->id])">{{ __('app.edit') }}</x-common.iconbutton>
+                        @endpermission
+                    @endauth
+                </x-slot:actions>
                 {!! Breadcrumbs::render('game', $game) !!}
-            </div>
+            </x-common.page-heading>
+            <nav class="rm-game-section-nav" aria-label="{{ __('design.game_sections') }}">
+                <a href="#game-overview">{{ __('app.information') }}</a>
+                <a href="#game-description">{{ __('app.description') }}</a>
+                <a href="#game-downloads">{{ __('app.downloads') }}</a>
+                <a href="#game-comments">{{ __('app.comments') }}</a>
+            </nav>
             <div class="row">
                 <div class="col-md-12">
-                    <div class="row mt-4">
-                        <div class='col-lg-6'>
+                    <div class="row g-3 rm-game-overview" id="game-overview">
+                        <div class="col-lg-7">
                             {{-- screenshots --}}
                             @if($hasForbiddenFiles)
                             <div class="row">
                                 <div class="col-md-12">
                                     <div class="card text-white bg-danger">
-                                        <div class="card-header">Gesperrte Downloads</div>
+                                        <div class="card-header">{{ __('design.download_unavailable') }}</div>
                                         <div class="card-body">
-                                            <h5 class="card-title">Dieses Spiel enthält entfernte Downloads</h5>
-                                            <p class="card-text">
-                                                Mindestens eine Datei in diesem Spiel wurde gemeldet und ensprechend entfernt.
-
+                                            <h2 class="h5 card-title">{{ __('design.withdrawn_files') }}</h2>
+                                            <p class="card-text">{{ __('design.withdrawn_files_help') }}</p>
+                                            <ul class="mb-0">
                                                 @foreach($game->gamefiles as $f)
-                                                    <li class="list-group-item bg-danger">
-                                                        @if($f->forbidden == 1)
-                                                            {{ $f->gamefiletype->title }} - {{ $f->release_version }}: {{ $f->reason }}
-                                                        @endif
-                                                    </li>
+                                                    @if($f->forbidden == 1)
+                                                        <li>{{ $f->gamefiletype->title }} - {{ $f->release_version }}: {{ $f->reason }}</li>
+                                                    @endif
                                                 @endforeach
-                                            </p>
+                                            </ul>
                                         </div>
                                     </div>
                                 </div>
@@ -83,12 +74,12 @@
                                                         @for($i = 1; $i <= count($screenshots); $i++)
                                                             <div class="{{'carousel-item ' . ($i==1 ? 'active':'')}}">
                                                                 <img onerror="this.onerror=null; this.src='/assets/no_image.png'"  class="d-block w-100 rm-feature-preview" width="960" height="720" @if($i > 1) loading="lazy" @endif decoding="async" src='{{ route('screenshot.preview', [$game->id, $i, 960]) }}'
-                                                                            alt='{{ $i==1 ? trans('app.screenshot'):trans('app.titlescreen') }}' title='{{ $i==1 ? trans('app.screenshot'):trans('app.titlescreen') }}'/>
+                                                                            alt="{{ __('design.gallery_image', ['number' => $i]) }}"/>
                                                             <div class="mt-2 d-flex gap-2">
                                                                 <x-common.iconbutton showtextfrom="lg" icon="fa fa-expand" :href="route('screenshot.show', [$game->id, $i, $i])">{{ trans('app.show_original_size') }}</x-common.iconbutton>
-                                                                @if(Auth::check())
+                                                                @permission('create-game-screenshots')
                                                                     <x-common.iconbutton showtextfrom="lg" icon="fa fa-upload" :href="route('screenshot.create', [$game->id, $i])">{{ $i==1 ? trans('app.upload.replace.titlescreen') : trans('app.upload.replace.screenshot')}}</x-common.iconbutton>
-                                                                @endif
+                                                                @endpermission
                                                             </div>
                                                         </div>
                                                         @endfor
@@ -99,14 +90,14 @@
                                                     @endif
                                                     </div>
                                                     @if(count($screenshots) > 1 || $videoUrl)
-                                                        <a class="carousel-control-prev" style="max-height: 90%" type="button" data-bs-target="#screenshot-carousel-fade" data-bs-slide="prev">
+                                                        <button class="carousel-control-prev" style="max-height: 90%" type="button" data-bs-target="#screenshot-carousel-fade" data-bs-slide="prev">
                                                             <span style="text-shadow: 0px 0px 10px rgba(0, 0, 0, 1);" class="bg-black w-auto rounded-pill p-1  fa fa-arrow-left" aria-hidden="true"></span>
-                                                            <span class="visually-hidden">Previous</span>
-                                                        </a>
-                                                        <a class="carousel-control-next" style="max-height: 90%" type="button" data-bs-target="#screenshot-carousel-fade" data-bs-slide="next">
+                                                            <span class="visually-hidden">{{ __('design.previous_image') }}</span>
+                                                        </button>
+                                                        <button class="carousel-control-next" style="max-height: 90%" type="button" data-bs-target="#screenshot-carousel-fade" data-bs-slide="next">
                                                             <span style="text-shadow: 0px 0px 10px rgba(0, 0, 0, 1);" class="bg-black w-auto rounded-pill p-1  fa fa-arrow-right" aria-hidden="true"></span>
-                                                            <span class="visually-hidden">Next</span>
-                                                        </a>
+                                                            <span class="visually-hidden">{{ __('design.next_image') }}</span>
+                                                        </button>
                                                     @endif
                                                 </div>
                                                 @else
@@ -116,21 +107,22 @@
                                                         <x-common.external-embed provider="YouTube" :url="$videoUrl" />
                                                     @endif
                                                 @endif
-                                                <div class="d-flex flex-wrap mt-2 row-gap-1">
+                                                <div class="rm-game-thumbnails">
                                                     @for($i = 1; $i <= count($screenshots); $i++)
-                                                        <button type="button" data-bs-target="#screenshot-carousel-fade" data-bs-slide-to="{{$i-1}}" style="width:{{ $thumbnailWidth }}" class=" carousel-control {{' ' . ($i==1 ? 'active':'')}} btn btn-link p-0">
+                                                        <button type="button" data-bs-target="#screenshot-carousel-fade" data-bs-slide-to="{{$i-1}}"  class="rm-game-thumbnail carousel-control {{' ' . ($i==1 ? 'active':'')}} btn btn-link p-0">
                                                             <img  onerror="this.onerror=null; this.src='/assets/no_image.png'" class="w-100 d-block rm-gallery-preview" width="240" height="180" loading="lazy" decoding="async" src='{{ route('screenshot.preview', [$game->id, $i, 240]) }}'
-                                                                        alt='{{ $i==1 ? trans('app.screenshot'):trans('app.titlescreen') }}' title='{{ $i==1 ? trans('app.screenshot'):trans('app.titlescreen') }}'/>
+                                                                        alt="{{ __('design.gallery_image', ['number' => $i]) }}"/>
                                                         </button>
                                                     @endfor
                                                     @if($videoUrl && count($screenshots) > 0)
-                                                        <button type="button" aria-label="{{ trans('app.trailer') }}" data-bs-target="#screenshot-carousel-fade" data-bs-slide-to="{{count($screenshots)}}" style="width:{{ $thumbnailWidth }}" class=" position-relative d-flex align-items-center justify-content-center btn btn-secondary">
+                                                        <button type="button" aria-label="{{ trans('app.trailer') }}" data-bs-target="#screenshot-carousel-fade" data-bs-slide-to="{{count($screenshots)}}"  class="rm-game-thumbnail position-relative d-flex align-items-center justify-content-center btn btn-secondary">
                                                         <i class="fa fa-video fs-4"></i>
                                                         </button>
                                                     @endif
 
-                                                    @if(count($screenshots) < $maxScreenshotCount && Auth::check())
-                                                        <a href="{{ route('screenshot.create', [$game->id, count($screenshots)+1]) }}" title={{trans('app.upload.titlescreen')}} style="width:{{ $thumbnailWidth }}" class=" position-relative d-flex align-items-center justify-content-center btn btn-secondary">
+                                                    @if(count($screenshots) < $maxScreenshotCount)
+                                                        @permission('create-game-screenshots')
+                                                        <a href="{{ route('screenshot.create', [$game->id, count($screenshots)+1]) }}" aria-label="{{ __('app.upload.titlescreen') }}" class="rm-game-thumbnail position-relative d-flex align-items-center justify-content-center btn btn-secondary">
                                                             <i class="fa fa-image fs-4"></i>
                                                             <div class="w-100 h-100 position-absolute top-0">
                                                             <div style="width:12px; height:13px" class="me-1 end-0 bg-black fs-4 position-absolute">
@@ -138,10 +130,12 @@
                                                             <i style="font-size:15px !important" class="end-0 text-white fs-4 fa fa-square-plus position-absolute"></i>
                                                             </div>
                                                         </a>
+                                                        @endpermission
                                                     @endif
 
                                                     @if(Auth::check() && !$videoUrl)
-                                                        <a href="{{ route('games.edit', ['game' => $game->id]) }}#trailer" title={{trans('app.upload.titlescreen')}} style="width:{{ $thumbnailWidth }}" class=" position-relative d-flex align-items-center justify-content-center btn btn-secondary">
+                                                        @can('update', $game)
+                                                        <a href="{{ route('games.edit', ['game' => $game->id]) }}#trailer" aria-label="{{ __('app.trailer') }}" class="rm-game-thumbnail position-relative d-flex align-items-center justify-content-center btn btn-secondary">
                                                         <i class="fa fa-video fs-4"></i>
                                                             <div class="w-100 h-100 position-absolute top-0">
                                                             <div style="width:12px; height:13px" class="me-1 end-0 bg-black fs-4 position-absolute">
@@ -149,6 +143,7 @@
                                                             <i style="font-size:15px !important" class="end-0 text-white fs-4 fa fa-square-plus position-absolute"></i>
                                                             </div>
                                                         </a>
+                                                        @endcan
                                                     @endif
                                                 </div>
                                             </div>
@@ -158,47 +153,32 @@
                             </div>
 
                         </div>
-                        <div class="col-lg-6">
+                        <div class="col-lg-5">
                             {{-- infos & stats --}}
-                            <div class="row">
-                                <div class="col-lg-6">
-                                    <div class="card">
-                                        <div class="card-header" style="position: relative">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <div class="card rm-game-information">
+                                        <div class="card-header rm-game-panel-heading">
                                             {{ trans('app.information') }}
 
-                                            {{-- gamefiles --}}
-                                            @if (Auth::check())
-                                                @if ($game->gamefiles->count() != 0)
-                                                    @if ($game->maker_id == 2 ?? ($game->maker_id == 3 ?? ($game->maker_id == 6 ?? $game->maker_id == 9)))
-                                                        <div class="d-flex align-items-center">
-                                                            <div class="ms-4 bg-rm-back h-100 w-100"></div>
-                                                            <div class="" style="position:absolute; right:2px;top:3px">
-                                                                <a
-                                                                    href=@if ($game->maker_id == 6) "{{ action('PlayerMvController@index', $game->gamefiles->first()->id) }}"
-                                                                        @else
-                                                                        "{{ action('Player2kController@index', $game->gamefiles->first()->id) }}" @endif>
-                                                                    <div class="btn btn-primary btn-sm">
-                                                                        <i class="fa fa-gamepad"></i>
-                                                                        <small class="d-none d-xxl-inline-block">{{ trans('app.play_in_browser') }}!</small>
-                                                                    </div>
-                                                                </a>
-                                                            </div>
-                                                        </div>
-                                                    @endif
-                                                @endif
+                                            {{-- Preserve the existing player entry condition; server policy remains authoritative. --}}
+                                            @if(Auth::check() && $game->maker_id == 2 && $game->gamefiles->isNotEmpty() && (int) $game->gamefiles->first()->forbidden === 0)
+                                                @can('play', $game->gamefiles->first())
+                                                <x-common.iconbutton class="btn-primary" icon="fa fa-gamepad" :href="$game->maker_id == 6 ? action('PlayerMvController@index', $game->gamefiles->first()->id) : action('Player2kController@index', $game->gamefiles->first()->id)">{{ __('app.play_in_browser') }}</x-common.iconbutton>
+                                                @endcan
                                             @endif
 
                                         </div>
                                         <x-games.information :game="$game" :votes="$gameVotes" :release-date="$releaseDate" :popularity="$popularity" />
                                     </div>
                                 </div>
-                                <div class="col-lg-6">
-                                    <div class="card">
+                                <div class="col-12" id="game-downloads">
+                                    <div class="card rm-game-downloads">
                                         <div class="card-header">
                                             {{ trans('app.downloads') }}
                                         </div>
                                         <ul class="list-group">
-                                            @foreach($game->gamefiles as $f)
+                                            @forelse($game->gamefiles as $f)
                                                     <li class="list-group-item small">
                                                         @if($f->language)
                                                             <small class="me-4 position-relative">
@@ -212,14 +192,16 @@
                                                         <span class="badge float-end">{{ $f->downloadcount }}</span>
 
                                                         @if($f->forbidden == 0)
-                                                            <a href="{{ url('games/download', [$f->id, time()]) }}" class="down_l text-warning">
+                                                            <a href="{{ url('games/download', [$f->id, time()]) }}" class="down_l rm-game-download-link"><i class="fa fa-download" aria-hidden="true"></i>
                                                                 {{ $f->gamefiletype->title }} - {{ $f->release_version }}
                                                             </a>
                                                         @else
-                                                            {{ $f->gamefiletype->title }} - {{ $f->release_version }}
+                                                            {{ $f->gamefiletype->title }} - {{ $f->release_version }} <x-common.status-badge state="forbidden" :label="__('design.download_unavailable')" />
                                                         @endif
                                                 </li>
-                                            @endforeach
+                                            @empty
+                                                <li class="list-group-item">{{ __('app.no_gamefile_available') }}</li>
+                                            @endforelse
                                         </ul>
                                         <div style="height: 1px" class="bg-secondary"></div>
                                         <div class="px-3 py-2">
@@ -230,24 +212,24 @@
                             </div>
                         </div>
                     </div>
-                    <div class="row mt-4">
-                        <div class='col-lg-6'>
+                    <div class="row g-3 mt-2">
+                        <div class="col-lg-7" id="game-description">
                             {{-- spielbeschreibung --}}
                             <div class="row">
                                 <div class="col-md-12">
                                     <div class="card">
                                         <div class="card-header">{{ trans('app.description') }}</div>
-                                        <div class="card-body readmore">
+                                        <div class="card-body rm-game-description">
                                             {!! Markdown::convertToHtml($game->desc_md) !!}
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-lg-6">
+                        <div class="col-lg-5">
                             {{-- awards --}}
-                            <div class="row">
-                                <div class="col-lg-6">
+                            <div class="row g-3">
+                                <div class="col-12">
                                     <div class="card">
                                         <div class="card-header">{{ trans('app.awards') }}</div>
                                         <ul class="list-group">
@@ -278,7 +260,7 @@
                                     </div>
                                 </div>
 
-                                <div class="col-lg-6">
+                                <div class="col-12">
                                     <div class="row">
                                         {{-- credits --}}
                                         <div class="col-md-12">
@@ -317,11 +299,12 @@
                                 <div class="card-header">{{ trans('app.popularity_helper') }}</div>
                                 <div class="card-body">
                                     <p>{{ trans('app.use_the_popularity_helper') }}</p>
-                                    <input type='text' value='{{ Request::fullUrl() }}' style="width:100%" readonly='readonly'/>
+                                    <input class="form-control" type="text" aria-label="{{ __('app.popularity_helper') }}" value="{{ Request::fullUrl() }}" readonly>
                                 </div>
                             </div>
                         </div>
                     </div>
+                    <div id="game-comments"></div>
                     @if($visibleComments->isNotEmpty())
                         <div class="row mt-4">
                             <div class="col-md-12">
@@ -407,7 +390,7 @@
                                     <input type="hidden" name='content_type' value="{{ 'game' }}">
                                     <div class='content'>
                                         @if(\App\Helpers\CheckRateableHelper::checkRateable('game', $game->id, Auth::id()) === true)
-                                            <div id='prodvote' class="d-flex gap-4 p-3  bg-rm-back-alpha">
+                                            <div id='prodvote' class="d-flex flex-wrap gap-3 p-3 bg-rm-back-alpha">
                                                 <input type="hidden" class="d-none"/>
                                                 <div class="fw-medium">{{ trans('app.rate_this_game') }} </div>
                                                 <div>
@@ -450,46 +433,4 @@
     @else
         <h1>{{ trans('app.game_does_not_exist') }}</h1>
     @endif
-    <script type="module">
-        document.addEventListener('DOMContentLoaded', function () { /* to make sure the script runs after page load */
-
-            document.querySelectorAll('.readmore').forEach(function (section) { /* select all divs with the item class */
-
-                var max_length = 1024;
-                /* set the max content length before a read more link will be added */
-
-                if (section.innerHTML.length > max_length) { /* check for content length */
-
-                    var short_content = section.innerHTML.substr(0, max_length);
-                    short_content = new DOMParser().parseFromString(short_content, "text/html").body.innerHTML;
-                    /* split the content in two parts */
-                    var long_content = section.innerHTML;
-
-                    section.innerHTML ='<div class="short_text">' + short_content + '<a href="#" class="read_more"><br/>mehr lesen...</a></div>' +
-                        '' +
-                        '<div class="more_text" style="display:none;">' + long_content + '<a href="#" class="read_less"><br/>weniger lesen...</a></div>';
-                    /* Alter the html to allow the read more functionality */
-
-                    section.querySelector('a.read_more').addEventListener("click", function (event) { /* find the a.read_more element within the new html and bind the following code to it */
-
-                        event.preventDefault();
-
-                        /* hide the read more button */
-                        event.currentTarget.closest('.readmore').querySelector('.more_text').style.display = "block";
-                        /* show the .more_text span */
-                        event.currentTarget.closest('.readmore').querySelector('.short_text').style.display = "none";
-                    });
-                    section.querySelector('a.read_less').addEventListener("click", function (event) { /* querySelector the a.read_more element within the new html and bind the following code to it */
-
-                        event.preventDefault();
-                        /* hide the read more button */
-                        event.currentTarget.closest('.readmore').querySelector('.short_text').style.display = "block";
-                        /* show the .more_text span */
-                        event.currentTarget.closest('.readmore').querySelector('.more_text').style.display = "none";
-                        section.scrollIntoView({ behavior: 'smooth' });
-                    });
-                }
-            });
-        });
-    </script>
 @endsection

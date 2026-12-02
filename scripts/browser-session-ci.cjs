@@ -215,6 +215,21 @@ const sessionName = '__Host-rmarchiv-dev-session';
         const catalog = await editorPage.evaluate(async () => (await fetch('/api/v3/games')).json());
         const game = catalog.data.find(game => game.title === 'Synthetic Public Game');
         assert.ok(game);
+        // Verify the real editor layout in the isolated authenticated environment.
+        for (const width of [320,390,768,1024,1440]) {
+            await editorPage.setViewportSize({width,height:900});
+            assert.equal((await editorPage.goto(origin + '/games/' + game.id + '/edit')).status(),200);
+            await editorPage.waitForFunction(()=>window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized==='ready');
+            assert.equal(await editorPage.locator('#title').count(),1);
+            assert.equal(await editorPage.locator('#subtitle').count(),1);
+            assert.ok(await editorPage.locator('label[for="subtitle"]').isVisible());
+            assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1), 'game edit overflow at '+width);
+            for (const theme of ['classic','modern']) {
+                await editorPage.locator('#rm-theme-footer').selectOption(theme);
+                assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1), 'game edit '+theme+' overflow at '+width);
+            }
+        }
+        await editorPage.setViewportSize({width:1440,height:900});
         for (const [kind, path, editorName] of [
             ['game', '/games/' + game.id + '/edit', 'msg'],
             ['event', '/events/create', 'desc'],

@@ -1,6 +1,16 @@
 <?php
 
 return [
+    'game_history' => 'Game history',
+    'game_sections' => 'Game sections',
+    'download_unavailable' => 'Download unavailable',
+    'withdrawn_files' => 'This game contains withdrawn downloads',
+    'withdrawn_files_help' => 'At least one file was reported and removed from public downloads.',
+    'previous_image' => 'Previous image',
+    'next_image' => 'Next image',
+    'gallery_image' => 'Screenshot :number',
+    'back_to_game' => 'Back to game',
+    'makerpendium_url' => 'Makerpendium article (URL)',
     'apply_filters' => 'Apply filters',
     'sort_asc' => 'Ascending',
     'sort_desc' => 'Descending',

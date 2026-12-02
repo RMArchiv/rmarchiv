@@ -1,185 +1,96 @@
 @extends('layouts.app')
 @section('pagetitle', trans('app.edit_game'))
 @section('content')
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>
-                        @if($game->subtitle)
-                            {{ $game->title }}
-                            <small> - {{ $game->subtitle }}</small> {{ trans('app.edit') }}
-                        @else
-                            {{ $game->title }} {{ trans('app.edit') }}
-                        @endif
-
-                    </h1>
-                    {!! Breadcrumbs::render('game-edit', $game) !!}
-                </div>
-            </div>
-        </div>
-        @if (count($errors) > 0)
-            <div class="row">
-                <div class="alert alert-dismissible alert-warning">
-                    <button type="button" class="close" data-bs-dismiss="alert">&times;</button>
-                    <h4>Fehler!</h4>
-                    <p>
-                    <ul>
-                        @foreach($errors->all() as $error)
-                            <li><strong>{{ $error }}</strong></li>
-                        @endforeach
-                    </ul>
-                    </p>
-                </div>
-            </div>
-        @endif
+    <div class="container rm-game-edit">
+        <x-common.page-heading :title="$game->title" :description="$game->subtitle" :eyebrow="__('app.edit_game')" icon="fa-edit">
+            <x-slot:actions>
+                <x-common.iconbutton icon="fa fa-arrow-left" :href="url('games', $game->id)">{{ __('design.back_to_game') }}</x-common.iconbutton>
+            </x-slot:actions>
+            {!! Breadcrumbs::render('game-edit', $game) !!}
+        </x-common.page-heading>
+        <x-common.form-errors />
+        <nav class="rm-game-section-nav" aria-label="{{ __('design.game_sections') }}">
+            <a href="#edit-general">{{ __('app.general_information') }}</a>
+            <a href="#edit-description">{{ __('app.description') }}</a>
+            <a href="#edit-links">{{ __('app.links') }}</a>
+            <a href="#edit-developers">{{ __('app.developers') }}</a>
+            <a href="#edit-tags">{{ __('app.added_tags') }}</a>
+            <a href="#edit-credits">{{ __('app.user_credits') }}</a>
+        </nav>
         <form method="POST" action="{{route('games.update', $game->id)}}">
             @method("PUT")
             @csrf
         <div class="row">
             <div class="col-md-12">
-                <div class="card form">
-                    <div class="card-header">
+                <div class="card form rm-edit-form">
+                    <div class="card-header" id="edit-general">
                         {{trans('app.general_information')}}
                     </div>
                     <div class="card-body">
-                        <div class="form-group">
-                            <label for="title" class="col-lg-2 col-form-label">{{trans('app.gametitle')}} *</label>
-                            <div class="col-lg-10">
-                                <input type="text" class="form-control" id="title" name="title" value="{{ $game->title }}">
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label for="title" class="col-lg-2 col-form-label">{{trans('app.gamesubtitle')}}</label>
-                            <div class="col-lg-10">
-                                <input type="text" class="form-control" id="title" name="subtitle" value="{{ $game->subtitle }}">
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label for='maker' class="col-lg-2 col-form-label">{{trans('app.maker')}} *</label>
-                            <div class="col-lg-10">
-                                <select name='maker' id='maker' class="form-select">
-                                    <option value="0">{{trans('app.choose_maker')}}</option>
-                                    @foreach($makers as $maker)
-                                        @if($game->maker_id == $maker->id)
-                                            <option selected="selected" value="{{ $maker->id }}">{{ $maker->title }}</option>
-                                        @else
-                                            <option value="{{ $maker->id }}">{{ $maker->title }}</option>
-                                        @endif
+                        <div class="rm-edit-grid">
+                            <x-common.field name="title" :label="__('app.gametitle')" :value="$game->title" required maxlength="255" />
+                            <x-common.field name="subtitle" :label="__('app.gamesubtitle')" :value="$game->subtitle" maxlength="255" />
+                            @php($selectedMaker = is_scalar(old('maker', $game->maker_id)) ? old('maker', $game->maker_id) : '0')
+                            <x-common.select-field name="maker" :label="__('app.maker')" required>
+                                <option value="0" @selected((string) $selectedMaker === '0')>{{ __('app.choose_maker') }}</option>
+                                @foreach($makers as $maker)
+                                    <option value="{{ $maker->id }}" @selected((string) $selectedMaker === (string) $maker->id)>{{ $maker->title }}</option>
+                                @endforeach
+                            </x-common.select-field>
+                            @php($selectedLanguage = is_scalar(old('language', $langs->firstWhere('id', $game->lang_id)?->short)) ? old('language', $langs->firstWhere('id', $game->lang_id)?->short) : '0')
+                            <x-common.select-field name="language" :label="__('app.language')" required>
+                                <option value="0" @selected((string) $selectedLanguage === '0')>{{ __('app.choose_language') }}</option>
+                                @foreach($langs as $lang)
+                                    <option value="{{ $lang->short }}" @selected((string) $selectedLanguage === (string) $lang->short)>{{ $lang->name }}</option>
+                                @endforeach
+                            </x-common.select-field>
+                            <fieldset class="rm-edit-wide">
+                                <legend class="form-label">{{ __('app.release_date') }}</legend>
+                                @php($reldate = $game->release_date ? \Carbon\Carbon::parse($game->release_date) : null)
+                                <div class="rm-edit-date">
+                                    @foreach(['day' => 31, 'month' => 12, 'year' => (int) date('Y')] as $part => $last)
+                                        <div class="rm-field">
+                                            <label class="form-label" for="releasedate_{{ $part }}">{{ __('app.release_date_'.$part) }}</label>
+                                            @php($chosen = old('releasedate_'.$part, $reldate && $reldate->year !== -1 ? $reldate->{$part} : 0))
+                                            <select name="releasedate_{{ $part }}" id="releasedate_{{ $part }}" class="form-select @error('releasedate_'.$part) is-invalid @enderror" @error('releasedate_'.$part) aria-invalid="true" aria-describedby="releasedate_{{ $part }}-error" @enderror>
+                                                <option value="0">{{ __('app.release_date_'.$part) }}</option>
+                                                @for($i = $part === 'year' ? 1990 : 1; $i <= $last; $i++)
+                                                    <option value="{{ $i }}" @selected(is_scalar($chosen) && (string) $chosen === (string) $i)>{{ $part === 'month' ? __('app.month.'.$i) : $i }}</option>
+                                                @endfor
+                                            </select>
+                                            @error('releasedate_'.$part)<div class="invalid-feedback" id="releasedate_{{ $part }}-error">{{ $message }}</div>@enderror
+                                        </div>
                                     @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class='form-group'>
-                            <label class="col-lg-2 col-form-label" for='language'>{{trans('app.language')}} *</label>
-                            <div class="col-lg-10">
-                                <select name='language' id='language' class="form-select">
-                                    <option value="0">{{trans('app.choose_language')}}</option>
-                                    @foreach($langs as $lang)
-                                        @if($game->lang_id == $lang->id)
-                                            <option selected="selected" value="{{ $lang->short }}">{{ $lang->name }}</option>
-                                        @else
-                                            <option value="{{ $lang->short }}">{{ $lang->name }}</option>
-                                        @endif
+                                </div>
+                            </fieldset>
+                            <x-common.field name="atelier_id" :label="__('app.atelier_id')" :value="$game->atelier_id" />
+                            <x-common.field name="makerpendium_article" :label="__('design.makerpendium_url')" :value="$game->makerpendium_article" />
+                            <div class="rm-edit-wide">
+                                @php($selectedLicense = is_scalar(old('license', $game->license_id)) ? old('license', $game->license_id) : '0')
+                                <x-common.select-field name="license" :label="__('app.license')">
+                                    <option value="0" @selected((string) $selectedLicense === '0')>{{ __('app.choose_license') }}</option>
+                                    @foreach($licenses as $license)
+                                        <option value="{{ $license->id }}" @selected((string) $selectedLicense === (string) $license->id)>{{ $license->title }}</option>
                                     @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="form-inline">
-                            <label class="col-lg-2 col-form-label" for="releasedate_day">{{trans('app.release_date')}}</label>
-                            <div class="col-lg-10">
-                                <div class="form-group">
-                                    @php $reldate = \Carbon\Carbon::parse($game->release_date) @endphp
-                                    <select name="releasedate_day" id="releasedate_day" class="form-select">
-                                        <option value="0">{{trans('app.release_date_day')}}</option>
-                                        @for($i = 1; $i < 32; $i++)
-                                            <option value="{{ $i }}"
-                                                    @if($reldate->day == $i and $reldate->year != -1)
-                                                    selected="selected"
-                                                    @endif
-                                            >{{ $i }}</option>
-                                        @endfor
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <select name="releasedate_month" id="releasedate_month" class="form-select">
-                                        <option value="0">{{trans('app.release_date_month')}}</option>
-                                        @for($i = 1; $i < 13; $i++)
-                                            <option value="{{ $i }}"
-                                                    @if($reldate->month == $i and $reldate->year != -1)
-                                                    selected="selected"
-                                                    @endif
-                                            >{{ trans('app.month.'.$i) }}</option>
-                                        @endfor
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <select name="releasedate_year" id="releasedate_year" class="form-select">
-                                        <option value="0">{{trans('app.release_date_year')}}</option>
-                                        @for($i = 1990; $i < date("Y") + 1; $i++)
-                                            <option value="{{ $i }}"
-                                                    @if($reldate->year == $i and $reldate->year != -1)
-                                                    selected="selected"
-                                                    @endif
-                                            >{{ $i }}</option>
-                                        @endfor
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label for="atelier_id" class="col-lg-2 col-form-label">{{trans('app.atelier_id')}}</label>
-                            <div class="col-lg-10">
-                                <input type="text" class="form-control" id="atelier_id" name="atelier_id" value="{{ $game->atelier_id }}">
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label for="makerpendium_article" class="col-lg-2 col-form-label">{{trans('Makerpendium Article URL')}}</label>
-                            <div class="col-lg-10">
-                                <input type="text" class="form-control" id="makerpendium_article" name="makerpendium_article" value="{{ $game->makerpendium_article }}">
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label for='license' class="col-lg-2 col-form-label">{{trans('app.license')}} *</label>
-                            <div class="col-lg-10">
-                                <select name='license' id='license' class="form-select">
-                                    <option value="0">{{trans('app.choose_license')}}</option>
-                                    @foreach($licenses as $maker)
-                                        @if($game->license_id == $maker->id)
-                                            <option selected="selected" value="{{ $maker->id }}">{{ $maker->title }}</option>
-                                        @else
-                                            <option value="{{ $maker->id }}">{{ $maker->title }}</option>
-                                        @endif
-                                    @endforeach
-                                </select>
+                                </x-common.select-field>
                             </div>
                         </div>
                     </div>
 
-                    <div class="card-header">
+                    <div class="card-header" id="edit-description">
                         {{trans('app.description')}}
                     </div>
                     <div class="card-body">
+                        <label class="form-label" for="msg">{{ __('app.description') }}</label>
                         @include('_partials.markdown_editor', ['edit_text' => $game->desc_md, 'uploadUrl' => route('attachment.content', ['context' => 'game'], false)])
                         <p class="form-text">{{ __('content_media.game_help') }}</p>
+                        @error('msg')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                     </div>
 
-                    <div class="card-header">
-                        {{trans('app.links')}}
-                    </div>
-                    <div class="card-body">
-                        <div class="form-group">
-                            <label for="websiteurl" class="col-lg-2 col-form-label">{{trans('app.website')}} *</label>
-                            <div class="col-lg-10">
-                                <input type="text" class="form-control" id="websiteurl" name="websiteurl" value="{{ $game->website_url }}">
-                            </div>
-                        </div>
-                        <div class="form-group" id="trailer">
-                            <label for="youtube" class="col-lg-2 col-form-label">{{ trans('app.trailer') }} *</label>
-                            <div class="col-lg-10">
-                                <input type="text" class="form-control" id="youtube" name="youtube"  placeholder="https://www.youtube.com/watch?v=V7tKQ4AuOk8" value="{{ $game->youtube }}">
-                            </div>
-                        </div>
+                    <div class="card-header" id="edit-links">{{ __('app.links') }}</div>
+                    <div class="card-body rm-edit-grid">
+                        <x-common.field name="websiteurl" :label="__('app.website')" :value="$game->website_url" />
+                        <div id="trailer"><x-common.field name="youtube" :label="__('app.trailer')" :value="$game->youtube" /></div>
                     </div>
 
                     <div class="card-footer">
@@ -192,7 +103,7 @@
         <div class="row">
             <div class="col-md-12 mt-3">
                 <div class="card">
-                    <div class="card-header">
+                    <div class="card-header" id="edit-developers">
                         {{trans('app.developers')}}
                     </div>
                     <div class="card-body">
@@ -202,8 +113,8 @@
                                     <form method="POST" action="{{ route('games.developer.delete', $game->id) }}">
                                         @csrf
                                         <input type="hidden" name="devid" value="{{$dev->developer->id}}">
-                                        <label for="{{$dev->id}}">{{$dev->developer->name}}</label>
-                                        <input type="submit" class="btn btn-secondary" name="{{$dev->developer->id}}" value="{{trans('app.delete')}}">
+                                        <span>{{$dev->developer->name}}</span>
+                                        <input type="submit" class="btn btn-secondary" aria-label="{{trans('app.delete')}}: {{ $dev->developer->name }}" value="{{trans('app.delete')}}">
                                     </form>
                                 </div>
                             @endforeach
@@ -246,7 +157,7 @@
         <div class="row">
             <div class="col-md-12 mt-3">
                 <div class="card">
-                    <div class="card-header">
+                    <div class="card-header" id="edit-tags">
                         {{ trans('app.added_tags') }}
                     </div>
                     <ul class="list-group">
@@ -265,7 +176,7 @@
         <div class="row">
             <div class="col-md-12 mt-3">
                 <div class="card">
-                    <div class="card-header">
+                    <div class="card-header" id="edit-credits">
                         {{trans('app.user_credits')}}
                     </div>
                     <ul class="list-group">
