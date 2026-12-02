@@ -7,7 +7,7 @@
     $pageLocale = app()->getLocale();
 @endphp
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" lang="{{ str_replace('_', '-', $pageLocale) }}">
+<html data-rm-theme="classic" xmlns="http://www.w3.org/1999/xhtml" lang="{{ str_replace('_', '-', $pageLocale) }}">
 <head>
     <meta charset="utf-8" />
     <meta http-equiv="content-type" content="text/html; charset=utf-8" />

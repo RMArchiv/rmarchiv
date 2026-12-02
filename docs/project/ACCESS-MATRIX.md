@@ -240,6 +240,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `shoutbox` | `ShoutboxController@store` | web, permission:create-shoutbox | create-shoutbox; validated text/HTML length; own attribution |
 | GET\|HEAD | `shoutbox` | `ShoutboxController@index` | web | public read; historical output review P01-05 |
 | GET\|HEAD | `robots.txt` | `RobotsController` | web | public crawler policy; DEV disallow, no-store; production only on configured public host |
+| GET\|HEAD | `design-system` | `DesignSystemController` | web | DEV origin and DEV host only; read-only localized component examples, production 404 |
 | GET\|HEAD | `sitemap` | `SitemapController@index` | web | public sitemap URLs; approved news only for news sitemap; visibility/SEO P01-05/P01-06 |
 | GET\|HEAD | `sitemap/board` | `SitemapController@board` | web | public sitemap URLs; approved news only for news sitemap; visibility/SEO P01-05/P01-06 |
 | GET\|HEAD | `sitemap/developer` | `SitemapController@developer` | web | public sitemap URLs; approved news only for news sitemap; visibility/SEO P01-05/P01-06 |

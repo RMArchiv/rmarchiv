@@ -165,3 +165,15 @@ Alle CLS <=0.1, LCP <=2500ms, kein horizontaler Overflow in dieser Serie. Deskto
 scripts/browser-performance-ui.cjs im selben Playwright-Container ausführbar. 320/390/768/1024/1440, je Katalog und gültige Maker-Filter-Navigation, Tags, vier Chart.js-Charts, Detail mit aktiver Vorschau, Galerie-Wechsel und unverändertem Original-Link. Vor Fix /stats bei 320px 176px horizontaler Overflow; Tabellenlayout und Chart-Frames korrigiert, alle fünf Größen erfolgreich. Tatsächliche Event-Timing-Einträge (durationThreshold 16ms) für Auswahl per Tastatur und Galerie-Thumbnail: 9 beobachtete 16–24ms, 1 nicht beobachtet (unter Schwelle oder nicht emittiert), keine Feld-INP-Aussage. Nicht als offizieller INP p75 ausgeben; repräsentatives gedrosseltes Interaktionsprofil, 200%-Zoom und echte Nutzerverteilung noch nicht vollständig belegt. Keine neue produktive Telemetrie. Temporärer Container entfernt.
 
 CI der neuen zwei ScreenshotPreviewTest-Featuretests ausstehend. #507 bleibt bis CI/Abnahme offen; tatsächliche Performance-Grenzen, fehlende Betreiber-Integrationsnachweise P01-04/05/06 und Phase-01-Gate unverändert.
+
+### CI-Abnahme und ergänzende HTTP-Nachmessung
+
+CI 46843730259 vollständig success (212 Tests/3791 Assertions). Nach Einbau der unabhängigen Design-Grundlage (Classic default, neue Theme-Steuerung) nochmals drei Routen à 11 Abrufe, 33/33 erwartete Statuscodes:
+
+| Route | p50 (ms) | p95 (ms) | HTML p50 (Bytes) |
+|---|---:|---:|---:|
+| /stats | 549.1 | 631.7 | 29312 |
+| /games | 207.0 | 250.1 | 104919 |
+| /tags | 139.3 | 204.5 | 144524 |
+
+Alle drei p95 innerhalb des ursprünglichen Budgets in dieser Reihe; Statistik bleibt ein variabler Dateisystem-Scan, frühere Ausreißer dokumentiert. #507 konkrete Teilaufgabe nach CI, wiederholten HTTP-/Browserprofilen und Interaktionsproben geschlossen; #506 bereits geschlossen. P01-07 BLOCKED: originale Abhängigkeiten P01-05/P01-06, vollständige Betriebs-/Gate-Abnahme (Last, Cold-Server, echte Feldwerte) offen. Kein vollständiges Gate und keine Produktionsfreigabe. Unabhängige Designarbeit P02-01 gemäß ADR-0007 begonnen.

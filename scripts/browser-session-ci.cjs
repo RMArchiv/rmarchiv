@@ -28,6 +28,19 @@ const sessionName = '__Host-rmarchiv-dev-session';
         const guestCookie = (await context.cookies()).find(c => c.name === sessionName);
         assert.ok(guestCookie && guestCookie.secure && guestCookie.httpOnly && guestCookie.domain === 'dev.rmarchiv.de');
 
+        // The theme is a browser-local visual choice, independent of login and consent.
+        const themeSelect = page.locator('#rm-theme-footer');
+        await themeSelect.waitFor();
+        assert.equal(await page.locator('html').getAttribute('data-rm-theme'), 'classic');
+        await themeSelect.selectOption('modern');
+        assert.equal(await page.locator('html').getAttribute('data-rm-theme'), 'modern');
+        assert.equal((await page.reload({ waitUntil: 'domcontentloaded' })).status(), 200);
+        await themeSelect.waitFor();
+        assert.equal(await themeSelect.inputValue(), 'modern');
+        await themeSelect.selectOption('classic');
+        assert.equal(await page.locator('html').getAttribute('data-rm-theme'), 'classic');
+        console.log('Isolated browser theme persistence and reset passed.');
+
         // Real CSRF rejection before the legitimate form submission.
         const denied = await page.evaluate(async () => (await fetch('/login', {
             method: 'POST',

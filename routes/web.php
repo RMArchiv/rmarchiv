@@ -7,6 +7,7 @@
 
 Route::get('/', 'IndexController@index')->name('home');
 Route::get('/robots.txt', 'RobotsController')->name('robots');
+Route::get('/design-system', 'DesignSystemController')->name('design-system');
 
 
 //Sonstige Seiten

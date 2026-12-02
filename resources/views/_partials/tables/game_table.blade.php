@@ -12,7 +12,7 @@
             @forelse($games as $game)
                 @include('_partials.tables.game_table_row', ['game' => $game])
             @empty
-                <li class="list-group-item">{{ trans('app.search_nothing_found') }}</li>
+                <li class="list-group-item"><x-common.state state="empty" :title="trans('app.search_nothing_found')" /></li>
             @endforelse
         </ul>
         <div class="card-footer">

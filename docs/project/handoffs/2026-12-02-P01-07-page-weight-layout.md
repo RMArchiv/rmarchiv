@@ -17,3 +17,7 @@ Datum 2026-12-02. Ausgangsrevision dfe3837f, dev sauber und origin/dev identisch
 ## Fortsetzung / Rückrolle
 
 Neue CI prüfen und konkrete Fehler beheben. #507 begrenzt gegen ursprüngliche Kriterien abnehmen; verbleibende Messgrenzen und ursprüngliche Paketabhängigkeiten explizit dokumentieren. P01-07 IN_PROGRESS, keine vorzeitige DONE-/Phase-01-Freigabe. Keine erneute allgemeine Sicherheitsvertiefung, danach ursprünglichen Plan gemäß ADR-0007 fortsetzen. Rückrolle gezielter Code-Revert, npm run build sowie route/view clear, keine Datenbank-Rückmigration oder Löschung von Originalen nötig. Keine Produktion.
+
+## CI-Abnahme und begrenzter Abschluss
+
+CI 46843730259 für 1d2f27cb vollständig success (212 Tests/3791 Assertions, HTTPS-Browser und Worker). Ergänzende HTTP-Nachmessung nach UI-Grundlage 33/33 erwartete Statuscodes, /stats p95 631.7 ms, /games 250.1 ms, /tags 204.5 ms. #507 mit konkreter Evidenz geschlossen, #506 bereits geschlossen. P01-07 bleibt BLOCKED wegen P01-05/P01-06 und voller Betriebs-/Gate-Abnahme. Kein DONE, keine Freigabe P01-08. Unabhängige P02-01-Grundlage gemäß ADR-0007 begonnen.

@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
+
+final class DesignSystemTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_component_reference_requires_explicit_development_origin_and_host(): void
+    {
+        config(['app.url' => 'https://dev.rmarchiv.de']);
+        $this->get('https://dev.rmarchiv.de/design-system')->assertOk()
+            ->assertSee('data-rm-theme="classic"', false)
+            ->assertSee('id="rm-theme-preview"', false)
+            ->assertSee('data-state="empty"', false)
+            ->assertSee('data-state="loading"', false)
+            ->assertSee('data-state="error"', false)
+            ->assertSee('data-state="forbidden"', false)
+            ->assertSee('data-state="disabled"', false)
+            ->assertSee('data-state="success"', false)
+            ->assertSee('name="robots" content="noindex, nofollow"', false);
+        $this->get('https://rmarchiv.de/design-system')->assertNotFound();
+        config(['app.url' => 'https://rmarchiv.de']);
+        $this->get('https://dev.rmarchiv.de/design-system')->assertNotFound();
+    }
+
+    public function test_shared_controls_are_semantic_and_translation_keys_are_complete(): void
+    {
+        $keys = array_keys(require lang_path('de/design.php'));
+        foreach (['de', 'en', 'es'] as $locale) {
+            app()->setLocale($locale);
+            $translation = require lang_path($locale.'/design.php');
+            $this->assertSame($keys, array_keys($translation));
+            foreach ($translation as $value) {
+                $this->assertNotEmpty($value);
+            }
+            $html = Blade::render('<x-common.theme-control id="test-theme" />');
+            $this->assertStringContainsString(__('design.appearance'), $html);
+            $this->assertStringContainsString('for="test-theme"', $html);
+            $this->assertStringContainsString('aria-describedby="test-theme-help"', $html);
+            $html = Blade::render('<x-common.iconbutton icon="fa fa-check" class="btn-primary" type="submit" showtextfrom="lg">{{ __("design.primary") }}</x-common.iconbutton>');
+            $this->assertStringContainsString('aria-label="'.e(__('design.primary')).'"', $html);
+            $this->assertStringContainsString('type="submit"', $html);
+            $this->assertStringContainsString('btn-primary', $html);
+            $this->assertStringNotContainsString('btn-secondary', $html);
+            $this->assertStringContainsString('aria-hidden="true"', $html);
+            $progress = Blade::render('<x-common.progressbar :percent="120" :has-text="true" />');
+            $this->assertStringContainsString('aria-valuenow="100.00"', $progress);
+            $this->assertStringContainsString('role="progressbar"', $progress);
+            $this->assertStringContainsString('width: 100.00%', $progress);
+            $state = Blade::render('<x-common.state state="error" :announce="true">{{ __("design.error_help") }}</x-common.state>');
+            $this->assertStringContainsString('role="alert"', $state);
+            $this->assertStringContainsString(__('design.error_help'), $state);
+        }
+    }
+}

@@ -1,4 +1,5 @@
 <footer class="text-center">
+    <div class="my-3"><x-common.theme-control /></div>
     <ul class="list-unstyled">
         <li>
             <a href="/">{{ config('app.name') }}</a> {{ config('app.version') }}.{{ App::getLocale() }} &copy; 2016-{{ date('Y', time()) }} by RMArchiv Team
