@@ -19,3 +19,7 @@ Datum 2026-12-02, Ausgangsrevision 8d3f116c, Branch dev, sauberer Arbeitsstand. 
 ## Fortsetzung / Rückrollpfad
 
 CI prüfen und ggf. Fehler beheben; #503/#504 erst nach erfolgreicher Abnahme schließen. #455 bleibt offen (authentifizierte Browser-/Client-IP-/Legacy-Cookie-Abnahme); vollständige SEO-/Visibility-Abnahme nach P01-05, ursprüngliche Kriterien und Browser-Restprüfung von P01-06 bewerten. Keine Produktionsfreigabe. Gezielter Revert und erneuter npm run build, config:clear/view:clear und DEV-Smoke als Rückrollweg; nicht ungeschützt Fremdframes bzw. DEV-Sitemap reaktivieren. Keine DB-/Schema-/Dependency-Änderung. P01-04 BLOCKED, DONE 3/52.
+
+## CI-Nachtrag
+
+CI 46783113109 für c220bffe vollständig success, verify und rar-worker grün, PHPUnit 189 Tests/3072 Assertions. #503 und #504 mit Evidenz geschlossen. Zusätzlich Browser-Skript um verpflichtende Prüfung des allgemeinen DEV-Cookie-Dialogs erweitert und erneut bei allen fünf Viewports erfolgreich ausgeführt: sichtbarer Dialog im frischen Browser, Secure host-only DEV-Consent-Cookie, kein Anbieter-Frame oder -Request durch allgemeine Zustimmung. Keine tatsächliche Anbieter-Wiedergabe getestet. #455 bleibt offen; P01-06 IN_PROGRESS. Nächster Schritt: verbleibende ursprüngliche Abnahmekriterien, insbesondere Proxy-/Session-/Browser-Nachweis und Abgrenzung der P01-05-Sichtbarkeit prüfen. Keine Produktion.

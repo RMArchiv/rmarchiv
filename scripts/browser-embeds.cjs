@@ -25,6 +25,18 @@ const assert = require('node:assert/strict');
             await widget.waitFor();
             assert.equal(await widget.locator('iframe').count(), 0);
             assert.equal(embeds.length, 0);
+            const consent = page.locator('label[for="cookies-close"]');
+            assert.equal(await consent.isVisible(), true, 'missing consent prompt in fresh DEV browser');
+            {
+                await consent.click();
+                const cookie = (await context.cookies()).find(c => c.name === '__Host-rmarchiv-dev-consent');
+                assert.ok(cookie, 'missing isolated consent cookie');
+                assert.equal(cookie.domain, 'dev.rmarchiv.de');
+                assert.equal(cookie.path, '/');
+                assert.equal(cookie.secure, true);
+                assert.equal(await widget.locator('iframe').count(), 0);
+                assert.equal(embeds.length, 0);
+            }
             await widget.locator('[data-embed-load]').click();
             await widget.locator('iframe').waitFor();
             await page.waitForFunction(() => document.querySelector('[data-external-embed][data-provider="Discord"] iframe')?.getAttribute('src')?.startsWith('https://discord.com/widget'));
