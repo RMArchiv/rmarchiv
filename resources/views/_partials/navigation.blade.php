@@ -10,6 +10,7 @@
 @endphp
 <header class="rm-site-header">
     <a class="rm-skip-link" href="#rm-main-content">{{ __('navigation.skip') }}</a>
+    <div class="rm-header-inner">
     <div class="rm-header-row">
         @include('_partials.header')
         <form method="POST" action="{{ url('/search') }}" class="rm-global-search" role="search" aria-label="{{ __('app.search') }}" data-rm-global-search data-suggest-url="{{ url('/ac_search_new') }}" data-no-results="{{ __('app.search_nothing_found') }}" data-unavailable="{{ __('navigation.suggestions_unavailable') }}">
@@ -24,14 +25,14 @@
         </form>
         <div class="rm-header-actions">
             @guest
-                <x-common.nav-link path="/login" :label="__('app.login')" />
+                <x-common.nav-link class="rm-login-action" path="/login" :label="__('app.login')" />
             @else
                 <a class="rm-nav-link rm-message-shortcut" href="{{ url('/messages') }}" aria-label="{{ trans_choice('navigation.unread_messages', $unread, ['count' => $unread]) }}" title="{{ trans_choice('navigation.unread_messages', $unread, ['count' => $unread]) }}" @if(request()->is('messages', 'messages/*')) aria-current="page" @endif>
                     <i class="fa fa-envelope" aria-hidden="true"></i>
                     @if($unread > 0)<span class="badge rm-message-count" aria-hidden="true">{{ $unread }}</span>@endif
                 </a>
             @endguest
-            <button type="button" class="btn btn-secondary rm-nav-toggle" data-bs-toggle="offcanvas" data-bs-target="#rm-navigation" aria-controls="rm-navigation"><i class="fa fa-bars" aria-hidden="true"></i> {{ __('navigation.menu') }}</button>
+            <button type="button" class="btn btn-secondary rm-nav-toggle" data-bs-toggle="offcanvas" data-bs-target="#rm-navigation" aria-controls="rm-navigation" aria-label="{{ __('navigation.menu') }}"><i class="fa fa-bars" aria-hidden="true"></i> <span class="rm-menu-label">{{ __('navigation.menu') }}</span></button>
         </div>
     </div>
     <nav aria-label="{{ __('navigation.primary') }}" class="rm-nav-shell">
@@ -80,7 +81,7 @@
                             <x-common.nav-link path="/missing/notags" :label="__('app.games_without_tags')" />
                         </div>
                     </details></li>
-                    <li><details class="rm-nav-group" id="rm-account-menu"><summary>{{ __('navigation.account') }} <span class="rm-account-name">{{ $viewer->name }}</span></summary>
+                    <li class="rm-nav-personal"><details class="rm-nav-group" id="rm-account-menu"><summary><i class="fa fa-user-circle" aria-hidden="true"></i><span class="visually-hidden">{{ __('navigation.account') }}:</span><span class="rm-account-name">{{ $viewer->name }}</span></summary>
                         <div class="rm-nav-panel">
                             <x-common.nav-link :path="'/users/'.$viewer->id" :label="__('navigation.profile')" />
                             <x-common.nav-link path="/messages" :label="__('app.unreaded_pms')"> <span class="badge">{{ $unread }}</span></x-common.nav-link>
@@ -93,7 +94,7 @@
                         </div>
                     </details></li>
                     @if($canManage || $canBoard || $canCdc || $canFaq || $canGames || $canReports || $viewer->hasPermission('admin-games'))
-                    <li><details class="rm-nav-group" id="rm-admin-menu"><summary>{{ __('navigation.administration') }}</summary>
+                    <li><details class="rm-nav-group" id="rm-admin-menu"><summary><i class="fa fa-cog" aria-hidden="true"></i> {{ __('navigation.administration') }}</summary>
                         <div class="rm-nav-panel">
                             @if($canManage)<x-common.nav-link path="/users/perm/role" :label="__('app.user_permissions')" />@endif
                             @if($canBoard)<x-common.nav-link path="/board/create" :label="__('app.add_board_category')" />@endif
@@ -106,10 +107,11 @@
                     </details></li>
                     @endif
                     @else
-                        <li><x-common.nav-link path="/register" :label="__('app.register')" /></li>
+                        <li class="rm-nav-personal"><x-common.nav-link path="/register" :label="__('app.register')" /></li>
                     @endauth
                 </ul>
             </div>
         </div>
     </nav>
+    </div>
 </header>

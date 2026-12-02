@@ -25,6 +25,8 @@ const origin = 'https://dev.rmarchiv.de';
                         cards: document.querySelectorAll('.rm-home-game-card').length,
                         news: [...document.querySelectorAll('.rm-home-news-card')].map(e=>({height:e.getBoundingClientRect().height,excerpt:e.querySelector('p')?.textContent.length||0,link:!!e.querySelector('a[href]')})),
                         pageHeight: document.documentElement.scrollHeight,
+                        headerAlignment: (()=>{const nav=document.querySelector('.rm-nav-shell').getBoundingClientRect(),hero=document.querySelector('.rm-landing-hero').getBoundingClientRect();return Math.max(Math.abs(nav.left-hero.left),Math.abs(nav.right-hero.right));})(),
+                        ctaColors: (()=>{const s=getComputedStyle(document.querySelector('.rm-landing-primary'));return [s.color,s.backgroundColor];})(),
                         layoutColumns: getComputedStyle(document.querySelector('.rm-landing')).gridTemplateColumns.split(' ').length,
                         order: !!(document.querySelector('.rm-home-discovery').compareDocumentPosition(document.querySelector('.rm-home-community')) & Node.DOCUMENT_POSITION_FOLLOWING),
                         ids: [...document.querySelectorAll('.rm-landing [id]')].map(e=>e.id)
@@ -32,6 +34,8 @@ const origin = 'https://dev.rmarchiv.de';
                     assert.ok(metrics.overflow <= 1, JSON.stringify({width,theme,metrics}));
                     assert.ok(metrics.hero > 0 && metrics.cards > 0 && metrics.order);
                     assert.equal(metrics.layoutColumns,1);
+                    assert.ok(metrics.headerAlignment<=1,JSON.stringify(metrics));
+                    assert.notEqual(metrics.ctaColors[0], metrics.ctaColors[1],JSON.stringify(metrics.ctaColors));
                     assert.ok(metrics.news.length<=3 && metrics.news.every(n=>n.excerpt<=181 && n.link),JSON.stringify(metrics.news));
                     assert.ok(metrics.cards<=5);
                     if(width===1440) assert.ok(metrics.pageHeight<3000,JSON.stringify(metrics));

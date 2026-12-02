@@ -119,6 +119,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P02-01.02 | [#509](https://github.com/RMArchiv/rmarchiv/issues/509) | [#399](https://github.com/RMArchiv/rmarchiv/issues/399) | Gemeinsame Formularfelder und semantische Statusanzeigen |
 | P02-02.01 | [#510](https://github.com/RMArchiv/rmarchiv/issues/510) | [#400](https://github.com/RMArchiv/rmarchiv/issues/400) | Gemeinsamer Header, Rollenmenüs und mobile Navigation |
 | P02-02.02 | [#513](https://github.com/RMArchiv/rmarchiv/issues/513) | [#400](https://github.com/RMArchiv/rmarchiv/issues/400) | Kompakte Pulldowns und PN-Briefsymbol nach Nutzerfeedback |
+| P02-02.03 | [#515](https://github.com/RMArchiv/rmarchiv/issues/515) | [#400](https://github.com/RMArchiv/rmarchiv/issues/400) | Header an redaktionellen Archiv-Look angleichen |
 | P01-06.01 | [#455](https://github.com/RMArchiv/rmarchiv/issues/455) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | Proxy-, HTTPS- und Redirect-Abnahme |
 | P01-06.02 | [#456](https://github.com/RMArchiv/rmarchiv/issues/456) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | News- und Kommentar-Schemaabweichungen prüfen |
 | P01-06.03 | [#501](https://github.com/RMArchiv/rmarchiv/issues/501) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | DEV-Indexierung, Metadaten und Telemetrie trennen |

@@ -86,18 +86,18 @@ final class EditorialAccessPolicyTest extends TestCase
         $this->get($url)->assertOk()->assertDontSee('Private event comment')->assertDontSee('Private draft comment');
     }
 
-    public function test_home_tag_cloud_escapes_user_supplied_titles(): void
+    public function test_tag_pages_escape_user_supplied_titles_and_removed_home_cloud_is_absent(): void
     {
         $editor = ArchiveFixtures::account('tag-html-editor', 'editor');
         $this->grant('editor', 'create-games');
         $game = ArchiveFixtures::game($editor);
         $title = '<b>fixture-tag</b>';
         $this->actingAs($editor)->post('/tags/create', ['title' => $title, 'content_type' => 'game', 'content_id' => $game['game']])->assertRedirect();
-        // Inspect the HTML produced by the actual home controller; no live data.
-        $view = app(\App\Http\Controllers\IndexController::class)->index();
-        $cloud = $view->getData()['tagCloudHtml'];
-        $this->assertStringContainsString('&lt;b&gt;fixture-tag&lt;/b&gt;', $cloud);
-        $this->assertStringNotContainsString($title, $cloud);
+        // The editorial home intentionally no longer renders a tag cloud.
+        $this->get('/')->assertOk()->assertDontSee('fixture-tag')->assertDontSee($title, false);
+        $tag = DB::table('tags')->where('title', $title)->value('id');
+        $this->get('/tags')->assertOk()->assertSee('&lt;b&gt;fixture-tag&lt;/b&gt;', false)->assertDontSee($title, false);
+        $this->get('/tags/game/'.$tag)->assertOk()->assertSee('&lt;b&gt;fixture-tag&lt;/b&gt;', false)->assertDontSee($title, false);
     }
 
     public function test_cdc_permission_exact_title_and_no_duplicate(): void
