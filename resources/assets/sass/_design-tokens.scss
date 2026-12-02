@@ -537,3 +537,42 @@ body { font-size: var(--rm-body-size); }
   .rm-game-thumbnails { grid-template-columns: repeat(auto-fit, minmax(min(100%, 52px), 1fr)); }
   .rm-game-heading .rm-page-actions { width: 100%; }
 }
+
+// Resource and community detail pages share the editorial surfaces.
+.rm-resource-detail > .row + .row { margin-top: 1rem; }
+.rm-resource-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: 1rem; align-items: start; }
+.rm-resource-main, .rm-resource-aside { min-width: 0; overflow-wrap: anywhere; }
+.rm-resource-main img { object-fit: contain; border-radius: .55rem; }
+.rm-resource-detail .card-body { overflow-wrap: anywhere; }
+.rm-forum-topic { padding: .85rem 1rem; overflow-wrap: anywhere; }
+.rm-forum-topic .thread-info { min-width: 0; }
+.rm-forum-topic .media-heading { font-size: 1rem; }
+.rm-forum-topic-meta { color: var(--rm-muted); font-size: .8rem; }
+.rm-forum-post { overflow-wrap: anywhere; }
+.rm-forum-author { border-inline-end: 1px solid var(--rm-page-edge); background: var(--rm-page-panel); border-radius: .8rem 0 0 .8rem; min-width: 0; }
+.rm-forum-body, .board-post-content { min-width: 0; }
+.board-post-content img, .board-post-content video { max-width: 100%; height: auto; }
+.board-post-content pre, .board-post-content table { max-width: 100%; overflow-x: auto; }
+.rm-catalog-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: .45rem; }
+.rm-catalog-actions .btn { min-height: 44px; }
+.rm-user-list-games .rm-catalog-actions { flex-direction: column; align-items: flex-end; }
+.rm-editorial-form .card-body { display: grid; gap: .65rem; }
+.rm-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.rm-form-actions .btn { min-height: 44px; }
+.rm-profile-summary { display: grid; grid-template-columns: minmax(0, 10rem) minmax(0, 1fr); gap: 1rem; align-items: center; }
+.rm-profile-summary img { max-width: 100%; height: auto; border-radius: .85rem; }
+.rm-profile-meta { min-width: 0; overflow-wrap: anywhere; }
+.rm-profile-meta p:last-child { margin-bottom: 0; }
+@media (max-width: 767.98px) {
+  .rm-resource-detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .rm-forum-author { border-inline-end: 0; border-bottom: 1px solid var(--rm-page-edge); border-radius: .8rem .8rem 0 0; }
+  .rm-forum-author .card-body { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; align-items: center; }
+  .rm-forum-author .card-body > * { margin-bottom: 0 !important; min-width: 0; }
+  .rm-forum-author dl { grid-column: 1 / -1; }
+  .rm-forum-author .card-body img { max-width: 64px !important; }
+}
+@media (max-width: 575.98px) {
+  .rm-catalog-actions { grid-column: 2; justify-content: flex-start; }
+  .rm-user-list-games .rm-catalog-actions { align-items: flex-start; }
+  .rm-profile-summary { grid-template-columns: minmax(0, 5rem) minmax(0, 1fr); }
+}

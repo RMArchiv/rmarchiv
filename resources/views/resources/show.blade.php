@@ -1,25 +1,19 @@
 @extends('layouts.app')
 @section('pagetitle', $resource->title)
 @section('content')
-    @include('resources._partials.nav')
-
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.resources_overview') }}</h1>
-                    {{ Breadcrumbs::render('ressource', $resource) }}
-                </div>
-            </div>
-        </div>
+    <div class="container rm-resource-detail">
+        <x-common.page-heading :title="$resource->title" :eyebrow="__('app.resources_overview')" icon="fa-folder-open">
+            {{ Breadcrumbs::render('ressource', $resource) }}
+        </x-common.page-heading>
+        @include('resources._partials.nav')
         <div class="row">
             <div class="col-md-12">
                 <div class="card">
                     <div class="card-header">
                         {{ $resource->title }}
                     </div>
-                    <div class="card-body d-md-flex gap-4">
-                        <div class="col-md-6">
+                    <div class="card-body rm-resource-detail-grid">
+                        <div class="rm-resource-main">
                             @if (in_array($resource->content_type, ['image', 'imagefile'], true))
                                 <img src="{{ asset('storage/' . $resource->content_path) }}"
                                     class="img-fluid" style="max-height: 400px" alt="{{ $resource->title }}" />
@@ -44,7 +38,7 @@
                             </table>
                             @if ($resource->content_type == 'url')
                                 @if (filter_var($resource->content_path, FILTER_VALIDATE_URL) && in_array(strtolower(parse_url($resource->content_path, PHP_URL_SCHEME) ?? ''), ['http', 'https'], true))
-                                    <a class="btn btn-secondary text-warning btn-lg my-4 w-75"
+                                    <a class="btn btn-primary my-3"
                                         href="{{ $resource->content_path }}" rel="noopener noreferrer">{{ trans('app.website') }}</a>
                                 @endif
                             @else
@@ -54,7 +48,7 @@
                             @endif
                         </div>
 
-                        <div class="col-md-5">
+                        <div class="rm-resource-aside">
                             <div class="card">
                                 <div class="card-header">
                                     {{ trans('app.statistics.title') }}
@@ -140,7 +134,7 @@
                     </div>
                     <div class="card-body">
                         <p>{{ trans('app.use_the_popularity_helper') }}</p>
-                        <input type='text' value='{{ Request::fullUrl() }}' size='50' readonly='readonly' />
+                        <input class="form-control" type="text" aria-label="{{ __('app.popularity_helper') }}" value="{{ Request::fullUrl() }}" readonly>
                     </div>
                 </div>
             </div>

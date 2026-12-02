@@ -2,14 +2,9 @@
 @section('pagetitle', trans('app.userlist_of').': '.$list->user->name.' - '.$list->title)
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.userlist_of') }}: {{ $list->user->name }} - {{ $list->title }}</h1>
-                    {!! Breadcrumbs::render('userlist.show', $list->user, $list) !!}
-                </div>
-            </div>
-        </div>
+        <x-common.page-heading :title="$list->title" :eyebrow="__('app.userlist')" icon="fa-list" :description="$list->user->name">
+            {!! Breadcrumbs::render('userlist.show', $list->user, $list) !!}
+        </x-common.page-heading>
         <div class="row">
             <div class="col-md-12 mb-3">
                 <div class="card">
@@ -22,26 +17,12 @@
                 </div>
             </div>
         </div>
-        <div class="row">
-            @foreach ($games as $game)
-            <div>
-                <div class="px-3 card d-flex flex-row justify-content-between gap-4 align-items-center">
-                    <div>
-                        @include('_partials.tables.game_table_row', [
-                            'game' => $game,
-                        ])
-                    </div>
-                    <div class="h-100">
-                        @if(\Illuminate\Support\Facades\Gate::allows('update', $list))
-                        <form method="POST" action="{{ route('lists.delete_game', [$list->id, $game->id]) }}" class="m-0">
-                            @csrf
-                            <button type="submit" title="{{ trans('app.delete_game') }}" aria-label="{{ trans('app.delete_game') }}" class="btn btn-secondary d-flex justify-content-center"><span class="fa fa-minus" aria-hidden="true"></span></button>
-                        </form>
-                        @endif
-                    </div>
-                </div>
-            </div>
-            @endforeach
-        </div>
+        <ul class="list-group rm-user-list-games">
+            @forelse($games as $game)
+                @include('_partials.tables.game_table_row', ['game' => $game, 'editableList' => $list])
+            @empty
+                <li class="list-group-item">{{ __('design.empty_game_list') }}</li>
+            @endforelse
+        </ul>
     </div>
 @endsection

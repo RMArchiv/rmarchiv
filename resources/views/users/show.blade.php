@@ -2,34 +2,28 @@
 @section('pagetitle', trans('app.user').': '.$user->name)
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.user') }}: {{ $user->name }}
-                        @can('moderate', $user)
-                        <div class="float-end">
-                            <a href="{{ action('UserBanController@show', $user->id) }}" role="button" class="btn btn-primary"><span class="fa fa-crosshairs"></span></a>
-                        </div>
-                        @endcan
-                    </h1>
-                    {!! Breadcrumbs::render('user', $user) !!}
-                </div>
-            </div>
-        </div>
+        <x-common.page-heading :title="$user->name" :eyebrow="__('app.user')" icon="fa-user">
+            <x-slot:actions>
+                @can('moderate', $user)
+                    <x-common.iconbutton icon="fa fa-crosshairs" :href="action('UserBanController@show', $user->id)">{{ __('design.moderate_user') }}</x-common.iconbutton>
+                @endcan
+            </x-slot:actions>
+            {!! Breadcrumbs::render('user', $user) !!}
+        </x-common.page-heading>
         <div class="row">
             <div class="col-md-6">
                 <div class="card mb-3">
                     <div class="card-header">
                         {{ trans('app.user_information') }}
                     </div>
-                    <div class="card-body">
-                        <div class="col-md-4">
+                    <div class="card-body rm-profile-summary">
+                        <div>
                             <img class="img-responsive img-rounded"
                                  width="160px"
                                  src="//{{ config('app.avatar_path') }}?size=160&gender=male&id={{ $user->id }}"
-                                 alt="User Pic">
+                                 alt="{{ $user->name }}">
                         </div>
-                        <div class="col-md-8">
+                        <div class="rm-profile-meta">
                             <p><span class="text-muted">{{ trans('app.username') }}: </span>{{ $user->name }}</p>
                             <p>
                                 <span class="text-muted">{{ trans('app.registered_since') }}: </span>{{ $user->created_at }}

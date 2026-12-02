@@ -2,23 +2,19 @@
 @section('pagetitle', $posts->first()->thread->title)
 @section('content')
 
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    @if($errors->moveThread->any())
-                        <div class="alert alert-warning">
-                            @foreach($errors->moveThread->all() as $error)
-                                <div>{{ $error }}</div>
-                            @endforeach
-                        </div>
-                    @endif
-                    <div class='btn-toolbar float-end'>
-                        <div class='btn-group'>
+    <div class="container rm-forum-thread">
+        @php
+            $thread = $posts->first()->thread;
+        @endphp
+        <x-common.page-heading :title="$thread->title" :eyebrow="__('app.board_overview')" icon="fa-comments">
+            <x-slot:actions>
+                @can('reply', $thread)
+                    <a href="#thread-reply" class="btn btn-primary"><i class="fa fa-reply" aria-hidden="true"></i> {{ __('design.reply') }}</a>
+                @endcan
                             @if(Auth::check())
                                 @if(\Illuminate\Support\Facades\Gate::allows('managePoll', $posts->first()->thread))
                                     @if(!$poll)
-                                        <a role="button" class="btn btn-primary" href="{{ route('board.vote.create', ['threadid' => $posts->first()->thread_id])}}"><span class="fa fa-signal fa-rotate-270"></span></a>
+                                        <a role="button" class="btn btn-primary" aria-label="{{ __('design.create_poll') }}" href="{{ route('board.vote.create', ['threadid' => $posts->first()->thread_id])}}"><span class="fa fa-signal fa-rotate-270" aria-hidden="true"></span></a>
                                     @endif
                                 @endif
                             @endif
@@ -38,14 +34,14 @@
                                 </form>
                             @endif
                             @endpermission
-                        </div>
-                    </div>
-
-                    <h1>{{$posts->first()->thread->title}}</h1>
-                    {!! Breadcrumbs::render('thread',$posts->first()->cat, $posts->first()->thread ) !!}
-                </div>
+            </x-slot:actions>
+            {!! Breadcrumbs::render('thread', $posts->first()->cat, $thread) !!}
+        </x-common.page-heading>
+        @if($errors->moveThread->any())
+            <div class="alert alert-warning" role="alert">
+                @foreach($errors->moveThread->all() as $error)<div>{{ $error }}</div>@endforeach
             </div>
-        </div>
+        @endif
         @permission(('mod-threads'))
         <div class="modal fade" id="moveThreadModal" tabindex="-1" aria-labelledby="moveThreadModalLabel" aria-hidden="true">
             <div class="modal-dialog">
@@ -97,7 +93,7 @@
                                         @if($votes->count() != 0 and $votes->first()->answer_id == $ans->id)
                                             <span class="text-muted">{{ $ans->title }}</span>
                                         @else
-                                            <a href="javascript:{}" onclick="document.getElementById('vote_{{$ans->id}}').submit(); return false;">{{ $ans->title }}</a>
+                                            <button type="submit" class="btn btn-link p-0 text-start">{{ $ans->title }}</button>
                                         @endif
                                     @else
                                         {{ $ans->title }}
@@ -148,9 +144,9 @@
                                     }
                                 @endphp
                                 <li id="c{{$post->id}}" class="mb-3">
-                                    <article class="card">
+                                    <article class="card rm-forum-post">
                                         <div class="row g-0">
-                                            <aside class="col-md-3 col-lg-2 border-end" style="border-color: var(--bs-card-border-color) !important;">
+                                            <aside class="col-md-3 col-lg-2 rm-forum-author">
                                                 <div class="card-body text-center">
                                                     <a href="{{ action('UserController@show', $user->id) }}" class="user fw-bold d-block mb-2">{{ $user->name }}</a>
                                                     <a href="{{ action('UserController@show', $user->id) }}">
@@ -188,7 +184,7 @@
                                                     </div>
                                                 </div>
                                             </aside>
-                                            <div class="col-md-9 col-lg-10">
+                                            <div class="col-md-9 col-lg-10 rm-forum-body">
                                                 <div class="card-body">
                                                     <div class="mb-3">
                                                         <small class="text-muted">
@@ -204,7 +200,7 @@
                                                         {!! \App\Helpers\InlineBoxHelper::renderMarkdown($post->content_md, $post->content_html) !!}
                                                     </div>
                                                     @if(Auth::check())
-                                                        <div class="d-flex justify-content-end gap-2 mt-4">
+                                                        <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
                                                             @include('reports._partials.report-button', [
                                                                 'reportType' => 'board_post',
                                                                 'reportId' => $post->id,
@@ -220,7 +216,7 @@
                                                                     data-quote-user="{{ $user->name }}"
                                                                     data-quote-content="{{ base64_encode($post->content_md ?? strip_tags($post->content_html)) }}"
                                                                 >
-                                                                    Antworten
+                                                                    {{ __('design.reply') }}
                                                                 </button>
                                                             @endif
                                                         </div>
@@ -298,19 +294,21 @@
                 });
             </script>
         @endif
-        <div class="row">
+        <div class="row" id="thread-reply">
             <div class="col-md-12 mb-3">
                 @if(Auth::check())
                     <div class="card">
                         <div class="card-header">
-                            {{ trans('app.create_thread') }}
+                            {{ __('design.reply') }}
                         </div>
                         <div class="card-body">
-                            @if($post->thread->closed == 0)
+                            @can('reply', $thread)
                                 <form method="POST" action="{{ action('BoardController@store_post', $posts->first()->thread->id) }}">
                                     @csrf
                                 <input type='hidden' name='catid' value='{{ $posts->first()->cat->id }}'>
                                 <div class='content'>
+                                    <x-common.form-errors />
+                                    <label class="form-label" for="msg">{{ __('app.message') }}</label>
                                     @include('_partials.markdown_editor')
                                     <div><a href='#'>{{ trans('app.markdown_is_usable_here') }}</a></div>
                                 </div>
@@ -319,9 +317,13 @@
                                 </div>
                                 </form>
                             @else
-                                <h2>{{ trans('app.thread_is_closed') }}</h2>
-                                {{ trans('app.thread_is_closed_you_cant_post') }}
-                            @endif
+                                @if($thread->closed)
+                                    <h2 class="h5">{{ trans('app.thread_is_closed') }}</h2>
+                                    {{ trans('app.thread_is_closed_you_cant_post') }}
+                                @else
+                                    {{ __('app.your_permissions_are_too_low_to_post') }}
+                                @endif
+                            @endcan
                         </div>
                     </div>
                 @else

@@ -45,12 +45,31 @@ final class AccessPolicyTest extends TestCase
         $this->post($path)->assertRedirect();
         $this->post($path)->assertRedirect();
         $this->assertSame(1, DB::table('user_list_items')->where('list_id', $list)->count());
+        $detail = '/lists/'.$owner->id.'/show/'.$list;
+        $remove = route('lists.delete_game', [$list, $game['game']]);
+        $this->get($detail)->assertOk()->assertSee('rm-user-list-games', false)
+            ->assertSee('action="'.$remove.'"', false);
+        $this->actingAs($other)->get($detail)->assertOk()->assertDontSee('action="'.$remove.'"', false);
+        $this->actingAs($owner);
         $this->postJson('/lists/'.$list.'/add_game/999999999')->assertNotFound();
         $this->actingAs($other)->postJson('/lists/'.$list.'/delete/game/'.$game['game'])->assertForbidden();
         $this->postJson('/lists/delete/'.$list)->assertForbidden();
         $this->getJson('/lists/'.$other->id.'/show/'.$list)->assertNotFound();
         $this->actingAs($owner)->post('/lists/'.$list.'/delete/game/'.$game['game'])->assertRedirect();
         $this->assertDatabaseMissing('user_list_items', ['list_id' => $list]);
+    }
+
+    public function test_list_creation_form_retains_title_and_announces_validation_error(): void
+    {
+        $owner = ArchiveFixtures::account('editorial-list-owner');
+        $this->actingAs($owner)->get('/lists/create')->assertOk()
+            ->assertSee('rm-editorial-form', false)->assertSee('for="desc"', false);
+        $this->from('/lists/create')->post('/lists/create', ['title' => 'Retained list title', 'desc' => ''])
+            ->assertRedirect('/lists/create')->assertSessionHasErrors('desc');
+        $this->get('/lists/create')->assertOk()
+            ->assertSee('value="Retained list title"', false)
+            ->assertSee('role="alert"', false);
+        $this->assertDatabaseMissing('user_lists', ['user_id' => $owner->id, 'title' => 'Retained list title']);
     }
 
     public function test_api_list_ownership_and_banned_token(): void

@@ -2,14 +2,9 @@
 @section('pagetitle', $cat->title)
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ $cat->title }}</h1>
-                    {!! Breadcrumbs::render('forum', $cat) !!}
-                </div>
-            </div>
-        </div>
+        <x-common.page-heading :title="$cat->title" :eyebrow="__('app.board_overview')" icon="fa-comments">
+            {!! Breadcrumbs::render('forum', $cat) !!}
+        </x-common.page-heading>
         <div class="row">
             <div class="col-md-12 mb-3">
                 <div class="card">
@@ -18,7 +13,7 @@
                     </div>
                     <ul class="list-group">
                         @foreach($threads as $thread)
-                            <li class="list-group-item media" style="margin-top: 0px;">
+                            <li class="list-group-item media rm-forum-topic">
                                 <a class="float-end" href="{{ route('board.thread.show', $thread->id) }}"><span class="badge">{{ $thread->posts_count }}</span></a>
                                 <a class="float-start" href="{{ url('users', $thread->user->id) }}"><img class="me-3" width="42px" src="//{{ config('app.avatar_path') }}?size=42&gender=male&id={{ $thread->user->id }}" alt="{{ $thread->user->name }}"></a>
                                 <div class="thread-info">
@@ -31,7 +26,7 @@
                                         @endif
                                         <a @if(in_array($thread->id, $unreadThreadIds, true)) style="font-weight: bold;" @endif href="{{ route('board.thread.show', $thread->id) }}">{{ $thread->title }}</a>
                                     </div>
-                                    <div class="media-body" style="font-size: 12px;">
+                                    <div class="media-body rm-forum-topic-meta">
                                         <a href="{{ route('board.cat.show', $cat->id) }}"><span @if(in_array($thread->id, $unreadThreadIds, true)) style="font-weight: bold;" @endif>{{ $cat->title }}</span></a>
                                         <span> • </span>
                                         {{ trans('app.created_at') }}
@@ -66,10 +61,10 @@
                                 @csrf
                             <input type="hidden" name="category" value="{{ $cat->id }}">
                             <div class='content'>
-                                <label for='topic'>{{ trans('app.topic_title') }}:</label>
-                                <input class="form-control" name='topic' id='topic'/>
+                                <x-common.form-errors />
+                                <x-common.field name="topic" :label="__('app.topic_title')" required maxlength="255" />
 
-                                <label for='message'>{{ trans('app.message') }}:</label>
+                                <label for='msg'>{{ trans('app.message') }}:</label>
                                 @include('_partials.markdown_editor')
                                 <div><a href='#'>{{ trans('app.markdown_is_usable_here') }}</a></div>
                             </div>

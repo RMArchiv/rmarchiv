@@ -2,13 +2,17 @@
 @section('pagetitle', trans('app.userlists'))
 @section('content')
     <div class="container" id="content">
-        <div class="row">
-            <div class="page-header">
-                <h1>{{ trans('app.userlist') }}</h1>
-                {!! Breadcrumbs::render('userlist.index', $owner) !!}
-            </div>
-        </div>
-        <div class="table-responsive">
+        <x-common.page-heading :title="__('app.userlists')" :description="$owner->name" :eyebrow="__('navigation.account')" icon="fa-list">
+            <x-slot:actions>
+                @if(Auth::check() && (int) Auth::id() === (int) $owner->id)
+                    @can('create', \App\Models\UserList::class)
+                        <x-common.iconbutton class="btn-primary" icon="fa fa-plus" :href="url('lists/create')">{{ __('app.create_userlist') }}</x-common.iconbutton>
+                    @endcan
+                @endif
+            </x-slot:actions>
+            {!! Breadcrumbs::render('userlist.index', $owner) !!}
+        </x-common.page-heading>
+        <div class="table-responsive rm-scroll-table card" tabindex="0" role="region" aria-label="{{ __('app.userlists') }}">
             <table id="pouetbox_prodlist" class="table pagedtable">
                 <thead>
                 <tr class="sortable">
@@ -19,7 +23,7 @@
                 </tr>
                 </thead>
                 <tbody>
-                @foreach($lists as $list)
+                @forelse($lists as $list)
                     <tr>
                         <td><a href="{{ action('UserListController@show', [$list->user_id, $list->id]) }}">{{ $list->title }}</a></td>
                         <td>{{ $list->count }}</td>
@@ -32,7 +36,9 @@
                             @endcan
                         </td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr><td colspan="4">{{ __('design.empty_lists') }}</td></tr>
+                @endforelse
                 </tbody>
             </table>
         </div>

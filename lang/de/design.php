@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'empty_game_list' => 'Noch keine Spiele in dieser Liste.',
+    'empty_lists' => 'Noch keine Listen vorhanden.',
+    'reply' => 'Antworten',
+    'create_poll' => 'Umfrage erstellen',
+    'moderate_user' => 'Benutzer moderieren',
     'game_history' => 'Spielhistorie',
     'game_sections' => 'Spielbereiche',
     'download_unavailable' => 'Download gesperrt',

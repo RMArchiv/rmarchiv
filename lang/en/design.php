@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'empty_game_list' => 'No games in this list yet.',
+    'empty_lists' => 'No lists yet.',
+    'reply' => 'Reply',
+    'create_poll' => 'Create poll',
+    'moderate_user' => 'Moderate user',
     'game_history' => 'Game history',
     'game_sections' => 'Game sections',
     'download_unavailable' => 'Download unavailable',

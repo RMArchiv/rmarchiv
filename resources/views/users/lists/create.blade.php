@@ -2,49 +2,22 @@
 @section('pagetitle', trans('app.create_userlist'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="page-header">
-                <h1>{{ trans('app.create_userlist') }}</h1>
-                {!! Breadcrumbs::render('userlist.create', Auth::user()) !!}
+        <x-common.page-heading :title="__('app.create_userlist')" :eyebrow="__('app.userlists')" icon="fa-list">
+            {!! Breadcrumbs::render('userlist.create', Auth::user()) !!}
+        </x-common.page-heading>
+        <x-common.form-errors />
+        <form action="{{ url('lists/create') }}" method="post" enctype="multipart/form-data" class="card rm-editorial-form">
+            @csrf
+            <div class="card-body">
+                <x-common.field name="title" :label="__('app.title')" required maxlength="255" />
+                <label class="form-label" for="desc">{{ __('app.description') }}</label>
+                @include('_partials.markdown_editor', ['editorName' => 'desc', 'uploadUrl' => route('attachment.content', ['context' => 'list'], false)])
+                <p class="form-text">{{ __('content_media.list_help') }}</p>
+                @error('desc')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
             </div>
-        </div>
-        <div class="row">
-            <form action="{{ url('lists/create') }}" method="post" enctype="multipart/form-data">
-                {{ csrf_field() }}
-                <div class="card">
-                    <div class="card-header">
-                        <h2>{{ trans('app.create_userlist') }}</h2>
-                    </div>
-                    <div class="card-body">
-                        @if (count($errors) > 0))
-                        <div class="rmarchivtbl errorbox">
-                            <h2>{{ trans('app.create_userlist_error') }}</h2>
-                            <div class="content">
-                                @foreach ($errors->all() as $error)
-                                    <strong>{{ $error }}</strong>
-                                @endforeach
-                            </div>
-                        </div>
-                        @endif
-
-                        <div class="input-group">
-                            <label class="input-group-text" for="title">{{ trans('app.title') }}:</label>
-                            <input class="form-control" name="title" id="title" value=""/>
-                        </div>
-                        <div class="input-group">
-                            <label class="input-group-text" for="desc">{{ trans('app.description') }}:</label>
-                            @include('_partials.markdown_editor', ['editorName' => 'desc', 'uploadUrl' => route('attachment.content', ['context' => 'list'], false)])
-                            <p class="form-text">{{ __('content_media.list_help') }}</p>
-                        </div>
-                    </div>
-                    <div class="card-footer">
-                        <div class="float-end">
-                            <button class="btn btn-primary" type="submit" >{{ trans('app.submit') }}</button>
-                        </div>
-                        <div class="clearfix"></div>
-                    </div>
-                </div>
-            </form>
-        </div>
+            <div class="card-footer rm-form-actions">
+                <button class="btn btn-primary" type="submit">{{ __('app.submit') }}</button>
+            </div>
+        </form>
     </div>
 @endsection

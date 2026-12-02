@@ -30,5 +30,14 @@
             </div>
         @endif
     </div>
-    <a class="rm-catalog-comments" href="{{ url('games', $game->id) }}" aria-label="{{ __('app.comments') }}: {{ $game->comments }}"><i class="fa fa-comment" aria-hidden="true"></i> {{ $game->comments }}</a>
+    <div class="rm-catalog-actions"><a class="rm-catalog-comments" href="{{ url('games', $game->id) }}" aria-label="{{ __('app.comments') }}: {{ $game->comments }}"><i class="fa fa-comment" aria-hidden="true"></i> {{ $game->comments }}</a>
+    @isset($editableList)
+        @can('update', $editableList)
+            <form method="POST" action="{{ route('lists.delete_game', [$editableList->id, $game->id]) }}" class="m-0">
+                @csrf
+                <x-common.iconbutton icon="fa fa-minus" type="submit">{{ __('app.delete_game') }}</x-common.iconbutton>
+            </form>
+        @endcan
+    @endisset
+    </div>
 </li>

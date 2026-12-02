@@ -2,14 +2,9 @@
 @section('pagetitle', trans('app.edit_post'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.edit_post') }}</h1>
-                    {!! Breadcrumbs::render('post.edit', \App\Models\BoardCat::whereId($post->cat_id)->first(), $post) !!}
-                </div>
-            </div>
-        </div>
+        <x-common.page-heading :title="__('app.edit_post')" :eyebrow="__('app.board_overview')" icon="fa-edit">
+            {!! Breadcrumbs::render('post.edit', \App\Models\BoardCat::whereId($post->cat_id)->first(), $post) !!}
+        </x-common.page-heading>
 
         @if(Auth::check())
             @if(\Illuminate\Support\Facades\Gate::allows('update', $post))
@@ -20,24 +15,10 @@
                                 <form action="{{ route('board.post.update', [$post->thread_id, $post->id]) }}" method="post" enctype="multipart/form-data">
                                     @csrf
 
-                                    @if (count($errors) > 0)
-                                    <div class="rmarchivtbl errorbox">
-                                        <h2>{{ trans('app.edit_post_failed') }}</h2>
-                                        <div class="content">
-                                            @foreach ($errors->all() as $error)
-                                                <strong>{{ $error }}</strong>
-                                            @endforeach
-                                        </div>
-                                    </div>
-                                    @endif
+                                    <x-common.form-errors />
 
                                     @if(\Illuminate\Support\Facades\Gate::allows('rename', $post->thread))
-                                        <div class="form-group">
-                                            <label for="title" class="col-lg-2 col-form-label">{{trans('app.change_board_title')}} *</label>
-                                            <div class="col-lg-10">
-                                                <input type="text" class="form-control" id="title" name="title" value="{{ $post->thread->title }}">
-                                            </div>
-                                        </div>
+                                        <x-common.field name="title" :label="__('app.change_board_title')" :value="$post->thread->title" required maxlength="255" />
                                     @else
                                         <input type="hidden" name="title" value="{{ $post->thread->title }}">
                                     @endif
@@ -45,6 +26,7 @@
                                     <input type="hidden" name="thread_id" id="thread_id" value="{{ $post->thread_id }}">
                                     <input type="hidden" name="post_id" id="post_id" value="{{ $post->id }}">
 
+                                    <label class="form-label" for="msg">{{ __('app.message') }}</label>
                                     @include('_partials.markdown_editor', ['edit_text' => $post->content_md])
                                     <div class="foot">
                                         <button class="btn btn-primary" type="submit">{{ trans('app.submit') }}</button>
