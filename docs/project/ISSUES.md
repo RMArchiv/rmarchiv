@@ -48,6 +48,8 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P07-05 | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Forum: Lesefluss, Entwürfe und Spielbezug |
 | P07-06 | [#433](https://github.com/RMArchiv/rmarchiv/issues/433) | Obyx, Auszeichnungen und Community-Anerkennung |
 | P07-07 | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) | Discord und externe Community-Integration |
+| P07-09 | [#529](https://github.com/RMArchiv/rmarchiv/issues/529) | Eventplattform: Sichtbarkeit, Organisation und Teilnahme |
+| P07-10 | [#530](https://github.com/RMArchiv/rmarchiv/issues/530) | Contests, Game Jams und verknüpfte Spiele |
 | P07-08 | [#435](https://github.com/RMArchiv/rmarchiv/issues/435) | Gate: Community und Ressourcen |
 | P08-01 | [#436](https://github.com/RMArchiv/rmarchiv/issues/436) | Player-Shell und Kompatibilitätsmatrix |
 | P08-02 | [#437](https://github.com/RMArchiv/rmarchiv/issues/437) | Steuerung, Vollbild und mobile Nutzung |

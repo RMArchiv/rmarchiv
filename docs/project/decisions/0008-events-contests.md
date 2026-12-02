@@ -1,0 +1,5 @@
+# ADR-0008 — Eventplattform und Contests
+
+Status: Accepted (Nutzerauftrag 2026-12-02; Architekturentscheidung im delegierten Umfang). #529, #530.
+
+Die 52 ursprünglichen Pakete bleiben unverändert in ihren IDs und Abnahmekriterien. Zwei zusätzliche Pakete P07-09 und P07-10 erweitern Phase 07 ausdrücklich auf Nutzerwunsch; P07-08 bleibt Gate, erhält beide als zusätzliche Abhängigkeiten. Damit 54 Hauptpakete. Contests/Game Jams sind spezialisierte Eventtypen statt paralleler Veranstaltungsplattform. Normale Events können ebenso Spiele ohne Rang verknüpfen. Wettbewerbsdaten (Einreichung, Kategorie, Platzierung, Ergebnisfreigabe) bilden getrennte Relationen auf bestehenden Event- und Game-IDs; Awards/Obyx nicht doppelt vergeben. Keine Veröffentlichung geschützter Altdaten oder automatische Rollenaufweitung. Details und Abnahmen in phases/07-community-resources.md. Keine sofortige Implementierung oder Freigabe durch diesen Plan. Rollback: Planänderung nur nach Nutzerentscheidung, keine Schemaänderung.

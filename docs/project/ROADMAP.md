@@ -1,6 +1,6 @@
 # Roadmap — vollständiger Umsetzungsplan
 
-Stand 2026-11-30. 8 Phasen / 52 einzeln abnehmbare Pakete. Keine verbindlichen Termine oder Budgetannahmen. Reihenfolge nach Abhängigkeiten; bei blockierten Nachweisen unabhängige ursprüngliche Arbeit fortsetzen, siehe [ADR-0007](decisions/0007-pragmatic-program-scope.md). Paket- und Release-Abhängigkeiten für die Abnahme bleiben verbindlich. S/M/L/XL sind relative Aufwandsklassen, keine Dauerzusagen. Ein Paket kann intern in kleine Teilcommits zerlegt werden, aber bleibt IN_PROGRESS bis alle Kriterien erfüllt sind.
+Stand 2026-12-02. 8 Phasen / 54 einzeln abnehmbare Pakete (52 ursprüngliche + 2 ausdrücklich gewünschte Event-/Contest-Pakete). Keine verbindlichen Termine oder Budgetannahmen. Reihenfolge nach Abhängigkeiten; bei blockierten Nachweisen unabhängige ursprüngliche Arbeit fortsetzen, siehe [ADR-0007](decisions/0007-pragmatic-program-scope.md). Paket- und Release-Abhängigkeiten für die Abnahme bleiben verbindlich. S/M/L/XL sind relative Aufwandsklassen, keine Dauerzusagen. Ein Paket kann intern in kleine Teilcommits zerlegt werden, aber bleibt IN_PROGRESS bis alle Kriterien erfüllt sind.
 
 | Phase | Ziel | Pakete | Relativer Aufwand | Abhängigkeit |
 |---|---|---:|---|---|
@@ -10,7 +10,7 @@ Stand 2026-11-30. 8 Phasen / 52 einzeln abnehmbare Pakete. Keine verbindlichen T
 | 4 | [Persönliche Bibliothek](phases/04-library.md) | 6 | L | P03-06 |
 | 5 | [Digitale Archivierung](phases/05-preservation.md) | 7 | XL | P04-06 |
 | 6 | [Administration](phases/06-administration.md) | 5 | L | P05-07 |
-| 7 | [Community und Ressourcen](phases/07-community-resources.md) | 8 | XL | P06-05 |
+| 7 | [Community, Ressourcen und Events](phases/07-community-resources.md) | 10 | XL | P06-05 |
 | 8 | [Player und Abschluss](phases/08-player-release.md) | 7 | XL | P07-08 |
 
 ## Paketregister
@@ -62,7 +62,9 @@ Status wird ausschließlich in [STATUS.md](STATUS.md) gepflegt. Die Phasendokume
 | P07-05 | [Forum: Lesefluss, Entwürfe und Spielbezug](phases/07-community-resources.md) | P07-04,P03-03 |
 | P07-06 | [Obyx, Auszeichnungen und Community-Anerkennung](phases/07-community-resources.md) | P07-01,P07-05,P05-05 |
 | P07-07 | [Discord und externe Community-Integration](phases/07-community-resources.md) | P07-04,P07-05 |
-| P07-08 | [Gate: Community und Ressourcen](phases/07-community-resources.md) | P07-01,P07-02,P07-03,P07-04,P07-05,P07-06,P07-07 |
+| P07-09 | [Eventplattform: Sichtbarkeit, Organisation und Teilnahme](phases/07-community-resources.md) | P06-05,P07-04,P01-05 |
+| P07-10 | [Contests, Game Jams und verknüpfte Spiele](phases/07-community-resources.md) | P07-09,P07-06,P03-04 |
+| P07-08 | [Gate: Community und Ressourcen](phases/07-community-resources.md) | P07-01,P07-02,P07-03,P07-04,P07-05,P07-06,P07-07,P07-09,P07-10 |
 | P08-01 | [Player-Shell und Kompatibilitätsmatrix](phases/08-player-release.md) | P07-08 |
 | P08-02 | [Steuerung, Vollbild und mobile Nutzung](phases/08-player-release.md) | P08-01 |
 | P08-03 | [Cloud-Spielstände und Wiederherstellung](phases/08-player-release.md) | P08-01,P04-05 |
@@ -86,6 +88,7 @@ Status wird ausschließlich in [STATUS.md](STATUS.md) gepflegt. Die Phasendokume
 | Ressourcen, Animation, Zoom, Audio, Skripte, Lizenzen, Tools | P07-03 |
 | Forum, Nachrichten, Erwähnung, Abos, Reaktionen, Entwürfe, Spielekarten, ungelesen, Discord | P07-04/05/07 |
 | Obyx und Qualitätsauszeichnungen | P07-06 |
+| Events, Organisation, Teilnahme, Kalender, Galerie, verknüpfte Spiele, Contests und Platzierungen | P07-09/10 |
 | Player, Kompatibilität, Touch, Gamepad, Spielzeit, Cloud-Saves, Backups, PWA | P08-01 bis P08-05 |
 | UI, Navigation, Header, Themes, Lesbarkeit, Formulare, i18n, Accessibility | P02-01 bis P02-05 und alle UI-Pakete |
 | 404, HTTPS, Canonical, Dev-Matomo, Methoden, Policies, Upload/Download, Ownership, NSFW, OIDC | P01-02 bis P01-06 |

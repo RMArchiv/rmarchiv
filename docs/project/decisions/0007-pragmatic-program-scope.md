@@ -12,3 +12,5 @@ Nach den zahlreichen RAR-/Player-Spezialaufgaben hat der Nutzer die Rückkehr zu
 - Arbeit nach konkretem Nutzen und Risiko priorisieren: aktive Sicherheits-/Datenverlustfehler und defekte Abläufe zuerst, dann die ursprünglichen UI-/Katalog-/Bibliotheks-/Community-Ziele. Neue Spezialprojekte nur begründet und getrennt planen. Vor weiteren Spezialschritten prüfen, ob sie eine ursprüngliche Anforderung tatsächlich erfüllen.
 
 Rollback: Rückkehr zur sequenziellen Bearbeitung jederzeit möglich, keine Daten-/Schemaänderung durch diese Planentscheidung. Keine Produktionsfreigabe.
+
+Nachtrag 2026-12-02: ausdrücklich gewünschte Erweiterung um P07-09/10 gemäß [ADR-0008](0008-events-contests.md); die 52 ursprünglichen Pakete bleiben erhalten, insgesamt 54. Keine vorgezogene fachliche Freigabe.
