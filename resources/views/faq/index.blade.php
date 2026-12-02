@@ -2,46 +2,39 @@
 @section('pagetitle', trans('app.faq'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap">
-                        <h1 class="mb-0">{{ trans('app.faq') }}</h1>
-                        @permission(('create-faq'))
-                            <a href="{{ url('faq/create') }}" class="btn btn-primary">{{ trans('app.add_faq') }}</a>
-                        @endpermission
+        <x-common.page-heading :title="__('app.faq')" icon="fa-circle-question" :eyebrow="__('faq.community')">
+            {!! Breadcrumbs::render('faq') !!}
+            @permission(('create-faq'))
+                <x-slot:actions>
+                    <a href="{{ url('faq/create') }}" class="btn btn-primary">{{ __('app.add_faq') }}</a>
+                </x-slot:actions>
+            @endpermission
+        </x-common.page-heading>
+        <div class="rm-faq-sections">
+            @forelse($faq as $catTitle => $entries)
+                <section class="card rm-faq-category" aria-labelledby="rm-faq-category-{{ $loop->index }}">
+                    <h2 class="card-header h5 mb-0" id="rm-faq-category-{{ $loop->index }}">{{ $catTitle }}</h2>
+                    <div class="card-body">
+                        @foreach($entries as $f)
+                            <div class="rm-faq-item">
+                                <details id="question{{ $f->id }}">
+                                    <summary>{{ $f->title }}</summary>
+                                    <div class="rm-editorial-prose rm-faq-answer">
+                                        {!! \App\Helpers\InlineBoxHelper::markdownHtml($f->desc_md, $f->desc_html) !!}
+                                    </div>
+                                </details>
+                                @permission(('create-faq'))
+                                    <a href="{{ route('faq.edit', $f->id) }}" class="btn btn-sm btn-outline-secondary rm-faq-edit">
+                                        {{ __('app.edit') }}<span class="visually-hidden">: {{ $f->title }}</span>
+                                    </a>
+                                @endpermission
+                            </div>
+                        @endforeach
                     </div>
-                    {!! Breadcrumbs::render('faq') !!}
-                </div>
-            </div>
+                </section>
+            @empty
+                <x-common.state state="empty" :title="__('faq.empty')" />
+            @endforelse
         </div>
-            @foreach($faq as $catTitle => $entries)
-                <div class="row">
-                    <div class="col-md-12" id="faq{{ $catTitle }}">
-                        <div class="card">
-                            @foreach($entries as $f)
-                                <div class="card-header d-flex justify-content-between align-items-center gap-2">
-                                    <div class="accordion-toggle question-toggle collapsed flex-grow-1" data-bs-toggle="collapse" data-bs-parent="#faq{{ $f->cat }}" data-bs-target="#question{{ $f->id }}">
-                                        <a href="#" class="ing">Q: {{ $f->cat }} # {{ $f->title }}</a>
-                                    </div>
-                                    @permission(('create-faq'))
-                                        <a href="{{ route('faq.edit', $f->id) }}" class="btn btn-sm btn-outline-secondary flex-shrink-0">
-                                            {{ trans('app.edit') }}
-                                        </a>
-                                    @endpermission
-                                </div>
-                                <div id="question{{ $f->id }}" class="panel-collapse collapse" style="height: 0px;">
-                                    <div class="card-body">
-                                        <h5><span class="label label-primary">Answer</span></h5>
-                                        <p>
-                                            {!! \App\Helpers\InlineBoxHelper::markdownHtml($f->desc_md, $f->desc_html) !!}
-                                        </p>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-            @endforeach
     </div>
 @endsection

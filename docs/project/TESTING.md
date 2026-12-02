@@ -12,6 +12,7 @@ composer check-platform-reqs
 npm ci
 npm run build
 find app config routes database tests -name '*.php' -exec php -l {} +
+mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/logs
 php artisan view:cache
 find storage/framework/views -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
 php artisan view:clear

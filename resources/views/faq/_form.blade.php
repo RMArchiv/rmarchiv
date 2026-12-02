@@ -1,26 +1,15 @@
-<div class="card">
-    <div class="card-header">
-        {{ $submitLabel }}
-    </div>
+<div class="card rm-editorial-form">
     <div class="card-body">
-        <div class="form-group">
-            <label for="cat" class="col-lg-2 col-form-label">{{ trans('app.faq_category') }} *</label>
-            <div class="col-lg-10">
-                <input autocomplete="off" name="cat" id="cat" value="{{ old('cat', $faqEntry->cat) }}"/>
-            </div>
-        </div>
-        <div class="form-group">
-            <label for="title" class="col-lg-2 col-form-label">{{ trans('app.faq_question') }} *</label>
-            <div class="col-lg-10">
-                <input name="title" id="title" value="{{ old('title', $faqEntry->title) }}"/>
-            </div>
-        </div>
-        <div class="form-group">
-            @include('_partials.markdown_editor', ['edit_text' => old('msg', $faqEntry->desc_md)])
+        <x-common.field name="cat" :label="__('app.faq_category')" :value="$faqEntry->cat" required maxlength="255" autocomplete="off" />
+        <x-common.field name="title" :label="__('app.faq_question')" :value="$faqEntry->title" required maxlength="255" />
+        <div class="rm-field">
+            <label class="form-label" for="msg">{{ __('faq.answer') }}</label>
+            @include('_partials.markdown_editor', ['edit_text' => $faqEntry->desc_md, 'editorError' => $errors->first('msg')])
+            @error('msg')<div class="invalid-feedback d-block" id="msg-error">{{ $message }}</div>@enderror
         </div>
     </div>
-    <div class="card-footer">
-        <a href="{{ url('faq') }}" class="btn btn-secondary">{{ trans('app.cancel') }}</a>
+    <div class="card-footer rm-form-actions">
+        <a href="{{ url('faq') }}" class="btn btn-secondary">{{ __('app.cancel') }}</a>
         <button type="submit" class="btn btn-primary">{{ $submitLabel }}</button>
     </div>
 </div>

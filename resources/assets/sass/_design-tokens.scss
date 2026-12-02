@@ -627,3 +627,21 @@ body { font-size: var(--rm-body-size); }
   .rm-pm-message { padding: .75rem; width: 100%; }
   .rm-setting-row { flex-wrap: wrap; }
 }
+
+// FAQ: native disclosure widgets, with independent editorial actions.
+.rm-faq-sections { display: grid; gap: 1rem; }
+.rm-faq-category, .rm-faq-category .card-body { min-width: 0; overflow-wrap: anywhere; }
+.rm-faq-category .card-body { padding-block: .35rem; }
+.rm-faq-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: start; padding: .65rem 0; }
+.rm-faq-item + .rm-faq-item { border-top: 1px solid var(--rm-page-edge); }
+.rm-faq-item details { min-width: 0; }
+.rm-faq-item summary { min-height: 44px; padding: .65rem .5rem; cursor: pointer; font-weight: 600; border-radius: .55rem; }
+.rm-faq-item summary:hover { background: var(--rm-raised); }
+.rm-faq-item summary::marker { color: var(--rm-accent); }
+.rm-faq-item summary:focus-visible { outline: 2px solid var(--rm-focus); outline-offset: 2px; }
+.rm-faq-answer { padding: .5rem; }
+.rm-faq-edit { min-height: 44px; display: inline-flex; align-items: center; }
+@media (max-width: 575.98px) {
+  .rm-faq-item { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+  .rm-faq-edit { justify-self: start; }
+}

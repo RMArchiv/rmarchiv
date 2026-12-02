@@ -49,6 +49,37 @@ final class RemainingAccessPolicyTest extends TestCase
         $this->assertDatabaseHas('games_awards', ['award_page_id' => $page, 'award_cat_id' => $cat, 'award_subcat_id' => $subcat]);
     }
 
+    public function test_faq_editorial_views_and_validation_recovery(): void
+    {
+        $editor = ArchiveFixtures::account('faq-layout-editor', 'editor');
+        $member = ArchiveFixtures::account('faq-layout-member');
+        $this->grant('editor', 'create-faq');
+        $this->get('/faq')->assertOk()->assertSee('data-state="empty"', false);
+        $this->actingAs($member)->getJson('/faq/create')->assertForbidden();
+        $this->actingAs($editor)->get('/faq/create')->assertOk()
+            ->assertSee('rm-editorial-form', false)->assertSee('for="msg"', false);
+        $data = ['cat'=>'Fixture & category', 'title'=>'A <question>', 'msg'=>'**Fixture answer**'];
+        $this->from('/faq/create')->post('/faq', [...$data, 'title'=>''])
+            ->assertRedirect('/faq/create')->assertSessionHasErrors('title');
+        $this->get('/faq/create')->assertOk()->assertSee('Fixture &amp; category', false)
+            ->assertSee('**Fixture answer**')->assertSee('id="title-error"', false);
+        $this->post('/faq', $data)->assertRedirect();
+        $id = DB::table('faq')->where('title', $data['title'])->value('id');
+        $this->get('/faq')->assertOk()->assertSee('<details id="question'.$id.'">', false)
+            ->assertSee('A &lt;question&gt;', false)->assertSee('<strong>Fixture answer</strong>', false)
+            ->assertSee(route('faq.edit', $id));
+        $this->get('/faq/'.$id.'/edit')->assertOk()->assertSee('A &lt;question&gt;', false)
+            ->assertSee('**Fixture answer**');
+        $this->from('/faq/'.$id.'/edit')->post('/faq/'.$id, [...$data, 'msg'=>''])
+            ->assertRedirect('/faq/'.$id.'/edit')->assertSessionHasErrors('msg');
+        $this->get('/faq/'.$id.'/edit')->assertOk()->assertSee('id="msg-error"', false)
+            ->assertSee('aria-describedby="msg-error"', false);
+        $this->actingAs($member)->get('/faq')->assertOk()->assertDontSee(route('faq.edit', $id))
+            ->assertSee('<strong>Fixture answer</strong>', false);
+        $this->getJson('/faq/'.$id.'/edit')->assertForbidden();
+        $this->assertDatabaseHas('faq', ['id'=>$id, 'desc_md'=>'**Fixture answer**']);
+    }
+
     public function test_faq_and_shoutbox_permission_validation_and_attribution(): void
     {
         \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);

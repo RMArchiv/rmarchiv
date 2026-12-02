@@ -201,7 +201,9 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Compile and lint Blade views
+        shell: bash
         run: |
+          mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/logs
           php artisan view:cache
           find storage/framework/views -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
           php artisan view:clear

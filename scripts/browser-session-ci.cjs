@@ -269,6 +269,46 @@ const sessionName = '__Host-rmarchiv-dev-session';
             editorPage.waitForURL(url => url.pathname !== '/login'),
             editorPage.locator('form[action$="/login"] button[type=submit]').click(),
         ]);
+        // FAQ: actual editor, save, public keyboard disclosure and edit form.
+        assert.equal((await editorPage.goto(origin + '/faq/create')).status(), 200);
+        await editorPage.waitForFunction(()=>window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized==='ready');
+        for (const width of [320,390,768,1024,1440]) {
+            await editorPage.setViewportSize({width,height:900});
+            for (const theme of ['classic','modern']) {
+                await editorPage.locator('#rm-theme-footer').selectOption(theme);
+                await editorPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'FAQ form overflow '+width+' '+theme);
+            }
+        }
+        await editorPage.locator('#cat').fill('CI FAQ category');
+        await editorPage.locator('#title').fill('CI FAQ question');
+        await editorPage.evaluate(()=>window.rmarchivEditors.msg.setData('**CI FAQ answer**'));
+        await Promise.all([
+            editorPage.waitForURL(origin+'/faq'),
+            editorPage.locator('form:has(#msg) button[type=submit]').click(),
+        ]);
+        const faqEntry = editorPage.locator('.rm-faq-item').filter({hasText:'CI FAQ question'});
+        const faqSummary = faqEntry.locator('summary');
+        await faqSummary.focus();
+        await editorPage.keyboard.press('Enter');
+        assert.ok(await faqEntry.locator('.rm-faq-answer').isVisible());
+        await editorPage.keyboard.press('Enter');
+        assert.equal(await faqEntry.locator('.rm-faq-answer').isVisible(),false);
+        const faqEdit = await faqEntry.locator('.rm-faq-edit').getAttribute('href');
+        assert.equal((await editorPage.goto(new URL(faqEdit,origin).href)).status(),200);
+        assert.equal(await editorPage.locator('#title').inputValue(),'CI FAQ question');
+        const noJsFaq = await browser.newContext({javaScriptEnabled:false,ignoreHTTPSErrors:true,viewport:{width:320,height:900}});
+        await noJsFaq.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+        try {
+            const guestFaq = await noJsFaq.newPage();
+            assert.equal((await guestFaq.goto(origin+'/faq')).status(),200);
+            const question = guestFaq.locator('.rm-faq-item').filter({hasText:'CI FAQ question'});
+            await question.locator('summary').click();
+            assert.ok(await question.locator('.rm-faq-answer').isVisible());
+            assert.equal(await question.locator('.rm-faq-edit').count(),0);
+            assert.ok(await guestFaq.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1));
+        } finally { await noJsFaq.close(); }
+        console.log('Isolated FAQ editor, keyboard disclosure and no-JS guest access passed.');
         // Resource wizard: actual POST transitions and server-side validation recovery.
         const wizardPath = origin + '/resources/create';
         assert.equal((await editorPage.goto(wizardPath)).status(), 200);
