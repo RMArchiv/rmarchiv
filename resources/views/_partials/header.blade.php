@@ -17,7 +17,7 @@
     @endphp
     @if($logo)
     <a href="/">
-        <img class="mx-auto d-block h-100 w-100" style="object-fit: contain; max-height:100px" src="{{ route('logo.show', $logo->logoid) }}" alt="Logo: {{ $logo->title }}"/>
+        <img class="rm-header-logo mx-auto d-block w-100" height="100" src="{{ route('logo.show', $logo->logoid) }}" alt="Logo: {{ $logo->title }}"/>
     </a>
     <p class="text-center small d-sm-none mb-1">logo '{{ $logo->title }}' by <a href='{{ url('users', $logo->id) }}' class='user'>{{ $logo->name }}</a> :: {{ config('app.name') }} is brought to you with love.</p>
     <p class="text-center d-none d-sm-block">logo '{{ $logo->title }}' by <a href='{{ url('users', $logo->id) }}' class='user'>{{ $logo->name }}</a> :: {{ config('app.name') }} is brought to you with love.</p>

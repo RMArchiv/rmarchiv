@@ -31,7 +31,7 @@
     <ul class="list-group">
         <li class="list-group-item media" style="margin-top: 0px;">
             <a class="float-end" href="{{ url('games', $game->id) }}"><span class="badge">{{ $game->comments }}</span></a>
-            <a class="float-start" href="{{ url('games', $game->id) }}"><img width="100px" class="img-responsive img-rounded" src='{{ route('screenshot.show', [$game->id, 1]) }}' alt='{{ trans('app.titlescreen') }}' title='{{ trans('app.titlescreen') }}'/></a>
+            <a class="float-start" href="{{ url('games', $game->id) }}"><img width="100" height="75" loading="lazy" decoding="async" class="rm-list-preview img-responsive img-rounded" src='{{ route('screenshot.preview', [$game->id, 1, 240]) }}' alt='{{ trans('app.titlescreen') }}' title='{{ trans('app.titlescreen') }}'/></a>
             <div class="thread-info">
                 <div class="media-heading">
                     {{ \Illuminate\Support\Str::limit($game->desc_md ?? '', 320) }}

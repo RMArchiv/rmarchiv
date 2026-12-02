@@ -6,13 +6,9 @@
 
                 <select id="maker-select" class="form-select" name="maker" title="{{ trans('app.maker') }}">
                     <option value="" @selected(!request()->filled('maker'))>{{ trans('app.filter.all') }}</option>
-                    @foreach ($makers as $maker)
-                        @if ($maker->id == request()->get('maker'))
-                            <option selected value="{{ $maker->id }}">{{ $maker->title }}</option>
-                        @else
-                            <option value="{{ $maker->id }}">{{ $maker->title }}</option>
-                        @endif
-                    @endforeach
+@foreach ($makers as $maker)
+<option value="{{ $maker->id }}" @selected($maker->id == request()->get('maker'))>{{ $maker->title }}</option>
+@endforeach
                 </select>
             </div>
             <div class="input-group input-group-sm">
@@ -20,13 +16,9 @@
 
                 <select id="language-select" class="form-select" name="language" title="{{ trans('app.language') }}">
                     <option value="" @selected(!request()->filled('language'))>{{ trans('app.filter.all') }}</option>
-                    @foreach ($languages as $language)
-                        @if ($language->id == request()->get('language'))
-                            <option selected value="{{ $language->id }}">{{ $language->name }}</option>
-                        @else
-                            <option value="{{ $language->id }}">{{ $language->name }}</option>
-                        @endif
-                    @endforeach
+@foreach ($languages as $language)
+<option value="{{ $language->id }}" @selected($language->id == request()->get('language'))>{{ $language->name }}</option>
+@endforeach
                 </select>
             </div>
 
@@ -35,13 +27,9 @@
 
                 <select id="tag-select" class="form-select" name="tag" title="{{ trans('app.tags') }}">
                     <option value="" @selected(!request()->filled('tag'))>{{ trans('app.filter.all') }}</option>
-                    @foreach ($tags as $tag)
-                        @if ($tag->id == request()->get('tag'))
-                            <option selected value="{{ $tag->id }}">{{ $tag->title }}</option>
-                        @else
-                            <option value="{{ $tag->id }}">{{ $tag->title }}</option>
-                        @endif
-                    @endforeach
+@foreach ($tags as $tag)
+<option value="{{ $tag->id }}" @selected($tag->id == request()->get('tag'))>{{ $tag->title }}</option>
+@endforeach
                 </select>
             </div>
             <button class="btn btn-secondary" title="filter">Filter</button>

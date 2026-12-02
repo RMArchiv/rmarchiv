@@ -19,3 +19,7 @@ Datum 2026-12-02. Ausgangsrevision 2a0fed05, dev sauber und origin/dev identisch
 ## Fortsetzung / Rückrolle
 
 Neue CI prüfen. Bei Erfolg #506-Teilumfang gegen ursprüngliche Kriterien abschließen und #507 beginnen, insbesondere stabile Bildabmessungen und Gewicht in Katalog/Startseite/Detail, Tags-Markup und Browserinteraktion. Full-Scan-Befunde begründet in P01-07-BASELINE.md; nicht ungeprüft indizieren oder Suchsemantik ändern. Bei Rollback gezielter Code-Revert und view:clear, keine DB-Rückmigration. Keine Produktionsfreigabe.
+
+## CI-Abnahme
+
+CI 46840271836 für dfe3837f vollständig success (210 Tests/3740 Assertions, HTTPS-/Medien-Browser und Worker). #506 mit konkreter Evidenz geschlossen, in-progress-Label entfernt. HTTP-Ausreißer/Bildgewicht/CLS/Interaktionen bleiben in #507, Suchstrategie in P03. Kein vollständiger Paketabschluss.

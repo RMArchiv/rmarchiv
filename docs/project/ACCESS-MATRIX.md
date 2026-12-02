@@ -119,6 +119,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `games/success/{id}` | `MsgBoxController@game_add` | web | public static success view/redirect; no mutation; target validation P01-06 |
 | GET\|HEAD | `games/{gameid}/screenshot/create/{screenid}` | `ScreenshotController@create` | web, permission:create-game-screenshots | create-game-screenshots; existing game; slot 1–16 |
 | GET\|HEAD | `games/{gameid}/screenshot/show/{screenid}/{full?}` | `ScreenshotController@show` | web | public existing screenshot/fallback; writes derived thumbnail cache; storage path and visibility boundaries P01-04/P01-05 |
+| GET\|HEAD | `games/{gameid}/screenshot/preview/{screenid}/{size}` | `ScreenshotController@preview` | web | current GameVisibility for every request; fixed slot 1–16 and size 240/480/960; canonical screenshot path, bounded single raster, private/no-store; no stored derivative or source mutation |
 | POST | `games/{gameid}/screenshot/upload/{screenid}` | `ScreenshotController@upload` | web, permission:create-game-screenshots, throttle:30,1,image-upload | create-game-screenshots; existing game; slot 1–16; bounded decoded PNG; serialized transactional slot replacement; preserve previous bytes |
 | GET\|HEAD | `games/{game}` | `GameController@show` | web | GamePolicy (create/update/delete/changeVisibility); public index/show; existing game only, view telemetry GET only |
 | PUT\|PATCH | `games/{game}` | `GameController@update` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |

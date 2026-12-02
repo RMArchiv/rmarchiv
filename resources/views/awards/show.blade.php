@@ -46,7 +46,7 @@
                                         @endif
                                     </div>
                                     <a class="float-start" href="{{ url('games', $a->game->id) }}">
-                                        <img width="100px" class="mx-3" src='{{ route('screenshot.show', [$a->game->id, 1]) }}' alt='{{ trans('app.titlescreen') }}' title='{{ trans('app.titlescreen') }}'/>
+                                        <img width="100" height="75" loading="lazy" decoding="async" class="rm-list-preview mx-3" src='{{ route('screenshot.preview', [$a->game->id, 1, 240]) }}' alt='{{ trans('app.titlescreen') }}' title='{{ trans('app.titlescreen') }}'/>
                                     </a>
                                     <div class="thread-info">
                                         <div class="media-heading">

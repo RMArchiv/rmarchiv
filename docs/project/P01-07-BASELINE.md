@@ -124,3 +124,44 @@ Reproduktion: docker exec rmarchiv_web_dev php /var/www/scripts/performance-quer
 | Mobil /board/cat/1 | 508–516 | 0.007–0.008 | 665–685 | 343457–343471 |
 
 Erster gedrosselter Mobilaufruf Detail mit 30-s-Timeout bei load, anschließend alle sechs Mobilnavigationen erfolgreich in frischem Container. Desktop sechs erfolgreich. Kein Overflow. Kein früherer identischer Detail-/Forum-Browserwert verfügbar; ergänzende Baseline, nicht als Vorher-Nachher-Verbesserung werten. Desktop-Detail-CLS besonders auffällig, #507. Container entfernt. INP und stabiler Bildvergleich weiterhin offen.
+
+## Nachmessung — Seitengewicht und Layoutstabilität (#507)
+
+Datum 2026-12-02, Anwendungscode nach dfe3837f. CI 46840271836 vollständig success (210 Tests/3740 Assertions), #506 geschlossen. Gleiches HTTP-/Browserprofil wie Ausgangsmessung; 5 + 4 Routen mit je 11 Abrufen = 99 erwartete Statuscodes. Zweite Reihe nach finalem 320px-CSS-Fix und Single-Raster-Decoder. Keine Servercache-Flushs, keine künstliche Änderung von Bestandsdaten.
+
+| Route | HTML vorher → nachher (Bytes) | HTTP p50 vorher → nachher (ms) | HTTP p95 vorher → nachher (ms) |
+|---|---:|---:|---:|
+| / | 86778 → 86839 | 226.5 → 170.3 | 444.6 → 234.1 |
+| /games | 227906 → 104249 (-54.3%) | 261.2 → 222.7 / 201.7 | 359.9 → 351.3 / 235.2 |
+| /tags | 372400 → 143854 (-61.4%) | 148.9 → 141.0 / 152.8 | 315.6 → 379.6 / 172.0 |
+| /stats | 28473 → 28642 | 584.2 → 559.6 / 558.6 | 698.3 → 767.6 / 878.2 |
+| /games/2759 | 55658 → 56857 | 98.5 → 75.3 / 85.0 | 121.4 → 131.0 / 116.0 |
+
+Katalog und Tags übertreffen HTML-Ziel -30%; gleiche sichtbare Inhalte, 1048 Tags in UI-Stichprobe, Filteroptionen behalten. Statistik-p95 <1s, aber zweite Reihe >10% über ursprünglicher Baseline: Ausreißer weiterhin dokumentiert, kein pauschal bestandenes Regressionsgate.
+
+Stabiler Bildvergleich (gleicher Slot desselben öffentlichen Spiels 2759): legacy JPEG /screenshot/show/1 52640 Bytes; /screenshot/preview/1/240 13420 Bytes (-74.5%), /960 56613 Bytes in erster Reihe; /screenshot/show/1/1 Originalgrößenansicht 46930 Bytes PNG. Größere Preview muss nicht kleiner als bereits komprimierte Alt-JPEG-Datei sein. Keine Originaländerung, nur feste Vorschaugrößen. Alle drei Preview-Varianten werden pro Request aus Original abgeleitet, keine neue persistente Cache-Schicht. Rechteprüfung, Pfadgrenzen, Format-/Pixel-/Dateigrößenlimit und Single-Raster-Decode; CPU-Kosten unter Last noch nicht isoliert gemessen.
+
+### Browser nach finalem CSS-Fix
+
+Je zwei frische Kontexte pro Profil/Route. Zusätzlich erste 20 erfolgreiche Navigationen vor finalem 320px-Fix. 40 erfolgreiche Messnavigationen insgesamt. Hier nur letzte Messreihe:
+
+| Profil / Route | LCP (ms) | CLS | Load (ms) | Transfer (Bytes) | Bildbytes | Bilder |
+|---|---:|---:|---:|---:|---:|---:|
+| Desktop / | 252–268 | 0.049–0.081 | 280–296 | 442758–457255 | 122831–137250 | 10 |
+| Desktop /games | 336–392 | 0.006–0.008 | 321–370 | 516027–516376 | 185977–186325 | 30 |
+| Desktop /tags | 252–264 | 0.006 | 239–249 | 301822–301842 | 7940–7950 | 1 |
+| Desktop /stats | 788–908 | 0.006 | 841–879 | 355859–355889 | 7945–7955 | 1 |
+| Desktop /games/2759 | 212–240 | 0.006–0.047 | 193–220 | 466382–466788 | 150919–151328 | 13 |
+| Mobil / | 1136–1360 | 0.011–0.012 | 1332–1552 | 417381–430831 | 97379–110889 | 10 |
+| Mobil /games | 504–520 | 0.013 | 846–854 | 427291–427325 | 99939–99974 | 21 |
+| Mobil /tags | 484–552 | 0.013 | 673–731 | 301834–301881 | 7950–7955 | 1 |
+| Mobil /stats | 976–1008 | 0.008–0.010 | 1421–1439 | 355865–355876 | 7950–7955 | 1 |
+| Mobil /games/2759 | 476–516 | 0.007–0.008 | 752–783 | 466338–466442 | 150871–150974 | 13 |
+
+Alle CLS <=0.1, LCP <=2500ms, kein horizontaler Overflow in dieser Serie. Desktop-Katalog gleiche Bildanzahl 30, Transfer rund 1.03 MB→516 KB und Bildbytes 697 KB→186 KB (Logo variiert; nicht ausschließlich Thumb-Effekt). Startseite Zufallsspiel und Headerlogo nicht identisch; Bildbytes/Transfer keine streng kontrollierten Vergleichswerte. Fester Slot-Vergleich oben isoliert den Größenunterschied. Mobil Lazy-Load reduziert initiale Bildanzahl; kein Vollseiten-Scroll in Messprofil. Desktop-Statistik-LCP max. 908 ms vs 800 ms in zwei Stichproben; keine belastbare p95-Aussage aus n=2.
+
+### Bedienbarkeit / Interaktion
+
+scripts/browser-performance-ui.cjs im selben Playwright-Container ausführbar. 320/390/768/1024/1440, je Katalog und gültige Maker-Filter-Navigation, Tags, vier Chart.js-Charts, Detail mit aktiver Vorschau, Galerie-Wechsel und unverändertem Original-Link. Vor Fix /stats bei 320px 176px horizontaler Overflow; Tabellenlayout und Chart-Frames korrigiert, alle fünf Größen erfolgreich. Tatsächliche Event-Timing-Einträge (durationThreshold 16ms) für Auswahl per Tastatur und Galerie-Thumbnail: 9 beobachtete 16–24ms, 1 nicht beobachtet (unter Schwelle oder nicht emittiert), keine Feld-INP-Aussage. Nicht als offizieller INP p75 ausgeben; repräsentatives gedrosseltes Interaktionsprofil, 200%-Zoom und echte Nutzerverteilung noch nicht vollständig belegt. Keine neue produktive Telemetrie. Temporärer Container entfernt.
+
+CI der neuen zwei ScreenshotPreviewTest-Featuretests ausstehend. #507 bleibt bis CI/Abnahme offen; tatsächliche Performance-Grenzen, fehlende Betreiber-Integrationsnachweise P01-04/05/06 und Phase-01-Gate unverändert.

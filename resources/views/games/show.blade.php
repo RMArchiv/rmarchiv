@@ -82,7 +82,7 @@
                                                     <div class="carousel-inner">
                                                         @for($i = 1; $i <= count($screenshots); $i++)
                                                             <div class="{{'carousel-item ' . ($i==1 ? 'active':'')}}">
-                                                                <img onerror="this.onerror=null; this.src='/assets/no_image.png'"  class="d-block w-100" style="" src='{{ route('screenshot.show', [$game->id, $i]) }}'
+                                                                <img onerror="this.onerror=null; this.src='/assets/no_image.png'"  class="d-block w-100 rm-feature-preview" width="960" height="720" @if($i > 1) loading="lazy" @endif decoding="async" src='{{ route('screenshot.preview', [$game->id, $i, 960]) }}'
                                                                             alt='{{ $i==1 ? trans('app.screenshot'):trans('app.titlescreen') }}' title='{{ $i==1 ? trans('app.screenshot'):trans('app.titlescreen') }}'/>
                                                             <div class="mt-2 d-flex gap-2">
                                                                 <x-common.iconbutton showtextfrom="lg" icon="fa fa-expand" :href="route('screenshot.show', [$game->id, $i, $i])">{{ trans('app.show_original_size') }}</x-common.iconbutton>
@@ -110,7 +110,7 @@
                                                     @endif
                                                 </div>
                                                 @else
-                                                <img class="d-block w-100" style="" src='{{ route('screenshot.show', [$game->id, 1]) }}'
+                                                <img class="d-block w-100 rm-feature-preview" width="960" height="720" decoding="async" src='{{ route('screenshot.preview', [$game->id, 1, 960]) }}'
                                                     alt='{{ trans('app.titlescreen') }}' title='{{ trans('app.titlescreen') }}'/>
                                                     @if($videoUrl)
                                                         <x-common.external-embed provider="YouTube" :url="$videoUrl" />
@@ -119,7 +119,7 @@
                                                 <div class="d-flex flex-wrap mt-2 row-gap-1">
                                                     @for($i = 1; $i <= count($screenshots); $i++)
                                                         <button type="button" data-bs-target="#screenshot-carousel-fade" data-bs-slide-to="{{$i-1}}" style="width:{{ $thumbnailWidth }}" class=" carousel-control {{' ' . ($i==1 ? 'active':'')}} btn btn-link p-0">
-                                                            <img  onerror="this.onerror=null; this.src='/assets/no_image.png'" class="w-100 d-block" style=";" src='{{ route('screenshot.show', [$game->id, $i]) }}'
+                                                            <img  onerror="this.onerror=null; this.src='/assets/no_image.png'" class="w-100 d-block rm-gallery-preview" width="240" height="180" loading="lazy" decoding="async" src='{{ route('screenshot.preview', [$game->id, $i, 240]) }}'
                                                                         alt='{{ $i==1 ? trans('app.screenshot'):trans('app.titlescreen') }}' title='{{ $i==1 ? trans('app.screenshot'):trans('app.titlescreen') }}'/>
                                                         </button>
                                                     @endfor

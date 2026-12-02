@@ -19,7 +19,7 @@
                         {{ trans('app.releases_per_year') }}
                     </div>
                     <div class="card-body" id="release_per_year">
-                        <canvas id="releasePerYear"    width="100%"    height="100%"></canvas>
+                        <div class="rm-chart-frame"><canvas id="releasePerYear"></canvas></div>
                     </div>
                 </div>
             </div>
@@ -29,7 +29,7 @@
                         <a href="/developer/6">Hall of Kelven...</a>
                     </div>
                     <div class="card-body" id="relkelven_div">
-                        <canvas id="releasePerYearKelven"    width="100%"    height="100%"></canvas>
+                        <div class="rm-chart-frame"><canvas id="releasePerYearKelven"></canvas></div>
                     </div>
                 </div>
             </div>
@@ -58,8 +58,8 @@
                     <div class="card-header">
                         {{ trans('app.makerchart') }}
                     </div>
-                    <div class="card-body" id="makerchart_div" style="display:flex,max-height:500px">
-                        <canvas id="releasesPerMaker"    width="100%"    height="100%"></canvas>
+                    <div class="card-body" id="makerchart_div">
+                        <div class="rm-chart-frame"><canvas id="releasesPerMaker"></canvas></div>
                     </div>
                 </div>
             </div>
@@ -68,7 +68,7 @@
                     <div class="card-header">
                         {{ trans('app.filestats') }}
                     </div>
-                    <table class="table table-sm">
+                    <table class="table table-sm rm-file-stats">
                         <thead>
                         <tr>
                             <th><small>{{ trans('app.filecategory') }}</small></th>
@@ -123,9 +123,9 @@
                     <div class="card-header">
                         <a>Maker Timeline</a>
                     </div>
-                    <div class="d-flex justify-content-center" style="max-height: 90vh">
-                        <div class="card-body p-0 d-flex justify-content-center" id="relkelven_div" style="max-width: 760px">
-                            <canvas id="makerTimeline"    width="100%"    height="100%"></canvas>
+                    <div class="d-flex justify-content-center">
+                        <div class="card-body" id="maker_timeline_div">
+                            <div class="rm-chart-frame rm-chart-wide"><canvas id="makerTimeline"></canvas></div>
                         </div>
                     </div>
                 </div>
@@ -165,6 +165,8 @@
                 ]
             },
             options: {
+                maintainAspectRatio: false,
+                responsive: true,
                 scales: {
                     y: {
                         beginAtZero: true,
@@ -215,6 +217,8 @@
                 ]
             },
             options: {
+                maintainAspectRatio: false,
+                responsive: true,
                 scales: {
                     y: {
                         beginAtZero: true,
@@ -268,6 +272,8 @@
                 ]
             },
             options: {
+                maintainAspectRatio: false,
+                responsive: true,
                 plugins: {
                     legend: {
                         position: 'bottom',
@@ -293,6 +299,8 @@
 
             },
             options: {
+                maintainAspectRatio: false,
+                responsive: true,
                 scales: {
                     y: {
                         beginAtZero: true,

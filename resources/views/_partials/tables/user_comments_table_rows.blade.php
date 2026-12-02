@@ -2,7 +2,7 @@
     <a class="float-end" href="{{ url('games', $game->id) }}">
         <span class="badge">{{ trans('app.comments') }}: {{ $game->comments }}</span>
     </a>
-    <a class="float-start" href="{{ url('games', $game->id) }}"><img width="100px" class="me-3" src='{{ route('screenshot.show', [$game->id, 1]) }}' alt='{{ trans('app.titlescreen') }}' title='{{ trans('app.titlescreen') }}'/></a>
+    <a class="float-start" href="{{ url('games', $game->id) }}"><img width="100" height="75" loading="lazy" decoding="async" class="rm-list-preview me-3" src='{{ route('screenshot.preview', [$game->id, 1, 240]) }}' alt='{{ trans('app.titlescreen') }}' title='{{ trans('app.titlescreen') }}'/></a>
     <div class="thread-info">
         <div class="media-heading">
             @if($game->gamefiles->count() > 0)

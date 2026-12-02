@@ -17,14 +17,11 @@
 
                     </div>
                     <ul class="list-group">
-                        @foreach($tags as $t)
-                            @if($t->tag_relations_count <> 0 and $t->title <> '')
-                                <li class="list-group-item">
-                                    <a href='{{ url('tags/game',$t->id) }}'>{{ $t->title }}</a>
-                                    <span class="badge">{{ $t->tag_relations_count }}</span>
-                                </li>
-                            @endif
-                        @endforeach
+@foreach($tags as $t)
+@if($t->tag_relations_count > 0 && $t->title !== '')
+<li class="list-group-item"><a href="{{ url('tags/game',$t->id) }}">{{ $t->title }}</a> <span class="badge">{{ $t->tag_relations_count }}</span></li>
+@endif
+@endforeach
                     </ul>
                 </div>
             </div>

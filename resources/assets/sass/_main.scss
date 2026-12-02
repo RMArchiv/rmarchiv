@@ -328,3 +328,17 @@ body {
 .border-rm-back-alpha {
   border-color: rgba($rm-back,0.8) !important;
 }
+
+// Reserve media geometry before the network response. Never crop archive art.
+.rm-header-logo { height: 100px; object-fit: contain; }
+.rm-list-preview { width: 100px; height: 75px; object-fit: contain; }
+.rm-feature-preview, .rm-gallery-preview { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; }
+.rm-chart-frame { position: relative; width: 100%; aspect-ratio: 2 / 1; min-height: 220px; }
+.rm-chart-wide { max-width: 760px; margin-inline: auto; min-height: 320px; }
+
+.rm-chart-frame { min-width: 0; }
+.rm-chart-frame canvas { position: absolute; inset: 0; max-width: 100%; }
+#maker_timeline_div { min-width: 0; }
+@media (max-width: 575.98px) {
+  .rm-file-stats { table-layout: fixed; overflow-wrap: anywhere; }
+}

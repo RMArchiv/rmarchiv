@@ -8,7 +8,7 @@
             </div>
             <div class="card-body">
                 <a href='{{ url('games', $cdc->game_id) }}'>
-                    <img width="100%" src="{{ route('screenshot.show', [$cdc->game_id, 1]) }}"/>
+                    <img class="rm-feature-preview" width="480" height="360" decoding="async" src="{{ route('screenshot.preview', [$cdc->game_id, 1, 480]) }}" alt="{{ trans('app.titlescreen') }}"/>
                 </a>
             </div>
             <div class="card-footer">

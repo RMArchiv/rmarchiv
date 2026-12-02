@@ -64,6 +64,42 @@ class ScreenshotController extends Controller
         }
     }
 
+    /** Fixed-size previews; the original and legacy screenshot URLs stay unchanged. */
+    public function preview($gameid, $screenid, $size)
+    {
+        abort_unless(in_array((string) $size, ['240', '480', '960'], true)
+            && ctype_digit((string) $screenid) && (int) $screenid >= 1 && (int) $screenid <= self::MAX_SCREENSHOT_COUNT, 404);
+        Game::visibleTo(\Auth::user())->findOrFail($gameid);
+        $screenshot = Screenshot::whereGameId($gameid)->where('screenshot_id', $screenid)->first();
+        $path = $screenshot
+            ? app(\App\Services\ArchiveDownload::class)->path($screenshot->filename, 'screenshots')
+            : public_path('assets/no_image.png');
+        $info = @getimagesize($path);
+        abort_unless(is_array($info) && in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_GIF, IMAGETYPE_WEBP], true)
+            && $info[0] > 0 && $info[1] > 0 && $info[0] <= 4096 && $info[1] <= 4096
+            && $info[0] * $info[1] <= 4_000_000 && filesize($path) <= 20 * 1024 * 1024, 404);
+        // No public derivative files or cache bypass: visibility is checked on every request.
+        // A single GD raster also bounds decoding of legacy animated images.
+        $raster = match ($info[2]) {
+            IMAGETYPE_PNG => @imagecreatefrompng($path),
+            IMAGETYPE_JPEG => @imagecreatefromjpeg($path),
+            IMAGETYPE_GIF => @imagecreatefromgif($path),
+            IMAGETYPE_WEBP => @imagecreatefromwebp($path),
+        };
+        abort_unless($raster instanceof \GdImage, 404);
+        try {
+            $image = Image::read($raster)->scaleDown(width: (int) $size, height: (int) $size);
+            return response((string) $image->toJpeg(quality: 80), 200, [
+                'Content-Type' => 'image/jpeg',
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+                'Content-Security-Policy' => "sandbox; default-src 'none'",
+            ]);
+        } catch (\Intervention\Image\Exceptions\DecoderException) {
+            abort(404);
+        }
+    }
+
     public function create($gameid, $screenid)
     {
         if (\Auth::check()) {
