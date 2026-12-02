@@ -22,14 +22,23 @@ class OidcController extends Controller
             abort(404);
         }
 
-        $metadata = $this->metadata();
+        // Failed discovery must not leave a previously issued login flow active.
+        $request->session()->forget(['oidc_state', 'oidc_nonce']);
+        try {
+            $metadata = $this->metadata();
+        } catch (\Throwable $exception) {
+            \Log::warning('OIDC discovery failed.', ['exception_type' => get_class($exception)]);
+            return $this->loginError(__('app.oidc_login_failed'));
+        }
+
         $state = Str::random(40);
         $nonce = Str::random(40);
 
         $request->session()->put('oidc_state', $state);
         $request->session()->put('oidc_nonce', $nonce);
 
-        return redirect()->away($metadata['authorization_endpoint'].'?'.http_build_query([
+        $endpoint = $metadata['authorization_endpoint'];
+        return redirect()->away($endpoint.(str_contains($endpoint, '?') ? '&' : '?').http_build_query([
             'client_id' => config('oidc.client_id'),
             'redirect_uri' => config('oidc.redirect_uri'),
             'response_type' => 'code',
@@ -58,7 +67,7 @@ class OidcController extends Controller
             return $this->loginError(__('app.oidc_login_failed'));
         }
 
-        if (!is_string($request->input('code')) || !$request->filled('code')) {
+        if (!is_string($nonce) || $nonce === '' || !is_string($request->input('code')) || !$request->filled('code')) {
             return $this->loginError(__('app.oidc_login_failed'));
         }
 
@@ -66,6 +75,9 @@ class OidcController extends Controller
             $metadata = $this->metadata();
             $token = $this->exchangeCode($metadata['token_endpoint'], $request->get('code'));
             $idTokenClaims = $this->validateIdToken($token['id_token'] ?? '', $metadata);
+            if (!is_string($idTokenClaims['nonce'] ?? null) || !hash_equals($nonce, $idTokenClaims['nonce'])) {
+                throw new \RuntimeException('OIDC nonce mismatch.');
+            }
             $userinfo = $this->userinfo($metadata['userinfo_endpoint'], $token['access_token'] ?? '');
             if (!is_string($idTokenClaims['sub'] ?? null) || $idTokenClaims['sub'] === ''
                 || ($userinfo['sub'] ?? null) !== $idTokenClaims['sub']) {
@@ -81,10 +93,6 @@ class OidcController extends Controller
                         && ($idTokenClaims['email'] ?? null) === $userinfo['email']);
             } else {
                 $claims['email_verified'] = ($idTokenClaims['email_verified'] ?? false) === true;
-            }
-
-            if (!is_string($nonce) || $nonce === '' || !is_string($idTokenClaims['nonce'] ?? null) || !hash_equals($nonce, $idTokenClaims['nonce'])) {
-                return $this->loginError(__('app.oidc_login_failed'));
             }
 
             $user = $this->findOrCreateUser($claims);
@@ -113,12 +121,11 @@ class OidcController extends Controller
             'code' => $code,
         ];
 
-        return Http::asForm()
+        return $this->providerJson(Http::asForm()
             ->acceptJson()
+            ->withoutRedirecting()
             ->timeout(10)
-            ->post($tokenEndpoint, $form)
-            ->throw()
-            ->json();
+            ->post($tokenEndpoint, $form));
     }
 
     protected function userinfo(string $userinfoEndpoint, string $accessToken): array
@@ -127,34 +134,65 @@ class OidcController extends Controller
             throw new \RuntimeException('OIDC access_token fehlt.');
         }
 
-        return Http::withToken($accessToken)
+        return $this->providerJson(Http::withToken($accessToken)
             ->acceptJson()
+            ->withoutRedirecting()
             ->timeout(10)
-            ->get($userinfoEndpoint)
-            ->throw()
-            ->json();
+            ->get($userinfoEndpoint));
     }
 
     protected function metadata(): array
     {
-        $issuer = rtrim(config('oidc.issuer'), '/');
-        if ($issuer === '' || config('oidc.client_id') === '' || config('oidc.client_secret') === '') {
+        $issuer = config('oidc.issuer');
+        if (!$this->isHttpsEndpoint($issuer, false)
+            || !is_string(config('oidc.client_id')) || config('oidc.client_id') === ''
+            || !is_string(config('oidc.client_secret')) || config('oidc.client_secret') === '') {
             throw new \RuntimeException('OIDC ist nicht vollständig konfiguriert.');
         }
 
-        $metadata = Http::acceptJson()
+        $metadata = $this->providerJson(Http::acceptJson()
+            ->withoutRedirecting()
             ->timeout(10)
-            ->get($issuer.'/.well-known/openid-configuration')
-            ->throw()
-            ->json();
+            ->get(rtrim($issuer, '/').'/.well-known/openid-configuration'));
+
+        // Reject inconsistent discovery before using any endpoint or sending credentials.
+        if (($metadata['issuer'] ?? null) !== $issuer) {
+            throw new \RuntimeException('OIDC discovery issuer mismatch.');
+        }
 
         foreach (['authorization_endpoint', 'token_endpoint', 'userinfo_endpoint', 'jwks_uri'] as $key) {
-            if (empty($metadata[$key])) {
-                throw new \RuntimeException("OIDC Metadata ohne {$key}.");
+            if (!$this->isHttpsEndpoint($metadata[$key] ?? null)) {
+                throw new \RuntimeException('OIDC discovery endpoint invalid.');
             }
         }
 
         return $metadata;
+    }
+
+    private function isHttpsEndpoint(mixed $url, bool $allowQuery = true): bool
+    {
+        if (!is_string($url) || !filter_var($url, FILTER_VALIDATE_URL)
+            || preg_match('/[\\x00-\\x20\\x7f\\\\\\\\]/', $url)) {
+            return false;
+        }
+        $parts = parse_url($url);
+
+        return is_array($parts) && ($parts['scheme'] ?? null) === 'https'
+            && !empty($parts['host']) && !isset($parts['user']) && !isset($parts['pass'])
+            && !isset($parts['fragment']) && ($allowQuery || !isset($parts['query']));
+    }
+
+    private function providerJson(\Illuminate\Http\Client\Response $response): array
+    {
+        if (!$response->successful()) {
+            throw new \RuntimeException('OIDC provider request failed.');
+        }
+        $data = $response->json();
+        if (!is_array($data)) {
+            throw new \RuntimeException('OIDC provider response invalid.');
+        }
+
+        return $data;
     }
 
     protected function validateIdToken(string $idToken, array $metadata): array
@@ -171,7 +209,8 @@ class OidcController extends Controller
         $header = $this->jsonFromJwtPart($parts[0]);
         $claims = $this->jsonFromJwtPart($parts[1]);
 
-        if (($header['alg'] ?? '') !== 'RS256' || empty($header['kid'])) {
+        if (($header['alg'] ?? '') !== 'RS256' || !is_string($header['kid'] ?? null)
+            || $header['kid'] === '' || strlen($header['kid']) > 255) {
             throw new \RuntimeException('OIDC id_token nutzt keinen unterstützten Signaturalgorithmus.');
         }
 
@@ -188,17 +227,25 @@ class OidcController extends Controller
             throw new \RuntimeException('OIDC issuer stimmt nicht überein.');
         }
 
-        $audience = (array) ($claims['aud'] ?? []);
-        if (! in_array(config('oidc.client_id'), $audience, true)) {
+        $audience = $claims['aud'] ?? null;
+        $audience = is_string($audience) ? [$audience] : $audience;
+        if (!is_array($audience) || !array_is_list($audience)
+            || count(array_filter($audience, fn ($item) => is_string($item) && $item !== '')) !== count($audience)
+            || !in_array(config('oidc.client_id'), $audience, true)) {
             throw new \RuntimeException('OIDC audience stimmt nicht überein.');
         }
 
-        if (! empty($claims['azp']) && $claims['azp'] !== config('oidc.client_id')) {
+        if ((count($audience) > 1 || array_key_exists('azp', $claims))
+            && ($claims['azp'] ?? null) !== config('oidc.client_id')) {
             throw new \RuntimeException('OIDC authorized party stimmt nicht überein.');
         }
 
-        if (empty($claims['exp']) || (int) $claims['exp'] < time()) {
-            throw new \RuntimeException('OIDC id_token ist abgelaufen.');
+        $now = time();
+        if (!is_int($claims['exp'] ?? null) || $claims['exp'] <= $now
+            || !is_int($claims['iat'] ?? null) || $claims['iat'] > $now + 60
+            || $claims['iat'] >= $claims['exp']
+            || (array_key_exists('nbf', $claims) && (!is_int($claims['nbf']) || $claims['nbf'] > $now + 60))) {
+            throw new \RuntimeException('OIDC token time claims invalid.');
         }
 
         return $claims;
@@ -305,15 +352,24 @@ class OidcController extends Controller
 
     protected function jwkForKid(string $jwksUri, string $kid): array
     {
-        $jwks = Http::acceptJson()->timeout(10)->get($jwksUri)->throw()->json();
-
-        foreach ($jwks['keys'] ?? [] as $key) {
-            if (($key['kid'] ?? '') === $kid) {
-                return $key;
-            }
+        $jwks = $this->providerJson(Http::acceptJson()->withoutRedirecting()->timeout(10)->get($jwksUri));
+        $keys = $jwks['keys'] ?? null;
+        if (!is_array($keys)) {
+            throw new \RuntimeException('OIDC JWKS invalid.');
         }
 
-        throw new \RuntimeException('OIDC JWKS enthält den benötigten Key nicht.');
+        $matches = array_values(array_filter($keys, fn ($key) => is_array($key) && ($key['kid'] ?? null) === $kid));
+        if (count($matches) !== 1) {
+            throw new \RuntimeException('OIDC JWKS key missing or ambiguous.');
+        }
+
+        $key = $matches[0];
+        if (($key['use'] ?? 'sig') !== 'sig' || ($key['alg'] ?? 'RS256') !== 'RS256'
+            || (array_key_exists('key_ops', $key) && (!is_array($key['key_ops']) || !in_array('verify', $key['key_ops'], true)))) {
+            throw new \RuntimeException('OIDC JWKS key not intended for verification.');
+        }
+
+        return $key;
     }
 
     protected function publicKeyFromJwk(array $jwk): string

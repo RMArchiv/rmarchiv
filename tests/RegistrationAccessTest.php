@@ -136,7 +136,7 @@ final class RegistrationAccessTest extends TestCase
         return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
     }
 
-    private function provider(array $claims = [], array $userinfo = [], bool $validSignature = true): void
+    private function provider(array $claims = [], array $userinfo = [], bool $validSignature = true, array $metadata = [], array $keyAttributes = [], int $tokenStatus = 200): void
     {
         $issuer = 'https://provider.example.invalid/';
         config([
@@ -148,7 +148,7 @@ final class RegistrationAccessTest extends TestCase
         $rsa = openssl_pkey_get_details($key)['rsa'];
         $payload = array_replace([
             'iss' => $issuer, 'sub' => 'fixture-subject', 'aud' => 'fixture-client',
-            'exp' => time() + 300, 'nonce' => 'fixture-nonce', 'email' => 'oidc-fixture@example.invalid',
+            'iat' => time() - 10, 'exp' => time() + 300, 'nonce' => 'fixture-nonce', 'email' => 'oidc-fixture@example.invalid',
             'email_verified' => true, 'preferred_username' => 'oidc-fixture',
         ], $claims);
         $jwt = $this->base64url(json_encode(['alg' => 'RS256', 'kid' => 'fixture'], JSON_THROW_ON_ERROR)).'.'
@@ -159,13 +159,13 @@ final class RegistrationAccessTest extends TestCase
         Http::swap(new \Illuminate\Http\Client\Factory());
         Http::preventStrayRequests();
         Http::fake([
-            $issuer.'.well-known/openid-configuration' => Http::response([
+            $issuer.'.well-known/openid-configuration' => Http::response(array_replace([
                 'issuer' => $issuer, 'authorization_endpoint' => $issuer.'authorize',
                 'token_endpoint' => $issuer.'token', 'userinfo_endpoint' => $issuer.'userinfo', 'jwks_uri' => $issuer.'keys',
-            ]),
-            $issuer.'token' => Http::response(['id_token' => $jwt, 'access_token' => 'fixture-access']),
-            $issuer.'keys' => Http::response(['keys' => [['kid' => 'fixture', 'kty' => 'RSA',
-                'n' => $this->base64url($rsa['n']), 'e' => $this->base64url($rsa['e'])]]]),
+            ], $metadata)),
+            $issuer.'token' => Http::response(['id_token' => $jwt, 'access_token' => 'fixture-access'], $tokenStatus),
+            $issuer.'keys' => Http::response(['keys' => [array_replace(['kid' => 'fixture', 'kty' => 'RSA',
+                'n' => $this->base64url($rsa['n']), 'e' => $this->base64url($rsa['e'])], $keyAttributes)]]),
             $issuer.'userinfo' => Http::response(array_replace(['sub' => $payload['sub'], 'email' => $payload['email'], 'email_verified' => $payload['email_verified']], $userinfo)),
         ]);
     }
@@ -245,5 +245,70 @@ final class RegistrationAccessTest extends TestCase
         $this->assertGuest();
         $this->assertDatabaseCount('users', 0);
         $this->assertDatabaseCount('user_settings', 0);
+    }
+
+    public function test_oidc_discovery_rejects_bad_issuer_and_endpoints_before_using_them(): void
+    {
+        foreach ([
+            ['issuer' => 'https://other.example.invalid/'],
+            ['authorization_endpoint' => 'http://provider.example.invalid/authorize'],
+            ['token_endpoint' => 'http://provider.example.invalid/token'],
+            ['userinfo_endpoint' => 'https://user@provider.example.invalid/userinfo'],
+            ['jwks_uri' => 'https://provider.example.invalid/keys#fragment'],
+            ['jwks_uri' => ['https://provider.example.invalid/keys']],
+        ] as $metadata) {
+            $this->provider(metadata: $metadata);
+            $this->withSession(['oidc_state' => 'old-state', 'oidc_nonce' => 'old-nonce'])
+                ->get('/auth/oidc')->assertRedirect(route('login'))
+                ->assertSessionMissing('oidc_state')->assertSessionMissing('oidc_nonce');
+            Http::assertSentCount(1);
+
+            $this->provider(metadata: $metadata);
+            $this->oidcCallback()->assertRedirect(route('login'));
+            Http::assertSentCount(1);
+            $this->assertGuest();
+        }
+        $this->provider(metadata: ['authorization_endpoint' => 'https://provider.example.invalid/authorize?existing=1']);
+        $response = $this->get('/auth/oidc')->assertRedirect();
+        $location = $response->headers->get('Location');
+        parse_str(parse_url($location, PHP_URL_QUERY), $params);
+        $this->assertSame('1', $params['existing']);
+        $this->assertSame('fixture-client', $params['client_id']);
+        $this->assertSame(session('oidc_state'), $params['state']);
+        $this->assertSame(session('oidc_nonce'), $params['nonce']);
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_oidc_rejects_invalid_token_time_audience_and_key_contracts(): void
+    {
+        Event::fake([Obyx::class]);
+        $this->role('user', 4);
+        foreach ([
+            ['exp' => time() - 1], ['exp' => (string) (time() + 300)],
+            ['iat' => null], ['iat' => time() + 120], ['nbf' => time() + 120],
+            ['aud' => ['fixture-client', 'other']], ['aud' => ['fixture-client', 1]],
+            ['aud' => ['fixture-client', 'other'], 'azp' => 'other'],
+            ['azp' => ''], ['nonce' => 'wrong-nonce'],
+        ] as $claims) {
+            $this->provider($claims);
+            $this->oidcCallback()->assertRedirect(route('login'));
+            Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/userinfo'));
+            $this->assertGuest();
+        }
+        foreach ([['use' => 'enc'], ['alg' => 'RS512'], ['key_ops' => ['encrypt']]] as $attributes) {
+            $this->provider(keyAttributes: $attributes);
+            $this->oidcCallback()->assertRedirect(route('login'));
+            Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/userinfo'));
+            $this->assertGuest();
+        }
+        $this->provider(tokenStatus: 302);
+        $this->oidcCallback()->assertRedirect(route('login'));
+        Http::assertSentCount(2);
+        $this->assertDatabaseCount('users', 0);
+
+        $this->provider(['aud' => ['fixture-client', 'other'], 'azp' => 'fixture-client', 'nbf' => time() - 10]);
+        $this->oidcCallback()->assertRedirect('/');
+        $this->assertAuthenticated();
+        $this->assertDatabaseCount('users', 1);
     }
 }

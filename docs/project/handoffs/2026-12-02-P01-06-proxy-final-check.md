@@ -34,3 +34,7 @@ CI 46786337644: PHPUnit success (vorher 189/3072), rar-worker success; neue Brow
 | Authentifizierte Session | Synthetische Featuretests CI 46780319267 grün, echte isolierte HTTPS-Browser-CI 46786926705 nach Runner-/Mailer-Korrektur ausstehend; reale autorisierte DEV-Session und Produktions-Alt-Cookie-Rollout nicht behauptet. |
 
 Keine Produktionsabnahme. Die erweiterte Gastprüfung wurde im temporären Chromium-Container vollständig ausgeführt, externe Requests abgefangen, Container entfernt. Wiederholbar mit bestehendem Browser-Runbook; Live-Zweig von scripts/browser-access.cjs auf https://dev.rmarchiv.de. CI-Verifikation des letzten Implementierungsstands entscheidet über weitere Freigabe. Keine Änderungen an der Anwendungslaufzeit durch diese Prüfskripte.
+
+## CI-Abnahme und Blockerentscheidung
+
+CI 46786926705 (40849c4b) und 46787517613 (8f4e244d) vollständig success. Letzter Verify-Log: PHPUnit 189 Tests/3072 Assertions, echte Chromium-HTTPS-Regression Login, intended redirect, CSRF, Gast-Session-Replay, Remember-me-Wiederherstellung und Logout erfolgreich. Kein weiterer CI-Umstieg erforderlich. Autorisierte Anmeldung über den realen DEV-Ingress weiterhin nicht belegt; keine neuen öffentlich erreichbaren Testkonten. #455/#396 offen, P01-06 BLOCKED statt weiterer redundanter Ersatzprüfungen. Legacy-Parent-Domain-Cookies bleiben separat freizugebender Produktionsschritt. Gemäß ADR-0007 unabhängige P01-05-OIDC-Teilaufgabe #505 beginnen, P01-04-Abnahmeabhängigkeit bleibt bestehen.

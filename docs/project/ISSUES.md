@@ -111,6 +111,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-05.01 | [#453](https://github.com/RMArchiv/rmarchiv/issues/453) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Provider- und Session-Abnahme |
 | P01-05.02 | [#454](https://github.com/RMArchiv/rmarchiv/issues/454) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Konsistente Sichtbarkeit und private Caches |
 | P01-05.03 | [#467](https://github.com/RMArchiv/rmarchiv/issues/467) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | Kontextbezogene Sichtbarkeit von Medien prüfen |
+| P01-05.04 | [#505](https://github.com/RMArchiv/rmarchiv/issues/505) | [#395](https://github.com/RMArchiv/rmarchiv/issues/395) | OIDC-Protokollgrenzen und Fehlerszenarien prüfen |
 | P01-06.01 | [#455](https://github.com/RMArchiv/rmarchiv/issues/455) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | Proxy-, HTTPS- und Redirect-Abnahme |
 | P01-06.02 | [#456](https://github.com/RMArchiv/rmarchiv/issues/456) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | News- und Kommentar-Schemaabweichungen prüfen |
 | P01-06.03 | [#501](https://github.com/RMArchiv/rmarchiv/issues/501) | [#396](https://github.com/RMArchiv/rmarchiv/issues/396) | DEV-Indexierung, Metadaten und Telemetrie trennen |
