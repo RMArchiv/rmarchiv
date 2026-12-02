@@ -10,7 +10,14 @@ class GamesFilePolicy
     public function download(?User $user, GamesFile $file): bool
     {
         return (!$user || !$user->isBanned()) && !$file->trashed()
-            && (int) $file->forbidden === 0 && $file->game()->where('is_banned', 0)->exists();
+            && (int) $file->forbidden === 0 && $file->game()->visibleTo($user)->exists();
+    }
+
+    /** Machine backup identity is checked separately by the controller. */
+    public function backup(?User $user, GamesFile $file): bool
+    {
+        return (!$user || !$user->isBanned()) && !$file->trashed()
+            && (int) $file->forbidden === 0 && $file->game()->catalogVisible(true)->exists();
     }
 
     public function play(User $user, GamesFile $file): bool

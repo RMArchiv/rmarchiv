@@ -72,7 +72,7 @@ class GameFileController extends Controller
             ->join('player_file_hashes', 'player_file_hashes.id', '=', 'player_file_gamefile_rel.file_hash_id')
             ->where('player_file_hashes.filehash', $hash)
             ->whereIn('gamefile_id', GamesFile::where('forbidden', 0)
-                ->whereHas('game', fn ($query) => $query->where('is_banned', 0))->select('id'))
+                ->whereHas('game', fn ($query) => $query->visibleTo($request->user()))->select('id'))
             ->exists();
         abort_unless($allowed, 404);
         $path = app(\App\Services\ArchiveDownload::class)->path('games_hashed/'.substr($hash, 0, 2).'/'.$hash, 'games_hashed');
@@ -89,7 +89,7 @@ class GameFileController extends Controller
             && is_string($token) && hash_equals($secret, $token), 403);
         $request->validate(['id' => 'required|integer|min:1', 'filename' => 'prohibited']);
         $file = GamesFile::findOrFail($request->input('id'));
-        $this->authorize('download', $file);
+        $this->authorize('backup', $file);
         $path = app(\App\Services\ArchiveDownload::class)->path($file->filename, 'games');
 
         return response()->download($path, (string) $file->id, ['Cache-Control' => 'private, no-store']);

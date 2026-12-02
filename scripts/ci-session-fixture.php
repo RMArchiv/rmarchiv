@@ -39,4 +39,5 @@ if (!\Illuminate\Support\Facades\Schema::hasTable('users')
 
 $account = \Tests\Support\ArchiveFixtures::account('ci-browser-session');
 \Tests\Support\ArchiveFixtures::game($account);
+\Tests\Support\ArchiveFixtures::game($account, true);
 echo "Isolated browser fixture ready\n";

@@ -16,6 +16,13 @@ class RejectBannedWebUser
             }
             return response()->view('errors.suspended', [], 403);
         }
-        return $next($request);
+        $response = $next($request);
+        if ($request->user()) {
+            // Personalized HTML and opt-in content must never enter a shared cache.
+            $response->headers->set('Cache-Control', 'private, no-store');
+            $response->headers->remove('ETag');
+            $response->headers->remove('Last-Modified');
+        }
+        return $response;
     }
 }

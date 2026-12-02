@@ -12,6 +12,33 @@
         </div>
         <div class="row">
             <div class="col-md-12 mb-3">
+                <form method="POST" action="{{ route('user-settings.nsfw') }}">
+                    @csrf
+                    <div class="card">
+                        <div class="card-header">{{ __('visibility.heading') }}</div>
+                        <div class="card-body">
+                            <input type="hidden" name="show_nsfw" value="0">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="show_nsfw" value="1" id="show_nsfw" aria-describedby="nsfw-help" @checked($settings->show_nsfw)>
+                                <label class="form-check-label" for="show_nsfw">{{ __('visibility.opt_in') }}</label>
+                            </div>
+                            <p id="nsfw-help" class="form-text">{{ __('visibility.help') }}</p>
+                            @error('show_nsfw')
+                                <p class="text-warning" role="alert">{{ $message }}</p>
+                            @enderror
+                            @if(session('visibility_saved'))
+                                <p role="status">{{ __('visibility.saved') }}</p>
+                            @endif
+                        </div>
+                        <div class="card-footer text-end">
+                            <button type="submit" class="btn btn-primary">{{ trans('app.submit') }}</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-12 mb-3">
                 <form action="//{{ config('app.avatar_path') }}/upload.php" method="post" enctype="multipart/form-data">
                     @csrf
                     <div class="card">

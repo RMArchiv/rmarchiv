@@ -24,9 +24,9 @@ class AutocompleteController extends Controller
     {
         $result = [];
 
-        $games = Game::search($term)->get();
+        $games = Game::search($term)->query(fn ($query) => $query->visibleTo(\Auth::user()))->get();
 
-        foreach ($games as $g) {
+        foreach ($games->unique('id') as $g) {
             $result[] = [
                 'id'    => $g->id,
                 'title' => $g->title,
@@ -45,9 +45,9 @@ class AutocompleteController extends Controller
     public function searchNew($term)
     {
         $result = [];
-        $games = Game::search($term)->get();
+        $games = Game::search($term)->query(fn ($query) => $query->visibleTo(\Auth::user()))->get();
         // Simple dev game search - check performance
-        $developers = Developer::search($term)->get();
+        $developers = Developer::search($term)->query(fn ($query) => $query->whereNull('developer.deleted_at'))->get();
 
         foreach ($developers->reverse()->values() as $developer) {
             $devGames = Game::with('developers')
@@ -81,7 +81,7 @@ class AutocompleteController extends Controller
                     'games.nsfw as nsfw',)
                 ->leftJoin('games_developer as gd', 'gd.game_id', '=', 'games.id')
                 ->join('developer', 'gd.developer_id', '=', 'developer.id')
-                ->where('gd.developer_id', '=', $developer->id)->get();
+                ->where('gd.developer_id', '=', $developer->id)->whereNull('gd.deleted_at')->visibleTo(\Auth::user())->get();
             $games = $devGames->merge($games);
         }
         // TODO: Alternative - Compare performance with  - Update similar performance
@@ -106,14 +106,14 @@ class AutocompleteController extends Controller
                 'gameTypeShort' => $g?->gamefiles?->first()?->gamefiletype?->short,
                 'gameType' => $g?->gamefiles?->first()?->gamefiletype?->title,
 
-                'maker' => $g->maker->title,
-                'makerShort' => $g->maker->short,
+                'maker' => $g->maker?->title,
+                'makerShort' => $g->maker?->short,
 
-                'languageIconURLSegment' => strtoupper($g->language->short),
-                'language' => $g->language->name,
+                'languageIconURLSegment' => strtoupper($g->language?->short ?? ''),
+                'language' => $g->language?->name,
 
                 "urlGame" => action('GameController@show', $g->id),
-                'makerLink' => route('maker.show', $g->maker->id),
+                'makerLink' => $g->maker ? route('maker.show', $g->maker->id) : null,
 
                 'id'    => $g->id,
                 "subtitle" => $g->subtitle,
@@ -165,14 +165,14 @@ class AutocompleteController extends Controller
     {
         $result = [];
 
-        $games = \DB::table('games')
+        $games = Game::visibleTo(\Auth::user())
             ->select([
                 'id',
                 'title',
                 'subtitle',
             ])
-            ->where('title', 'like', '%'.$term.'%')
-            ->orWhere('subtitle', 'like', '%'.$term.'%')
+            ->where(fn ($query) => $query->where('title', 'like', '%'.$term.'%')
+                ->orWhere('subtitle', 'like', '%'.$term.'%'))
             ->get();
 
         foreach ($games as $g) {

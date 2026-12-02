@@ -67,7 +67,7 @@ class UserListController extends Controller
     {
         $list = UserList::findOrFail($listid);
         $this->authorize('update', $list);
-        $game = Game::findOrFail($gameid);
+        $game = Game::visibleTo(\Auth::user())->findOrFail($gameid);
         $list->listitems()->firstOrCreate([
             'content_id' => $game->id, 'content_type' => 'game',
         ], ['user_id' => \Auth::id()]);
@@ -80,7 +80,7 @@ class UserListController extends Controller
         // Existing lists are public; the URL must identify the actual owner.
         $list = UserList::whereUserId($userid)->findOrFail($listid);
         $arr = $list->listitems()->where('content_type', 'game')->pluck('content_id')->toArray();
-        $games = Game::find($arr);
+        $games = Game::visibleTo(\Auth::user())->whereKey($arr)->get();
 
         return view('users.lists.show', [
             'list' => $list, 'games' => $games, 'orderby' => '', 'direction' => '',

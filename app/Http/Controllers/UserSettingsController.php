@@ -85,6 +85,17 @@ class UserSettingsController extends Controller
         return redirect()->route('user-settings');
     }
 
+    public function change_nsfw(Request $request)
+    {
+        $data = $request->validate(['show_nsfw' => 'required|boolean']);
+        $settings = $this->settings();
+        $settings->show_nsfw = (bool) $data['show_nsfw'];
+        $settings->save();
+        $request->user()->unsetRelation('settings');
+
+        return redirect()->route('user-settings')->with('visibility_saved', true);
+    }
+
     public function change_language(Request $request)
     {
         $data = $request->validate(['language' => 'required|in:de,en,es']);

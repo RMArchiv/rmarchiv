@@ -19,7 +19,7 @@ class GameController extends Controller
 
     public function index()
     {
-        $games = Game::select([
+        $games = Game::catalogVisible()->select([
             'id',
             'title',
             'subtitle',
@@ -32,7 +32,7 @@ class GameController extends Controller
     public function show($id)
     {
         //Lade Spielinformationen
-        $game = Game::whereId($id)->first();
+        $game = Game::catalogVisible()->whereId($id)->first();
         if (!$game) {
             return response()->json(['message' => 'Game not found.'], 404);
         }
@@ -72,7 +72,7 @@ class GameController extends Controller
 
         //Lade Gamefiles
         $t_files = [];
-        foreach($game->gamefiles()->where('forbidden', 0)->get() as $gf){
+        foreach($game->gamefiles()->withoutTrashed()->where('forbidden', 0)->get() as $gf){
             $t_files[$gf->id]['release_type'] = $gf->gamefiletype?->title;
             $t_files[$gf->id]['release_version'] = $gf->release_version;
             $t_files[$gf->id]['release_date'] = $gf->release_year.'-'.str_pad($gf->release_month,2,0,STR_PAD_LEFT).'-'.str_pad($gf->release_day,2,0,STR_PAD_LEFT);
@@ -85,7 +85,7 @@ class GameController extends Controller
 
     public function show_app()
     {
-        $games = Game::with('developers', 'user', 'maker', 'screenshots')->orderBy('created_at')->limit(25)->get();
+        $games = Game::catalogVisible()->with('developers', 'user', 'maker', 'screenshots')->orderBy('created_at')->limit(25)->get();
 
         $jason = [
             '$jason' => [

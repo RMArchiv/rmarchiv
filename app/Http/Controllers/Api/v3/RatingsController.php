@@ -28,7 +28,7 @@ class RatingsController extends Controller
     {
         \Debugbar::disable();
 
-        $game = Game::whereId($gameId)->first();
+        $game = Game::visibleTo(Auth::user())->whereId($gameId)->first();
         if (! $game) {
             return response()->json([
                 'status_code' => 404,
@@ -57,7 +57,7 @@ class RatingsController extends Controller
             return response()->json(['status_code' => 422, 'message' => 'Rendered comment too long.'], 422);
         }
         $saved = \DB::transaction(function () use ($gameId, $rating, $commentText, $html) {
-            if (!Game::lockForUpdate()->find($gameId) || !CheckRateableHelper::checkRateable('game', $gameId, Auth::id())) {
+            if (!Game::visibleTo(Auth::user())->lockForUpdate()->find($gameId) || !CheckRateableHelper::checkRateable('game', $gameId, Auth::id())) {
                 return false;
             }
             Comment::create([

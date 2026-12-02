@@ -12,7 +12,6 @@ use App\Models\Game;
 use App\Models\GamesFile;
 use App\Models\Screenshot;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class GamesController extends Controller
 {
@@ -28,16 +27,10 @@ class GamesController extends Controller
             $perPage = 200;
         }
 
-        $gamesQuery = Game::query()
+        $gamesQuery = Game::catalogVisible()
             ->with(['maker', 'language'])
             ->orderBy('title')
             ->orderBy('subtitle');
-
-        if (! Auth::check()) {
-            $gamesQuery->where('nsfw', '=', false);
-        }
-
-        $gamesQuery->where('is_banned', '=', 0);
 
         $games = $gamesQuery->paginate($perPage);
 
@@ -87,27 +80,13 @@ class GamesController extends Controller
             'language',
             'developers.developer',
             'tags.tag',
-        ])->whereId($id)->first();
+        ])->catalogVisible()->whereId($id)->first();
 
         if (! $game) {
             return response()->json([
                 'status_code' => 404,
                 'message' => 'Game not found',
             ], 404);
-        }
-
-        if (! Auth::check() && $game->nsfw) {
-            return response()->json([
-                'status_code' => 403,
-                'message' => 'Game not accessible',
-            ], 403);
-        }
-
-        if ((int) $game->is_banned === 1) {
-            return response()->json([
-                'status_code' => 403,
-                'message' => 'Game is banned',
-            ], 403);
         }
 
         $timestamp = time();
@@ -202,7 +181,7 @@ class GamesController extends Controller
             $perPage = 200;
         }
 
-        $gamesQuery = Game::query()
+        $gamesQuery = Game::catalogVisible()
             ->with(['maker', 'language'])
             ->where(function ($builder) use ($query) {
                 $builder->where('title', 'like', '%' . $query . '%')
@@ -210,11 +189,6 @@ class GamesController extends Controller
             })
             ->orderBy('title')
             ->orderBy('subtitle');
-
-        if (! Auth::check()) {
-            $gamesQuery->where('nsfw', '=', false);
-        }
-        $gamesQuery->where('is_banned', '=', 0);
 
         $games = $gamesQuery->paginate($perPage);
 

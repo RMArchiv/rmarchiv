@@ -27,10 +27,8 @@ class DeveloperController extends Controller
                 $join->on('games_developer.developer_id', '=', 'developer.id')->whereNull('games_developer.deleted_at');
             })
             ->leftJoin('games', function ($join) {
-                $join->on('games.id', '=', 'games_developer.game_id')->whereNull('games.deleted_at');
-                if (!\Auth::check()) {
-                    $join->where('games.nsfw', false);
-                }
+                $join->on('games.id', '=', 'games_developer.game_id');
+                \App\Support\GameVisibility::apply($join, \App\Support\GameVisibility::allowsNsfw(\Auth::user()));
             })
             ->whereNull('developer.deleted_at')
             ->select([
@@ -62,11 +60,8 @@ class DeveloperController extends Controller
         \App\Models\Developer::whereNull('deleted_at')->findOrFail($id);
         [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
         $games = Game::with(['language','maker','gamefiles','cdcs','tags','developers'])
-            ->whereNull('games.deleted_at')
+            ->visibleTo(\Auth::user())
             ->whereHas('developers', fn ($query) => $query->where('developer_id', $id)->whereNull('deleted_at'));
-        if (!\Auth::check()) {
-            $games->where('games.nsfw', false);
-        }
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate(20);
 
         return view('developer.show', [

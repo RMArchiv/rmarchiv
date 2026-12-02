@@ -26,7 +26,7 @@ class DevelopersController extends Controller
             $perPage = 200;
         }
 
-        $developers = Developer::orderBy('name')->paginate($perPage);
+        $developers = Developer::whereNull('deleted_at')->orderBy('name')->paginate($perPage);
 
         return response()->json([
             'status_code' => 200,
@@ -45,7 +45,7 @@ class DevelopersController extends Controller
     {
         \Debugbar::disable();
 
-        $developer = Developer::whereId($id)->first();
+        $developer = Developer::whereNull('deleted_at')->whereId($id)->first();
         if (! $developer) {
             return response()->json([
                 'status_code' => 404,
@@ -54,7 +54,8 @@ class DevelopersController extends Controller
         }
 
         $games = GamesDeveloper::with('game')
-            ->where('developer_id', '=', $id)
+            ->where('developer_id', '=', $id)->whereNull('deleted_at')
+            ->whereHas('game', fn ($query) => $query->catalogVisible())
             ->get()
             ->map(function (GamesDeveloper $rel) {
                 return $rel->game ? [

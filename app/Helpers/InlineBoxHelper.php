@@ -67,8 +67,7 @@ final class InlineBoxHelper
                     $id = $match[4];
                     if (!array_key_exists($id, $boxes)) {
                         $user = Auth::user();
-                        $game = Game::whereKey($id)->where('is_banned', 0)
-                            ->when(!$user || $user->isBanned(), fn ($query) => $query->where('nsfw', 0))
+                        $game = Game::whereKey($id)->visibleTo($user)
                             ->with(['maker', 'language', 'gamefiles.gamefiletype', 'tags.tag', 'cdcs'])
                             ->first();
                         $boxes[$id] = $game ? view('_partials.inline_gamebox', ['game' => $game])->render() : $match[0];

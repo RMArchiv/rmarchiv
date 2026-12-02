@@ -24,7 +24,9 @@ final class CommentTarget
         if (!$model) {
             return null;
         }
-        $target = $model::find($id);
+        $target = $model === Game::class
+            ? Game::visibleTo(\Auth::user())->find($id)
+            : $model::find($id);
         if ($target instanceof Event && \Gate::denies('view', $target)) {
             return null;
         }

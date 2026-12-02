@@ -34,7 +34,7 @@ class IndexController extends Controller
         $user = \Auth::user();
         $settings = $user?->settings;
         $isAuthenticated = $user !== null;
-        $allowNsfw = $isAuthenticated;
+        $allowNsfw = \App\Support\GameVisibility::allowsNsfw($user);
 
         $widgets = [
             'cdc' => ! $settings || (int) $settings->disable_widget_cdc !== 1,
@@ -94,22 +94,21 @@ class IndexController extends Controller
 
         $cdc = null;
         if ($widgets['cdc']) {
-            $cdc = Cache::remember('home.cdc', now()->addMinutes(10), function () {
-                return GamesCoupdecoeur::with([
-                    'game.maker:id,title,short',
-                    'game.language:id,name,short',
-                    'game.gamefiles' => function ($query) {
-                        $query->select('id', 'game_id', 'release_type')
-                            ->with(['gamefiletype:id,title,short']);
+            $cdc = GamesCoupdecoeur::with([
+                'game.maker:id,title,short',
+                'game.language:id,name,short',
+                'game.gamefiles' => function ($query) {
+                    $query->select('id', 'game_id', 'release_type')
+                        ->with(['gamefiletype:id,title,short']);
                     },
                     'game.developers' => function ($query) {
                         $query->select('id', 'game_id', 'developer_id')
                             ->with(['developer:id,name']);
                     },
                 ])
+                    ->whereHas('game', fn ($query) => $query->catalogVisible($allowNsfw)->where('games.invisible_on_start_page', 0))
                     ->orderBy('created_at', 'desc')
                     ->first();
-            });
 
             if ($cdc?->game) {
                 $this->attachDeveloperLinks(collect([$cdc->game]));
@@ -218,31 +217,26 @@ class IndexController extends Controller
 
         $latestadded = collect();
         if ($widgets['latestadded']) {
-            $latestadded = Cache::remember('home.latestadded.'.(int) $allowNsfw, now()->addMinutes(10), function () use ($allowNsfw) {
-                return $this->baseHomeGameQuery($allowNsfw)
-                    ->orderBy('created_at', 'desc')
-                    ->limit(5)
-                    ->get();
-            });
+            $latestadded = $this->baseHomeGameQuery($allowNsfw)
+                ->orderBy('created_at', 'desc')
+                ->limit(5)
+                ->get();
             $this->attachDeveloperLinks($latestadded);
         }
 
         $latestreleased = collect();
         if ($widgets['latestreleased']) {
-            $latestreleased = Cache::remember('home.latestreleased.'.(int) $allowNsfw, now()->addMinutes(10), function () use ($allowNsfw) {
-                return $this->baseHomeGameQuery($allowNsfw)
-                    ->where('release_type', '!=', 99)
-                    ->orderBy('release_date', 'desc')
-                    ->limit(5)
-                    ->get();
-            });
+            $latestreleased = $this->baseHomeGameQuery($allowNsfw)
+                ->where('release_type', '!=', 99)
+                ->orderBy('release_date', 'desc')
+                ->limit(5)
+                ->get();
             $this->attachDeveloperLinks($latestreleased);
         }
 
         $topmonth = collect();
         if ($widgets['topmonth']) {
-            $topmonth = Cache::remember('home.topmonth.'.(int) $allowNsfw, now()->addMinutes(10), function () use ($allowNsfw) {
-                return $this->baseHomeGameQuery($allowNsfw)
+            $topmonth = $this->baseHomeGameQuery($allowNsfw)
                     ->whereExists(function ($query) {
                         $query->selectRaw('1')
                             ->from('comments')
@@ -253,19 +247,16 @@ class IndexController extends Controller
                     ->orderByRaw('(voteup - votedown) / NULLIF((voteup + votedown), 0) DESC')
                     ->limit(5)
                     ->get();
-            });
             $this->attachDeveloperLinks($topmonth);
         }
 
         $topalltime = collect();
         if ($widgets['topalltime']) {
-            $topalltime = Cache::remember('home.topalltime.'.(int) $allowNsfw, now()->addMinutes(10), function () use ($allowNsfw) {
-                return $this->baseHomeGameQuery($allowNsfw)
-                    ->orderBy('avg', 'desc')
-                    ->orderBy('voteup', 'desc')
-                    ->limit(5)
-                    ->get();
-            });
+            $topalltime = $this->baseHomeGameQuery($allowNsfw)
+                ->orderBy('avg', 'desc')
+                ->orderBy('voteup', 'desc')
+                ->limit(5)
+                ->get();
             $this->attachDeveloperLinks($topalltime);
         }
 
@@ -275,8 +266,7 @@ class IndexController extends Controller
                 ->whereContentType('game')
                 ->where('deleted', 0)
                 ->whereHas('game', function ($game) use ($allowNsfw) {
-                    $game->where('is_banned', 0);
-                    if (!$allowNsfw) { $game->where('nsfw', 0); }
+                    $game->catalogVisible($allowNsfw)->where('games.invisible_on_start_page', 0);
                 })
                 ->orderBy('created_at', 'desc')
                 ->limit(5)
@@ -290,9 +280,13 @@ class IndexController extends Controller
 
         $tagCloudHtml = null;
         if ($widgets['tags']) {
-            $tagCloudHtml = Cache::remember('home.tagcloud.escaped', now()->addMinutes(30), function () {
+            $tagCloudHtml = (function () use ($allowNsfw) {
                 $tags = \DB::table('tag_relations')
                     ->join('tags', 'tags.id', '=', 'tag_relations.tag_id')
+                    ->join('games', 'games.id', '=', 'tag_relations.content_id')
+                    ->where('tag_relations.content_type', 'game')
+                    ->whereIn('games.id', Game::catalogVisible($allowNsfw)->select('games.id'))
+                    ->where('games.invisible_on_start_page', 0)
                     ->select('tags.id', 'tags.title')
                     ->selectRaw('COUNT(tag_relations.id) as usage_count')
                     ->groupBy('tags.id', 'tags.title')
@@ -320,7 +314,7 @@ class IndexController extends Controller
 
                     return '<div style="display: inline-block;"><a href="'.e($url).'"><span style="word-wrap:normal;" class="m-3 h'.$btnsize.'">'.e($tag->title).'</span></a></div>';
                 })->implode('');
-            });
+            })();
         }
 
         return view('index.index', [
@@ -388,11 +382,7 @@ class IndexController extends Controller
                         ->with(['developer:id,name']);
                 },
             ])
-            ->where('games.invisible_on_start_page', '=', 0);
-
-        if (! $allowNsfw) {
-            $query->where('nsfw', '=', false);
-        }
+            ->catalogVisible($allowNsfw)->where('games.invisible_on_start_page', '=', 0);
 
         return $query;
     }
@@ -419,34 +409,27 @@ class IndexController extends Controller
 
     private function getRandomVisibleGame(bool $allowNsfw): ?Game
     {
-        $cacheKey = 'home.randomgame.'.(int) $allowNsfw;
+        // Visibility-sensitive results must be revalidated on every request.
+        $baseQuery = Game::catalogVisible($allowNsfw)->where('games.invisible_on_start_page', 0);
 
-        return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($allowNsfw) {
-            $baseQuery = Game::query()->where('games.invisible_on_start_page', '=', 0);
+        $maxId = (clone $baseQuery)->max('id');
+        if (! $maxId) {
+            return null;
+        }
 
-            if (! $allowNsfw) {
-                $baseQuery->where('nsfw', '=', false);
-            }
+        $randomId = random_int(1, $maxId);
 
-            $maxId = (clone $baseQuery)->max('id');
-            if (! $maxId) {
-                return null;
-            }
+        $game = $this->baseHomeGameQuery($allowNsfw)
+            ->where('id', '>=', $randomId)
+            ->orderBy('id')
+            ->first();
 
-            $randomId = random_int(1, $maxId);
+        if ($game) {
+            return $game;
+        }
 
-            $game = $this->baseHomeGameQuery($allowNsfw)
-                ->where('id', '>=', $randomId)
-                ->orderBy('id')
-                ->first();
-
-            if ($game) {
-                return $game;
-            }
-
-            return $this->baseHomeGameQuery($allowNsfw)
-                ->orderBy('id')
-                ->first();
-        });
+        return $this->baseHomeGameQuery($allowNsfw)
+            ->orderBy('id')
+            ->first();
     }
 }

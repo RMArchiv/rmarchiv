@@ -43,7 +43,7 @@ class UserController extends Controller
         $comments = $user->comments()->where('deleted', 0)
             ->where(function ($query) {
                 $query->where(function ($query) {
-                    $query->where('content_type', 'game')->whereHas('game', fn ($game) => $game->where('is_banned', 0)->where('nsfw', 0));
+                    $query->where('content_type', 'game')->whereHas('game', fn ($game) => $game->catalogVisible());
                 })->orWhere(function ($query) {
                     $query->where('content_type', 'news')->whereHas('news', fn ($news) => $news->where('approved', 1));
                 })->orWhere(function ($query) {

@@ -15,21 +15,21 @@ use App\Models\Maker;
 class TakoController extends Controller
 {
     public function filelist2(){
-        $list = Game::with(['gamefiles' => fn ($q) => $q->where('forbidden', 0), 'maker', 'developers', 'developers.developer'])->get();
+        $list = Game::catalogVisible()->with(['gamefiles' => fn ($q) => $q->withoutTrashed()->where('forbidden', 0), 'maker', 'developers', 'developers.developer'])->get();
 
         return $list;
     }
 
     public function filelist()
     {
-        $list = GamesFile::where('forbidden', 0)->whereHas('game')->with('gamefiletype', 'game.maker')->get(); //->take(5);
+        $list = GamesFile::where('forbidden', 0)->whereHas('game', fn ($query) => $query->catalogVisible())->with('gamefiletype', 'game.maker')->get(); //->take(5);
 
         return $list;
     }
 
     public function getdevelopers($gameid)
     {
-        $devs = Game::whereId($gameid)->first();
+        $devs = Game::catalogVisible()->whereId($gameid)->first();
         if (!$devs) { return response()->json(['message' => 'Game not found.'], 404); }
 
         $res = [];

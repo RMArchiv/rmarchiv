@@ -48,6 +48,9 @@ final class ContentBoundaryTest extends TestCase
         $this->assertStringNotContainsString('Synthetic Restricted Game', $html);
         $this->assertStringNotContainsString('Banned fixture title', $html);
         $this->actingAs($owner);
+        $this->assertStringNotContainsString('Synthetic Restricted Game', InlineBoxHelper::renderMarkdown($text));
+        DB::table('user_settings')->where('user_id', $owner->id)->update(['show_nsfw' => 1]);
+        $owner->unsetRelation('settings');
         $html = InlineBoxHelper::renderMarkdown($text);
         $this->assertStringContainsString('Synthetic Restricted Game', $html);
         $this->assertStringNotContainsString('Banned fixture title', $html);

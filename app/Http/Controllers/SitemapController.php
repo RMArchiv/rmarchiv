@@ -46,8 +46,7 @@ class SitemapController extends Controller
     {
         $this->requirePublicSite();
         // Sitemap is deliberately conservative, independent of the visitor's session.
-        foreach (Game::query()->whereNull('deleted_at')->where('is_banned', 0)
-            ->where('nsfw', 0)->where('client_visible', 1)->where('invisible_on_start_page', 0)
+        foreach (Game::catalogVisible()->where('client_visible', 1)->where('invisible_on_start_page', 0)
             ->select('id', 'created_at')->cursor() as $game) {
             $tag = Sitemap::addTag($this->publicUrl('games.show', [$game->id]), $game->created_at, 'monthly', '0.8');
             $tag->addImage($this->publicUrl('screenshot.show', [$game->id, 1]), 'Titlescreen');

@@ -21,6 +21,7 @@ class ScreenshotController extends Controller
 
     public function show($gameid, $screenid, $full = null)
     {
+        Game::visibleTo(\Auth::user())->findOrFail($gameid);
         $s = Screenshot::whereGameId($gameid)->where('screenshot_id', $screenid)
             ->first();
 
@@ -30,8 +31,7 @@ class ScreenshotController extends Controller
 
             $response = response()->image($img, Format::PNG);
             $response->header('Content-Type', 'image/png');
-            $response->header('Cache-Control', 'no-store, no-cache, must-revalidate, post-check=0, pre-check=0');
-            $response->setPublic();
+            $response->header('Cache-Control', 'private, no-store');
 
             return $response;
 
@@ -44,9 +44,9 @@ class ScreenshotController extends Controller
                 if(\Storage::exists($cachePath)) {
                     $img = Image::read(\Storage::get($cachePath));
                     if($img) {
-                        return response()->image($img, Format::JPEG);
+                        return response()->image($img, Format::JPEG)->header('Cache-Control', 'private, no-store');
                     }
-                    return response($img, 200, ['Content-Type'=> 'image/jpeg']);
+                    return response($img, 200, ['Content-Type'=> 'image/jpeg', 'Cache-Control' => 'private, no-store']);
                 }
                 else {
                     $result = Image::read(\Storage::get( $s->filename))->toJpeg(quality:80);
@@ -57,6 +57,7 @@ class ScreenshotController extends Controller
             } else {
                 $response = $response = response()->image(Image::read(\Storage::get( $s->filename)), Format::PNG);
                 $response->header('Content-Type', 'image/png');
+                $response->header('Cache-Control', 'private, no-store');
                 return $response;
             }
 

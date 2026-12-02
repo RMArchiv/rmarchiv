@@ -18,10 +18,7 @@ class MakerController extends Controller
         $direction = strtolower($direction) === 'desc' ? 'desc' : 'asc';
         $makers = Maker::whereNull('makers.deleted_at')
             ->withCount(['games' => function ($games) {
-                $games->whereNull('games.deleted_at');
-                if (!\Auth::check()) {
-                    $games->where('games.nsfw', false);
-                }
+                $games->visibleTo(\Auth::user());
             }])->orderBy($orderby, $direction)->orderBy('id')->paginate(25);
 
         return view('maker.index', [
@@ -36,10 +33,7 @@ class MakerController extends Controller
         $maker = Maker::whereNull('deleted_at')->findOrFail($makerid);
         [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
         $games = Game::with(['language','maker','gamefiles','cdcs','tags','developers'])
-            ->where('games.maker_id', $makerid)->whereNull('games.deleted_at');
-        if (!\Auth::check()) {
-            $games->where('games.nsfw', false);
-        }
+            ->where('games.maker_id', $makerid)->visibleTo(\Auth::user());
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate(20);
 
         return view('maker.show', [

@@ -25,7 +25,7 @@ class GamesController extends Controller
     {
         \Debugbar::disable();
 
-        $games = Game::select([
+        $games = Game::catalogVisible()->select([
             'id',
             'title',
             'subtitle',

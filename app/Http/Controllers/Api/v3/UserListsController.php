@@ -44,7 +44,7 @@ class UserListsController extends Controller
     {
         \Debugbar::disable();
 
-        $list = UserList::with(['listitems.game'])
+        $list = UserList::with(['listitems' => fn ($query) => $query->where('content_type', 'game')->whereHas('game', fn ($game) => $game->catalogVisible())->with('game')])
             ->whereId($listId)
             ->first();
 
@@ -205,7 +205,7 @@ class UserListsController extends Controller
             ], 422);
         }
 
-        if (!\App\Models\Game::whereKey($gameId)->exists()) {
+        if (!\App\Models\Game::visibleTo(Auth::user())->whereKey($gameId)->exists()) {
             return response()->json(['status_code' => 404, 'message' => 'Game not found.'], 404);
         }
 

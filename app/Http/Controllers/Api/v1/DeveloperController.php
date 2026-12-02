@@ -14,7 +14,7 @@ class DeveloperController extends Controller
         if (!\App\Models\Developer::whereNull('deleted_at')->whereKey($id)->exists()) { return response()->json(['message' => 'Developer not found.'], 404); }
         $games = [];
 
-        $ids = GamesDeveloper::whereDeveloperId($id)->whereHas('game')->with('game')->get();
+        $ids = GamesDeveloper::whereDeveloperId($id)->whereHas('game', fn ($query) => $query->catalogVisible())->with('game')->get();
 
         foreach ($ids as $game) {
             $tgame = [];

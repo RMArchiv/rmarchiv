@@ -14,7 +14,7 @@ class GamesController extends Controller
         if (!ctype_digit((string) $datetime) || strlen((string) $datetime) > 10 || (int) $datetime > 253402300799) {
             return response()->json(['message' => 'Invalid timestamp.'], 422);
         }
-        $games = Game::where('updated_at', '>=', Carbon::createFromTimestamp($datetime))->get();
+        $games = Game::catalogVisible()->where('updated_at', '>=', Carbon::createFromTimestamp($datetime))->get();
 
         $ret = [
             'info' => [

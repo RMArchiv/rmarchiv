@@ -14,3 +14,7 @@ Datum 2026-12-02. Ausgangsrevision 8f4e244d, Branch dev sauber. CI 46786926705 u
 OIDC auf DEV weiterhin deaktiviert (effektive Konfiguration geprüft). Keine Provider-Anfragen, keine Kontoänderung, keine Produktionsänderung. Nach geprüfter Änderung Login und deaktivierte OIDC-Endpunkte auf DEV prüfen. #505 erst nach erfolgreicher isolierter CI schließen. Reale Provider-/SSO-Konfiguration und autorisierte Live-Anmeldung #453 offen, kein automatisches Aktivieren. Vollständige Sichtbarkeits-/NSFW-/Dateiverträge #454/#467 und P01-04-Abhängigkeit bleiben offen. Nächster Fokus: CI prüfen, danach unabhängige P01-05-Teilaufgaben. Gezielter Revert des Commits und view/config clear bei Bedarf, keine Datenrückmigration. Keine Produktionsfreigabe.
 
 DEV-Nachweis vor Commit: PHP-Lint beider geänderten PHP-Dateien grün, effektives oidc.enabled=false, /login HTTP 200, /auth/oidc und /auth/oidc/callback jeweils HTTP 404. Kein Cache-/Asset-/Schema-Update erforderlich. git diff --check grün.
+
+## CI-Abnahme
+
+CI 46788819625 für e19737b1 vollständig success; Verify-Log: PHPUnit 191 Tests/3192 Assertions, isolierte HTTPS-Browser-Session bestanden, rar-worker success. #505 geschlossen. Reale Provider-Abnahme #453 offen, OIDC auf DEV deaktiviert. Nächste Teilaufgabe #454 Game-Sichtbarkeit/NSFW.

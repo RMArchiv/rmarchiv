@@ -41,11 +41,7 @@ class GameController extends Controller
 
         $games = Game::select(['games.id','comments','title','subtitle','release_date','created_at','voteup','votedown','avg','maker_id','lang_id','views'])
             ->with(['language','maker','gamefiles','cdcs','tags','developers'])
-            ->whereNull('games.deleted_at');
-
-        if (!\Auth::check()) {
-            $games->where('games.nsfw', false);
-        }
+            ->visibleTo(\Auth::user());
 
         $filters = [];
         foreach (['maker', 'language', 'tag'] as $name) {
@@ -197,7 +193,7 @@ class GameController extends Controller
      */
     public function show($id)
     {
-        $game = Game::with('developers')->whereNull('deleted_at')->findOrFail($id);
+        $game = Game::with('developers')->visibleTo(\Auth::user())->findOrFail($id);
         $screenshots = Screenshot::whereGameId($id)
             ->orderBy('screenshot_id')
             ->get();

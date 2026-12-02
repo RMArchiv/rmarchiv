@@ -258,6 +258,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `user_settings` | `UserSettingsController@index` | web, auth | auth; own settings |
 | POST | `user_settings/change/{setting}/{value}` | `UserSettingsController@change_setting` | web, auth | auth; own settings; explicit widget allowlist and 0/1; POST + CSRF |
 | POST | `user_settings/change_language` | `UserSettingsController@change_language` | web, auth | auth; own settings; de/en/es |
+| POST | `user_settings/nsfw` | `UserSettingsController@change_nsfw` | web, auth | auth; CSRF; own content preference; validated boolean; default off |
 | POST | `user_settings/change_username` | `UserSettingsController@change_username` | web, auth | auth; own user; old name + unique new name |
 | POST | `user_settings/password` | `UserSettingsController@store_password` | web, auth | auth; current password; new confirmation and length; no credential flash/revision |
 | POST | `user_settings/rowsperpage` | `UserSettingsController@store_rowsPerPage` | web, auth | auth; own settings; existing UI values only |

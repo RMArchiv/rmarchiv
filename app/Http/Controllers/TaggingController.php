@@ -30,11 +30,8 @@ class TaggingController extends Controller
         $tag = Tag::findOrFail($id);
         [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
         $games = Game::with(['language','maker','gamefiles','cdcs','tags','developers'])
-            ->whereNull('games.deleted_at')
+            ->visibleTo(\Auth::user())
             ->whereHas('tags', fn ($query) => $query->where('tag_id', $id));
-        if (!\Auth::check()) {
-            $games->where('games.nsfw', false);
-        }
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate(25);
 
         return view('tags.show', [

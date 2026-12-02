@@ -54,6 +54,7 @@ Route::post('user_settings/change/{setting}/{value}', 'UserSettingsController@ch
 Route::post('user_settings/rowsperpage', 'UserSettingsController@store_rowsPerPage')->middleware('auth');
 Route::post('user_settings/change_username', 'UserSettingsController@change_username')->middleware('auth');
 Route::post('user_settings/change_language', 'UserSettingsController@change_language')->middleware('auth');
+Route::post('user_settings/nsfw', 'UserSettingsController@change_nsfw')->middleware('auth')->name('user-settings.nsfw');
 Route::post('user_Settings/change_download_template', 'UserSettingsController@change_download_template')->middleware('auth');
 //Benutzerseiten
 Route::get('users/{user_id}/comments', 'UserPagesController@show_comments');

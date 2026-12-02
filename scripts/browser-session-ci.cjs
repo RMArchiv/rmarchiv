@@ -51,6 +51,27 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.ok(cookies.some(c => c.name === sessionName));
         assert.ok(!cookies.some(c => c.name === 'rmarchiv_cookie' || c.name === 'XSRF-TOKEN'));
 
+        // Real settings form: default off, explicit opt-in, then revoke.
+        const checkbox = page.locator('#show_nsfw');
+        assert.equal(await checkbox.isChecked(), false);
+        await checkbox.check();
+        await Promise.all([
+            page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+            page.locator('form[action$="/user_settings/nsfw"] button[type=submit]').click(),
+        ]);
+        assert.equal(await checkbox.isChecked(), true);
+        await page.goto(origin + '/games', { waitUntil: 'domcontentloaded' });
+        assert.ok((await page.content()).includes('Synthetic Restricted Game'));
+        await page.goto(origin + '/user_settings', { waitUntil: 'domcontentloaded' });
+        await checkbox.uncheck();
+        await Promise.all([
+            page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+            page.locator('form[action$="/user_settings/nsfw"] button[type=submit]').click(),
+        ]);
+        assert.equal(await checkbox.isChecked(), false);
+        await page.goto(origin + '/games', { waitUntil: 'domcontentloaded' });
+        assert.ok(!(await page.content()).includes('Synthetic Restricted Game'));
+
         // Replaying the pre-login guest session cannot authenticate a second browser.
         const replay = await newContext();
         await replay.addCookies([guestCookie]);

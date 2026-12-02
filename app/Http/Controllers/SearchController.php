@@ -22,12 +22,9 @@ class SearchController extends Controller
             [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
             $rows = \App\Support\GameListOrder::pageSize(\Auth::user()?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
             $games = Game::with(['language','maker','gamefiles','cdcs','tags','developers'])
-                ->whereNull('games.deleted_at')
+                ->visibleTo(\Auth::user())
                 ->where(fn ($games) => $games->where('title', 'LIKE', '%'.$query.'%')
                     ->orWhere('subtitle', 'LIKE', '%'.$query.'%'));
-            if (!\Auth::check()) {
-                $games->where('games.nsfw', false);
-            }
             $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate($rows);
 
             return view('search.index', [

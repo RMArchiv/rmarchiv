@@ -146,6 +146,16 @@ class Game extends Model
     protected $appends = ['votes'];
     //protected $translatableAttributes = ['desc_md'];
 
+    public function scopeCatalogVisible($query, bool $allowNsfw = false)
+    {
+        return \App\Support\GameVisibility::apply($query, $allowNsfw);
+    }
+
+    public function scopeVisibleTo($query, ?User $viewer)
+    {
+        return $query->catalogVisible(\App\Support\GameVisibility::allowsNsfw($viewer));
+    }
+
     public function user()
     {
         return $this->hasOne('App\Models\User', 'id', 'user_id');

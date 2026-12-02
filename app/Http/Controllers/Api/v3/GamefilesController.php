@@ -10,7 +10,6 @@ namespace App\Http\Controllers\Api\v3;
 use App\Http\Controllers\Controller;
 use App\Models\Game;
 use App\Models\GamesFile;
-use Illuminate\Support\Facades\Auth;
 
 class GamefilesController extends Controller
 {
@@ -18,26 +17,12 @@ class GamefilesController extends Controller
     {
         \Debugbar::disable();
 
-        $game = Game::whereId($gameId)->first();
+        $game = Game::catalogVisible()->whereId($gameId)->first();
         if (! $game) {
             return response()->json([
                 'status_code' => 404,
                 'message' => 'Game not found',
             ], 404);
-        }
-
-        if (! Auth::check() && $game->nsfw) {
-            return response()->json([
-                'status_code' => 403,
-                'message' => 'Game not accessible',
-            ], 403);
-        }
-
-        if ((int) $game->is_banned === 1) {
-            return response()->json([
-                'status_code' => 403,
-                'message' => 'Game is banned',
-            ], 403);
         }
 
         $timestamp = time();

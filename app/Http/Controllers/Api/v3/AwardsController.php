@@ -72,6 +72,7 @@ class AwardsController extends Controller
     {
         \Debugbar::disable();
 
+        abort_unless(\App\Models\Game::catalogVisible()->whereKey($gameId)->exists(), 404);
         $awards = GamesAward::with(['page', 'cat', 'subcat'])
             ->where('game_id', '=', $gameId)
             ->orderBy('place')
@@ -110,6 +111,7 @@ class AwardsController extends Controller
     {
         \Debugbar::disable();
 
+        abort_unless(\App\Models\Game::catalogVisible()->whereKey($gameId)->exists(), 404);
         $cdcs = GamesCoupdecoeur::with('user')
             ->where('game_id', '=', $gameId)
             ->get()
