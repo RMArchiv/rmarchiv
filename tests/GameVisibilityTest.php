@@ -146,4 +146,68 @@ final class GameVisibilityTest extends TestCase
         }
         $this->actingAs($other)->get('/cdc')->assertOk()->assertDontSee('Synthetic Restricted Game');
     }
+
+    public function test_public_aggregates_and_tag_facets_recheck_visibility_after_cache_warmup(): void
+    {
+        [$owner, $other, $public, $restricted, $banned, $deleted] = $this->fixture();
+        $tags = [];
+        foreach (['Public', 'Restricted', 'Banned', 'Deleted'] as $index => $label) {
+            $entry = [$public, $restricted, $banned, $deleted][$index];
+            $tags[$label] = DB::table('tags')->insertGetId(['title' => 'Visibility '.$label.' Tag']);
+            DB::table('tag_relations')->insert(['tag_id' => $tags[$label], 'content_type' => 'game', 'content_id' => $entry['game']]);
+            DB::table('games_files')->where('id', $entry['file'])->update(['downloadcount' => 3 + $index, 'release_year' => 2000 + $index]);
+        }
+        // A separate forbidden version of a visible game must not count.
+        $file = DB::table('games_files')->where('id', $public['file'])->first();
+        $copy = (array) $file;
+        unset($copy['id']);
+        $copy['forbidden'] = 1;
+        $copy['filename'] = 'games/fixture-forbidden.zip';
+        DB::table('games_files')->insert($copy);
+        Storage::disk('local')->put($copy['filename'], 'fixture');
+        Storage::disk('local')->put('games/unregistered.zip', 'unregistered');
+
+        \Cache::put('home.stats', ['stats_gamecount' => 999, 'stats_filecount' => 999], 600);
+        $this->get('/')->assertOk()->assertViewHas('stats_gamecount', 1)
+            ->assertViewHas('stats_filecount', 1)->assertViewHas('stats_downloadcount', 3)
+            ->assertViewHas('stats_totalsize', 12);
+        $this->get('/stats')->assertOk()
+            ->assertViewHas('releasesYear', fn ($value) => $value[1] == [[2000, 1]])
+            ->assertViewHas('files', fn ($files) => $files['games'] === ['size' => 7, 'count' => 1]);
+        foreach (['/tags', '/games'] as $path) {
+            $this->get($path)->assertOk()->assertSee('Visibility Public Tag')->assertDontSee('Visibility Restricted Tag')
+                ->assertDontSee('Visibility Banned Tag')->assertDontSee('Visibility Deleted Tag');
+        }
+
+        $this->actingAs($owner)->post('/user_settings/nsfw', ['show_nsfw' => 1])->assertRedirect();
+        $this->get('/tags')->assertOk()->assertSee('Visibility Restricted Tag');
+        $this->get('/games')->assertOk()->assertSee('Visibility Restricted Tag');
+        $this->get('/')->assertOk()->assertViewHas('stats_gamecount', 1)->assertViewHas('stats_filecount', 1);
+        $this->get('/stats')->assertOk()->assertViewHas('releasesYear', fn ($value) => $value[1] == [[2000, 1]]);
+        $this->actingAs($other)->get('/tags')->assertOk()->assertDontSee('Visibility Restricted Tag');
+
+        DB::table('games')->where('id', $public['game'])->update(['is_banned' => 1]);
+        $this->get('/')->assertOk()->assertViewHas('stats_gamecount', 0)->assertViewHas('stats_filecount', 0);
+        $this->get('/stats')->assertOk()->assertViewHas('releasesYear', fn ($value) => $value[1] === [])
+            ->assertViewHas('files', fn ($files) => $files['games'] === ['size' => 0, 'count' => 0]);
+        $this->get('/tags')->assertOk()->assertDontSee('Visibility Public Tag');
+    }
+
+    public function test_home_news_is_revalidated_and_only_public_comments_count(): void
+    {
+        [$owner, $other, $public, $restricted] = $this->fixture();
+        $news = DB::table('news')->insertGetId(['title' => 'Visibility published news', 'news_md' => 'Fixture',
+            'news_html' => '<p>Fixture</p>', 'news_category' => 'General', 'user_id' => $owner->id, 'approved' => 1]);
+        foreach ([['game', $public['game'], 0], ['game', $restricted['game'], 0], ['news', $news, 0],
+            ['game', $public['game'], 1], ['event', 999, 0]] as [$type, $id, $deleted]) {
+            DB::table('comments')->insert(['user_id' => $owner->id, 'content_id' => $id,
+                'content_type' => $type, 'comment_md' => 'Fixture', 'comment_html' => '<p>Fixture</p>',
+                'vote_up' => 0, 'vote_down' => 0, 'deleted' => $deleted, 'delete_reason' => '',
+                'created_at' => now(), 'updated_at' => now()]);
+        }
+        $this->get('/')->assertOk()->assertSee('Visibility published news')->assertViewHas('stats_commentcount', 2);
+        \Cache::put('home.news', \App\Models\News::whereKey($news)->get(), 600);
+        DB::table('news')->where('id', $news)->update(['approved' => 0]);
+        $this->get('/')->assertOk()->assertDontSee('Visibility published news')->assertViewHas('stats_commentcount', 1);
+    }
 }

@@ -13,3 +13,7 @@ Datum 2026-12-02. Ausgangsrevision e1357036, dev sauber und origin/dev identisch
 - PHP-Lint sechs Dateien erfolgreich, view:clear gezielt ausgeführt, git diff --check grün. DEV-Smoke 11/11 erwartete Antworten: /missing/notags, /missing/gamescreens, /missing/gamefiles, /missing/gamedesc, /missing/gamefiles/developer.name/asc, /missing/gamefiles/game.release_date/desc, /missing/gamefiles/invalid/invalid, /cdc, /history/game/2759, /langeliste jeweils 200, /history/game/999999999 404. Einzelabrufe ca. 0.075–1.46s, keine Performance-Abnahme. Kein DB-/Storage-/Asset-Update erforderlich.
 - Neue CI nach Push ausstehend; keine destruktiven Tests auf gemeinsam genutzter DEV-DB. Keine autorisierte Live-Anmeldung. Keine Produktion.
 - #454 und #467 offen: CI der neuen Regression und PN-Empfängerbrowser, restliche Ausgabepfade/öffentliche Aggregatsemantik/Cache-Prüfung, private Kontextmedien außerhalb PN und historischer Bestand, Aufbewahrung/Cleanup. P01-04-Abhängigkeit, #453 realer OIDC-Provider, #455 reale Session-Abnahme weiter offen. Keine vollständige Sichtbarkeits-/Rollenabnahme behauptet. Rückrolle gezielter Code-Revert und view:clear, keine DB-Rückmigration.
+
+## CI-Abnahme
+
+CI 46824973364 für c3f97443 vollständig success, PHPUnit 197 Tests/3441 Assertions, RAR-Worker und isolierte HTTPS-Browser-Regression einschließlich CKEditor-Upload, Gast-Ablehnung und Empfängerzugriff erfolgreich. #454/#467 bleiben für die jeweils verbleibenden ursprünglichen Kontexte und Live-Abnahmen offen.

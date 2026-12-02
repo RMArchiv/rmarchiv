@@ -69,14 +69,10 @@ class IndexController extends Controller
 
         $news = collect();
         if ($widgets['news']) {
-            $news = Cache::remember('home.news', now()->addMinutes(10), function () {
-                return News::with('user:id,name')
-                    ->withCount('comments')
-                    ->where('approved', '=', 1)
-                    ->orderBy('created_at', 'desc')
-                    ->limit(5)
-                    ->get();
-            });
+            $news = News::with('user:id,name')
+                ->withCount(['comments' => fn ($query) => $query->where('deleted', 0)])
+                ->where('approved', 1)->whereNull('deleted_at')
+                ->orderByDesc('created_at')->orderByDesc('id')->limit(5)->get();
         }
 
         $shoutbox = collect();
@@ -191,28 +187,20 @@ class IndexController extends Controller
             'newuser' => null,
         ];
         if ($widgets['stats']) {
-            $stats = Cache::remember('home.stats', now()->addMinutes(10), function () {
-                $downloadTraffic = (int) \DB::table('games_files')
-                    ->selectRaw('COALESCE(SUM(filesize * downloadcount), 0) as downsize')
-                    ->value('downsize');
-
+            // Only non-content community aggregates may be cached. Game and
+            // comment visibility is recomputed even if a previous request warmed a cache.
+            $stats = array_replace($stats, Cache::remember('home.stats', now()->addMinutes(10), function () {
                 return [
-                    'stats_gamecount' => Game::count(),
-                    'stats_makercount' => Maker::count(),
-                    'stats_developercount' => Developer::count(),
+                    'stats_makercount' => Maker::whereNull('deleted_at')->count(),
+                    'stats_developercount' => Developer::whereNull('deleted_at')->count(),
                     'stats_usercount' => User::count(),
                     'stats_threadcount' => BoardThread::count(),
                     'stats_postcount' => BoardPost::count(),
                     'stats_shoutboxcount' => Shoutbox::count(),
-                    'stats_commentcount' => Comment::count(),
                     'stats_logocount' => Logo::count(),
-                    'stats_downloadcount' => GamesFile::sum('downloadcount'),
-                    'stats_totalsize' => GamesFile::sum('filesize'),
-                    'stats_filecount' => GamesFile::count(),
-                    'size' => MiscHelper::getReadableBytes($downloadTraffic),
                     'newuser' => User::select('id', 'name')->orderBy('created_at', 'desc')->first(),
                 ];
-            });
+            }), \App\Support\PublicCatalogStatistics::totals());
         }
 
         $latestadded = collect();

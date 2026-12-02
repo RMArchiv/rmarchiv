@@ -52,7 +52,7 @@ class ScreenshotController extends Controller
                     $result = Image::read(\Storage::get( $s->filename))->toJpeg(quality:80);
                     $result->save(Storage::path($cachePath));
                     $img = $result;
-                    return response($img, 200, ['Content-Type'=> 'image/jpeg']);
+                    return response($img, 200, ['Content-Type'=> 'image/jpeg', 'Cache-Control' => 'private, no-store']);
                 }
             } else {
                 $response = $response = response()->image(Image::read(\Storage::get( $s->filename)), Format::PNG);

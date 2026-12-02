@@ -2,6 +2,7 @@
     <div class="col-md-12">
         <div class="card">
             <div class="card-header">{{ trans('app.statistics.title') }}</div>
+                <p class="small px-3 pt-2 mb-0">{{ __('visibility.public_stats') }}</p>
                 <table class="table table-striped table-hover">
                     <tr>
                         <td>

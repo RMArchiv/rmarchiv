@@ -16,7 +16,10 @@ class TaggingController extends Controller
 {
     public function index($orderby = 'tag', $direction = 'asc')
     {
-        $tags = Tag::all()->sortBy('title');
+        $visible = fn ($query) => $query->where('content_type', 'game')
+            ->whereIn('content_id', Game::visibleTo(\Auth::user())->select('games.id'));
+        $tags = Tag::whereHas('tag_relations', $visible)
+            ->withCount(['tag_relations' => $visible])->orderBy('title')->get();
 
         return view('tags.index', [
             'tags'      => $tags,

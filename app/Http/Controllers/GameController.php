@@ -68,8 +68,10 @@ class GameController extends Controller
         $languages = Language::all();
         $tags = Tag::distinct()->select(['title','tags.id'])
             ->join('tag_relations', 'tag_relations.tag_id', '=', 'tags.id')
-            ->where('tag_relations.content_type', 'game')->orderBy('title')->get();
-        $letters = DatabaseHelper::getFirstLetterList('games', 'title');
+            ->where('tag_relations.content_type', 'game')
+            ->whereIn('tag_relations.content_id', Game::visibleTo(\Auth::user())->select('games.id'))
+            ->orderBy('title')->get();
+        $letters = Game::visibleTo(\Auth::user())->selectRaw('DISTINCT SUBSTRING(title, 1, 1) AS firstletter')->orderBy('firstletter')->get();
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate($rows)->appends($filters);
 
         return view('games.index', [

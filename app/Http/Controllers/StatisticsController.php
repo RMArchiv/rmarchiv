@@ -1,211 +1,99 @@
 <?php
 
-/*
- * rmarchiv.de
- * (c) 2016-2017 by Marcel 'ryg' Hering
- */
-
 namespace App\Http\Controllers;
 
+use App\Models\Game;
 use App\Models\Maker;
+use App\Models\Resource;
+use App\Models\Screenshot;
+use App\Support\PublicCatalogStatistics;
+use Illuminate\Support\Facades\Storage;
 
 class StatisticsController extends Controller
 {
     public function show()
     {
-        // games per year
-        $gamesperyear = \DB::table('games_files')
-            ->select('release_year as year')
-            ->selectRaw('COUNT(release_year) as count')
-            ->groupBy('release_year')
-            ->orderBy('release_year')
-            ->get();
-        $releasesYear = array( array(), array());
-        array_push($releasesYear[0], trans("app.date"));
-        array_push($releasesYear[0], trans('app.releases_per_year'));
-        foreach ($gamesperyear as $game) {
-            array_push($releasesYear[1], [$game->year, $game->count]);
+        $releases = PublicCatalogStatistics::files()
+            ->whereBetween('release_year', [1, 9999]);
+        $years = (clone $releases)->selectRaw('release_year as year, COUNT(*) as count')
+            ->groupBy('release_year')->orderBy('release_year')->get();
+
+        $kelven = (clone $releases)->whereExists(function ($query) {
+            $query->selectRaw('1')->from('games_developer')
+                ->join('developer', 'developer.id', '=', 'games_developer.developer_id')
+                ->whereColumn('games_developer.game_id', 'games_files.game_id')
+                ->where('games_developer.developer_id', 6)
+                ->whereNull('games_developer.deleted_at')->whereNull('developer.deleted_at');
+        })->selectRaw('release_year as year, COUNT(*) as count')
+            ->groupBy('release_year')->orderBy('release_year')->get();
+
+        $makers = Maker::whereNull('deleted_at')->withCount(['games' => fn ($query) => $query->catalogVisible()])
+            ->orderBy('id')->get();
+        $byMaker = (clone $releases)->join('games', 'games.id', '=', 'games_files.game_id')
+            ->selectRaw('games.maker_id, games_files.release_year as year, COUNT(*) as count')
+            ->groupBy('games.maker_id', 'games_files.release_year')->get();
+        // Keep the historical maker series, including merged Steam variants.
+        $series = ['1995' => [1], '2000' => [2, 11], '2003' => [3, 9], 'xp' => [4],
+            'vx' => [5], 'mv' => [6], 'vxace' => [7], 'mz' => [15]];
+        $timeline = [];
+        $labels = $years->pluck('year')->map(fn ($year) => (int) $year)->all();
+        foreach ($series as $name => $ids) {
+            $maker = $makers->firstWhere('id', $ids[0]);
+            if (!$maker) {
+                continue;
+            }
+            $counts = $byMaker->whereIn('maker_id', $ids)->groupBy('year');
+            $timeline[$name] = collect($labels)->map(fn ($year) => (object) [
+                'year' => $year, 'title' => $maker->title,
+                'count' => (int) ($counts->get($year)?->sum('count') ?? 0),
+            ]);
         }
 
-        // Kelven games
-        $kelven = \DB::table('games_files')
-            ->leftJoin('games_developer', 'games_developer.game_id', '=', 'games_files.game_id')
-            ->select('games_files.release_year as year')
-            ->selectRaw('COUNT(games_files.release_year) as count')
-            ->where('games_developer.developer_id', '=', 6)
-            ->groupBy('games_files.release_year')
-            ->orderBy('games_files.release_year')
-            ->get();
-
-        // releases per maker
-        $makerchart = Maker::all();
-        $makerReleases = array();
-        $makerNames = array();
-        $makerCount = array();
-        foreach ($makerchart as $maker) {
-            array_push($makerNames, $maker->title);
-            array_push($makerCount, $maker->games->count());
-        }
-        array_push($makerReleases, $makerNames);
-        array_push($makerReleases, $makerCount);
-
-
-        $filesize = [
-            'attach' => [
-                'size'  => 0,
-                'count' => 0,
-            ],
-            'screens' => [
-                'size'  => 0,
-                'count' => 0,
-            ],
-            'games' => [
-                'size'  => 0,
-                'count' => 0,
-            ],
-            'logos' => [
-                'size'  => 0,
-                'count' => 0,
-            ],
-            'resources' => [
-                'size'  => 0,
-                'count' => 0,
-            ],
-            'sum' => [
-                'size'  => 0,
-                'count' => 0,
-            ],
+        // Count only registered public game/resource files and existing bytes.
+        // Old intentionally public attachment/logo folders retain their physical totals.
+        $files = [
+            'games' => $this->fileTotals('games', PublicCatalogStatistics::files()->pluck('filename')->all()),
+            'screens' => $this->fileTotals('screenshots', Screenshot::whereIn('game_id', Game::catalogVisible()->select('id'))->pluck('filename')->all()),
+            'resources' => $this->fileTotals('resources', Resource::where('content_type', '!=', 'url')->pluck('content_path')->all()),
+            'attach' => $this->fileTotals('attachments'),
+            'logos' => $this->fileTotals('logos'),
         ];
-
-        $files = \Storage::files('attachments');
-        foreach ($files as $f) {
-            $filesize['attach']['size'] += \Storage::size($f);
-        }
-        $filesize['attach']['count'] = count($files);
-        $filesize['sum']['size'] += $filesize['attach']['size'];
-        $filesize['sum']['count'] += $filesize['attach']['count'];
-
-        $files = \Storage::files('screenshots');
-        foreach ($files as $f) {
-            $filesize['screens']['size'] += \Storage::size($f);
-        }
-        $filesize['screens']['count'] = count($files);
-        $filesize['sum']['size'] += $filesize['screens']['size'];
-        $filesize['sum']['count'] += $filesize['screens']['count'];
-
-        $files = \Storage::files('games');
-        foreach ($files as $f) {
-            $filesize['games']['size'] += \Storage::size($f);
-        }
-        $filesize['games']['count'] = count($files);
-        $filesize['sum']['size'] += $filesize['games']['size'];
-        $filesize['sum']['count'] += $filesize['games']['count'];
-
-        $files = \Storage::files('logos');
-        foreach ($files as $f) {
-            $filesize['logos']['size'] += \Storage::size($f);
-        }
-        $filesize['logos']['count'] = count($files);
-        $filesize['sum']['size'] += $filesize['logos']['size'];
-        $filesize['sum']['count'] += $filesize['logos']['count'];
-
-        $files = \Storage::files('resources');
-        foreach ($files as $f) {
-            $filesize['resources']['size'] += \Storage::size($f);
-        }
-        $filesize['resources']['count'] = count($files);
-        $filesize['sum']['size'] += $filesize['resources']['size'];
-        $filesize['sum']['count'] += $filesize['resources']['count'];
-
-        $g1995 = $this->releasePerMakerInYear(1);
-        $gxp = $this->releasePerMakerInYear(4);
-        $gvx = $this->releasePerMakerInYear(5);
-        $gmv = $this->releasePerMakerInYear(6);
-        $gvxace = $this->releasePerMakerInYear(7);
-        $g2k3steam = $this->releasePerMakerInYear(9);
-        $g2ksteam = $this->releasePerMakerInYear(11);
-        $g2000 = $this->releasePerMakerInYear(2);
-        $g2003 = $this->releasePerMakerInYear(3);
-        $gmz = $this->releasePerMakerInYear(15);
-
-        $this->catMakerCollection($g2003,$g2k3steam);
-        $this->catMakerCollection($g2000,$g2ksteam);
-
-        // Fill zero counting entries for missing years of each maker list
-        $range = $this->getYearRange();
-        $this->fillYears($g1995, $range);
-        $this->fillYears($g2000, $range);
-        $this->fillYears($g2003, $range);
-        $this->fillYears($gxp, $range);
-        $this->fillYears($gvx, $range);
-        $this->fillYears($gmv, $range);
-        $this->fillYears($gvxace, $range);
-        $this->fillYears($gmz, $range);
+        $files['sum'] = ['size' => array_sum(array_column($files, 'size')), 'count' => array_sum(array_column($files, 'count'))];
 
         return view('statistics.index', [
-            'releasesYear'  => $releasesYear,
-            'files' => $filesize,
-            'releasesYearKelven' => $kelven->toArray(),
-            'makerReleases' => $makerReleases,
-            'makerPerYear' => array(
-                '1995'=>$g1995,
-                '2000'=>$g2000,
-                '2003'=>$g2003,
-                'xp'=>$gxp,
-                'vx'=>$gvx,
-                'vxace'=>$gvxace,
-                'mv'=>$gmv,
-                'mz'=>$gmz,
-            )
+            'releasesYear' => [[trans('app.date'), trans('app.releases_per_year')], $years->map(fn ($row) => [$row->year, $row->count])->all()],
+            'releasesYearKelven' => $kelven->all(),
+            'makerReleases' => [$makers->pluck('title')->all(), $makers->pluck('games_count')->all()],
+            'makerPerYear' => $timeline,
+            'files' => $files,
         ]);
     }
-    public function releasePerMakerInYear($makerId) {
-        return \DB::table('games_files')
-            ->leftJoin('games', 'games.id', '=', 'games_files.game_id')
-            ->leftJoin('makers', 'makers.id', '=', 'maker_id')
-            ->select(['games_files.release_year as year', 'games.maker_id as maker_id',"makers.title"])
-            ->where('games.maker_id','=', $makerId)
-            ->selectRaw('COUNT(games_files.release_year) as count')
-            ->groupBy('games_files.release_year')
-            ->orderBy('games_files.release_year')
-            ->get();
-    }
 
-    // return maximum and minimum year
-    public function getYearRange() {
-        $extremes = \DB::table('games_files')
-            ->selectRaw('MAX(games_files.release_year) as new, MIN(games_files.release_year) as old')
-            ->get(0)->toArray()[0];
-        return (range($extremes->old, $extremes->new));
-    }
-
-    // fill missing years with count 0
-    public function fillYears(\Illuminate\Support\Collection &$list, Array $range) {
-        foreach ($range as $key => $value) {
-            if(!($list->filter(fn (\StdClass $item) => $item->year === $value)->count() > 0)){
-                $something = new \StdClass();
-                $something->year = $value;
-                $something->maker_id = $list->random()->maker_id;
-                $something->title = $list->random()->title;
-                $something->count = 0;
-                $list->push($something);
-            }
+    private function fileTotals(string $folder, ?array $registered = null): array
+    {
+        $disk = Storage::disk('local');
+        $paths = $disk->files($folder);
+        if ($registered !== null) {
+            $paths = array_intersect($paths, $registered);
         }
-        $list = $list->sort(function(\StdClass $itemA, $itemB) {
-            if($itemA->year > $itemB->year) {return 1;}
-            else if($itemA->year < $itemB->year) {return -1;}
-            else {return 0;}
-        })->values();
-    }
-
-    // fill missing years with count 0
-    public function catMakerCollection(\Illuminate\Support\Collection &$recipient, \Illuminate\Support\Collection &$extra) {
-        foreach ($extra as $item) {
-            foreach ($recipient as $game) {
-                if($item->year == $game->year) {
-                    $game->count += $item->count;
+        $size = 0;
+        $count = 0;
+        foreach ($paths as $path) {
+            // The archive resolver rejects symlinks, non-files and escaped paths.
+            try {
+                $file = app(\App\Services\ArchiveDownload::class)->path($path, $folder);
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+                if ($exception->getStatusCode() !== 404) {
+                    throw $exception;
                 }
+                continue;
+            }
+            $bytes = filesize($file);
+            if ($bytes !== false) {
+                $size += $bytes;
+                $count++;
             }
         }
+        return ['size' => $size, 'count' => $count];
     }
 }

@@ -37,3 +37,7 @@ CI prüfen, etwaige Regressionen korrigieren. #467 und #454 nicht schließen, bi
 ## CI-Folgeprüfung
 
 CI 46823612770: PHPUnit 196 Tests/3365 Assertions vollständig grün, RAR-Worker grün. Browser bis Upload, Draft-Abruf und Gast-404 erfolgreich, danach Playwright strict-mode violation beim Absende-Selektor (Autocomplete-Suchbutton und eigentlicher Senden-Button). Präzisiert auf form[action$=/messages] button.btn-primary[type=submit]; keine Anwendungsänderung und kein Überspringen der restlichen Tests. Neue CI mit #454-Teilkorrektur ausstehend. Empfänger-Browserabnahme noch nicht belegt.
+
+## CI-Abnahme
+
+CI 46824973364 für c3f97443 vollständig success, PHPUnit 197 Tests/3441 Assertions, RAR-Worker und isolierte HTTPS-Browser-Regression einschließlich CKEditor-Upload, Gast-Ablehnung und Empfängerzugriff erfolgreich. #454/#467 bleiben für die jeweils verbleibenden ursprünglichen Kontexte und Live-Abnahmen offen.

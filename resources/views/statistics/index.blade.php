@@ -1,9 +1,3 @@
-@php
-function randomHexColor($length = 6) {
-    return str(bin2hex(random_bytes($length / 2)));
-}
-@endphp
-
 @extends('layouts.app')
 @section('pagetitle', trans('app.statistics.title'))
 @section('content')
@@ -14,6 +8,7 @@ function randomHexColor($length = 6) {
                 <div class="page-header">
                     <h1>{{ trans('app.statistics.title') }}</h1>
                     {!! Breadcrumbs::render('statistics') !!}
+                    <p class="small">{{ __('visibility.public_stats') }}</p>
                 </div>
             </div>
         </div>
@@ -86,37 +81,37 @@ function randomHexColor($length = 6) {
                             <td><small>{{ trans('app.gamefiles') }}</small></td>
                             <td><small>{{ number_format($files['games']['count'], 0, ',', '.') }}</small></td>
                             <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['games']['size']) }}</small></td>
-                            <td><small>{{ @\App\Helpers\MiscHelper::getReadableBytes($files['games']['size'] / $files['games']['count']) }}</small></td>
+                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['games']['count'] ? $files['games']['size'] / $files['games']['count'] : 0) }}</small></td>
                         </tr>
                         <tr>
                             <td><small>{{ trans('app.screenshots') }}</small></td>
                             <td><small>{{ number_format($files['screens']['count'], 0, ',', '.') }}</small></td>
                             <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['screens']['size']) }}</small></td>
-                            <td><small>{{ @\App\Helpers\MiscHelper::getReadableBytes($files['screens']['size'] / $files['screens']['count']) }}</small></td>
+                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['screens']['count'] ? $files['screens']['size'] / $files['screens']['count'] : 0) }}</small></td>
                         </tr>
                         <tr>
                             <td><small>{{ trans('app.resources') }}</small></td>
                             <td><small>{{ number_format($files['resources']['count'], 0, ',', '.') }}</small></td>
                             <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['resources']['size']) }}</small></td>
-                            <td><small>{{ @\App\Helpers\MiscHelper::getReadableBytes($files['resources']['size'] / $files['resources']['count']) }}</small></td>
+                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['resources']['count'] ? $files['resources']['size'] / $files['resources']['count'] : 0) }}</small></td>
                         </tr>
                         <tr>
                             <td><small>{{ trans('app.attachments') }}</small></td>
                             <td><small>{{ number_format($files['attach']['count'], 0, ',', '.') }}</small></td>
                             <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['attach']['size']) }}</small></td>
-                            <td><small>{{ @\App\Helpers\MiscHelper::getReadableBytes($files['attach']['size'] / $files['attach']['count']) }}</small></td>
+                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['attach']['count'] ? $files['attach']['size'] / $files['attach']['count'] : 0) }}</small></td>
                         </tr>
                         <tr>
                             <td><small>{{ trans('app.logos') }}</small></td>
                             <td><small>{{ number_format($files['logos']['count'], 0, ',', '.') }}</small></td>
                             <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['logos']['size']) }}</small></td>
-                            <td><small>{{ @\App\Helpers\MiscHelper::getReadableBytes($files['logos']['size'] / $files['logos']['count']) }}</small></td>
+                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['logos']['count'] ? $files['logos']['size'] / $files['logos']['count'] : 0) }}</small></td>
                         </tr>
                         <tr>
                             <td style="background-color: #2b542c"><small>{{ trans('app.total') }}</small></td>
                             <td style="background-color: #2b542c"><small>{{ number_format($files['sum']['count'], 0, ',', '.') }}</small></td>
                             <td style="background-color: #2b542c"><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['sum']['size']) }}</small></td>
-                            <td style="background-color: #2b542c"><small>{{ @\App\Helpers\MiscHelper::getReadableBytes($files['sum']['size'] / $files['sum']['count']) }}</small></td>
+                            <td style="background-color: #2b542c"><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['sum']['count'] ? $files['sum']['size'] / $files['sum']['count'] : 0) }}</small></td>
                         </tr>
                     </table>
                 </div>
@@ -265,7 +260,7 @@ function randomHexColor($length = 6) {
                 datasets: [
                     {
                         data: {{ Illuminate\Support\Js::from( $makerReleases[1] ) }},
-                        backgroundColor: Array.from(Array(makerCount).keys()).map(()=>"#"+randomHexColor() + "A0"),
+                        backgroundColor: Array.from(Array(makerCount).keys()).map((_, i) => ["#2a6bab", "#ffbf00", "#568f6e", "#a076b9", "#c87853", "#5699a8"][i % 6] + "A0"),
                         borderColor: rmBaseP3,
                         borderWidth: 0,
                         fill: true,
@@ -288,35 +283,13 @@ function randomHexColor($length = 6) {
             type: 'line',
             data: {
 
-                labels: {{ json_encode(
-                    array_values(array_unique(array_reduce(
-                        array: array_map( function($maker) {
-                            return array_map( function($year) {
-                                    return $year->year;
-                                },
-                                $maker->toArray()
-                            );
-                        },
-                        $makerPerYear
-                        ),
-                        callback: function($carry, $item) {return array_merge($carry, $item);},
-                        initial: array()
-                    )))
-                ) }},
-                datasets:
-                    {{Illuminate\Support\Js::from(array_values(array_map(function($makerData) {
-                        return array(
-                        "label" => ($makerData[0]->title),
-                        "data" => ( array_map(function($year) {return $year->count;}, $makerData->toArray())),
-                        'backgroundColor' => "#" . randomHexColor(),
-                        'borderColor'=> 'rmBaseP3',
-                        'borderWidth'=> '2',
-                        'fill'=> true
-                        );
-                    }, ($makerPerYear))))
-
-                    }}
-
+                labels: {{ Illuminate\Support\Js::from($makerPerYear ? reset($makerPerYear)->pluck('year')->all() : []) }},
+                datasets: {{ Illuminate\Support\Js::from(collect($makerPerYear)->filter(fn ($series) => $series->isNotEmpty())->values()->map(function ($series, $index) {
+                    $palette = ['#2a6bab', '#ffbf00', '#568f6e', '#a076b9', '#c87853', '#5699a8', '#9d9d65', '#c26691'];
+                    $color = $palette[$index % count($palette)];
+                    return ['label' => $series->first()->title, 'data' => $series->pluck('count')->all(),
+                        'backgroundColor' => $color.'80', 'borderColor' => $color, 'borderWidth' => 2, 'fill' => true];
+                })->all()) }}
 
             },
             options: {
