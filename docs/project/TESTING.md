@@ -12,7 +12,12 @@ composer check-platform-reqs
 npm ci
 npm run build
 find app config routes database tests -name '*.php' -exec php -l {} +
+php artisan view:cache
+find storage/framework/views -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
+php artisan view:clear
 ```
+
+`view:cache` allein ist kein PHP-Syntaxnachweis: der Blade-Compiler kann syntaktisch ungültigen PHP-Code erzeugen, ohne beim Kompilieren einen Fehler zu melden. CI und DEV-Abnahme müssen nach View-Änderungen die kompilierten PHP-Dateien linten. Gast-403/Redirect beweisen nicht, dass die geschützte View renderbar ist; zusätzlich autorisierte isolierte Feature-/Browserprüfung.
 
 Danach ausschließlich im isolierten Testcontainer bzw. isolierten CI-Runner mit separater DB:
 

@@ -200,6 +200,11 @@ jobs:
       - run: find app config routes database tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: npm ci
       - run: npm run build
+      - name: Compile and lint Blade views
+        run: |
+          php artisan view:cache
+          find storage/framework/views -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
+          php artisan view:clear
       - run: vendor/bin/phpunit
       - name: Isolated HTTPS browser session regression
         env:

@@ -51,7 +51,7 @@
                             @if($step > 2) / {{ isset($categories[$type][$category]) ? __('app.'.$categories[$type][$category]) : $category }}@endif
                         </span>
                     </div>
-                    <x-common.progressbar :percent="$step * 25" :label="__('app.step').' '.$step.' / 4" />
+                    <x-common.progressbar :percent="$step * 25" :label="__('app.step').' '.$step.' / 4'" />
                 </div>
                 <div class="card-body">
                     @if($step === 1)
