@@ -21,3 +21,16 @@ CI prüfen und ggf. Browser-Test korrigieren. P01-06-Gesamtprüfung gegen urspr�
 ## Erste CI und Korrektur
 
 CI 46786337644: PHPUnit success (vorher 189/3072), rar-worker success; neue Browser-Stufe nicht bestanden: Fixture-Schutzprüfung schlug fehl (Laravel verwendet effektiv mail.default aus MAIL_MAILER statt nur MAIL_DRIVER); nachfolgend Playwright 1.56.1 unterstützt den neuen ubuntu-latest-Runner Ubuntu 26.04 nicht. Verify-Runner auf unterstütztes ubuntu-24.04 festgelegt, MAIL_MAILER=array zusätzlich gesetzt, explizite Guard-Exitcodes und Erfolgsmeldungsprüfung vor Browserstart ergänzt. Keine Guard-Abschwächung. Neuer CI-Lauf ausstehend. Live-Gesamt-Smoke: 13 reguläre Seiten HTTP 200, ungültiges Spiel 404; 14/14 genau ein Title, HTTPS-Canonical, lang=en, noindex, kein Produktions-Matomo/Stacktrace. Chromium-Gastprüfung Login bei 320/390/768/1024/1440 px ohne Overflow, fünf Live-Kernseiten 200. Keine echten Konten verändert. Browsercontainer entfernt.
+
+## Gesamtprüfung des ursprünglichen P01-06-Vertrags
+
+| Kriterium | Beleg / Ergebnis |
+|---|---|
+| Fehlende Objekte und sichere Fehlerausgabe | Chromium live 8/8 fehlende IDs (Spiel, Entwickler, Maker, Ressource, News, Nutzer, Forumthread, Tag) 404 mit noindex, genau einem Title und HTTPS-Canonical, ohne Stacktrace. Gelöschte Objekte zusätzlich in bestehender CI-/Katalog-/Sitemap-Abnahme, vollständige kanalübergreifende Sichtbarkeit P01-05. |
+| Sortier-/Filterwerte und Null-Beziehungen | #502 abgeschlossen, CI 46777453532, echte DEV-Prüfungen; #456 Schema in CI 46777921133. |
+| HTTPS und Proxy-Grenze | #455 Featuretests CI 46780319267, Live-Redirects und aktuelle 2-Request-Session-IP-/Spoofing-Prüfung grün. |
+| Canonical, Title, Locale, Telemetrie | Aktualisiertes scripts/browser-access.cjs: 13/13 Kernseiten 200, 8/8 Fehlerseiten 404, je noindex/HTTPS-Canonical/ein Title/keine Produktions-Matomo- oder Stacktrace-Ausgabe. Drei Browser-Sprachvarianten de-DE/en-US/es-ES mit korrektem HTML-lang und OG-Locale; Login 320/390/768/1024/1440 px ohne Overflow. |
+| Drittinhalte und Sitemap | #503/#504 geschlossen nach CI 46783113109 und Chromium-Abnahme bei fünf Größen. |
+| Authentifizierte Session | Synthetische Featuretests CI 46780319267 grün, echte isolierte HTTPS-Browser-CI 46786926705 nach Runner-/Mailer-Korrektur ausstehend; reale autorisierte DEV-Session und Produktions-Alt-Cookie-Rollout nicht behauptet. |
+
+Keine Produktionsabnahme. Die erweiterte Gastprüfung wurde im temporären Chromium-Container vollständig ausgeführt, externe Requests abgefangen, Container entfernt. Wiederholbar mit bestehendem Browser-Runbook; Live-Zweig von scripts/browser-access.cjs auf https://dev.rmarchiv.de. CI-Verifikation des letzten Implementierungsstands entscheidet über weitere Freigabe. Keine Änderungen an der Anwendungslaufzeit durch diese Prüfskripte.

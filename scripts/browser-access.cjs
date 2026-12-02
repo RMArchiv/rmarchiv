@@ -43,13 +43,31 @@ const sizes = [320, 390, 768, 1024, 1440];
         if (live) {
             const ctx = await context();
             const page = await ctx.newPage();
-            for (const path of ['/', '/games/2759', '/resources', '/board', '/faq']) {
+            const pages = ['/', '/games', '/search', '/resources', '/developer', '/makers', '/awards', '/board', '/stats', '/tags', '/faq', '/login', '/games/2759'];
+            const missing = ['/games/2147483647', '/developer/2147483647', '/maker/2147483647', '/resources/2147483647', '/news/2147483647', '/users/2147483647', '/board/thread/2147483647', '/tags/game/2147483647'];
+            for (const path of [...pages, ...missing]) {
                 const response = await page.goto(target + path, { waitUntil: 'domcontentloaded' });
-                assert.equal(response.status(), 200, path);
+                assert.equal(response.status(), pages.includes(path) ? 200 : 404, path);
                 assert.ok(await page.locator('body').isVisible());
+                assert.equal(response.headers()['x-robots-tag'], 'noindex, nofollow', path);
+                assert.equal(await page.locator('head title').count(), 1, path);
+                assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), target + path, path);
+                const html = await page.content();
+                assert.ok(!['stats.rmarchiv.de/', 'matomo.js', 'Stack trace', 'Whoops, looks like something went wrong'].some(value => html.includes(value)), path);
                 console.log('live guest browser', path, response.status());
             }
             await ctx.close();
+            for (const [locale, og] of [['de-DE', 'de_DE'], ['en-US', 'en_US'], ['es-ES', 'es_ES']]) {
+                const langContext = await browser.newContext({ locale });
+                await langContext.route('**/*', route => new URL(route.request().url()).origin === target ? route.continue() : route.abort());
+                const langPage = await langContext.newPage();
+                const response = await langPage.goto(target + '/login', { waitUntil: 'domcontentloaded' });
+                assert.equal(response.status(), 200);
+                assert.equal(await langPage.locator('html').getAttribute('lang'), locale.slice(0, 2));
+                assert.equal(await langPage.locator('meta[property="og:locale"]').getAttribute('content'), og);
+                console.log('live locale metadata', locale, og);
+                await langContext.close();
+            }
             return;
         }
 
