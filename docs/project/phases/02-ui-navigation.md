@@ -22,8 +22,8 @@ Alle Pakete starten TODO; Status ausschließlich in ../STATUS.md. Reihenfolge un
 
 - Abhängigkeiten: P02-01,P02-02.
 - Einstiegspunkte: index/index.blade.php, index/_partials/, IndexController.
-- Umsetzung: Hero mit Archivbeschreibung und Suche, Featured Game, Neu im Archiv und Releases als Bilderkarten, Klassiker/Geheimtipps, spielbare Auswahl, Zufallsspiel, Community-Bereich. Heute vor X Jahren mit echten Datumsdaten und Fallback. Bestehende Widget-Einstellungen erhalten; Shoutbox/Discord nachrangig, consent/lazy; keine erfundenen Empfehlungen.
-- Abnahme / Tests: Gäste verstehen Angebot und erreichen Katalog/Spiel in <=2 Aktionen; Mitglieder behalten Widget-Präferenzen; mobile Reihenfolge sinnvoll, keine leeren Module bei Datenmangel; Sichtbarkeit/Cache korrekt.
+- Umsetzung: Hero mit Archivbeschreibung und Suche, Featured Game, Neu im Archiv und Releases als Bilderkarten, Klassiker/Geheimtipps, spielbare Auswahl, Zufallsspiel, Community-Bereich. Heute vor X Jahren mit echten Datumsdaten und Fallback. Nutzerentscheidung 02.12.2026: keine Pflicht zur vollständigen Erhaltung der bisherigen Widgets. Präferenzen für weiterhin sichtbare Bereiche berücksichtigen, alte Werte ohne Datenverlust erhalten; Shoutbox/Discord nachrangig, consent/lazy; keine erfundenen Empfehlungen.
+- Abnahme / Tests: Gäste verstehen Angebot und erreichen Katalog/Spiel in <=2 Aktionen; Mitglieder behalten Präferenzen für weiterhin angebotene Bereiche, keine inaktiven Schalter in der Einstellungsansicht; mobile Reihenfolge sinnvoll, keine leeren Module bei Datenmangel; Sichtbarkeit/Cache korrekt.
 - Übergabe: Diff, Testergebnisse, Schema-/Config-Änderungen, Restarbeiten und Rückrollpfad im Handoff dokumentieren.
 
 ## P02-04 — Einheitliche Detailseiten- und Formularmuster

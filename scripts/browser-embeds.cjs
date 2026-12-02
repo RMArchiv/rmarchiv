@@ -22,7 +22,7 @@ const assert = require('node:assert/strict');
             });
             assert.equal((await page.goto(origin, { waitUntil: 'domcontentloaded' })).status(), 200);
             const widget = page.locator('[data-external-embed][data-provider="Discord"]').first();
-            await widget.waitFor();
+            await widget.waitFor({state: 'attached'});
             assert.equal(await widget.locator('iframe').count(), 0);
             assert.equal(embeds.length, 0);
             const consent = page.locator('label[for="cookies-close"]');
@@ -37,6 +37,7 @@ const assert = require('node:assert/strict');
                 assert.equal(await widget.locator('iframe').count(), 0);
                 assert.equal(embeds.length, 0);
             }
+            await page.locator('.rm-landing-disclosure').filter({has:widget}).locator('summary').click();
             await widget.locator('[data-embed-load]').click();
             await widget.locator('iframe').waitFor();
             await page.waitForFunction(() => document.querySelector('[data-external-embed][data-provider="Discord"] iframe')?.getAttribute('src')?.startsWith('https://discord.com/widget'));

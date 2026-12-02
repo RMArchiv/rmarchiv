@@ -23,16 +23,18 @@ const origin = 'https://dev.rmarchiv.de';
                         overflow: document.documentElement.scrollWidth - innerWidth,
                         hero: document.querySelector('#rm-home-title').getBoundingClientRect().width,
                         cards: document.querySelectorAll('.rm-home-game-card').length,
-                        news: [...document.querySelectorAll('.rm-home-news-card')].map(e=>({height:e.getBoundingClientRect().height,excerpt:e.querySelector('p')?.textContent.length||0,link:!!e.querySelector('h3 a[href]')})),
+                        news: [...document.querySelectorAll('.rm-home-news-card')].map(e=>({height:e.getBoundingClientRect().height,excerpt:e.querySelector('p')?.textContent.length||0,link:!!e.querySelector('a[href]')})),
                         pageHeight: document.documentElement.scrollHeight,
-                        layoutColumns: getComputedStyle(document.querySelector('.rm-home-layout')).gridTemplateColumns.split(' ').length,
+                        layoutColumns: getComputedStyle(document.querySelector('.rm-landing')).gridTemplateColumns.split(' ').length,
                         order: !!(document.querySelector('.rm-home-discovery').compareDocumentPosition(document.querySelector('.rm-home-community')) & Node.DOCUMENT_POSITION_FOLLOWING),
-                        ids: [...document.querySelectorAll('.rm-home [id]')].map(e=>e.id)
+                        ids: [...document.querySelectorAll('.rm-landing [id]')].map(e=>e.id)
                     }));
                     assert.ok(metrics.overflow <= 1, JSON.stringify({width,theme,metrics}));
                     assert.ok(metrics.hero > 0 && metrics.cards > 0 && metrics.order);
                     assert.equal(metrics.layoutColumns,1);
-                    assert.ok(metrics.news.every(n=>n.excerpt<=181 && n.link),JSON.stringify(metrics.news));
+                    assert.ok(metrics.news.length<=3 && metrics.news.every(n=>n.excerpt<=181 && n.link),JSON.stringify(metrics.news));
+                    assert.ok(metrics.cards<=5);
+                    if(width===1440) assert.ok(metrics.pageHeight<3000,JSON.stringify(metrics));
                     if(width>=1024) assert.ok(metrics.news.every(n=>n.height<=330),JSON.stringify(metrics.news));
                     assert.equal(new Set(metrics.ids).size, metrics.ids.length);
                     const card = page.locator('.rm-home-game-link').first();
@@ -46,7 +48,7 @@ const origin = 'https://dev.rmarchiv.de';
                 }
             } finally { await context.close(); }
         }
-        for(const [locale,heading] of [['de-DE','Entdecke die Welt der RPG-Maker-Spiele'],['en-US','Discover the world of RPG Maker games'],['es-ES','Descubre el mundo de los juegos de RPG Maker']]){
+        for(const [locale,heading] of [['de-DE','Die Welt der RPG-Maker-Spiele.'],['en-US','The world of RPG Maker games.'],['es-ES','El mundo de los juegos de RPG Maker.']]){
             const context=await browser.newContext({locale,viewport:{width:390,height:900},serviceWorkers:'block'});
             await context.route('**/*', route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
             try { const page=await context.newPage(); await page.goto(origin+'/'); assert.equal(await page.locator('#rm-home-title').textContent(),heading); console.log('locale',locale); }

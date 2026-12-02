@@ -6,6 +6,8 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
 use Tests\Support\ArchiveFixtures;
 
 final class HomeDiscoveryTest extends TestCase
@@ -32,19 +34,29 @@ final class HomeDiscoveryTest extends TestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
+        $image = UploadedFile::fake()->image('home-title.png', 320, 240);
+        Storage::disk('local')->put('screenshots/home-title.png', file_get_contents($image->getRealPath()));
+        DB::table('screenshots')->insert([
+            'game_id' => $public['game'], 'user_id' => $owner->id, 'screenshot_id' => 1,
+            'filename' => 'screenshots/home-title.png', 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $this->get('/')->assertOk()
             ->assertSee('id="rm-home-title"', false)
             ->assertSee('href="#rm-global-term"', false)
             ->assertSee('id="rm-home-featured"', false)
             ->assertSee('id="rm-home-added"', false)
             ->assertSee('id="rm-home-releases"', false)
-            ->assertSee('id="rm-home-random"', false)
-            ->assertSee('class="rm-home-game-card"', false)
+            ->assertDontSee('id="rm-home-random"', false)
+            ->assertSee('class="rm-home-game-card rm-landing-game-card"', false)
             ->assertSee('/games/'.$public['game'].'/screenshot/preview/1/240', false)
             ->assertSee('Synthetic Public Game')
             ->assertDontSee('Synthetic Restricted Game')
             ->assertDontSee('Home Hidden Fixture');
 
+        Storage::disk('local')->delete('screenshots/home-title.png');
+        $this->get('/')->assertOk()
+            ->assertDontSee('/games/'.$public['game'].'/screenshot/preview/1/240', false)
+            ->assertSee('rm-landing-placeholder', false);
         foreach (['disable_widget_cdc', 'disable_widget_gamesadded', 'disable_widget_gamesreleased', 'disable_widget_alltimetop'] as $setting) {
             $this->actingAs($owner)->post('/user_settings/change/'.$setting.'/1')->assertRedirect(route('user-settings'));
         }
@@ -59,6 +71,10 @@ final class HomeDiscoveryTest extends TestCase
             ->assertSee('id="rm-home-added"', false)
             ->assertSee('id="rm-home-releases"', false)
             ->assertDontSee('Synthetic Restricted Game');
+        $this->get('/user_settings')->assertOk()
+            ->assertSee('/user_settings/change/disable_widget_news/', false)
+            ->assertDontSee('/user_settings/change/disable_widget_obyx/', false)
+            ->assertDontSee('/user_settings/change/disable_widget_topmonth/', false);
         $this->post('/user_settings/nsfw', ['show_nsfw' => 1])->assertRedirect();
         $this->get('/')->assertOk()->assertSee('Synthetic Restricted Game')->assertDontSee('Home Hidden Fixture');
     }

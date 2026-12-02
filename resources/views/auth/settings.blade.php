@@ -152,7 +152,7 @@
                         {{ trans('app.indexpage_widget_settings') }}
                     </div>
                     <ul class="list-group">
-                        @foreach(\App\Http\Controllers\UserSettingsController::WIDGETS as $s)
+                        @foreach(\App\Http\Controllers\UserSettingsController::HOME_SECTIONS as $s)
                             @if(\Illuminate\Support\Str::startsWith($s, 'disable_widget_'))
                                 <li class="list-group-item">
                                     <div class="float-end">

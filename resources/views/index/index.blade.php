@@ -1,88 +1,129 @@
 @extends('layouts.app')
 @section('pagetitle', trans('app.home'))
 @section('content')
-    <div class="container-fluid rm-home">
-        <section class="rm-home-hero" aria-labelledby="rm-home-title">
-            <div class="rm-home-intro">
+    <div class="rm-landing">
+        <section class="rm-landing-hero" aria-labelledby="rm-home-title">
+            <div class="rm-landing-intro">
+                <span class="rm-landing-kicker"><i class="fa fa-gamepad" aria-hidden="true"></i> RPG Maker · RMArchiv</span>
                 <h1 id="rm-home-title">{{ __('home.title') }}</h1>
                 <p>{{ __('home.description') }}</p>
+                <div class="rm-home-actions">
+                    <a class="rm-landing-primary" href="{{ url('/games') }}">{{ __('home.explore') }} <i class="fa fa-arrow-right" aria-hidden="true"></i></a>
+                    <a class="rm-landing-secondary" href="#rm-global-term"><i class="fa fa-search" aria-hidden="true"></i> {{ __('home.search') }}</a>
+                </div>
+                @if($widgets['stats'])
+                    <dl class="rm-landing-stats">
+                        <div><dt>{{ __('app.games') }}</dt><dd>{{ \Illuminate\Support\Number::format($stats_gamecount, locale: app()->getLocale()) }}</dd></div>
+                        <div><dt>{{ __('app.gamefiles') }}</dt><dd>{{ \Illuminate\Support\Number::format($stats_filecount, locale: app()->getLocale()) }}</dd></div>
+                        <div><dt>{{ __('app.games_downloaded') }}</dt><dd>{{ \Illuminate\Support\Number::format($stats_downloadcount, locale: app()->getLocale()) }}</dd></div>
+                    </dl>
+                    <p class="rm-landing-stats-note">{{ __('home.public_archive') }} · <a href="{{ url('/stats') }}">{{ __('home.view_statistics') }}</a></p>
+                @endif
             </div>
-            <div class="rm-home-actions">
-                <a class="btn btn-primary" href="{{ url('/games') }}">{{ __('home.explore') }}</a>
-                <a class="btn btn-secondary" href="#rm-global-term">{{ __('home.search') }}</a>
-            </div>
+            @if($featured)
+                <section class="rm-landing-spotlight" aria-labelledby="{{ $cdc ? 'rm-home-featured' : 'rm-home-random' }}">
+                    <a class="rm-landing-spotlight-image" href="{{ url('games', $featured->id) }}" aria-label="{{ $featured->title }}">
+                        @include('index._partials.landing-image', ['game' => $featured, 'size' => 480, 'eager' => true])
+                    </a>
+                    <div class="rm-landing-spotlight-copy">
+                        <span id="{{ $cdc ? 'rm-home-featured' : 'rm-home-random' }}" class="rm-landing-kicker"><i class="fa {{ $cdc ? 'fa-star' : 'fa-compass' }}" aria-hidden="true"></i> {{ $cdc ? __('app.coupdecoeur') : __('app.random_game') }}</span>
+                        <h2><a href="{{ url('games', $featured->id) }}">{{ $featured->title }}</a></h2>
+                        <div class="rm-landing-spotlight-meta">
+                            @if($featured->maker)<span>{{ $featured->maker->title }}</span>@endif
+                            @if($featured->language)<span>{{ $featured->language->name }}</span>@endif
+                        </div>
+                        <a class="rm-landing-text-link" href="{{ url('games', $featured->id) }}">{{ __('home.game_details') }} <i class="fa fa-arrow-right" aria-hidden="true"></i></a>
+                    </div>
+                </section>
+            @else
+                <div class="rm-landing-empty-art" aria-hidden="true"><i class="fa fa-gamepad"></i></div>
+            @endif
         </section>
 
-        <div class="rm-home-layout">
-            <div class="rm-home-discovery">
-                @if(($widgets['cdc'] && $cdc?->game) || $randomgame)
-                    <div class="rm-home-featured">
-                        @if($widgets['cdc'] && $cdc?->game)
-                            @include('index._partials.cdc')
-                        @endif
-                        @if($randomgame)
-                            @include('index._partials.randomgame')
-                        @endif
+        <nav class="rm-landing-shortcuts" aria-label="{{ __('home.explore_archive') }}">
+            @foreach([
+                ['path' => '/makers', 'icon' => 'fa-cubes', 'title' => 'app.makers', 'description' => 'home.makers_desc'],
+                ['path' => '/resources', 'icon' => 'fa-folder-open', 'title' => 'app.resources', 'description' => 'home.resources_desc'],
+                ['path' => '/developer', 'icon' => 'fa-code', 'title' => 'app.developers', 'description' => 'home.developers_desc'],
+            ] as $shortcut)
+                <a href="{{ url($shortcut['path']) }}">
+                    <span class="rm-landing-shortcut-icon"><i class="fa {{ $shortcut['icon'] }}" aria-hidden="true"></i></span>
+                    <span><strong>{{ __($shortcut['title']) }}</strong><small>{{ __($shortcut['description']) }}</small></span>
+                    <i class="fa fa-chevron-right rm-landing-chevron" aria-hidden="true"></i>
+                </a>
+            @endforeach
+        </nav>
+
+        <div class="rm-home-discovery">
+            @if($latestadded->isNotEmpty())
+                <section class="rm-landing-section" aria-labelledby="rm-home-added">
+                    <div class="rm-landing-heading">
+                        <div><span class="rm-landing-kicker">{{ __('home.archive') }}</span><h2 id="rm-home-added">{{ __('home.new_in_archive') }}</h2></div>
+                        <a class="rm-landing-text-link" href="{{ url('/games/index/created_at/desc') }}">{{ __('home.view_all') }} <i class="fa fa-arrow-right" aria-hidden="true"></i></a>
                     </div>
-                @endif
-
-                @if($widgets['news'] && $news->isNotEmpty())
-                    @include('index._partials.news')
-                @endif
-
-                @if($widgets['latestadded'] && $latestadded->isNotEmpty())
-                    @include('index._partials.latestadded')
-                @endif
-                @if($widgets['latestreleased'] && $latestreleased->isNotEmpty())
-                    @include('index._partials.latestreleased')
-                @endif
-                @if(($widgets['topmonth'] && $topmonth->isNotEmpty()) || ($widgets['topalltime'] && $topalltime->isNotEmpty()))
-                    <div class="rm-home-rankings @if($widgets['topmonth'] && $topmonth->count() <= 2 && $topmonth->isNotEmpty() && $widgets['topalltime'] && $topalltime->isNotEmpty()) rm-home-rankings-compact @endif">
-                        @if($widgets['topmonth'] && $topmonth->isNotEmpty())
-                            @include('index._partials.game-grid', ['games' => $topmonth, 'heading' => __('app.top_of_the_month'), 'sectionId' => 'rm-home-month'])
-                        @endif
-                        @if($widgets['topalltime'] && $topalltime->isNotEmpty())
-                            @include('index._partials.game-grid', ['games' => $topalltime, 'heading' => __('app.alltime_top_widget'), 'sectionId' => 'rm-home-classics'])
-                        @endif
+                    <div class="rm-landing-game-grid">
+                        @foreach($latestadded as $game)
+                            @include('index._partials.game-card', ['game' => $game])
+                        @endforeach
                     </div>
-                @endif
-            </div>
+                </section>
+            @endif
 
-            <aside class="rm-home-community" aria-labelledby="rm-home-community-title">
-                <h2 id="rm-home-community-title">{{ __('navigation.community') }}</h2>
-                @if(($widgets['board'] && $threads->isNotEmpty()) || $widgets['shoutbox'])
-                    <div class="rm-home-community-grid">
-                        @if($widgets['board'] && $threads->isNotEmpty())
-                            @include('index._partials.board')
-                        @endif
-                        @if($widgets['shoutbox'])
-                            @include('index._partials.shoutbox')
-                        @endif
-                    </div>
-                @endif
-
-                <div class="rm-home-community-extras">
-                    @if($widgets['tags'] && $tagCloudHtml)
-                        @include('index._partials.tagcloud')
+            @if($latestreleased->isNotEmpty() || $topalltime->isNotEmpty())
+                <div class="rm-landing-pair">
+                    @if($latestreleased->isNotEmpty())
+                        @include('index._partials.landing-list', ['games' => $latestreleased, 'sectionId' => 'rm-home-releases', 'heading' => __('home.latest_releases'), 'browseUrl' => url('/games/index/release_date/desc'), 'icon' => 'fa-calendar'])
                     @endif
-                    @if($widgets['stats'])
-                        @include('index._partials.stats')
+                    @if($topalltime->isNotEmpty())
+                        @include('index._partials.landing-list', ['games' => $topalltime, 'sectionId' => 'rm-home-classics', 'heading' => __('home.popular'), 'browseUrl' => url('/games/index/avg/desc'), 'icon' => 'fa-star'])
                     @endif
-                    @if($widgets['obyx'] && $topusers->isNotEmpty())
-                        @include('index._partials.topusers')
-                    @endif
-                    <div class="rm-home-community-links">
-                        @include('index._partials.partner')
-                        @include('index._partials.nextparty')
-                        @include('index._partials.welike')
-                        <div class="card">
-                            <div class="card-body">
-                                <x-common.external-embed provider="Discord" :url="\App\Support\ExternalEmbed::DISCORD" />
-                            </div>
-                        </div>
-                    </div>
                 </div>
-            </aside>
+            @endif
         </div>
+
+        <section class="rm-home-community rm-landing-section" aria-labelledby="rm-home-community-title">
+            <div class="rm-landing-heading">
+                <div><span class="rm-landing-kicker">{{ __('home.community_kicker') }}</span><h2 id="rm-home-community-title">{{ __('home.community_title') }}</h2></div>
+                <a class="rm-landing-text-link" href="{{ url('/board') }}">{{ __('app.board') }} <i class="fa fa-arrow-right" aria-hidden="true"></i></a>
+            </div>
+            @if($news->isNotEmpty() || $threads->isNotEmpty())
+                <div class="rm-landing-pair">
+                    @if($news->isNotEmpty())
+                        @include('index._partials.news')
+                    @endif
+                    @if($threads->isNotEmpty())
+                        <section class="rm-landing-panel" aria-labelledby="rm-home-forum">
+                            <div class="rm-landing-panel-heading"><h3 id="rm-home-forum"><i class="fa fa-comments" aria-hidden="true"></i> {{ __('home.forum_activity') }}</h3><a href="{{ url('/board') }}">{{ __('home.view_all') }}</a></div>
+                            <ul class="rm-landing-rows">
+                                @foreach($threads as $thread)
+                                    <li><a href="{{ route('board.thread.show', $thread->id) }}" @class(['rm-landing-row-link', 'fw-bold' => in_array($thread->id, $unreadThreadIds, true)])>
+                                        <span><strong>{{ $thread->title }}</strong><small>{{ $thread->cat?->title }} @if($thread->last_user) · {{ $thread->last_user->name }} @endif</small></span>
+                                        <i class="fa fa-chevron-right" aria-hidden="true"></i>
+                                    </a></li>
+                                @endforeach
+                            </ul>
+                        </section>
+                    @endif
+                </div>
+            @endif
+            <div class="rm-landing-community-actions">
+                <a href="{{ url('/shoutbox') }}"><i class="fa fa-comment" aria-hidden="true"></i> {{ __('app.shoutbox_widget_title') }} <i class="fa fa-arrow-right" aria-hidden="true"></i></a>
+                <a href="{{ url('/cdc') }}"><i class="fa fa-heart" aria-hidden="true"></i> {{ __('app.coupdecoeur') }} <i class="fa fa-arrow-right" aria-hidden="true"></i></a>
+                <a href="{{ url('/awards') }}"><i class="fa fa-trophy" aria-hidden="true"></i> {{ __('app.awards') }} <i class="fa fa-arrow-right" aria-hidden="true"></i></a>
+                @guest
+                    <a href="{{ url('/register') }}"><i class="fa fa-user-plus" aria-hidden="true"></i> {{ __('home.join') }} <i class="fa fa-arrow-right" aria-hidden="true"></i></a>
+                @endguest
+            </div>
+            @if($widgets['shoutbox'])
+                <details class="rm-landing-disclosure">
+                    <summary>{{ __('home.open_shoutbox') }}</summary>
+                    @include('index._partials.shoutbox')
+                </details>
+            @endif
+            <details class="rm-landing-disclosure">
+                <summary>Discord</summary>
+                <x-common.external-embed provider="Discord" :url="\App\Support\ExternalEmbed::DISCORD" />
+            </details>
+        </section>
     </div>
 @endsection

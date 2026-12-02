@@ -19,6 +19,13 @@ class UserSettingsController extends Controller
         'disable_widget_obyx', 'disable_widget_comments',
     ];
 
+    // Only active sections appear in the settings UI. Legacy preferences remain stored.
+    public const HOME_SECTIONS = [
+        'disable_widget_cdc', 'disable_widget_gamesadded', 'disable_widget_gamesreleased',
+        'disable_widget_alltimetop', 'disable_widget_news', 'disable_widget_board',
+        'disable_widget_stats', 'disable_widget_shoutbox',
+    ];
+
     private function settings(): UserSetting
     {
         return UserSetting::whereUserId(Auth::id())->firstOrFail();
