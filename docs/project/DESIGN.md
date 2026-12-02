@@ -78,3 +78,7 @@ Fragen nach vorhandenen Kategorien in gemeinsamen Karten mit semantischen H2 und
 ### Shoutbox (#522)
 
 Verlauf mit gemeinsamem Seitenkopf und bestehender Pagination, gemeinsame Einträge für Startseitenwidget und Verlauf mit umbrechender Autor-/Zeitzeile, dekorativem Avatar, semantischem Zeitstempel, sicherem bestehendem Markdown-Renderer und Leerzustand. Optionales Widget bleibt nachrangiges Disclosure und respektiert Präferenzen; nur erlaubte nicht gebannte Konten sehen das vorhandene POST-Formular. Gemeinsames Feld mit 300-Zeichen-Hinweis, Fehlerbezug und Eingabeerhalt; bei Shoutbox-Validierungsfehler Disclosure geöffnet. Verlauf bleibt lesend, keine neuen POST- oder Redirect-Verträge. Keine Änderung der Cache-Invalidierung, Rechte oder Datenhaltung.
+
+### Entwickler- und Maker-Verzeichnisse (#523)
+
+Gemeinsamer Seitenkopf und bestehende Breadcrumbs, responsive Verzeichnis-Karten mit umbrechenden Namenslinks und sichtbaren Spielzahlen. Entwickler-Sortierung über bestehende GET-Links mit aria-sort und sichtbarem Pfeil; Maker-Routen unverändert. Einträge ohne sichtbare Spiele und ohne Namen vor der Pagination ausschließen, bisherige GameVisibility-Regeln behalten. Leerzustände bei fehlenden Treffern; bestehende Detailseiten nutzen die gemeinsame Katalogliste, Modell im Controller statt wiederholter Blade-Queries laden. Keine neuen UI-Texte außerhalb vorhandener Übersetzungen. Keine Änderung der Datenhaltung oder Spielrechte.

@@ -1,71 +1,45 @@
 @extends('layouts.app')
-@section('pagetitle', trans('app.developers'))
+@section('pagetitle', __('app.developers'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{trans('app.developers')}}</h1>
-                    {!! Breadcrumbs::render('developers') !!}
-                </div>
+        <x-common.page-heading :title="__('app.developers')" :eyebrow="__('home.archive')" icon="fa-users">
+            {!! Breadcrumbs::render('developers') !!}
+        </x-common.page-heading>
+        <section class="card rm-directory" aria-labelledby="rm-directory-heading">
+            <div class="card-header">
+                <h2 class="h5 mb-0" id="rm-directory-heading">{{ __('app.developers') }}</h2>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12">
-                <div class="card">
-                    <div class="card-header">
-                        @if($developer instanceof \Illuminate\Pagination\LengthAwarePaginator )
-                            {{ $developer->links('vendor.pagination.bootstrap-4') }}
-                        @endif
-                    </div>
-                    <table class='table table-striped'>
-                        <thead>
-                        <tr class="active">
-                            <th>
-                                @if($orderby == 'devname')
-                                    @if($direction == 'asc')
-                                        <a class="activated" href="{{ route('developer.index.sorted', ['devname', 'desc']) }}">{{ trans('app.developer') }}</a>
-                                    @else
-                                        <a class="activated reverse" href="{{ route('developer.index.sorted', ['devname', 'asc']) }}">{{ trans('app.developer') }}</a>
-                                    @endif
-                                @else
-                                    <a class="" href="{{ route('developer.index.sorted', ['devname', 'asc']) }}">{{ trans('app.developer') }}</a>
-                                @endif
-                            </th>
-                            <th>
-                                @if($orderby == 'gamecount')
-                                    @if($direction == 'asc')
-                                        <a class="activated" href="{{ route('developer.index.sorted', ['gamecount', 'desc']) }}">{{ trans('app.games') }}</a>
-                                    @else
-                                        <a class="activated reverse" href="{{ route('developer.index.sorted', ['gamecount', 'asc']) }}">{{ trans('app.games') }}</a>
-                                    @endif
-                                @else
-                                    <a class="" href="{{ route('developer.index.sorted', ['gamecount', 'asc']) }}">{{ trans('app.games') }}</a>
-                                @endif
-                            </th>
+            <div class="rm-scroll-table" role="region" aria-labelledby="rm-directory-heading" tabindex="0">
+                <table class="table table-striped align-middle mb-0">
+                    <thead>
+                        <tr>
+                            @foreach(['devname'=>'app.developer', 'gamecount'=>'app.games'] as $key => $label)
+                                <th scope="col" @if($orderby === $key) aria-sort="{{ $direction === 'asc' ? 'ascending' : 'descending' }}" @endif>
+                                    <a class="rm-directory-sort" href="{{ route('developer.index.sorted', [$key, $orderby === $key && $direction === 'asc' ? 'desc' : 'asc']) }}">
+                                        {{ __($label) }}
+                                        @if($orderby === $key)
+                                            <i class="fa {{ $direction === 'asc' ? 'fa-arrow-up' : 'fa-arrow-down' }}" aria-hidden="true"></i>
+                                        @endif
+                                    </a>
+                                </th>
+                            @endforeach
                         </tr>
-                        </thead>
-                        @foreach($developer as $dev)
-                            @if($dev->gamecount <> 0 and $dev->devname <> '')
-                                <tr>
-                                    <td class='groupname'>
-                                        <a href='{{ url('developer',$dev->devid) }}'>{{ $dev->devname }}</a>
-                                    </td>
-                                    <td>
-                                        <span class="badge">{{ $dev->gamecount }}</span>
-                                    </td>
-                                </tr>
-                            @endif
-                        @endforeach
-
-                    </table>
-                    <div class="card-footer">
-                        @if($developer instanceof \Illuminate\Pagination\LengthAwarePaginator )
-                            {{ $developer->links('vendor.pagination.bootstrap-4') }}
-                        @endif
-                    </div>
-                </div>
+                    </thead>
+                    <tbody>
+                        @forelse($developer as $dev)
+                            <tr>
+                                <td><a class="rm-directory-name" href="{{ url('developer', $dev->devid) }}">{{ $dev->devname }}</a></td>
+                                <td><span class="rm-directory-count">{{ $dev->gamecount }}</span></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="2"><x-common.state state="empty" :title="__('app.search_nothing_found')" /></td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
-        </div>
+            @if($developer instanceof \Illuminate\Pagination\LengthAwarePaginator && $developer->hasPages())
+                <div class="card-footer">{{ $developer->links('vendor.pagination.bootstrap-4') }}</div>
+            @endif
+        </section>
     </div>
 @endsection

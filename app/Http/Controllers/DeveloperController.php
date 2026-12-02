@@ -31,12 +31,14 @@ class DeveloperController extends Controller
                 \App\Support\GameVisibility::apply($join, \App\Support\GameVisibility::allowsNsfw(\Auth::user()));
             })
             ->whereNull('developer.deleted_at')
+            ->where('developer.name', '<>', '')
             ->select([
                 'developer.id as devid',
                 'developer.name as devname',
             ])
             ->selectRaw('COUNT(DISTINCT games.id) as gamecount')
             ->groupBy('developer.id', 'developer.name')
+            ->havingRaw('COUNT(DISTINCT games.id) > 0')
             ->orderBy($orderby, $direction)
             ->orderBy('developer.id')
             ->paginate($rows);
@@ -57,7 +59,7 @@ class DeveloperController extends Controller
      */
     public function show($id, $orderby = 'title', $direction = 'asc')
     {
-        \App\Models\Developer::whereNull('deleted_at')->findOrFail($id);
+        $developer = \App\Models\Developer::whereNull('deleted_at')->findOrFail($id);
         [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
         $games = Game::withCatalogRows()
             ->visibleTo(\Auth::user())
@@ -69,6 +71,7 @@ class DeveloperController extends Controller
             'orderby'   => $orderby,
             'direction' => $direction,
             'id'        => $id,
+            'developer' => $developer,
         ]);
     }
 }

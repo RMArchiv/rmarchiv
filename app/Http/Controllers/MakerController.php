@@ -17,6 +17,8 @@ class MakerController extends Controller
         $orderby = in_array($orderby, ['title', 'id', 'short'], true) ? $orderby : 'title';
         $direction = strtolower($direction) === 'desc' ? 'desc' : 'asc';
         $makers = Maker::whereNull('makers.deleted_at')
+            ->where('makers.title', '<>', '')
+            ->whereHas('games', fn ($games) => $games->visibleTo(\Auth::user()))
             ->withCount(['games' => function ($games) {
                 $games->visibleTo(\Auth::user());
             }])->orderBy($orderby, $direction)->orderBy('id')->paginate(25);

@@ -658,3 +658,13 @@ body { font-size: var(--rm-body-size); }
 .rm-shout-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
 .rm-shout-form .form-control { min-height: 44px; }
 .rm-shout-history .pagination { margin-bottom: 0; }
+
+// Archive directories: keep names readable without widening the viewport.
+.rm-directory { min-width: 0; }
+.rm-directory .table th:last-child, .rm-directory .table td:last-child { width: 7rem; text-align: end; }
+.rm-directory-name { display: inline-block; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.rm-directory-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; }
+.rm-directory-row, .rm-directory td { padding: .8rem 1rem; }
+.rm-directory-count { display: inline-block; font-variant-numeric: tabular-nums; color: var(--rm-muted); }
+.rm-directory-sort { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .4rem; min-height: 44px; }
+.rm-directory .pagination { margin-bottom: 0; }

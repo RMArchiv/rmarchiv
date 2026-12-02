@@ -84,6 +84,35 @@ final class CatalogNavigationTest extends TestCase
         $this->get('/games/'.$deleted)->assertNotFound();
     }
 
+    public function test_editorial_directories_filter_before_pagination_and_keep_visible_counts(): void
+    {
+        $this->get('/developer')->assertOk()->assertSee('data-state="empty"', false);
+        $this->get('/makers')->assertOk()->assertSee('data-state="empty"', false);
+        [$first, $second, $maker, $language, $tag, $developer, $deleted] = $this->fixture();
+        $owner = DB::table('games')->where('id', $first)->value('user_id');
+        $hidden = DB::table('games')->where('nsfw', 1)->value('id');
+        $empty = DB::table('developer')->insertGetId([
+            'name'=>'A hidden only fixture', 'short'=>'', 'website_url'=>'', 'user_id'=>$owner,
+            'created_at'=>now(), 'updated_at'=>now(),
+        ]);
+        DB::table('games_developer')->insert(['game_id'=>$hidden, 'developer_id'=>$empty, 'user_id'=>$owner]);
+        config(['app.rows_per_page_developer'=>1]);
+        $directory = $this->get('/developer/index/gamecount/desc')->assertOk()
+            ->assertSee('rm-directory', false)->assertSee('aria-sort="descending"', false)
+            ->assertSee('Alpha Fixture')->assertDontSee('A hidden only fixture');
+        $this->assertSame(2, $directory->viewData('developer')->total());
+        $this->assertSame(2, (int) $directory->viewData('developer')->first()->gamecount);
+        $this->get('/developer/index/gamecount/desc?page=2')->assertOk()->assertSee('Beta Fixture');
+        $makers = $this->get('/makers')->assertOk()->assertSee('rm-directory', false);
+        $this->assertSame(1, $makers->viewData('makers')->total());
+        $this->assertSame(2, (int) $makers->viewData('makers')->first()->games_count);
+        $this->get('/developer/'.$developer)->assertOk()->assertSee('rm-page-heading', false)
+            ->assertSee('Alpha Fixture')->assertDontSee('Navigation Fixture '.$deleted);
+        $this->get('/maker/'.$maker)->assertOk()->assertSee('rm-page-heading', false)
+            ->assertDontSee('Navigation Fixture '.$deleted);
+        $this->get('/developer/'.$empty)->assertOk()->assertSee('data-state="empty"', false);
+    }
+
     public function test_invalid_parameters_and_missing_relations_do_not_break_catalog(): void
     {
         [$first, $second, $maker, $language, $tag, $developer] = $this->fixture();

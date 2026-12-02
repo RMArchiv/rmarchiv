@@ -2,20 +2,11 @@
 @section('pagetitle', $maker->title)
 @section('content')
     <div class="container">
+        <x-common.page-heading :title="$maker->title" :eyebrow="__('app.maker')" icon="fa-code">
+            {!! Breadcrumbs::render('maker.show', $maker) !!}
+        </x-common.page-heading>
         <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ $maker->title }}</h1>
-                    {!! Breadcrumbs::render('maker.show', $maker) !!}
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            @include('_partials.tables.game_table', [
-                'games' => $games,
-                'orderby' => $orderby,
-                'direction' => $direction,
-            ])
+            @include('_partials.tables.game_table', ['games' => $games, 'orderby' => $orderby, 'direction' => $direction])
         </div>
     </div>
 @endsection

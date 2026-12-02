@@ -1,21 +1,12 @@
 @extends('layouts.app')
-@section('pagetitle', trans('app.developer').': '. \App\Models\Developer::whereId($id)->first()->name)
+@section('pagetitle', __('app.developer').': '.$developer->name)
 @section('content')
     <div class="container">
+        <x-common.page-heading :title="$developer->name" :eyebrow="__('app.developer_profile')" icon="fa-user">
+            {!! Breadcrumbs::render('developer', $developer) !!}
+        </x-common.page-heading>
         <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.developer_profile') }}: {{ \App\Models\Developer::whereId($id)->first()->name }}</h1>
-                    {!! Breadcrumbs::render('developer', \App\Models\Developer::whereId($id)->first()) !!}
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            @include('_partials.tables.game_table', [
-                'games' => $games,
-                'orderby' => $orderby,
-                'direction' => $direction,
-            ])
+            @include('_partials.tables.game_table', ['games' => $games, 'orderby' => $orderby, 'direction' => $direction])
         </div>
     </div>
 @endsection
