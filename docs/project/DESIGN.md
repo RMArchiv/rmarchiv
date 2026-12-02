@@ -132,3 +132,7 @@ Redaktionelle Seitenköpfe und responsive Versions-/Spielstandkarten, eigene ges
 ### Logo-Abstimmung und Verwaltung (#539)
 
 Gemeinsamer Seitenkopf, responsive Vorschau mit Titel/Autor, native lesbare Vote-POST-Aktionen und gemeinsamer Leerzustand. Administrationskarten zeigen echte aktive positive/negative Stimmen über aggregierte Relation, 24 Einträge je Seite, bestehende Bootstrap-Pagination, bestätigte SoftDelete-Aktion. de/en/es, beide Themes. Keine Erweiterung von Rechten, Upload-, Abstimmungs- oder Bildauslieferungsvertrag; keine Änderung von Originaldateien.
+
+### Spiel-Änderungshistorie (#540)
+
+Gemeinsamer Seitenkopf mit Spieletitel und Rücklink, chronologische Karten mit Datum, Ereignis, vorhandenem Benutzerlink und betroffenen Feldnamen, neue Einträge zuerst, stabile Sortierung und 25 Einträge pro Seite. Fehlende Akteure und unvollständige alte Änderungen erhalten Textfallback, leere Historien gemeinsamen Leerzustand. Bekannte Feldnamen/Ereignisse und Datum lokalisiert (de/en/es), historische unbekannte Bezeichnungen escaped, keine alten/neuen Feldwerte oder zusätzlichen Auditdaten ausgegeben. Game::visibleTo bleibt maßgeblich; keine neue Archivierungs-/Auditfunktion vorgezogen.

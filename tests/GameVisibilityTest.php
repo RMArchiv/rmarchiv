@@ -153,6 +153,43 @@ final class GameVisibilityTest extends TestCase
         $this->actingAs($other)->get('/cdc')->assertOk()->assertDontSee('Synthetic Restricted Game');
     }
 
+    public function test_history_pages_are_ordered_safe_and_handle_legacy_entries(): void
+    {
+        [$owner, $other, $public, $restricted] = $this->fixture();
+        $path = '/history/game/'.$public['game'];
+        $this->get($path)->assertOk()->assertSee(__('history_ui.empty'));
+        $base = ['subject_type'=>Game::class,'subject_id'=>$public['game'],'description'=>'created',
+            'created_at'=>now(),'updated_at'=>now()];
+        $first = DB::table('activity_log')->insertGetId($base);
+        for ($i=0; $i<24; $i++) {
+            DB::table('activity_log')->insert($base);
+        }
+        $latest = DB::table('activity_log')->insertGetId(array_replace($base, [
+            'description'=>'updated','causer_type'=>\App\Models\User::class,'causer_id'=>$owner->id,
+            'properties'=>json_encode(['old'=>['title'=>'OLD_PRIVATE_FIXTURE_VALUE','subtitle'=>'unchanged'],
+                'attributes'=>['title'=>'NEW_PRIVATE_FIXTURE_VALUE','subtitle'=>'unchanged','website_url'=>'PRIVATE_URL_FIXTURE']]),
+        ]));
+        $legacy = DB::table('activity_log')->insertGetId(array_replace($base, [
+            'description'=>'updated','causer_type'=>'Legacy\\MissingActor','causer_id'=>123,
+            'properties'=>json_encode(['old'=>null,'attributes'=>['title'=>'LEGACY_PRIVATE_FIXTURE']]),
+        ]));
+        DB::table('activity_log')->insert(array_replace($base, ['subject_id'=>$restricted['game'],'description'=>'UNRELATED_PRIVATE_FIXTURE']));
+        $response = $this->get($path)->assertOk()
+            ->assertSee('data-history-entry="'.$legacy.'"', false)
+            ->assertSee('data-history-entry="'.$latest.'"', false)
+            ->assertDontSee('data-history-entry="'.$first.'"', false)
+            ->assertSee(__('history_ui.fields.title'))->assertSee(__('history_ui.fields.website_url'))
+            ->assertSee(__('history_ui.fields_unavailable'))->assertSee(__('app.user_not_found'))
+            ->assertSee($owner->name)->assertDontSee('OLD_PRIVATE_FIXTURE_VALUE')
+            ->assertDontSee('NEW_PRIVATE_FIXTURE_VALUE')->assertDontSee('PRIVATE_URL_FIXTURE')
+            ->assertDontSee('LEGACY_PRIVATE_FIXTURE')->assertDontSee('UNRELATED_PRIVATE_FIXTURE');
+        $this->assertSame(27, $response->viewData('activity')->total());
+        $this->assertSame([$legacy,$latest], $response->viewData('activity')->pluck('id')->take(2)->map(fn ($id)=>(int)$id)->all());
+        $this->actingAs($other)->get($path.'?page=2')->assertOk()->assertSee('data-history-entry="'.$first.'"', false)
+            ->assertDontSee('data-history-entry="'.$latest.'"', false);
+        $this->get('/history/game/'.$restricted['game'])->assertNotFound();
+    }
+
     public function test_public_aggregates_and_tag_facets_recheck_visibility_after_cache_warmup(): void
     {
         [$owner, $other, $public, $restricted, $banned, $deleted] = $this->fixture();

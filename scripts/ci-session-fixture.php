@@ -61,6 +61,12 @@ foreach (['shoutbox', 'resource-add', 'logo-add', 'logo-vote'] as $reason) {
 ]);
 \DB::table('user_credit_types')->insert(['title'=>'CI contributor']);
 $publicGame = \Tests\Support\ArchiveFixtures::game($account);
+\DB::table('activity_log')->insert([
+    'subject_type'=>\App\Models\Game::class,'subject_id'=>$publicGame['game'],
+    'description'=>'updated','causer_type'=>\App\Models\User::class,'causer_id'=>$account->id,
+    'properties'=>json_encode(['old'=>['title'=>'CI history old private value'],'attributes'=>['title'=>'CI history new private value']]),
+    'created_at'=>now(),'updated_at'=>now(),
+]);
 \Tests\Support\ArchiveFixtures::savegame($account,$publicGame['file'],1);
 \Tests\Support\ArchiveFixtures::game($account, true);
 $comment = \DB::table('comments')->insertGetId([
