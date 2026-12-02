@@ -18,13 +18,17 @@ class SearchController extends Controller
         if ($query == '') {
             return view('search.index');
         } else {
-            $rows = (\Auth::check()) ? \Auth::user()->settings->rows_per_page_games : config('app.rows_per_page_games');
-
-            //$games = Game::search($query)->orderBy($orderby, $direction)->paginate($rows);
-
-            $games = Game::where('title', 'LIKE', '%'.$query.'%')
-                ->orWhere('subtitle', 'LIKE', '%'.$query.'%')
-                ->orderBy($orderby, $direction)->paginate($rows);
+            abort_if(mb_strlen($query) > 255, 422);
+            [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
+            $rows = \App\Support\GameListOrder::pageSize(\Auth::user()?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
+            $games = Game::with(['language','maker','gamefiles','cdcs','tags','developers'])
+                ->whereNull('games.deleted_at')
+                ->where(fn ($games) => $games->where('title', 'LIKE', '%'.$query.'%')
+                    ->orWhere('subtitle', 'LIKE', '%'.$query.'%'));
+            if (!\Auth::check()) {
+                $games->where('games.nsfw', false);
+            }
+            $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate($rows);
 
             return view('search.index', [
                 'games'     => $games,
@@ -38,8 +42,11 @@ class SearchController extends Controller
 
     public function search(Request $request, $orderby = 'title', $direction = 'asc')
     {
-        return redirect()->action('SearchController@index', [
-            $orderby, $direction, $request->get('term'),
+        $data = $request->validate(['term' => 'nullable|string|max:255']);
+        [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
+
+        return redirect()->route('search.index.sorted', [
+            $orderby, $direction, $data['term'] ?? '',
         ]);
     }
 }

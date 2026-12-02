@@ -18,17 +18,29 @@ class DeveloperController extends Controller
      */
     public function index($orderby = 'devname', $direction = 'asc')
     {
-        $rows = (\Auth::check()) ? \Auth::user()->settings->rows_per_page_developer : config('app.rows_per_page_developer');
+        $orderby = in_array($orderby, ['devname', 'gamecount'], true) ? $orderby : 'devname';
+        $direction = strtolower($direction) === 'desc' ? 'desc' : 'asc';
+        $rows = \App\Support\GameListOrder::pageSize(\Auth::user()?->settings?->rows_per_page_developer, (int) config('app.rows_per_page_developer'));
 
         $developer = \DB::table('developer')
-            ->leftJoin('games_developer', 'games_developer.developer_id', '=', 'developer.id')
+            ->leftJoin('games_developer', function ($join) {
+                $join->on('games_developer.developer_id', '=', 'developer.id')->whereNull('games_developer.deleted_at');
+            })
+            ->leftJoin('games', function ($join) {
+                $join->on('games.id', '=', 'games_developer.game_id')->whereNull('games.deleted_at');
+                if (!\Auth::check()) {
+                    $join->where('games.nsfw', false);
+                }
+            })
+            ->whereNull('developer.deleted_at')
             ->select([
                 'developer.id as devid',
                 'developer.name as devname',
             ])
-            ->selectRaw('COUNT(games_developer.id) as gamecount')
-            ->groupBy('developer.id')
+            ->selectRaw('COUNT(DISTINCT games.id) as gamecount')
+            ->groupBy('developer.id', 'developer.name')
             ->orderBy($orderby, $direction)
+            ->orderBy('developer.id')
             ->paginate($rows);
 
         return view('developer.index', [
@@ -48,14 +60,14 @@ class DeveloperController extends Controller
     public function show($id, $orderby = 'title', $direction = 'asc')
     {
         \App\Models\Developer::whereNull('deleted_at')->findOrFail($id);
-        $games = Game::with('developers')
-            ->leftJoin('games_developer as gd', 'gd.game_id', '=', 'games.id')
-            ->Join('developer', 'gd.developer_id', '=', 'developer.id')
-            ->where('gd.developer_id', '=', $id)
-            ->orderBy($orderby, $direction)
-            ->paginate(20, [
-                'games.*',
-            ]);
+        [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
+        $games = Game::with(['language','maker','gamefiles','cdcs','tags','developers'])
+            ->whereNull('games.deleted_at')
+            ->whereHas('developers', fn ($query) => $query->where('developer_id', $id)->whereNull('deleted_at'));
+        if (!\Auth::check()) {
+            $games->where('games.nsfw', false);
+        }
+        $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate(20);
 
         return view('developer.show', [
             'games'     => $games,

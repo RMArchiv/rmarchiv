@@ -7,7 +7,7 @@
                 <div class="page-header">
                     <h1>
                         @if(isset($term))
-                            {{ trans('app.search') }}: '{{ $term }}' - nach relevanz
+                            {{ trans('app.search') }}: '{{ $term }}'
                         @else
                             {{ trans('app.search') }}
                         @endif

@@ -36,70 +36,45 @@ class GameController extends Controller
      */
     public function index(Request $request, $orderby = 'title', $direction = 'asc')
     {
-        // Set filters
-        $queryMaker = $request->query("maker");
-        $queryLanguage = $request->query("language");
-        $queryTags = $request->query("tag");
+        [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
+        $rows = \App\Support\GameListOrder::pageSize(\Auth::user()?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
 
-        $rows = (\Auth::check()) ? \Auth::user()->settings->rows_per_page_games : config('app.rows_per_page_games');
-        if ($orderby == 'developer.name') {
-            $games = Game::select(['games.id','comments','games.title','games.subtitle','games.release_date','games.created_at','voteup','votedown','avg', 'maker_id', 'lang_id'])
-                ->with(['language','maker','gamefiles','cdcs','tags','developers'])
-                ->Join('games_developer', 'games.id', '=', 'games_developer.game_id')
-                ->Join('developer', 'games_developer.developer_id', '=', 'developer.id')
-                ->orderBy($orderby, $direction);
-        } else {
-            $games = Game::select(['id','comments','title','subtitle','release_date','created_at','voteup','votedown','avg', 'maker_id', 'lang_id'])
+        $games = Game::select(['games.id','comments','title','subtitle','release_date','created_at','voteup','votedown','avg','maker_id','lang_id','views'])
             ->with(['language','maker','gamefiles','cdcs','tags','developers'])
-            ->orderBy($orderby, $direction)
-            ->orderBy('title')
-            ->orderBy('subtitle');
-        }
+            ->whereNull('games.deleted_at');
+
         if (!\Auth::check()) {
-            $games->where('nsfw', '=', false);
+            $games->where('games.nsfw', false);
         }
 
-        // Get options for filters
-        $makers = Maker::all()->sortBy('title');
-        $makerAddedTitle = array();
-
-        $languages = Language::all();
-        $languageAddedName = array();
-        // foreach ($games->get() as $key => $game) {
-        //     if(!in_array($game->maker->title, $makerAddedTitle)) {
-        //         array_push($makers, $game->maker);
-        //         array_push($makerAddedTitle, $game->maker->title);
-        //     }
-        //     if(!in_array($game->language->name, $languageAddedName)) {
-        //         array_push($languages, $game->language);
-        //         array_push($languageAddedName, $game->language->name);
-        //     }
-        // }
-        // Apply active filters using query strings
-        if(isset($queryMaker) && $queryMaker !== "") {
-            $games = $games->where('maker_id', '=', $queryMaker);
-        }
-        if(isset($queryLanguage) && $queryLanguage !== "") {
-            $games = $games->where('lang_id', '=', $queryLanguage);
-        }
-        if(isset($queryTags) && $queryTags !== "") {
-            $queryTag = Tag::whereId($queryTags)->first();
-
-            if(isset($queryTag)) {
-                $tagGames = array();
-                foreach ($queryTag->tag_relations()->get() as $relation) {
-                    $tagGames = array_merge($tagGames, $relation->games()->get()->toArray());
-                }
-                $tagGames = array_map( function($game) {
-                    return $game['id'];
-                }, $tagGames);
-                $games->whereIn('id', $tagGames);
+        $filters = [];
+        foreach (['maker', 'language', 'tag'] as $name) {
+            $value = $request->query($name);
+            if ($value === null || $value === '') {
+                continue;
             }
+            abort_unless(is_string($value) && preg_match('/\\A[1-9][0-9]{0,9}\\z/', $value)
+                && (int) $value <= 4294967295, 422);
+            $filters[$name] = (int) $value;
         }
 
-        $tags = Tag::distinct()->select(["title","tags.id"])->join('tag_relations', 'tag_relations.tag_id', '=', 'tags.id')->orderBy("title")->get();
-        $letters = DatabaseHelper::getFirstLetterList("games", "title");
-        $games = $games->paginate($rows)->withQueryString();
+        if (isset($filters['maker'])) {
+            $games->where('games.maker_id', $filters['maker']);
+        }
+        if (isset($filters['language'])) {
+            $games->where('games.lang_id', $filters['language']);
+        }
+        if (isset($filters['tag'])) {
+            $games->whereHas('tags', fn ($query) => $query->where('tag_id', $filters['tag']));
+        }
+
+        $makers = Maker::all()->sortBy('title');
+        $languages = Language::all();
+        $tags = Tag::distinct()->select(['title','tags.id'])
+            ->join('tag_relations', 'tag_relations.tag_id', '=', 'tags.id')
+            ->where('tag_relations.content_type', 'game')->orderBy('title')->get();
+        $letters = DatabaseHelper::getFirstLetterList('games', 'title');
+        $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate($rows)->appends($filters);
 
         return view('games.index', [
             'tags'      => $tags,
@@ -222,7 +197,7 @@ class GameController extends Controller
      */
     public function show($id)
     {
-        $game = Game::with('developers')->findOrFail($id);
+        $game = Game::with('developers')->whereNull('deleted_at')->findOrFail($id);
         $screenshots = Screenshot::whereGameId($id)
             ->orderBy('screenshot_id')
             ->get();

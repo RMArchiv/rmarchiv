@@ -117,13 +117,13 @@ Route::post('games/{id}/credit/{credit_id}/delete', 'UserCreditsController@destr
 
 //Suchrouten
 Route::get('search', 'SearchController@index');
-Route::get('search/{orderby?}/{direction?}/{query?}', 'SearchController@index');
+Route::get('search/{orderby?}/{direction?}/{query?}', 'SearchController@index')->name('search.index.sorted');
 Route::post('search', 'SearchController@search');
 
 //Entwickler Routen
 Route::resource('developer', 'DeveloperController')->only(['index', 'show']);
 Route::get('developer/index/{orderby?}/{direction?}', 'DeveloperController@index')->name('developer.index.sorted');
-Route::get('developer/{id}/{orderby?}/{direction?}', 'DeveloperController@show');
+Route::get('developer/{id}/{orderby?}/{direction?}', 'DeveloperController@show')->name('developer.show.sorted');
 
 //CDC Routen
 Route::resource('cdc', 'CDCController')->only(['index', 'create', 'store']);

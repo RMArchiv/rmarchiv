@@ -20,11 +20,11 @@
                     </div>
                     <ul class="list-group">
                         @foreach($makers as $mk)
-                            @if($mk->games()->count() <> 0 and $mk->title <> '')
+                            @if($mk->games_count <> 0 and $mk->title <> '')
                                 <li class="list-group-item">
                                     <a href='{{ route('maker.show', [$mk->id]) }}'>{{ $mk->title }}</a>
                                     <div class="float-end">
-                                        <span class="badge">{{ $mk->games()->count() }}</span>
+                                        <span class="badge">{{ $mk->games_count }}</span>
                                     </div>
                                 </li>
                             @endif

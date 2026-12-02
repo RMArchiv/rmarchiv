@@ -12,9 +12,11 @@
                 $maxviews = \App\Helpers\DatabaseHelper::getGameViewsMax()
             @endphp
 
-            @foreach($games as $game)
+            @forelse($games as $game)
                 @include('_partials.tables.game_table_row', ['game' => $game, 'maxviews' => $maxviews])
-            @endforeach
+            @empty
+                <li class="list-group-item">{{ trans('app.search_nothing_found') }}</li>
+            @endforelse
         </ul>
         <div class="card-footer">
             @if($games instanceof \Illuminate\Pagination\LengthAwarePaginator )

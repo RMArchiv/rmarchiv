@@ -27,27 +27,15 @@ class TaggingController extends Controller
 
     public function showGames($id, $orderby = 'title', $direction = 'asc')
     {
-        $tag = Tag::whereId($id)->first();
-
-        if ($orderby == 'developer.name') {
-            $games = Game::Join('games_developer', 'games.id', '=', 'games_developer.game_id')
-                ->Join('developer', 'games_developer.developer_id', '=', 'developer.id')
-                ->Join('tag_relations', 'tag_relations.content_id', '=', 'games.id')
-                ->Where('tag_relations.tag_id', '=', $id)
-                ->where('tag_relations.content_type', '=', 'game')
-                ->orderBy($orderby, $direction)
-                ->select('games.*')
-                ->paginate(25);
-        } else {
-            $games = Game::Join('tag_relations', 'tag_relations.content_id', '=', 'games.id')
-                ->Where('tag_relations.tag_id', '=', $id)
-                ->where('tag_relations.content_type', '=', 'game')
-                ->orderBy($orderby, $direction)
-                ->orderBy('title')
-                ->orderBy('subtitle')
-                ->select('games.*')
-                ->paginate(25);
+        $tag = Tag::findOrFail($id);
+        [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
+        $games = Game::with(['language','maker','gamefiles','cdcs','tags','developers'])
+            ->whereNull('games.deleted_at')
+            ->whereHas('tags', fn ($query) => $query->where('tag_id', $id));
+        if (!\Auth::check()) {
+            $games->where('games.nsfw', false);
         }
+        $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate(25);
 
         return view('tags.show', [
             'games'     => $games,

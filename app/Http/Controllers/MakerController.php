@@ -14,8 +14,15 @@ class MakerController extends Controller
 {
     public function index($orderby = 'title', $direction = 'asc')
     {
-        $makers = Maker::orderBy($orderby, $direction)
-            ->paginate(25);
+        $orderby = in_array($orderby, ['title', 'id', 'short'], true) ? $orderby : 'title';
+        $direction = strtolower($direction) === 'desc' ? 'desc' : 'asc';
+        $makers = Maker::whereNull('makers.deleted_at')
+            ->withCount(['games' => function ($games) {
+                $games->whereNull('games.deleted_at');
+                if (!\Auth::check()) {
+                    $games->where('games.nsfw', false);
+                }
+            }])->orderBy($orderby, $direction)->orderBy('id')->paginate(25);
 
         return view('maker.index', [
             'makers'    => $makers,
@@ -26,14 +33,14 @@ class MakerController extends Controller
 
     public function show($makerid, $orderby = 'title', $direction = 'asc')
     {
-        $games = Game::where('maker_id', '=', $makerid)
-            ->join('games_developer', 'games.id', '=', 'games_developer.game_id')
-            ->join('developer', 'games_developer.developer_id', '=', 'developer.id')
-            ->select(['games.id','comments','games.title','games.subtitle','games.release_date','games.created_at','voteup','votedown','avg', 'maker_id', 'lang_id'])
-            ->orderBy($orderby, $direction)
-            ->paginate(20);
-
-        $maker = Maker::whereId($makerid)->first();
+        $maker = Maker::whereNull('deleted_at')->findOrFail($makerid);
+        [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
+        $games = Game::with(['language','maker','gamefiles','cdcs','tags','developers'])
+            ->where('games.maker_id', $makerid)->whereNull('games.deleted_at');
+        if (!\Auth::check()) {
+            $games->where('games.nsfw', false);
+        }
+        $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate(20);
 
         return view('maker.show', [
             'games'     => $games,

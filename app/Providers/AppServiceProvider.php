@@ -24,6 +24,12 @@ class AppServiceProvider extends ServiceProvider
             || !$this->app->environment(['local', 'testing'])) {
             URL::forceScheme('https');
         }
+
+        // Laravel's paginator normally uses Request::url(), which can still
+        // reflect the internal HTTP hop behind the reverse proxy.
+        \Illuminate\Pagination\Paginator::currentPathResolver(
+            fn () => \App\Support\SiteEnvironment::canonical(request()) ?? request()->url()
+        );
     }
 
     /**
