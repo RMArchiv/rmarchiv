@@ -1,0 +1,50 @@
+// Read-only guest verification on the DEV origin. No real accounts or external requests.
+const {chromium} = require('playwright');
+const assert = require('node:assert/strict');
+const origin = 'https://dev.rmarchiv.de';
+(async () => {
+    const browser = await chromium.launch({headless: true});
+    try {
+        for (const width of [320, 390, 768, 1024, 1440]) {
+            const context = await browser.newContext({viewport:{width,height:900},locale:'de-DE',reducedMotion:'reduce',serviceWorkers:'block'});
+            await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+            try {
+                const page = await context.newPage();
+                const failed = [];
+                page.on('response', r => { if (r.url().includes('/screenshot/preview/') && r.status() >= 400) failed.push(r.status()); });
+                const response = await page.goto(origin+'/', {waitUntil:'load',timeout:30000});
+                assert.equal(response.status(),200);
+                await page.locator('.rm-nav-ready').waitFor();
+                if (await page.locator('#cookies .cookies-close').isVisible()) await page.locator('#cookies .cookies-close').click();
+                for (const theme of ['classic', 'modern']) {
+                    await page.locator('#rm-theme-footer').selectOption(theme);
+                    await page.locator('#rm-home-title').scrollIntoViewIfNeeded();
+                    const metrics = await page.evaluate(() => ({
+                        overflow: document.documentElement.scrollWidth - innerWidth,
+                        hero: document.querySelector('#rm-home-title').getBoundingClientRect().width,
+                        cards: document.querySelectorAll('.rm-home-game-card').length,
+                        order: !!(document.querySelector('.rm-home-discovery').compareDocumentPosition(document.querySelector('.rm-home-community')) & Node.DOCUMENT_POSITION_FOLLOWING),
+                        ids: [...document.querySelectorAll('.rm-home [id]')].map(e=>e.id)
+                    }));
+                    assert.ok(metrics.overflow <= 1, JSON.stringify({width,theme,metrics}));
+                    assert.ok(metrics.hero > 0 && metrics.cards > 0 && metrics.order);
+                    assert.equal(new Set(metrics.ids).size, metrics.ids.length);
+                    const card = page.locator('.rm-home-game-link').first();
+                    assert.ok(await card.getAttribute('href'));
+                    await card.focus();
+                    assert.ok(await card.evaluate(e=>document.activeElement===e));
+                    await page.locator('.rm-home-actions a[href="#rm-global-term"]').click();
+                    assert.ok(await page.locator('#rm-global-term').evaluate(e=>e===document.activeElement));
+                    assert.equal(failed.length,0,JSON.stringify(failed));
+                    console.log(JSON.stringify({width,theme,cards:metrics.cards,overflow:metrics.overflow}));
+                }
+            } finally { await context.close(); }
+        }
+        for(const [locale,heading] of [['de-DE','Entdecke die Welt der RPG-Maker-Spiele'],['en-US','Discover the world of RPG Maker games'],['es-ES','Descubre el mundo de los juegos de RPG Maker']]){
+            const context=await browser.newContext({locale,viewport:{width:390,height:900},serviceWorkers:'block'});
+            await context.route('**/*', route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+            try { const page=await context.newPage(); await page.goto(origin+'/'); assert.equal(await page.locator('#rm-home-title').textContent(),heading); console.log('locale',locale); }
+            finally { await context.close(); }
+        }
+    } finally { await browser.close(); }
+})().catch(error=>{console.error(error.message);process.exitCode=1;});

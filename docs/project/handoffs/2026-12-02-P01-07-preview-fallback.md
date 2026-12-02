@@ -12,5 +12,9 @@ Datum 2026-12-02, DEV, Ausgangscommit 33045473. Nutzer meldete HTTP 403. Bestät
 - Keine Garantie gegen andere CrowdSec-Fehlentscheidungen. Weitere legitime 404 etwa bei ungültigen oder defekten Bildern müssen separat belegt werden. Historische fehlende Dateien werden nicht rekonstruiert. Keine Migration, Konfigurations- oder Dependencyänderung.
 - #511 offen bis grüne CI, #397/P01-07 BLOCKED wie bisher. #510 nach grüner CI 46864812204 geschlossen, #400 bleibt offen. Nächster ursprünglicher unabhängiger UI-Schritt P02-03 nach ADR-0007, ohne Gates freizugeben.
 
+## CI-Nachtrag
+
+CI [46865999839](https://github.com/RMArchiv/rmarchiv/actions/runs/46865999839) für edd2f529 vollständig success (verify und rar-worker). #511 geschlossen. Erneute gezielte CrowdSec-Abfrage: keine aktive Entscheidung für die bestätigte IP. Parent #397 bleibt BLOCKED.
+
 ## Rückrolle
 Gezielter Revert des Fixcommits (keine DB-Rückmigration oder Asset-Neubuild nötig). Rückrolle würde den bekannten 404-Fehlentscheidungs-Auslöser wieder einführen. CrowdSec unverändert aktiv lassen.

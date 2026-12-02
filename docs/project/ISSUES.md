@@ -127,6 +127,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-08.01 | [#457](https://github.com/RMArchiv/rmarchiv/issues/457) | [#398](https://github.com/RMArchiv/rmarchiv/issues/398) | Autorisierte Live-Integrations- und Browserabnahme |
 | P01-08.02 | [#459](https://github.com/RMArchiv/rmarchiv/issues/459) | [#398](https://github.com/RMArchiv/rmarchiv/issues/398) | Abhängigkeits- und Release-Audit abschließen |
 | P02-03.01 | [#460](https://github.com/RMArchiv/rmarchiv/issues/460) | [#401](https://github.com/RMArchiv/rmarchiv/issues/401) | Shoutbox-Aktualisierung auf Dev nachprüfen |
+| P02-03.02 | [#512](https://github.com/RMArchiv/rmarchiv/issues/512) | [#401](https://github.com/RMArchiv/rmarchiv/issues/401) | Archiv-Einstieg und Entdeckungs-Karten auf der Startseite |
 | P06-02.01 | [#461](https://github.com/RMArchiv/rmarchiv/issues/461) | [#424](https://github.com/RMArchiv/rmarchiv/issues/424) | Notizfunktion für Spielmeldungen vervollständigen |
 | P07-07.01 | [#458](https://github.com/RMArchiv/rmarchiv/issues/458) | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) | Externe Webhook-Integration abnehmen |
 | P07-05.01 | [#463](https://github.com/RMArchiv/rmarchiv/issues/463) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Forenkategorie-Löschworkflow vervollständigen |
