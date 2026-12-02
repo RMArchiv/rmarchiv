@@ -14,7 +14,7 @@ class HistoryController extends Controller
 {
     public function index($id)
     {
-        $game = Game::findOrFail($id);
+        $game = Game::visibleTo(\Auth::user())->findOrFail($id);
         $a = Activity::where('subject_type', '=', Game::class)
             ->where('subject_id', '=', $game->id)->get();
 

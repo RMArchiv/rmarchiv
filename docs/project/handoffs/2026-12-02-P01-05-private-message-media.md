@@ -33,3 +33,7 @@ Keine Inhalte privater Bestandsnachrichten oder Datei-URLs ausgelesen, kein auto
 ## Rest / Fortsetzung
 
 CI prüfen, etwaige Regressionen korrigieren. #467 und #454 nicht schließen, bis übrige Kontext-/Ausgabepfade und nötige Tests abgenommen sind. Separate sichere Lebenszyklus-/Cleanup-Strategie für abgelaufene Drafts und alte öffentliche Anhänge erforderlich, keine rückwirkende Klassifikation aus unsicheren Referenzen. Autorisierte DEV-Browserabnahme und externer OIDC-Provider fehlen, P01-04-/P01-06-Blocker unverändert. Bei Code-Rollback neuen Upload nicht weiter verwenden, private Disk/Tabelle/Originale erhalten; bereits versendete private Bilder können ohne neue Route nicht angezeigt werden. Kein blindes migrate:rollback und keine öffentliche Freigabe als Rollback. Keine Produktionsfreigabe.
+
+## CI-Folgeprüfung
+
+CI 46823612770: PHPUnit 196 Tests/3365 Assertions vollständig grün, RAR-Worker grün. Browser bis Upload, Draft-Abruf und Gast-404 erfolgreich, danach Playwright strict-mode violation beim Absende-Selektor (Autocomplete-Suchbutton und eigentlicher Senden-Button). Präzisiert auf form[action$=/messages] button.btn-primary[type=submit]; keine Anwendungsänderung und kein Überspringen der restlichen Tests. Neue CI mit #454-Teilkorrektur ausstehend. Empfänger-Browserabnahme noch nicht belegt.

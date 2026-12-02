@@ -29,7 +29,7 @@ class ReportController extends Controller
     public function create_game_report($gameid)
     {
         $this->authorize('create', UserReport::class);
-        $g = Game::findOrFail($gameid);
+        $g = Game::visibleTo(\Auth::user())->findOrFail($gameid);
 
         return view('reports.create', [
             'game' => $g,
@@ -39,7 +39,7 @@ class ReportController extends Controller
     public function store_game_report(Request $request, $gameid)
     {
         $this->authorize('create', UserReport::class);
-        Game::findOrFail($gameid);
+        Game::visibleTo(\Auth::user())->findOrFail($gameid);
         $request->validate(['msg' => 'required|string|max:5000']);
         $r = new UserReport();
         $r->content_id = $gameid;

@@ -29,12 +29,13 @@
                                                                                                title='{{ trans('app.titlescreen') }}'/></a>
                                 <div class="thread-info">
                                     <div class="media-heading">
-                                        @if($c->game->gamefiles->count() > 0)
+                                        @if($c->game->gamefiles->first()?->gamefiletype)
                                             <span class='typeiconlist'>
                                                 <span class='typei type_{{ $c->game->gamefiles->first()->gamefiletype->short }}'
                                                       title='{{ $c->game->gamefiles->first()->gamefiletype->title }}'>{{ $c->game->gamefiles->first()->gamefiletype->title }}</span>
                                             </span>
                                         @endif
+                                        @if($c->game->maker)
                                          <span class="platformiconlist">
                                             <a href="{{ route('maker.show', $c->game->maker->id) }}">
                                                 <span class="typei type_{{ $c->game->maker->short }}" title="{{ $c->game->maker->title }}">
@@ -42,13 +43,16 @@
                                                 </span>
                                             </a>
                                         </span>
+                                        @endif
                                         <a href='{{ url('games', $c->game->id) }}'>
                                             {{ $c->game->title }}
                                             @if($c->game->subtitle)
                                                 <small> - {{ $c->game->subtitle }}</small>
                                             @endif
+                                            @if($c->game->language)
                                             <span><img src="/assets/lng/16/{{ strtoupper($c->game->language->short) }}.png"
-                                                       title="{{ $c->game->language->name }}"></span>
+                                                       title="{{ $c->game->language->name }}" alt="{{ $c->game->language->name }}"></span>
+                                            @endif
                                         </a>
                                         @if($c->game->cdcs->count() > 0)
                                             <div class="cdcstack">
@@ -83,6 +87,7 @@
                                         @endif
                                         <div class="float-end">
                                             @foreach($c->game->tags as $tag)
+                                                @continue(!$tag->tag)
                                                 <a href="{{ action('TaggingController@showGames', [$tag->tag_id]) }}"><span
                                                             class="badge rounded-pill text-bg-warning">{{ $tag->tag->title }}</span></a>
                                             @endforeach

@@ -10,7 +10,7 @@
             <td>{{$g->title}}</td>
             <td>{{$g->subtitle}}</td>
             <td>{{$g->release_date}}</td>
-            <td>{!! \App\Helpers\DatabaseHelper::getDevelopersList($g->id) !!}</td>
+            <td>{{ \App\Helpers\DatabaseHelper::getDevelopersList($g->id) }}</td>
         </tr>
     @endforeach
 </table>

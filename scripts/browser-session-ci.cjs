@@ -100,7 +100,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal((await fetchMedia(recipientPage, privatePath)).status, 404);
         await Promise.all([
             page.waitForURL(origin + '/messages'),
-            page.locator('form[action$="/messages"] button[type=submit]').click(),
+            page.locator('form[action$="/messages"] button.btn-primary[type=submit]').click(),
         ]);
         assert.equal((await fetchMedia(recipientPage, privatePath)).status, 404);
         await recipientPage.locator('#email').fill('ci-browser-recipient@example.invalid');

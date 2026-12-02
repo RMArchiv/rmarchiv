@@ -21,7 +21,9 @@ class CDCController extends Controller
      */
     public function index()
     {
-        $cdc = GamesCoupdecoeur::all();
+        $cdc = GamesCoupdecoeur::whereHas('game', fn ($game) => $game->visibleTo(\Auth::user()))
+            ->with(['game.language', 'game.gamefiles.gamefiletype', 'game.tags.tag', 'game.cdcs'])
+            ->orderBy('created_at')->orderBy('id')->get();
 
         return view('cdc.index', [
             'cdcs' => $cdc,
@@ -57,10 +59,10 @@ class CDCController extends Controller
         $title = explode(' -=- ', $request->get('gamename'), 2);
 
         if (count($title) == 1) {
-            $game = Game::whereTitle($title[0])
+            $game = Game::visibleTo(\Auth::user())->whereTitle($title[0])
                 ->first();
         } else {
-            $game = Game::whereTitle($title[0])
+            $game = Game::visibleTo(\Auth::user())->whereTitle($title[0])
                 ->where('subtitle', '=', $title[1])
                 ->first();
         }

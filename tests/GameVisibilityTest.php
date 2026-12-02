@@ -111,4 +111,39 @@ final class GameVisibilityTest extends TestCase
             ->assertHeader('Cache-Control', 'no-store, private');
         $this->assertSame([$public['game']], Game::catalogVisible()->pluck('id')->map(fn ($id) => (int) $id)->all());
     }
+
+    public function test_legacy_catalog_archive_gaps_history_and_cdc_follow_visibility(): void
+    {
+        [$owner, $other, $public, $restricted, $banned, $deleted] = $this->fixture();
+        foreach ([$public, $restricted, $banned, $deleted] as $entry) {
+            DB::table('games')->where('id', $entry['game'])->update(['desc_md' => '', 'desc_html' => '']);
+            DB::table('games_files')->where('id', $entry['file'])->update(['forbidden' => 1]);
+            DB::table('games_coupdecoeur')->insert(['game_id' => $entry['game'], 'user_id' => $owner->id, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $paths = ['/langeliste', '/cdc', '/missing/notags', '/missing/gamescreens',
+            '/missing/gamefiles', '/missing/gamedesc'];
+        foreach ($paths as $path) {
+            $this->get($path)->assertOk()->assertSee('Synthetic Public Game')
+                ->assertDontSee('Synthetic Restricted Game')->assertDontSee('Visibility Banned Fixture')
+                ->assertDontSee('Visibility Deleted Fixture');
+        }
+        $this->get('/history/game/'.$public['game'])->assertOk();
+        $this->actingAs($owner);
+        $this->get('/reports/add/game/'.$restricted['game'])->assertNotFound();
+        $this->get('/history/game/'.$restricted['game'])->assertNotFound();
+        $this->post('/user_settings/nsfw', ['show_nsfw' => 1])->assertRedirect();
+        foreach ($paths as $path) {
+            $this->get($path)->assertOk()->assertSee('Synthetic Restricted Game')
+                ->assertDontSee('Visibility Banned Fixture')->assertDontSee('Visibility Deleted Fixture');
+        }
+        $this->get('/reports/add/game/'.$restricted['game'])->assertOk();
+        $this->get('/history/game/'.$restricted['game'])->assertOk();
+        $this->get('/history/game/'.$banned['game'])->assertNotFound();
+        $this->get('/history/game/'.$deleted['game'])->assertNotFound();
+        foreach (['developer.name/asc', 'game.release_date/desc', 'release_date/asc', 'invalid/invalid'] as $order) {
+            $this->get('/missing/gamefiles/'.$order)->assertOk()
+                ->assertSee('Synthetic Public Game')->assertSee('Synthetic Restricted Game');
+        }
+        $this->actingAs($other)->get('/cdc')->assertOk()->assertDontSee('Synthetic Restricted Game');
+    }
 }

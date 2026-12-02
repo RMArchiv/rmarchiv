@@ -19,7 +19,7 @@ class HomeController extends Controller
      */
     public function index()
     {
-        $games = Game::whereIsBanned(0)->get();
+        $games = Game::visibleTo(\Auth::user())->get();
         return view('index.games', [
             'games' => $games
         ]);
