@@ -115,7 +115,7 @@
                 @endguest
             </div>
             @if($widgets['shoutbox'])
-                <details class="rm-landing-disclosure">
+                <details class="rm-landing-disclosure" @if($errors->has('shout')) open @endif>
                     <summary>{{ __('home.open_shoutbox') }}</summary>
                     @include('index._partials.shoutbox')
                 </details>

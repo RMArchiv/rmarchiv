@@ -74,3 +74,7 @@ Vier bestehende POST-Schritte in einem gemeinsamen Seitenkopf, begrenztem Formul
 ### FAQ (#521)
 
 Fragen nach vorhandenen Kategorien in gemeinsamen Karten mit semantischen H2 und nativen details/summary; mehrere Fragen dürfen unabhängig geöffnet werden, ohne JavaScript oder Bootstrap-Collapse. Stabile question-ID auf dem Disclosure-Element, Edit-Aktion außerhalb des Summary; bestehende Berechtigung und sicheres Markdown-Rendering unverändert. Sichtbarer Fokus, 44px-Bedienflächen, umbrechende Texte, Leerzustand, de/en/es. Erstellen/Bearbeiten mit gemeinsamen Field/FormErrors, bestehenden POST-Routen und Markdown-Editor; optionaler Fehlerbezug am nativen Editor-Textarea. Keine neue FAQ-Logik oder Datenmigration.
+
+### Shoutbox (#522)
+
+Verlauf mit gemeinsamem Seitenkopf und bestehender Pagination, gemeinsame Einträge für Startseitenwidget und Verlauf mit umbrechender Autor-/Zeitzeile, dekorativem Avatar, semantischem Zeitstempel, sicherem bestehendem Markdown-Renderer und Leerzustand. Optionales Widget bleibt nachrangiges Disclosure und respektiert Präferenzen; nur erlaubte nicht gebannte Konten sehen das vorhandene POST-Formular. Gemeinsames Feld mit 300-Zeichen-Hinweis, Fehlerbezug und Eingabeerhalt; bei Shoutbox-Validierungsfehler Disclosure geöffnet. Verlauf bleibt lesend, keine neuen POST- oder Redirect-Verträge. Keine Änderung der Cache-Invalidierung, Rechte oder Datenhaltung.

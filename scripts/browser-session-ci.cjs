@@ -269,6 +269,27 @@ const sessionName = '__Host-rmarchiv-dev-session';
             editorPage.waitForURL(url => url.pathname !== '/login'),
             editorPage.locator('form[action$="/login"] button[type=submit]').click(),
         ]);
+        // Shoutbox: warm home and history, post from the existing home form.
+        await editorPage.goto(origin+'/', {waitUntil:'domcontentloaded'});
+        const shoutForm = editorPage.locator('.rm-shout-form');
+        const shoutDisclosure = editorPage.locator('details.rm-landing-disclosure').filter({has:shoutForm});
+        await shoutDisclosure.locator('summary').click();
+        await shoutForm.locator('#onelinermsg').fill('CI shoutbox fixture');
+        await Promise.all([
+            editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
+            shoutForm.locator('button[type=submit]').click(),
+        ]);
+        assert.ok(await editorPage.locator('.rm-shout-widget').textContent().then(t=>t.includes('CI shoutbox fixture')));
+        assert.equal((await editorPage.goto(origin+'/shoutbox')).status(),200);
+        assert.ok(await editorPage.locator('.rm-shout-entry').first().textContent().then(t=>t.includes('CI shoutbox fixture')));
+        for(const width of [320,390,768,1024,1440]){
+            await editorPage.setViewportSize({width,height:900});
+            for(const theme of ['classic','modern']){
+                await editorPage.locator('#rm-theme-footer').selectOption(theme);
+                assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'shoutbox overflow '+width+' '+theme);
+            }
+        }
+        console.log('Isolated shoutbox post, fresh history and responsive layout passed.');
         // FAQ: actual editor, save, public keyboard disclosure and edit form.
         assert.equal((await editorPage.goto(origin + '/faq/create')).status(), 200);
         await editorPage.waitForFunction(()=>window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized==='ready');

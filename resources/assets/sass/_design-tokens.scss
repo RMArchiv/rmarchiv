@@ -645,3 +645,16 @@ body { font-size: var(--rm-body-size); }
   .rm-faq-item { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
   .rm-faq-edit { justify-self: start; }
 }
+
+// Shared shoutbox entries for history and the optional home widget.
+.rm-shout-history, .rm-shout-widget, .rm-shout-entry, .rm-shout-form { min-width: 0; }
+.rm-shout-entry { padding: .9rem 1rem; overflow-wrap: anywhere; }
+.rm-shout-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; margin-bottom: .35rem; }
+.rm-shout-meta time { font-size: .82rem; color: var(--rm-muted); }
+.rm-shout-author { display: inline-flex; min-width: 0; max-width: 100%; gap: .5rem; align-items: center; font-weight: 600; }
+.rm-shout-author img { flex: 0 0 28px; border-radius: .4rem; object-fit: cover; }
+.rm-shout-author span { min-width: 0; overflow-wrap: anywhere; }
+.rm-shout-body > :last-child { margin-bottom: 0; }
+.rm-shout-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+.rm-shout-form .form-control { min-height: 44px; }
+.rm-shout-history .pagination { margin-bottom: 0; }

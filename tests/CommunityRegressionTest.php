@@ -62,7 +62,7 @@ final class CommunityRegressionTest extends TestCase
         DB::table('board_posts')->insert(['cat_id' => $cat, 'thread_id' => $thread, 'user_id' => $admin->id, 'content_md' => 'Initial fixture post', 'content_html' => '<p>Initial fixture post</p>', 'created_at' => now()]);
         $news = DB::table('news')->insertGetId(['title' => 'Fixture news', 'news_md' => 'Fixture news body', 'news_html' => '<p>Fixture news body</p>', 'news_category' => 'General', 'user_id' => $admin->id, 'approved' => 1, 'created_at' => now()]);
 
-        $this->actingAs($admin)->get('/')->assertOk()->assertSee('name=\'shout\'', false);
+        $this->actingAs($admin)->get('/')->assertOk()->assertSee('name="shout"', false);
         $this->post('/shoutbox', ['shout' => 'Fixture shout'])->assertRedirect(route('home'));
         $this->assertDatabaseHas('shoutbox', ['user_id' => $admin->id, 'shout_md' => 'Fixture shout']);
 
@@ -78,6 +78,35 @@ final class CommunityRegressionTest extends TestCase
             ->assertSee('data-rmarchiv-editor', false);
         $this->post('/messages', ['subject' => 'Fixture PN', 'msg' => 'Fixture private message', 'recipients' => [$other->id]])->assertRedirect('/messages');
         $this->assertDatabaseHas('messenger_messages', ['user_id' => $admin->id, 'body' => 'Fixture private message']);
+    }
+
+    public function test_shoutbox_editorial_views_and_form_errors(): void
+    {
+        Event::fake([Obyx::class]);
+        $admin = $this->admin();
+        $reader = ArchiveFixtures::account('shout-layout-reader');
+        $this->get('/shoutbox')->assertOk()->assertSee('data-state="empty"', false);
+        $this->actingAs($admin)->get('/')->assertOk()
+            ->assertSee('for="onelinermsg"', false)->assertSee('maxlength="300"', false);
+        $long = str_repeat('x', 301);
+        $this->from('/')->post('/shoutbox', ['shout'=>$long])
+            ->assertRedirect('/')->assertSessionHasErrors('shout');
+        $this->get('/')->assertOk()->assertSee('id="onelinermsg-error"', false)
+            ->assertSee('aria-invalid="true"', false)->assertSee('value="'.$long.'"', false)
+            ->assertSee('class="rm-landing-disclosure"  open ', false);
+        $this->post('/shoutbox', ['shout'=>'**Fixture message**'])->assertRedirect(route('home'));
+        $this->get('/')->assertOk()->assertSee('rm-shout-entry', false)
+            ->assertSee('<strong>Fixture message</strong>', false);
+        $this->actingAs($reader)->get('/shoutbox')->assertOk()
+            ->assertSee('rm-shout-entry', false)->assertSee('<strong>Fixture message</strong>', false)
+            ->assertDontSee('name="shout"', false);
+        $this->postJson('/shoutbox', ['shout'=>'Forbidden'])->assertForbidden();
+        for ($i=0; $i<26; $i++) {
+            DB::table('shoutbox')->insert(['user_id'=>$admin->id,'shout_md'=>'Page fixture '.$i,
+                'shout_html'=>'','created_at'=>now()->addSeconds($i+1)]);
+        }
+        $this->get('/shoutbox')->assertOk()->assertSee('Page fixture 25')->assertDontSee('Fixture message');
+        $this->get('/shoutbox?page=2')->assertOk()->assertSee('Fixture message')->assertDontSee('Page fixture 25');
     }
 
     public function test_shoutbox_invalidates_warm_home_cache_for_all_members(): void
