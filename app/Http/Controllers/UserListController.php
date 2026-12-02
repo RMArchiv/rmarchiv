@@ -83,7 +83,7 @@ class UserListController extends Controller
         $list = UserList::whereUserId($userid)->findOrFail($listid);
         $this->authorize('view', $list);
         $arr = $list->listitems()->where('content_type', 'game')->pluck('content_id')->toArray();
-        $games = Game::visibleTo(\Auth::user())->whereKey($arr)->get();
+        $games = Game::visibleTo(\Auth::user())->whereKey($arr)->withCatalogRows()->get();
 
         return view('users.lists.show', [
             'list' => $list, 'games' => $games, 'orderby' => '', 'direction' => '',

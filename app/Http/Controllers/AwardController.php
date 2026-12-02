@@ -21,7 +21,7 @@ class AwardController extends Controller
 
     public function index()
     {
-        $awards = AwardCat::whereNull('deleted_at')->orderBy('year', 'desc')
+        $awards = AwardCat::whereNull('deleted_at')->with('awardpage:id,title')->orderBy('year', 'desc')
             ->orderBy('month', 'desc')
             ->get();
 
@@ -32,7 +32,7 @@ class AwardController extends Controller
 
     public function show($awardid)
     {
-        $award = AwardCat::whereNull('deleted_at')->with(['subcats.game_awards' => fn ($query) => $query->whereHas('game', fn ($game) => $game->visibleTo(\Auth::user()))->with('game')])->findOrFail($awardid);
+        $award = AwardCat::whereNull('deleted_at')->with(['subcats.game_awards' => fn ($query) => $query->whereHas('game', fn ($game) => $game->visibleTo(\Auth::user()))->with(['game' => fn ($game) => $game->withCatalogRows()]), 'awardpage:id,title'])->findOrFail($awardid);
 
         return view('awards.show', [
             'award' => $award,

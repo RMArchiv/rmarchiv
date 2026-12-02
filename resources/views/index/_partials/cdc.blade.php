@@ -39,7 +39,7 @@
                             </span>
                         </span>
                         <span class='group'>
-                            :: <x-util.devlinks :gameid="($cdc->game_id)" />
+                            :: <x-util.devlinks :developers="$cdc->game->catalogDevelopers" />
                         </span>
                     </span>
                 </span>

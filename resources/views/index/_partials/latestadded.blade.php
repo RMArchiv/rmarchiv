@@ -31,7 +31,7 @@
                                            title="{{ $g->langname }}"></span>
                             </span>
                             <span class='group'>
-                                :: <x-util.devlinks :gameid="($g->id)" />
+                                :: <x-util.devlinks :developers="$g->catalogDevelopers" />
                             </span>
                         </span>
                     </span>

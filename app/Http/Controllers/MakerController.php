@@ -32,7 +32,7 @@ class MakerController extends Controller
     {
         $maker = Maker::whereNull('deleted_at')->findOrFail($makerid);
         [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
-        $games = Game::with(['language','maker','gamefiles','cdcs','tags','developers'])
+        $games = Game::withCatalogRows()
             ->where('games.maker_id', $makerid)->visibleTo(\Auth::user());
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate(20);
 

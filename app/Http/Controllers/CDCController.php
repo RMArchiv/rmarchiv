@@ -22,7 +22,7 @@ class CDCController extends Controller
     public function index()
     {
         $cdc = GamesCoupdecoeur::whereHas('game', fn ($game) => $game->visibleTo(\Auth::user()))
-            ->with(['game.language', 'game.gamefiles.gamefiletype', 'game.tags.tag', 'game.cdcs'])
+            ->with(['game' => fn ($game) => $game->without('developers')->withCatalogRows()])
             ->orderBy('created_at')->orderBy('id')->get();
 
         return view('cdc.index', [

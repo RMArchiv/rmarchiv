@@ -8,12 +8,9 @@
         <ul class="list-group">
             @include('_partials.tables.game_table_head', ['games' => $games, 'orderby' => $orderby, 'direction' => $direction])
 
-            @php
-                $maxviews = \App\Helpers\DatabaseHelper::getGameViewsMax()
-            @endphp
 
             @foreach($games as $game)
-                @include('_partials.tables.game_table_row', ['game' => $game, 'maxviews' => $maxviews])
+                @include('_partials.tables.game_table_row', ['game' => $game])
             @endforeach
         </ul>
         <div class="card-footer">

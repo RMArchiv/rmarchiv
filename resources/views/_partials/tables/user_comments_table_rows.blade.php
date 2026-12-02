@@ -33,13 +33,9 @@
                 @endif
         </div>
         <div class="media-body" style="font-size: 12px;">
-            <x-util.devlinks :gameid="($game->id)" /><br>
+            <x-util.devlinks :developers="$game->catalogDevelopers" /><br>
             {{ trans('app.release_date') }}:
-            @if(\Carbon\Carbon::parse($game->release_date)->year != -1 )
-                {{ $game->release_date }}
-            @else
-                {{ \Carbon\Carbon::parse(\App\Helpers\DatabaseHelper::getReleaseDateFromGameId($game->id))->toDateString() }}
-            @endif
+            {{ $game->catalogReleaseDate() }}
             <span> • </span>
             {{ trans('app.addition_date') }} {{ \Carbon\Carbon::parse($game->created_at)->diffForHumans() }}
             <span> • </span>

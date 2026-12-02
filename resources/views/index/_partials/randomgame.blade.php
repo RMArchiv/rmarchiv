@@ -34,7 +34,7 @@
                                    title="{{ $randomgame->language->name }}"></span>
 
                     </span>
-                    <span class='group'>:: <x-util.devlinks :gameid="($randomgame->id)" />
+                    <span class='group'>:: <x-util.devlinks :developers="$randomgame->catalogDevelopers" />
                     </span>
                 </span>
             </span>

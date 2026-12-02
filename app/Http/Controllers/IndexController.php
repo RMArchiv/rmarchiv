@@ -24,7 +24,6 @@ use App\Models\Shoutbox;
 use App\Helpers\MiscHelper;
 use App\Models\BoardThread;
 use App\Models\GamesCoupdecoeur;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class IndexController extends Controller
@@ -90,25 +89,11 @@ class IndexController extends Controller
 
         $cdc = null;
         if ($widgets['cdc']) {
-            $cdc = GamesCoupdecoeur::with([
-                'game.maker:id,title,short',
-                'game.language:id,name,short',
-                'game.gamefiles' => function ($query) {
-                    $query->select('id', 'game_id', 'release_type')
-                        ->with(['gamefiletype:id,title,short']);
-                    },
-                    'game.developers' => function ($query) {
-                        $query->select('id', 'game_id', 'developer_id')
-                            ->with(['developer:id,name']);
-                    },
-                ])
+            $cdc = GamesCoupdecoeur::with(['game' => fn ($game) => $game->without(['maker', 'developers', 'gamefiles'])])
                     ->whereHas('game', fn ($query) => $query->catalogVisible($allowNsfw)->where('games.invisible_on_start_page', 0))
                     ->orderBy('created_at', 'desc')
                     ->first();
 
-            if ($cdc?->game) {
-                $this->attachDeveloperLinks(collect([$cdc->game]));
-            }
         }
 
         $threads = collect();
@@ -209,7 +194,6 @@ class IndexController extends Controller
                 ->orderBy('created_at', 'desc')
                 ->limit(5)
                 ->get();
-            $this->attachDeveloperLinks($latestadded);
         }
 
         $latestreleased = collect();
@@ -219,7 +203,6 @@ class IndexController extends Controller
                 ->orderBy('release_date', 'desc')
                 ->limit(5)
                 ->get();
-            $this->attachDeveloperLinks($latestreleased);
         }
 
         $topmonth = collect();
@@ -235,7 +218,6 @@ class IndexController extends Controller
                     ->orderByRaw('(voteup - votedown) / NULLIF((voteup + votedown), 0) DESC')
                     ->limit(5)
                     ->get();
-            $this->attachDeveloperLinks($topmonth);
         }
 
         $topalltime = collect();
@@ -245,12 +227,11 @@ class IndexController extends Controller
                 ->orderBy('voteup', 'desc')
                 ->limit(5)
                 ->get();
-            $this->attachDeveloperLinks($topalltime);
         }
 
         $latestcomments = collect();
         if ($widgets['comments']) {
-            $latestcomments = Comment::with('game')
+            $latestcomments = Comment::with(['game' => fn ($game) => $game->without(['user', 'maker', 'gamefiles', 'language']), 'user:id,name'])
                 ->whereContentType('game')
                 ->where('deleted', 0)
                 ->whereHas('game', function ($game) use ($allowNsfw) {
@@ -262,9 +243,17 @@ class IndexController extends Controller
         }
 
         $randomgame = $this->getRandomVisibleGame($allowNsfw);
-        if ($randomgame) {
-            $this->attachDeveloperLinks(collect([$randomgame]));
-        }
+        // One set of relation queries across all freshly selected widgets.
+        $homeGames = new \Illuminate\Database\Eloquent\Collection([
+            ...$latestadded, ...$latestreleased, ...$topmonth, ...$topalltime,
+            ...$latestcomments->pluck('game')->filter(),
+            ...array_filter([$cdc?->game, $randomgame]),
+        ]);
+        $homeGames->loadMissing(['maker:id,title,short', 'language:id,name,short',
+            'gamefiles' => fn ($files) => $files->select('id', 'game_id', 'release_type')
+                ->with('gamefiletype:id,title,short'),
+            'catalogDevelopers',
+        ]);
 
         $tagCloudHtml = null;
         if ($widgets['tags']) {
@@ -358,41 +347,10 @@ class IndexController extends Controller
                 'invisible_on_start_page',
                 'nsfw',
             ])
-            ->with([
-                'maker:id,title,short',
-                'language:id,name,short',
-                'gamefiles' => function ($query) {
-                    $query->select('id', 'game_id', 'release_type')
-                        ->with(['gamefiletype:id,title,short']);
-                },
-                'developers' => function ($query) {
-                    $query->select('id', 'game_id', 'developer_id')
-                        ->with(['developer:id,name']);
-                },
-            ])
+
             ->catalogVisible($allowNsfw)->where('games.invisible_on_start_page', '=', 0);
 
         return $query;
-    }
-
-    private function attachDeveloperLinks(Collection $games): void
-    {
-        foreach ($games as $game) {
-            $links = collect($game->developers ?? [])
-                ->map(function ($developerRelation) {
-                    $developer = $developerRelation->developer;
-
-                    if (! $developer) {
-                        return null;
-                    }
-
-                    return '<a href="'.e(url('developer', $developer->id)).'">'.e($developer->name).'</a>';
-                })
-                ->filter()
-                ->implode(' :: ');
-
-            $game->setAttribute('developer_links', $links);
-        }
     }
 
     private function getRandomVisibleGame(bool $allowNsfw): ?Game

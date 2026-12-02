@@ -34,9 +34,19 @@ class UserController extends Controller
 
     public function show($userid)
     {
-        $user = User::findOrFail($userid);
-
-        $data = UserObyx::with('obyx', 'user')->orderBy('created_at', 'desc')->where('user_id', '=', $userid)->take(10)->get();
+        $user = User::with('roles')->findOrFail($userid);
+        $viewer = \Auth::user();
+        $lists = $user->userlists()->withCount(['listitems as visible_games_count' => fn ($items) => $items
+            ->where('content_type', 'game')->whereHas('game', fn ($game) => $game->visibleTo($viewer))])->get();
+        $obyxSummary = $user->userobyx()->join('obyx', 'obyx.id', '=', 'user_obyx.obyx_id')
+            ->select('obyx.id', 'obyx.reason', 'obyx.value')
+            ->selectRaw('COUNT(*) * obyx.value AS points')
+            ->groupBy('obyx.id', 'obyx.reason', 'obyx.value')->orderBy('obyx.id')->get();
+        $latestGames = $user->games()->visibleTo($viewer)->withCatalogRows()
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(5)->get();
+        $latestDevelopers = $user->developers()->whereNull('deleted_at')->orderByDesc('created_at')->limit(8)->get();
+        $latestShouts = $user->shoutbox()->with('user:id,name')->orderByDesc('created_at')->limit(5)->get();
+        $latestPosts = $user->boardposts()->with(['user:id,name', 'cat', 'thread'])->orderByDesc('created_at')->limit(5)->get();
 
         // A public profile must never reveal comments on private events,
         // unpublished news or moderated/deleted targets.
@@ -53,7 +63,12 @@ class UserController extends Controller
 
         return view('users.show', [
             'user' => $user,
-            'obyx' => $data,
+            'profileLists' => $lists,
+            'obyxSummary' => $obyxSummary,
+            'latestGames' => $latestGames,
+            'latestDevelopers' => $latestDevelopers,
+            'latestShouts' => $latestShouts,
+            'latestPosts' => $latestPosts,
             'profileComments' => $comments,
         ]);
     }

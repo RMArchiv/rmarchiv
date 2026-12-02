@@ -70,3 +70,22 @@ docker rm -f rmarchiv-dev-performance-browser
 ```
 
 HTTP-Modus ohne Playwright lauffähig. Ohne Routenauswahl alle 14 festen Routen. Auf gemeinsam genutztem DEV nur sequenziell/kleine Gruppen ausführen. Vergleichsmessungen mit gleichem Profil und repräsentativer Datenmenge. Keine Roh-Response- oder SQL-Logs in Git. Temporärer Container nach dieser Messung entfernt. Keine Produktionsänderungen.
+
+## Nachmessung — erste N+1-Reduktion (#506)
+
+Datum 2026-12-02, Anwendungscode nach d6c55a49, gemeinsamer Teilcommit mit dem Handoff. Baseline-CI 46835710467 vollständig success (205/3675). Identische HTTP- und CLI-Profile, kein serverseitiger Cache-Flush. 6 Routen mit jeweils 11 HTTP-Abrufen und 3 Routen mit jeweils 11 weiteren, insgesamt 99/99 erwartete Statuscodes. SQL-Hauptbefunde je zweimal bestätigt.
+
+| Route | SQL vorher → nachher | größte Wiederholung vorher → nachher | HTTP p50 vorher → nachher (ms) | HTTP p95 vorher → nachher (ms) | HTML vorher → nachher (Bytes) |
+|---|---:|---:|---:|---:|---:|
+| / | 89 → 30 | 18 → 2 | 226.5 → 156.1 | 444.6 → 238.2 | 86778 → 86800 |
+| /games | 38 → 18 | 20 → 2 | 261.2 → 261.9 / 210.6 | 359.9 → 539.6 / 240.5 | 227906 → 227311 |
+| /search/title/asc/Mond | 23 → 14 | 9 → 2 | 92.0 → 92.0 / 73.8 | 114.2 → 596.0 / 286.0 | 44998 → 44715 |
+| /awards | 56 → 6 | 51 → 2 | 84.2 → 58.1 / 62.5 | 107.5 → 322.0 / 97.4 | 41862 → 41849 |
+| /stats | 11 → 11 | 2 → 2 | 584.2 → 572.3 | 698.3 → 702.9 | 28473 → 28460 |
+| /tags | 5 → 5 | 2 → 2 | 148.9 → 131.8 | 315.6 → 170.9 | 372400 → 372387 |
+
+Wiederholte SQL-Zeit (ms) nachher: / 124.4 und 66.99; /games 101.17 und 72.35; Suche 28.16 und 13.41; Awards 30.62 und 13.98. Keine proportionale Laufzeitverbesserung aus Queryzahl ableiten. Such-p95 über 10%-Grenze trotz Wiederholung; bei n=10 ist p95 jeweils der Maximalwert, Host-/Netz-/DB-Schwankungen nicht isoliert. Keine abschließende Performance-Abnahme.
+
+Desktop-Browser (2 frische Kontexte je Route, gleiches Profil): / LCP 268–544 ms, CLS 0.226–0.250, Transfer 967286–970008 Bytes (Bilder 647499–650375, 10); /games LCP 484–596 ms, CLS 0.188–0.205, Transfer 1538084–1538652 Bytes (Bilder 1206903–1207456, 30). Kein Overflow, alle Statuscodes 200. Bildgewicht gegenüber Baseline deutlich höher; Ursache nicht belegt (u.a. dynamische Zufallsauswahl/Cache-/Bestandsvarianz möglich). Keine Bild-/CSS-/JS-Änderung in diesem Commit. #507 muss Vergleich mit stabilen Bild-URLs, Cache-Hit/Miss und festem Profil untersuchen. Nicht als bestandenes 10%-Gate ausgeben.
+
+Vorläufige isolierte CI-Budgets in CatalogQueryBudgetTest: /awards <=10 (genau eine award_pages-Abfrage), /games <=24, Suche <=20 (je eine games_developer-Abfrage), Profil <=32 (eine user_obyx-Aggregation); synthetische Fixtures. Neue CI ausstehend. Detail-/Forum-/Profil-Messungen und EXPLAIN, INP und Layoutstabilität bleiben offen.

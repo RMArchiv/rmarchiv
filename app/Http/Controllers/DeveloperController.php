@@ -59,7 +59,7 @@ class DeveloperController extends Controller
     {
         \App\Models\Developer::whereNull('deleted_at')->findOrFail($id);
         [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
-        $games = Game::with(['language','maker','gamefiles','cdcs','tags','developers'])
+        $games = Game::withCatalogRows()
             ->visibleTo(\Auth::user())
             ->whereHas('developers', fn ($query) => $query->where('developer_id', $id)->whereNull('deleted_at'));
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate(20);

@@ -36,7 +36,7 @@ class MissingController extends Controller
         [$orderby, $direction] = GameListOrder::normalize($orderby, $direction);
         $rows = GameListOrder::pageSize(\Auth::user()?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
         $query = Game::visibleTo(\Auth::user())
-            ->with(['maker', 'language', 'gamefiles.gamefiletype', 'tags.tag', 'cdcs']);
+            ->withCatalogRows();
 
         match ($kind) {
             'notags' => $query->whereDoesntHave('tags'),

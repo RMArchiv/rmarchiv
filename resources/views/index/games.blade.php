@@ -10,7 +10,7 @@
             <td>{{$g->title}}</td>
             <td>{{$g->subtitle}}</td>
             <td>{{$g->release_date}}</td>
-            <td>{{ \App\Helpers\DatabaseHelper::getDevelopersList($g->id) }}</td>
+            <td>{{ $g->catalogDevelopers->pluck('name')->implode(', ') }}</td>
         </tr>
     @endforeach
 </table>

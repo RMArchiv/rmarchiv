@@ -68,7 +68,7 @@ final class InlineBoxHelper
                     if (!array_key_exists($id, $boxes)) {
                         $user = Auth::user();
                         $game = Game::whereKey($id)->visibleTo($user)
-                            ->with(['maker', 'language', 'gamefiles.gamefiletype', 'tags.tag', 'cdcs'])
+                            ->withCatalogRows()
                             ->first();
                         $boxes[$id] = $game ? view('_partials.inline_gamebox', ['game' => $game])->render() : $match[0];
                     }

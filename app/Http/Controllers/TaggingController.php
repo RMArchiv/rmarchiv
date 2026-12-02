@@ -32,7 +32,7 @@ class TaggingController extends Controller
     {
         $tag = Tag::findOrFail($id);
         [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
-        $games = Game::with(['language','maker','gamefiles','cdcs','tags','developers'])
+        $games = Game::withCatalogRows()
             ->visibleTo(\Auth::user())
             ->whereHas('tags', fn ($query) => $query->where('tag_id', $id));
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate(25);

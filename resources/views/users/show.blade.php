@@ -45,10 +45,10 @@
                         {{ trans('app.userlists') }}
                     </div>
                     <ul class="list-group">
-                        @foreach($user->userlists as $ul)
+                        @foreach($profileLists as $ul)
                             <li class="list-group-item">
                                 <span class="badge float-end">
-                                    {{ $ul->listitems->count() }} {{ trans('app.games') }}
+                                    {{ $ul->visible_games_count }} {{ trans('app.games') }}
                                 </span>
                                 <a href="{{ action('UserListController@show', [$user->id, $ul->id]) }}">{{ $ul->title }}</a><br>
                                 <span class="text-muted">
@@ -68,17 +68,13 @@
                         </div>
                     </div>
                     <ul class="list-group">
-                        @foreach($user->userobyx()->groupBy('obyx_id')->get() as $ob)
+                        @foreach($obyxSummary as $ob)
 
                             <li class="list-group-item">
                                 <span class="badge">
-                                    @php
-                                        $count = $user->userobyx()->where('obyx_id', '=', $ob->obyx_id)->count();
-                                        $sum = $ob->obyx->value * $count;
-                                    @endphp
-                                    {{ $sum }}
+                                    {{ $ob->points }}
                                     </span>
-                                {{ trans('app.obyx.'.$ob->obyx->reason) }} ({{ $ob->obyx->value }})
+                                {{ trans('app.obyx.'.$ob->reason) }} ({{ $ob->value }})
                             </li>
                         @endforeach
                     </ul>
@@ -92,16 +88,17 @@
                         {{ trans('app.latest_added_games') }}
                     </div>
                     <ul class="list-group">
-                        @foreach($user->games()->orderBy('created_at', 'desc')->limit(5)->get() as $g)
+                        @foreach($latestGames as $g)
                             <li class="list-group-item">
                                 <span class='rowprod'>
                                     <span class='prodentry'>
-                                        @if(isset($g->gamefiles[0]))
+                                        @if($g->gamefiles->first()?->gamefiletype)
                                             <span class='typeiconlist'>
                                                 <span class='typei type_{{ $g->gamefiles[0]->gamefiletype->short }}'
                                                       title='{{ $g->gamefiles[0]->gamefiletype->title }}'>{{ $g->gamefiles[0]->gamefiletype->title }}</span>
                                             </span>
                                         @endif
+                                        @if($g->maker)
                                         <span class="platformiconlist">
                                             <a href="{{ route('maker.show', $g->maker->id) }}">
                                                 <span class="typei type_{{ $g->maker->short }}" title="{{ $g->maker->title }}">
@@ -109,18 +106,21 @@
                                                 </span>
                                             </a>
                                         </span>
+                                        @endif
                                         <span class='prod'>
                                             <a href='{{ url('games',$g->id) }}'>{{ $g->title }}
                                                 @if($g->subtitle != '')
                                                     <small> - {{ $g->subtitle }}</small>
                                                 @endif
                                             </a>
+                                            @if($g->language)
                                             <span><img src="/assets/lng/16/{{ strtoupper($g->language->short) }}.png"
-                                                       title="{{ $g->langname }}"></span>
+                                                       title="{{ $g->language->name }}" alt="{{ $g->language->name }}"></span>
+                                            @endif
                                         </span>
                                             <br>
                                         <span class='group'>
-                                            <x-util.devlinks :gameid="($g->id)" />
+                                            <x-util.devlinks :developers="$g->catalogDevelopers" />
                                         </span>
                                         <span class="float-end">
                                             {{ trans('app.created_at') }}: {{ \Carbon\Carbon::parse($g->created_at)->diffForHumans() }}
@@ -138,7 +138,7 @@
                         {{ trans('app.latest_added_developers') }}
                     </div>
                     <ul class="list-group">
-                        @foreach($user->developers()->orderBy('created_at', 'desc')->limit(8)->get() as $dev)
+                        @foreach($latestDevelopers as $dev)
                             <li class="list-group-item">
                                 <div class="float-end">
                                     {{ trans('app.created_at') }}: {{ \Carbon\Carbon::parse($dev->created_at)->diffForHumans() }}
@@ -158,7 +158,7 @@
                     </div>
                     <div class="card-body">
                         <div class="card-body">
-                            @foreach($user->shoutbox()->orderBy('created_at', 'desc')->limit(5)->get() as $comment)
+                            @foreach($latestShouts as $comment)
                                 <div class="media">
                                     <div class="media-left">
                                         <a href='{{ url('users', $comment->user_id) }}'
@@ -189,7 +189,7 @@
                         {{ trans('app.last_board_posts') }}
                     </div>
                     <div class="card-body">
-                        @foreach($user->boardposts()->orderBy('created_at', 'desc')->limit(5)->get() as $comment)
+                        @foreach($latestPosts as $comment)
                             <div class="media">
                                 <div class="media-left">
                                     <a href='{{ url('users', $comment->user_id) }}'

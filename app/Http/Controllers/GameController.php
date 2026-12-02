@@ -40,7 +40,7 @@ class GameController extends Controller
         $rows = \App\Support\GameListOrder::pageSize(\Auth::user()?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
 
         $games = Game::select(['games.id','comments','title','subtitle','release_date','created_at','voteup','votedown','avg','maker_id','lang_id','views'])
-            ->with(['language','maker','gamefiles','cdcs','tags','developers'])
+            ->withCatalogRows()
             ->visibleTo(\Auth::user());
 
         $filters = [];
@@ -79,7 +79,6 @@ class GameController extends Controller
             'games'     => $games,
             'languages' => $languages,
             'makers'    => $makers,
-            'maxviews'  => DatabaseHelper::getGameViewsMax(),
             'orderby'   => $orderby,
             'direction' => $direction,
             'letters' => $letters

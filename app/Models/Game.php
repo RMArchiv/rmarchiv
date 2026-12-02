@@ -171,6 +171,46 @@ class Game extends Model
         return $this->hasMany('App\Models\GamesDeveloper', 'game_id', 'id');
     }
 
+    /** Public developer labels, with no user relation or per-row query. */
+    public function catalogDevelopers()
+    {
+        return $this->hasManyThrough(Developer::class, GamesDeveloper::class,
+            'game_id', 'id', 'id', 'developer_id')
+            ->whereNull('games_developer.deleted_at')->whereNull('developer.deleted_at')
+            ->select('developer.id', 'developer.name')->orderBy('games_developer.id');
+    }
+
+    public function scopeWithCatalogRows($query)
+    {
+        return $query->with([
+            'maker:id,title,short', 'language:id,name,short',
+            'gamefiles' => fn ($files) => $files->select('id', 'game_id', 'release_type',
+                'release_year', 'release_month', 'release_day', 'deleted_at')
+                ->with('gamefiletype:id,title,short'),
+            'tags.tag:id,title', 'cdcs:id,game_id', 'catalogDevelopers',
+        ]);
+    }
+
+    /** Preserve legacy release-date fallback using the already-loaded files. */
+    public function catalogReleaseDate(): string
+    {
+        if (!$this->release_date) {
+            return '';
+        }
+        try {
+            if (\Carbon\Carbon::parse($this->release_date)->year !== -1) {
+                return (string) $this->release_date;
+            }
+            $file = $this->gamefiles->reject(fn ($file) => $file->trashed())
+                ->sortBy([['release_type', 'desc'], ['release_year', 'asc'],
+                    ['release_month', 'asc'], ['release_day', 'asc']])->first();
+            return $file ? \Carbon\Carbon::parse(sprintf('%04d-%02d-%02d',
+                $file->release_year, $file->release_month, $file->release_day))->toDateString() : '';
+        } catch (\Carbon\Exceptions\InvalidFormatException) {
+            return '';
+        }
+    }
+
     public function screenshots()
     {
         return $this->hasMany('App\Models\Screenshot');

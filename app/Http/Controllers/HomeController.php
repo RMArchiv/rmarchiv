@@ -19,7 +19,7 @@ class HomeController extends Controller
      */
     public function index()
     {
-        $games = Game::visibleTo(\Auth::user())->get();
+        $games = Game::visibleTo(\Auth::user())->select('id', 'title', 'subtitle', 'release_date')->with('catalogDevelopers')->get();
         return view('index.games', [
             'games' => $games
         ]);

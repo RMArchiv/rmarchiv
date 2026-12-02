@@ -21,7 +21,7 @@ class SearchController extends Controller
             abort_if(mb_strlen($query) > 255, 422);
             [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
             $rows = \App\Support\GameListOrder::pageSize(\Auth::user()?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
-            $games = Game::with(['language','maker','gamefiles','cdcs','tags','developers'])
+            $games = Game::withCatalogRows()
                 ->visibleTo(\Auth::user())
                 ->where(fn ($games) => $games->where('title', 'LIKE', '%'.$query.'%')
                     ->orWhere('subtitle', 'LIKE', '%'.$query.'%'));
@@ -29,7 +29,6 @@ class SearchController extends Controller
 
             return view('search.index', [
                 'games'     => $games,
-                'maxviews'  => DatabaseHelper::getGameViewsMax(),
                 'term'      => $query,
                 'orderby'   => $orderby,
                 'direction' => $direction,
