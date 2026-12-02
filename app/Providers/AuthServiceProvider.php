@@ -41,5 +41,9 @@ class AuthServiceProvider extends ServiceProvider
      */
     public function boot()
     {
+        // Keep the public guard alias (web) while separating the underlying
+        // remember-me cookie and session key on the development installation.
+        \Illuminate\Support\Facades\Auth::extend('isolated-session',
+            fn ($app, $name, $config) => $app['auth']->createSessionDriver($name.'-dev', $config));
     }
 }

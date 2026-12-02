@@ -42,7 +42,8 @@ return [
 
     'guards' => [
         'web' => [
-            'driver'   => 'session',
+            'driver'   => \App\Support\SiteEnvironment::isDevelopmentUrl((string) env('APP_URL', ''))
+                ? 'isolated-session' : 'session',
             'provider' => 'users',
         ],
 

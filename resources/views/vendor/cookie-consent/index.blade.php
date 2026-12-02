@@ -7,7 +7,7 @@
         window.laravelCookieConsent = (function () {
 
             const COOKIE_VALUE = 1;
-            const COOKIE_DOMAIN = '{{ config('session.domain') ?? request()->getHost() }}';
+            const COOKIE_DOMAIN = @json(config('session.domain'));
 
             function consentWithCookies() {
                 setCookie('{{ $cookieConsentConfig['cookie_name'] }}', COOKIE_VALUE, {{ $cookieConsentConfig['cookie_lifetime'] }});
@@ -31,7 +31,7 @@
                 date.setTime(date.getTime() + (expirationInDays * 24 * 60 * 60 * 1000));
                 document.cookie = name + '=' + value
                     + ';expires=' + date.toUTCString()
-                    + ';domain=' + COOKIE_DOMAIN
+                    + (COOKIE_DOMAIN ? ';domain=' + COOKIE_DOMAIN : '')
                     + ';path=/{{ config('session.secure') ? ';secure' : null }}'
                     + '{{ config('session.same_site') ? ';samesite='.config('session.same_site') : null }}';
             }

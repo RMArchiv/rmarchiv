@@ -16,5 +16,6 @@ return [
      * The name of the cookie in which we store if the user
      * has agreed to accept the conditions.
      */
-    'cookie_name' => 'rmarchiv_cookie_consent',
+    'cookie_name' => \App\Support\SiteEnvironment::isDevelopmentUrl((string) env('APP_URL', ''))
+        ? '__Host-rmarchiv-dev-consent' : 'rmarchiv_cookie_consent',
 ];

@@ -6,6 +6,11 @@ use Illuminate\Http\Request;
 
 final class SiteEnvironment
 {
+    public static function isDevelopmentUrl(string $url): bool
+    {
+        return strtolower((string) parse_url($url, PHP_URL_HOST)) === 'dev.rmarchiv.de';
+    }
+
     /** Only an explicitly configured production installation is indexable. */
     public static function isPublic(Request $request): bool
     {

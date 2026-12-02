@@ -5,7 +5,10 @@
  * (c) 2016-2017 by Marcel 'ryg' Hering
  */
 
+$isolated = \App\Support\SiteEnvironment::isDevelopmentUrl((string) env('APP_URL', ''));
+
 return [
+    'isolated' => $isolated,
 
     /*
     |--------------------------------------------------------------------------
@@ -127,7 +130,7 @@ return [
     |
     */
 
-    'cookie' => 'rmarchiv_cookie',
+    'cookie' => $isolated ? '__Host-rmarchiv-dev-session' : 'rmarchiv_cookie',
 
     /*
     |--------------------------------------------------------------------------
@@ -153,7 +156,7 @@ return [
     |
     */
 
-    'domain' => env('SESSION_DOMAIN', '.rmarchiv.de'),
+    'domain' => $isolated ? null : env('SESSION_DOMAIN', '.rmarchiv.de'),
 
     /*
     |--------------------------------------------------------------------------
@@ -166,7 +169,8 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE', true),
+    'secure' => $isolated ? true : env('SESSION_SECURE_COOKIE', true),
+    'same_site' => 'lax',
 
     /*
     |--------------------------------------------------------------------------

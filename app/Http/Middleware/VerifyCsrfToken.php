@@ -21,4 +21,18 @@ class VerifyCsrfToken extends BaseVerifier
         'tako/downlbla',
         'tlg/webhook',
     ];
+
+    protected function newCookie($request, $config)
+    {
+        if (!($config['isolated'] ?? false)) {
+            return parent::newCookie($request, $config);
+        }
+
+        return new \Symfony\Component\HttpFoundation\Cookie(
+            '__Host-rmarchiv-dev-xsrf',
+            $request->session()->token(),
+            $this->availableAt(60 * $config['lifetime']),
+            '/', null, true, false, false, 'lax'
+        );
+    }
 }
