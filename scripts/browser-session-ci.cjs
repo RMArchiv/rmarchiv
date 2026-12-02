@@ -366,6 +366,68 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal((await editorPage.goto(origin+'/games/'+createdGame)).status(),200);
         assert.ok(await editorPage.locator('main').textContent().then(t=>t.includes('CI submitted game') && t.includes('CI existing developer')));
         console.log('Isolated game submission, selection, validation and persistence passed.');
+        // Versions: upload an inert ZIP fixture through the real staging endpoint.
+        const versionsUrl=origin+'/games/'+createdGame+'/gamefiles';
+        assert.equal((await editorPage.goto(versionsUrl)).status(),200);
+        const versionsLayout=async label=>{
+            for(const width of [320,390,768,1024,1440]){
+                await editorPage.setViewportSize({width,height:900});
+                for(const theme of ['classic','modern']){
+                    await editorPage.locator('#rm-theme-footer').selectOption(theme);
+                    await editorPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                    assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'Gamefile '+label+' overflow '+width+' '+theme);
+                }
+            }
+        };
+        await versionsLayout('empty');
+        const versionForm=editorPage.locator('form[data-gamefile-form]');
+        const versionSave=versionForm.locator('[data-gamefile-save]');
+        assert.ok(await versionSave.isDisabled());
+        await versionForm.locator('#filetype').selectOption({index:1});
+        await versionForm.locator('#version').fill('CI version 1.0');
+        await versionForm.locator('#releasedate_day').selectOption('1');
+        await versionForm.locator('#releasedate_month').selectOption('2');
+        await versionForm.locator('#releasedate_year').selectOption('2000');
+        await versionForm.locator('#language').selectOption({index:1});
+        await versionForm.locator('#notes').fill('CI version notes');
+        const archiveBytes=Buffer.from('UEsDBBQAAAAAAJGpgl0vd7KZEQAAABEAAAALAAAAZml4dHVyZS50eHRzeW50aGV0aWMgdmVyc2lvblBLAQIUAxQAAAAAAJGpgl0vd7KZEQAAABEAAAALAAAAAAAAAAAAAACAAQAAAABmaXh0dXJlLnR4dFBLBQYAAAAAAQABADkAAAA6AAAAAAA=','base64');
+        const uploadArchive=async()=>{
+            const [response]=await Promise.all([
+                editorPage.waitForResponse(r=>r.url()===versionsUrl+'/upload' && r.request().method()==='POST'),
+                versionForm.locator('#fine-uploader input[type=file]').setInputFiles({name:'fixture.zip',mimeType:'application/zip',buffer:archiveBytes}),
+            ]);
+            assert.equal(response.status(),200);
+            const staged=await response.json();
+            assert.equal(staged.success,true);
+            await editorPage.waitForFunction(uuid=>document.querySelector('#fine-uploader input[name=uuid]')?.value===uuid,staged.uuid);
+            assert.equal(await versionForm.locator('input[name=uuid]').count(),1);
+            assert.ok(await versionSave.isEnabled());
+        };
+        await uploadArchive();
+        await versionForm.locator('#gamefile-upload-reset').click();
+        assert.equal(await versionForm.locator('input[name=uuid]').count(),0);
+        assert.ok(await versionSave.isDisabled());
+        await uploadArchive();
+        await Promise.all([editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),versionSave.click()]);
+        assert.equal(editorPage.url(),versionsUrl);
+        const versionCard=editorPage.locator('.rm-gamefile-card').filter({hasText:'CI version 1.0'});
+        assert.equal(await versionCard.count(),1);
+        await versionsLayout('populated');
+        await versionCard.locator('a[href*="/gamefiles/edit/"]').click();
+        await versionsLayout('edit');
+        assert.ok(await versionSave.isEnabled());
+        await versionForm.locator('#version').fill('CI version 1.1');
+        await Promise.all([editorPage.waitForURL(versionsUrl),versionSave.click()]);
+        const editedVersion=editorPage.locator('.rm-gamefile-card').filter({hasText:'CI version 1.1'});
+        assert.equal(await editedVersion.count(),1);
+        const versionEditUrl=await editedVersion.locator('a[href*="/gamefiles/edit/"]').getAttribute('href');
+        await editorPage.goto(versionEditUrl);
+        await uploadArchive();
+        await versionForm.locator('#version').fill('CI version 1.2');
+        await Promise.all([editorPage.waitForURL(versionsUrl),versionSave.click()]);
+        assert.equal(await editorPage.locator('.rm-gamefile-card').filter({hasText:'CI version 1.2'}).count(),1);
+        assert.equal(await editorPage.locator('.rm-gamefile-card').count(),1);
+        console.log('Isolated archive version upload, reset, publish, metadata edit, replacement and responsive views passed.');
         // Report moderation is a distinct policy-gated page.
         assert.equal((await editorPage.goto(origin+'/reported/comments')).status(),200);
         const reportCard=editorPage.locator('.rm-report-card').filter({hasText:'CI moderation fixture'});

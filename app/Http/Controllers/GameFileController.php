@@ -105,7 +105,7 @@ class GameFileController extends Controller
     public function create($id)
     {
         $this->authorize('update', Game::findOrFail($id));
-        $gamefiles = GamesFile::whereGameId($id)
+        $gamefiles = GamesFile::with(['gamefiletype', 'language', 'user:id,name'])->withExists('playerIndex')->whereGameId($id)
             ->orderBy('release_year', 'desc')
             ->orderBy('release_month', 'desc')
             ->orderBy('release_day', 'desc')
@@ -128,6 +128,7 @@ class GameFileController extends Controller
             'restorable' => $restorable,
             'game'      => $game,
             'filetypes' => $filetypes,
+            'languages' => \App\Models\Language::orderBy('name')->get(),
         ]);
     }
 
@@ -204,6 +205,7 @@ class GameFileController extends Controller
         return view('games.gamefiles_edit', [
             'gamefile'  => $gamefile,
             'filetypes' => $filetypes,
+            'languages' => \App\Models\Language::orderBy('name')->get(),
         ]);
     }
 

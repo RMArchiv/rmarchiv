@@ -124,6 +124,17 @@ final class AccessPolicyTest extends TestCase
         $this->postJson('/games/'.$second['game'].'/gamefiles/edit/'.$second['file'].'/update', ['forbidden' => ''])->assertForbidden();
         $this->postJson('/games/'.$first['game'].'/gamefiles/edit/'.$second['file'].'/update', [])->assertNotFound();
         $record = DB::table('games_files')->where('id', $second['file'])->first();
+        $base = '/games/'.$second['game'].'/gamefiles';
+        $edit = $base.'/edit/'.$second['file'];
+        $this->get($base)->assertOk()->assertSee('rm-gamefile-card', false)
+            ->assertDontSee(route('gamefiles.restore', $second['file']));
+        $this->get($edit)->assertOk()->assertSee('for="version"', false)
+            ->assertDontSee('name="forbidden"', false)->assertSee('id="fine-uploader"', false);
+        $this->from($edit)->post($edit.'/update', [
+            'version'=>'','releasedate_day'=>1,'releasedate_month'=>1,'releasedate_year'=>2000,
+            'filetype'=>$record->release_type,'language'=>$record->language_id,'notes'=>'Retained notes',
+        ], ['Accept'=>'text/html'])->assertRedirect($edit)->assertSessionHasErrors('version');
+        $this->get($edit)->assertOk()->assertSee('id="version-error"', false)->assertSee('Retained notes');
         $this->post('/games/'.$second['game'].'/gamefiles/edit/'.$second['file'].'/update', [
             'version' => '1.1', 'releasedate_day' => 1, 'releasedate_month' => 1, 'releasedate_year' => 2000,
             'filetype' => $record->release_type, 'language' => $record->language_id,
@@ -131,6 +142,8 @@ final class AccessPolicyTest extends TestCase
         $this->assertDatabaseHas('games_files', ['id' => $second['file'], 'forbidden' => 1, 'release_version' => '1.1']);
         $this->actingAs($admin)->postJson('/games/'.$first['game'].'/gamefiles/delete/'.$second['file'])->assertNotFound();
         $this->assertDatabaseHas('games_files', ['id' => $second['file'], 'forbidden' => 1, 'deleted_at' => null]);
+        $this->get($edit)->assertOk()->assertSee('id="change_restriction"', false)
+            ->assertSee('Synthetic restriction')->assertSee('disabled', false);
         $this->post('/games/restoregamefile/'.$second['file'])->assertRedirect();
         $this->assertDatabaseHas('games_files', ['id' => $second['file'], 'forbidden' => 0]);
     }

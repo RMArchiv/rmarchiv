@@ -753,3 +753,18 @@ body { font-size: var(--rm-body-size); }
 .rm-game-submission .searchbar,.rm-game-submission .aa-Autocomplete,.rm-game-submission .aa-Form,.rm-game-submission .aa-InputWrapper,.rm-game-submission .aa-Input { min-width:0; max-width:100%; }
 .rm-game-submission-guide li { margin-bottom:.45rem; }
 @media(max-width:767.98px) { .rm-game-submission { grid-template-columns:minmax(0,1fr); } }
+
+// Archive versions and shared upload/metadata forms.
+.rm-gamefile-section { margin-bottom:1.5rem; }
+.rm-gamefile-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr)); gap:1rem; }
+.rm-gamefile-card { min-width:0; overflow-wrap:anywhere; }
+.rm-gamefile-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:.7rem 1rem; }
+.rm-gamefile-meta dt { font-weight:500; color:var(--rm-muted); font-size:.85rem; }
+.rm-gamefile-meta dd { margin:0; }
+.rm-gamefile-notes { white-space:pre-wrap; overflow-wrap:anywhere; }
+.rm-gamefile-form { max-width:56rem; }
+.rm-gamefile-upload .qq-uploader { width:100%; min-width:0; max-width:100%; border:1px dashed var(--rm-border); border-radius:.6rem; padding:.75rem; background:var(--rm-surface); color:inherit; }
+.rm-gamefile-upload .qq-upload-button { background:var(--rm-accent); color:var(--rm-bg); border-radius:.45rem; max-width:100%; width:auto; padding:.55rem .8rem; }
+.rm-gamefile-upload .qq-upload-list, .rm-gamefile-upload .qq-file-info, .rm-gamefile-upload .qq-file-name { max-width:100%; min-width:0; overflow-wrap:anywhere; }
+.rm-gamefile-upload .qq-upload-list li { max-width:100%; width:auto; }
+.rm-gamefile-empty { grid-column:1/-1; }
