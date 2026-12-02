@@ -20,3 +20,7 @@ Datum 2026-12-02. Ausgangsrevision 1d2f27cb, dev sauber und origin/dev identisch
 ## Nächster Schritt / Rückrolle
 
 CI prüfen und konkrete Regressionen beheben. #508 offen bis CI und konkrete UI-Abnahme; #399 P02-01 IN_PROGRESS, vollständige Migration der gemeinsamen Komponenten/Inputs/Alerts/Badges und 200%-Zoom/Accessibility sowie P01-08-Abhängigkeit verbleiben. Danach ursprünglicher Header-/Navigation-/Startseitenplan; keine weiteren Spezialprojekte ohne konkreten Nutzen. P01-04/05/06/07 BLOCKED, Phase-01-Gate nicht freigegeben. Keine Produktionsfreigabe. Rückrolle gezielter Code-Revert, npm run build und route/view clear; localStorage-Schlüssel inert, keine DB- oder Originaldateiänderung.
+
+## CI-Abnahme
+
+CI 46851069462 für 6b6637a8 vollständig success (214 Tests/3947 Assertions, Worker, isolierter HTTPS-Browser inkl. Theme-Persistenz). #508 mit Evidenz geschlossen. Gemeinsame Formularbausteine und Auth-Integration als #509 fortgesetzt. Kein vollständiger Paketabschluss.

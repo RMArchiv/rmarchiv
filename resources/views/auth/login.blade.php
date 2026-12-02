@@ -1,82 +1,32 @@
 @extends('layouts.app')
 @section('pagetitle', trans('app.login'))
 @section('content')
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.login') }}</h1>
-                    {!! Breadcrumbs::render('login') !!}
+<div class="container">
+    <h1>{{ __('app.login') }}</h1>
+    {!! Breadcrumbs::render('login') !!}
+    <form method="POST" action="{{ url('/login') }}" class="rm-auth-form">
+        @csrf
+        <x-common.form-errors />
+        <div class="card">
+            <h2 class="h5 card-header">{{ __('app.login') }}</h2>
+            <div class="card-body">
+                @if(config('oidc.enabled'))
+                    <div class="mb-3"><a class="btn btn-secondary" href="{{ route('oidc.redirect') }}">{{ __('design.sso_login') }}</a></div>
+                    <hr>
+                @endif
+                <x-common.field name="email" type="email" :label="__('app.email_address')" autocomplete="username" required />
+                <x-common.field name="password" type="password" :label="__('app.password')" autocomplete="current-password" required />
+                <div class="form-check">
+                    <input class="form-check-input" id="remember-login" type="checkbox" name="remember" @checked(old('remember'))>
+                    <label class="form-check-label" for="remember-login">{{ __('app.remember_login') }}</label>
                 </div>
+            </div>
+            <div class="card-footer rm-form-actions">
+                <button type="submit" class="btn btn-primary">{{ __('app.login') }}</button>
+                <a href="{{ url('/password/reset') }}">{{ __('app.password_reset') }}</a>
+                <a href="{{ url('/register') }}">{{ __('app.register') }}</a>
             </div>
         </div>
-        <form method="POST" action="{{ url('/login')}}">
-            @csrf
-        @if (count($errors) > 0)
-            <div class="row">
-                <div class="alert alert-dismissible alert-warning">
-                    <button type="button" class="close" data-bs-dismiss="alert">&times;</button>
-                    <h4>Fehler!</h4>
-                    <p>
-                    <ul>
-                        @foreach($errors->all() as $error)
-                            <li><strong>{{ $error }}</strong></li>
-                        @endforeach
-                    </ul>
-                    </p>
-                </div>
-            </div>
-        @endif
-        <div class="row">
-            <div class="col-md-12">
-                <div class="card">
-                    <div class="card-header">
-                        {{ trans('app.login') }}
-                    </div>
-                    <div class="card-body">
-                        @if(config('oidc.enabled'))
-                            <div class="mb-3">
-                                <a class="btn btn-secondary" href="{{ route('oidc.redirect') }}">
-                                    {{ trans('app.login') }} per SSO
-                                </a>
-                            </div>
-                            <hr>
-                        @endif
-                        <div class="form-horizontal">
-                            <fieldset>
-                                <div class="form-group">
-                                    <label for="email" class="col-lg-4 col-form-label">{{trans('app.email_address')}}</label>
-                                    <div class="col-lg-8">
-                                        <input type="text" class="form-control" id="email" name="email" placeholder="e.mail@mail.com">
-                                    </div>
-                                </div>
-                                <div class="form-group">
-                                    <label for="password" class="col-lg-4 col-form-label">{{trans('app.password')}}</label>
-                                    <div class="col-lg-8">
-                                        <input type="password" class="form-control" id="password" name="password">
-                                        <div class="checkbox">
-                                            <label>
-                                                <input class="form-check-input" type="checkbox" name="remember"> {{ trans('app.remember_login') }}
-                                            </label>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="form-group col-lg-8">
-                                    <button type="submit" class="btn btn-primary">{{ trans('app.login') }}</button>
-                                    <div class="float-end">
-                                        <a href="{{ url('/password/reset') }}">
-                                            {{ trans('app.password_reset') }}
-                                        </a>
-                                        -
-                                        <a href='{{ url('register') }}'>{{ trans('app.register') }}</a>
-                                    </div>
-                                </div>
-                            </fieldset>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        </form>
-    </div>
+    </form>
+</div>
 @endsection

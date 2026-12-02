@@ -171,3 +171,31 @@ body { font-size: var(--rm-body-size); }
 [data-rm-theme="modern"] .thread-info { min-width: 0; overflow-wrap: anywhere; }
 
 [data-rm-theme="modern"] .rm-file-stats { table-layout: fixed; overflow-wrap: anywhere; }
+
+// Shared field, form and status patterns for both themes.
+.rm-auth-form { max-width: 42rem; margin-inline: auto; margin-block: var(--rm-space-4); min-width: 0; }
+.rm-field { margin-bottom: var(--rm-space-4); min-width: 0; }
+.rm-field .form-label { display: block; font-weight: 600; }
+.rm-field .form-text { color: var(--rm-muted); overflow-wrap: anywhere; }
+.rm-field .invalid-feedback { color: var(--rm-error); display: block; overflow-wrap: anywhere; }
+.rm-field .is-invalid, .rm-field .is-invalid:focus { border-color: var(--rm-error); }
+.rm-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rm-space-3); }
+.rm-auth-form .form-control, .rm-auth-form .btn { min-height: 44px; }
+.rm-captcha img { max-width: 100%; height: auto; }
+.rm-status-badge {
+  --rm-status-color: var(--rm-info);
+  color: var(--rm-status-color);
+  background: var(--rm-surface);
+  border: 1px solid currentColor;
+  border-radius: var(--rm-radius-sm);
+  padding: var(--rm-space-1) var(--rm-space-2);
+  font-size: .875em;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rm-space-1);
+  white-space: normal;
+}
+.rm-status-badge[data-state="success"] { --rm-status-color: var(--rm-success); }
+.rm-status-badge[data-state="warning"], .rm-status-badge[data-state="forbidden"] { --rm-status-color: var(--rm-warning); }
+.rm-status-badge[data-state="error"] { --rm-status-color: var(--rm-error); }
+.rm-status-badge[data-state="disabled"] { --rm-status-color: var(--rm-muted); }

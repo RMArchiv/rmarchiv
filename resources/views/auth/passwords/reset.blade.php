@@ -1,66 +1,23 @@
 @extends('layouts.app')
-
+@section('pagetitle', __('design.reset_password'))
 @section('content')
-    <div id="content" class="container">
+<div class="container">
+    <h1>{{ __('design.reset_password') }}</h1>
+    <form method="POST" action="{{ url('/password/reset') }}" class="rm-auth-form">
+        @csrf
+        <input type="hidden" name="token" value="{{ $token }}">
+        <x-common.form-errors />
         <div class="card">
-            <div class='card-body' id='rmarchivbox_login'>
-                <form class="form-horizontal" role="form" method="POST" action="{{ url('/password/reset') }}">
-                    {{ csrf_field() }}
-
-                    <input type="hidden" name="token" value="{{ $token }}">
-
-                    <div class="form-group{{ $errors->has('email') ? ' has-error' : '' }}">
-                        <label for="email" class="col-md-4 col-form-label">E-Mail Address</label>
-
-                        <div class="col-md-6">
-                            <input id="email" type="email" class="form-control" name="email"
-                                value="{{ $email or old('email') }}" required autofocus>
-
-                            @if ($errors->has('email'))
-                                <span class="form-text">
-                                    <strong>{{ $errors->first('email') }}</strong>
-                                </span>
-                            @endif
-                        </div>
-                    </div>
-
-                    <div class="form-group{{ $errors->has('password') ? ' has-error' : '' }}">
-                        <label for="password" class="col-md-4 col-form-label">Password</label>
-
-                        <div class="col-md-6">
-                            <input id="password" type="password" class="form-control" name="password" required>
-
-                            @if ($errors->has('password'))
-                                <span class="form-text">
-                                    <strong>{{ $errors->first('password') }}</strong>
-                                </span>
-                            @endif
-                        </div>
-                    </div>
-
-                    <div class="form-group{{ $errors->has('password_confirmation') ? ' has-error' : '' }}">
-                        <label for="password-confirm" class="col-md-4 col-form-label">Confirm Password</label>
-                        <div class="col-md-6">
-                            <input id="password-confirm" type="password" class="form-control" name="password_confirmation"
-                                required>
-
-                            @if ($errors->has('password_confirmation'))
-                                <span class="form-text">
-                                    <strong>{{ $errors->first('password_confirmation') }}</strong>
-                                </span>
-                            @endif
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <div class="col-md-6 col-md-offset-4">
-                            <button type="submit" class="btn btn-primary">
-                                Reset Password
-                            </button>
-                        </div>
-                    </div>
-                </form>
+            <div class="card-body">
+                <x-common.field name="email" type="email" :label="__('app.email_address')" :value="$email ?? ''" autocomplete="email" required />
+                <x-common.field name="password" type="password" :label="__('app.password')" autocomplete="new-password" required />
+                <x-common.field name="password_confirmation" id="password-confirm" type="password" :label="__('design.password_confirmation')" autocomplete="new-password" required />
+            </div>
+            <div class="card-footer rm-form-actions">
+                <button type="submit" class="btn btn-primary">{{ __('design.reset_password') }}</button>
+                <a href="{{ url('/login') }}">{{ __('app.login') }}</a>
             </div>
         </div>
-    </div>
+    </form>
+</div>
 @endsection

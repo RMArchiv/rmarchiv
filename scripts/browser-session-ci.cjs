@@ -49,6 +49,21 @@ const sessionName = '__Host-rmarchiv-dev-session';
         })).status);
         assert.equal(denied, 419);
 
+        // The rejected login must retain the email, not the password, and expose its error.
+        await themeSelect.selectOption('modern');
+        await page.locator('#email').fill('ci-browser-session@example.invalid');
+        await page.locator('#password').fill('fixture-wrong-password');
+        await Promise.all([
+            page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+            page.locator('form[action$="/login"] button[type=submit]').click(),
+        ]);
+        assert.equal(await page.locator('#email').inputValue(), 'ci-browser-session@example.invalid');
+        assert.equal(await page.locator('#password').inputValue(), '');
+        assert.equal(await page.locator('#email').getAttribute('aria-invalid'), 'true');
+        assert.ok((await page.locator('#email').getAttribute('aria-describedby')).includes('email-error'));
+        assert.ok(await page.locator('#email-error').isVisible());
+        await themeSelect.waitFor();
+        await themeSelect.selectOption('classic');
         await page.locator('#email').fill('ci-browser-session@example.invalid');
         await page.locator('#password').fill('fixture-password-not-for-deployment');
         await page.locator('input[name="remember"]').check();

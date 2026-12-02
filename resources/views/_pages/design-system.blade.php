@@ -33,17 +33,19 @@
                         <x-common.iconbutton icon="fa fa-arrow-right" href="#design-states">{{ __('design.secondary') }}</x-common.iconbutton>
                         <button class="btn btn-secondary" type="button" disabled>{{ __('design.disabled') }}</button>
                     </div>
-                    <div class="mb-3">
-                        <label for="design-field" class="form-label">{{ __('design.field') }}</label>
-                        <input id="design-field" class="form-control" placeholder="{{ __('design.placeholder') }}">
-                    </div>
+                    <x-common.field name="design-field" :label="__('design.field')" :help="__('design.preview_help')" :placeholder="__('design.placeholder')" :restore="false" />
+                    <x-common.field name="design-invalid" :label="__('design.field_error')" :error="__('design.error_help')" :restore="false" />
                     <div class="mb-3">
                         <label for="design-select" class="form-label">{{ __('design.select') }}</label>
                         <select id="design-select" class="form-select"><option>{{ __('design.example') }}</option><option>{{ __('design.secondary') }}</option></select>
                     </div>
                     <div class="form-check mb-3"><input class="form-check-input" id="design-checkbox" type="checkbox"><label class="form-check-label" for="design-checkbox">{{ __('design.checkbox') }}</label></div>
                     <div class="mb-3"><label for="design-disabled" class="form-label">{{ __('design.disabled') }}</label><input id="design-disabled" class="form-control" disabled value="{{ __('design.example') }}"></div>
-                    <span class="badge text-bg-success mb-3">{{ __('design.success') }}</span>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        @foreach(['success','warning','error','info','disabled','forbidden'] as $state)
+                            <x-common.status-badge :state="$state" />
+                        @endforeach
+                    </div>
                     <x-common.progressbar :percent="64" :has-text="true" />
                 </div>
             </div>
