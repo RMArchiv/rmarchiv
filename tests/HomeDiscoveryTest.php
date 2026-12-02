@@ -14,6 +14,21 @@ final class HomeDiscoveryTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_release_fixtures_do_not_allocate_the_reserved_unknown_type(): void
+    {
+        $owner = ArchiveFixtures::account('home-release-fixture-owner');
+        // Explicit high ID advances MariaDB's next auto-increment value to 99.
+        // The shared full-version fixture must not depend on that counter.
+        DB::table('games_files_types')->insert(['id'=>98, 'title'=>'Synthetic other type','short'=>'other']);
+        $first = ArchiveFixtures::game($owner);
+        $second = ArchiveFixtures::game($owner);
+        $types = DB::table('games_files')->whereIn('id', [$first['file'], $second['file']])
+            ->orderBy('id')->pluck('release_type')->map(fn ($id) => (int)$id)->all();
+        $this->assertSame([1,1], $types);
+        $this->assertDatabaseMissing('games_files_types', ['id'=>99]);
+        $this->assertDatabaseCount('games_files_types', 2);
+    }
+
     public function test_home_discovery_keeps_public_links_visibility_and_widget_preferences(): void
     {
         $owner = ArchiveFixtures::account('home-discovery-owner');

@@ -69,7 +69,13 @@ final class ArchiveFixtures
         ]);
         $language = DB::table('languages')->insertGetId(['name' => 'English', 'short' => 'en']);
         $license = DB::table('licenses')->insertGetId(['title' => 'Fixture', 'icon' => '']);
-        $type = DB::table('games_files_types')->insertGetId(['title' => 'Fixture full version', 'short' => 'full']);
+        // A release type is a shared lookup, not a per-game entity. Auto-increment
+        // counters survive transaction rollbacks and can otherwise allocate 99,
+        // which the home discovery query reserves for unknown releases.
+        $type = 1;
+        if (!DB::table('games_files_types')->where('id', $type)->exists()) {
+            DB::table('games_files_types')->insert(['id'=>$type, 'title'=>'Fixture full version', 'short'=>'full']);
+        }
         $game = DB::table('games')->insertGetId([
             'title' => $nsfw ? 'Synthetic Restricted Game' : 'Synthetic Public Game',
             'subtitle' => '', 'desc_md' => 'Synthetic description', 'desc_html' => '<p>Synthetic description</p>',
