@@ -53,7 +53,8 @@
                             {{ trans('app.post_a_reply') }}
                         </div>
                         <div class="card-body">
-                            @include('_partials.markdown_editor')
+                            @include('_partials.markdown_editor', ['uploadUrl' => route('attachment.message', [], false)])
+                            <p class="form-text">{{ __('message_media.help') }}</p>
                             <div class="mt-2 w-100 d-flex justify-content-between align-items-center gap-4">
                                 <div>
                                 <i class="fa fa-users"></i>

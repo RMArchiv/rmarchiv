@@ -57,7 +57,8 @@ class MessagesController extends Controller
         ]);
         DB::transaction(function () use ($data) {
             $thread = Thread::create(['subject' => $data['subject']]);
-            Message::create(['thread_id' => $thread->id, 'user_id' => Auth::id(), 'body' => $data['msg']]);
+            $message = Message::create(['thread_id' => $thread->id, 'user_id' => Auth::id(), 'body' => $data['msg']]);
+            app(\App\Services\MessageAttachments::class)->bind($message, Auth::user());
             Participant::create(['thread_id' => $thread->id, 'user_id' => Auth::id(), 'last_read' => now()]);
             $thread->addParticipant($data['recipients']);
         });
@@ -94,7 +95,8 @@ class MessagesController extends Controller
             $thread = Thread::lockForUpdate()->findOrFail($id);
             abort_unless(\Gate::allows('reply', $thread), 404);
             $thread->activateAllParticipants();
-            Message::create(['thread_id' => $thread->id, 'user_id' => Auth::id(), 'body' => $data['msg']]);
+            $message = Message::create(['thread_id' => $thread->id, 'user_id' => Auth::id(), 'body' => $data['msg']]);
+            app(\App\Services\MessageAttachments::class)->bind($message, Auth::user());
             $thread->markAsRead(Auth::id());
             $thread->addParticipant(array_values(array_diff($data['recipients'] ?? [], $thread->participantsUserIds())));
         });

@@ -7,11 +7,11 @@ use Illuminate\Support\Facades\Storage;
 final class ArchiveDownload
 {
     /** Resolve a stored archive path within its designated storage subtree. */
-    public function path(?string $relative, string $folder): string
+    public function path(?string $relative, string $folder, string $diskName = 'local'): string
     {
         abort_unless($relative !== null && str_starts_with($relative, $folder.'/')
             && !preg_match('~(?:^|/)(?:\.{1,2})(?:/|$)|[\\\\\x00-\x1f]~', $relative), 404);
-        $disk = Storage::disk('local');
+        $disk = Storage::disk($diskName);
         $storageRoot = realpath($disk->path(''));
         $root = realpath($disk->path($folder));
         $path = $disk->path($relative);

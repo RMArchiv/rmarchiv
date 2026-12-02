@@ -64,6 +64,16 @@ class SubmitController extends Controller
         return redirect()->route('submit.logo.success');
     }
 
+    public function message_attachment_submit(Request $request)
+    {
+        abort_unless($request->user() && !$request->user()->isBanned(), 403);
+        \Debugbar::disable();
+        $request->validate(['upload' => 'required|image|mimes:jpeg,png,gif,webp|max:2048']);
+        $url = app(\App\Services\MessageAttachments::class)->upload($request->user(), $request->file('upload'));
+        return response()->json(['url' => $url, 'filename' => $url, 'success' => 1])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function attachment_submit(Request $request)
     {
         abort_unless(\Auth::check() && !\Auth::user()->isBanned(), 403);

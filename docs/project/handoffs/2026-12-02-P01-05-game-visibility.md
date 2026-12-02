@@ -23,3 +23,5 @@ Datum 2026-12-02. Ausgangsrevision e19737b1, dev sauber vor Umsetzung. OIDC #505
 ## CI-Folgekorrektur
 
 CI 46791460373: RAR-Worker success, Verify PHPUnit 194 Tests/3306 Assertions, ein Fehler in GameVisibilityTest (gesperrtes Archiv nach erfolgreichem Backup-Aufruf und API-Abfragen HTTP 500 statt 403), Browserstufe übersprungen. Expliziter 403-JSON-Response mit no-store bei unveränderter Gate-Ablehnung im Backup-Controller statt Exception-Rendering. Vorhandener Negativtest bleibt erhalten und prüft zusätzlich Cache-Header. Der detaillierte Stacktrace war nicht in den CI-Logs enthalten; tatsächlicher Erfolg muss durch nächste CI belegt werden. Keine Änderung der Berechtigungsbedingungen. #454 bleibt offen.
+
+CI 46822221930 für 5b07951a vollständig success: 194 Tests/3312 Assertions, echte isolierte HTTPS-Browser-Regression einschließlich NSFW-Opt-in und Abwahl, rar-worker success. Keine Lockerung der Backup-Policy. #454 bleibt für verbleibende Ausgabepfade, Cache-/Aggregat-/Rollenabnahme offen. Nächster Teil #467 private PN-Medien.

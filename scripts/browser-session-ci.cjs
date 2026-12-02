@@ -72,6 +72,50 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await page.goto(origin + '/games', { waitUntil: 'domcontentloaded' });
         assert.ok(!(await page.content()).includes('Synthetic Restricted Game'));
 
+        // Real CKEditor upload in an isolated private message.
+        const recipients = await page.evaluate(async () => (await fetch('/ac_user/ci-browser-recipient')).json());
+        assert.equal(recipients.length, 1);
+        await page.goto(origin + '/messages/create?preselect[]=' + recipients[0].id, { waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized === 'ready');
+        assert.equal(await page.locator('#msg').getAttribute('data-upload-url'), '/attachment/message');
+        await page.locator('#inputSubject').fill('CI private image');
+        await page.evaluate(async () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 16;
+            canvas.getContext('2d').fillRect(0, 0, 16, 16);
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            window.rmarchivEditors.msg.execute('uploadImage', { file: [new File([blob], 'fixture.png', { type: 'image/png' })] });
+        });
+        await page.waitForFunction(() => window.rmarchivEditors.msg.getData().includes('/storage/message-attachments/'));
+        const body = await page.evaluate(() => window.rmarchivEditors.msg.getData());
+        const privatePath = body.match(/\/storage\/message-attachments\/[a-f0-9-]+\.png/)[0];
+        const fetchMedia = (browserPage, path) => browserPage.evaluate(async url => {
+            const response = await fetch(url);
+            return { status: response.status, cache: response.headers.get('cache-control'), type: response.headers.get('content-type') };
+        }, path);
+        assert.equal((await fetchMedia(page, privatePath)).status, 200);
+        const recipientContext = await newContext();
+        const recipientPage = await recipientContext.newPage();
+        await recipientPage.goto(origin + '/login', { waitUntil: 'domcontentloaded' });
+        assert.equal((await fetchMedia(recipientPage, privatePath)).status, 404);
+        await Promise.all([
+            page.waitForURL(origin + '/messages'),
+            page.locator('form[action$="/messages"] button[type=submit]').click(),
+        ]);
+        assert.equal((await fetchMedia(recipientPage, privatePath)).status, 404);
+        await recipientPage.locator('#email').fill('ci-browser-recipient@example.invalid');
+        await recipientPage.locator('#password').fill('fixture-password-not-for-deployment');
+        await Promise.all([
+            recipientPage.waitForURL(url => url.pathname !== '/login'),
+            recipientPage.locator('form[action$="/login"] button[type=submit]').click(),
+        ]);
+        const media = await fetchMedia(recipientPage, privatePath);
+        assert.equal(media.status, 200);
+        assert.equal(media.cache, 'no-store, private');
+        assert.equal(media.type, 'image/png');
+        await recipientContext.close();
+        console.log('Isolated private message image upload and recipient access passed.');
+
         // Replaying the pre-login guest session cannot authenticate a second browser.
         const replay = await newContext();
         await replay.addCookies([guestCookie]);

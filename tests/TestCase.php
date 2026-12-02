@@ -56,6 +56,7 @@ abstract class TestCase extends BaseTestCase
         Mail::fake();
         Notification::fake();
         Storage::fake('local');
+        Storage::fake('message_attachments');
         Storage::fake('legacy_uploads');
         Storage::fake('staged_uploads');
         Storage::fake('player_read_locks');

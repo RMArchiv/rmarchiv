@@ -30,6 +30,16 @@ final class StoredContentController extends Controller
         return $this->image($path);
     }
 
+    public function messageAttachment(string $filename)
+    {
+        $media = app(\App\Services\MessageAttachments::class);
+        if (!$media->readable($filename, \Auth::user())) {
+            return response('', 404, self::HEADERS);
+        }
+        $path = app(ArchiveDownload::class)->path($media::FOLDER.'/'.$filename, $media::FOLDER, $media::DISK);
+        return $this->image($path);
+    }
+
     public function resource(string $filename)
     {
         $relative = 'resources/'.$filename;

@@ -30,7 +30,8 @@
                                 <div class="form-group">
                                     <label for="textArea" class="col-lg-2 col-form-label">{{ trans('app.message') }}</label>
                                     <div class="">
-                                        @include('_partials/markdown_editor')
+                                        @include('_partials/markdown_editor', ['uploadUrl' => route('attachment.message', [], false)])
+                                        <p class="form-text">{{ __('message_media.help') }}</p>
                                         <span class="form-text">{{ trans('app.markdown_is_usable_here') }}</span>
                                     </div>
                                 </div>
