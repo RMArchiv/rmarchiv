@@ -17,3 +17,7 @@ Datum 2026-12-02, Ausgangsrevision 7a9e41d1, Branch dev sauber. CI 46785167395 v
 ## Fortsetzung / Rückrollpfad
 
 CI prüfen und ggf. Browser-Test korrigieren. P01-06-Gesamtprüfung gegen ursprünglichen Phasenplan durchführen, fehlende echte autorisierte Session-Abnahme nicht als erledigt markieren. #455 und #396 bleiben offen; P01-04 BLOCKED. P01-05-Sichtbarkeit nicht vorwegnehmen. Keine Produktionsfreigabe. Gezielter Revert der reinen Test-/Doku-Dateien und CI-Stufe möglich; bestehende Proxy-/Cookie-Korrektur nicht zurücknehmen. Kein Laufzeit- oder Schema-Update.
+
+## Erste CI und Korrektur
+
+CI 46786337644: PHPUnit success (vorher 189/3072), rar-worker success; neue Browser-Stufe nicht bestanden: Fixture-Schutzprüfung schlug fehl (Laravel verwendet effektiv mail.default aus MAIL_MAILER statt nur MAIL_DRIVER); nachfolgend Playwright 1.56.1 unterstützt den neuen ubuntu-latest-Runner Ubuntu 26.04 nicht. Verify-Runner auf unterstütztes ubuntu-24.04 festgelegt, MAIL_MAILER=array zusätzlich gesetzt, explizite Guard-Exitcodes und Erfolgsmeldungsprüfung vor Browserstart ergänzt. Keine Guard-Abschwächung. Neuer CI-Lauf ausstehend. Live-Gesamt-Smoke: 13 reguläre Seiten HTTP 200, ungültiges Spiel 404; 14/14 genau ein Title, HTTPS-Canonical, lang=en, noindex, kein Produktions-Matomo/Stacktrace. Chromium-Gastprüfung Login bei 320/390/768/1024/1440 px ohne Overflow, fünf Live-Kernseiten 200. Keine echten Konten verändert. Browsercontainer entfernt.

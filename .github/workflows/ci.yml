@@ -152,7 +152,8 @@ jobs:
             RMARCHIV_SUPERVISOR_SOLID_BLOCKING_IMAGE="$blocking" \
             /usr/bin/python3 -B tools/rar-worker/test_supervisor.py -v
   verify:
-    runs-on: ubuntu-latest
+    # Match the supported Playwright 1.56 browser environment.
+    runs-on: ubuntu-24.04
     services:
       mariadb:
         image: mariadb:10.11
@@ -211,10 +212,12 @@ jobs:
           SESSION_SECURE_COOKIE: "true"
           TRUSTED_PROXIES: 127.0.0.1
           MAIL_DRIVER: array
+          MAIL_MAILER: array
           DEBUGBAR_ENABLED: "false"
           MODEL_CACHE_ENABLED: "false"
         run: |
-          php scripts/ci-session-fixture.php
+          fixture_output=$(php scripts/ci-session-fixture.php)
+          test "$fixture_output" = 'Isolated browser fixture ready'
           npm install --prefix "$RUNNER_TEMP/rm-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/rm-browser/node_modules/.bin/playwright" install chromium --with-deps
           cp scripts/browser-session-ci.cjs "$RUNNER_TEMP/rm-browser/"

@@ -11,21 +11,30 @@ if (getenv('GITHUB_ACTIONS') !== 'true' || getenv('APP_URL') !== 'https://dev.rm
 
 $app = require dirname(__DIR__).'/bootstrap/app.php';
 $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-if (!$app->environment('testing') || config('database.default') !== 'mysql'
-    || !config('session.isolated') || config('session.driver') !== 'database'
-    || config('oidc.enabled') || config('mail.default', config('mail.driver')) !== 'array') {
-    throw new RuntimeException('Unsafe browser fixture environment.');
+$checks = [
+    'testing' => $app->environment('testing'),
+    'mysql' => config('database.default') === 'mysql',
+    'isolatedSession' => config('session.isolated') === true,
+    'databaseSession' => config('session.driver') === 'database',
+    'oidcDisabled' => !config('oidc.enabled'),
+    'mailArray' => config('mail.default') === 'array',
+];
+if (in_array(false, $checks, true)) {
+    fwrite(STDERR, 'Unsafe browser fixture environment: '.json_encode($checks).PHP_EOL);
+    exit(1);
 }
 foreach (['mysql', 'tracker', 'testing'] as $name) {
     $connection = config('database.connections.'.$name);
     if ($connection['host'] !== '127.0.0.1' || $connection['database'] !== 'rmarchiv_test'
         || $connection['username'] !== 'rmarchiv_test') {
-        throw new RuntimeException('Unsafe browser fixture database.');
+        fwrite(STDERR, 'Unsafe browser fixture database.'.PHP_EOL);
+        exit(1);
     }
 }
 if (!\Illuminate\Support\Facades\Schema::hasTable('users')
     || \Illuminate\Support\Facades\DB::table('users')->exists()) {
-    throw new RuntimeException('Expected migrated empty CI fixture database.');
+    fwrite(STDERR, 'Expected migrated empty CI fixture database.'.PHP_EOL);
+    exit(1);
 }
 
 $account = \Tests\Support\ArchiveFixtures::account('ci-browser-session');
