@@ -6,15 +6,18 @@
             {!! Breadcrumbs::render('awards.gameadd', $subcatid) !!}
         </x-common.page-heading>
         <x-common.form-errors />
-        <form method="POST" action="{{ action('AwardController@gameadd_store') }}" class="rm-award-game-form">
-            @csrf
-            <input name="subcatid" type="hidden" value="{{ $subcatid }}">
-            <div class="card rm-editorial-form">
-                <div class="card-body">
+        <div class="card rm-editorial-form rm-award-game-form">
+            <div class="card-body pb-0" id="row_game-container" hidden>
                     <div class="rm-field" id="row_game" hidden>
                         <label class="form-label" for="rm-award-game-search">{{ __('app.gametitle') }}</label>
                         <div class="searchbar"></div>
                     </div>
+            </div>
+        <form method="POST" action="{{ action('AwardController@gameadd_store') }}">
+            @csrf
+            <input name="subcatid" type="hidden" value="{{ $subcatid }}">
+                <div class="card-body">
+
                     <x-common.field name="game" type="number" :label="__('awards.game_id')" :help="__('awards.game_help')" required min="1" step="1" />
                     <x-common.field name="place" type="number" :label="__('app.place')" required min="0" max="100000" step="1" />
                     <x-common.field name="desc" :label="__('app.description')" maxlength="255" />
@@ -23,8 +26,8 @@
                     <a class="btn btn-secondary" href="{{ route('awards.show', $award->id) }}">{{ __('app.cancel') }}</a>
                     <button class="btn btn-primary" type="submit">{{ __('app.submit') }}</button>
                 </div>
-            </div>
         </form>
+        </div>
         <script type="module">
             createAutocomplete({
                 apiPath: () => 'ac_games',
@@ -43,6 +46,7 @@
             if (input) {
                 suggestions.querySelector('label').htmlFor = input.id;
                 suggestions.hidden = false;
+                document.getElementById('row_game-container').hidden = false;
             }
         </script>
     </div>

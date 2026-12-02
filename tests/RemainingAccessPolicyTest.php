@@ -35,7 +35,12 @@ final class RemainingAccessPolicyTest extends TestCase
         $this->getJson('/awards/create')->assertForbidden();
         $this->actingAs($member)->postJson('/awards/store/page', ['awardpage' => 'Fixture page'])->assertForbidden();
         $this->actingAs($editor)->postJson('/awards/store/page', ['awardpage' => 'Fixture page', 'awardpageurl' => 'javascript:alert(1)'])->assertUnprocessable();
-        $this->get('/awards/create')->assertOk()->assertSee('id="awardpage-title"', false)->assertSee('id="awardpage-id"', false);
+        $response = $this->get('/awards/create')->assertOk()->assertSee('id="awardpage-title"', false)->assertSee('id="awardpage-id"', false);
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(2, $xpath->query('//*[@id="row_awardpage" or @id="row_awardname"]')->length);
+        $this->assertSame(0, $xpath->query('//*[@id="row_awardpage" or @id="row_awardname"]/ancestor::form')->length);
         $this->from('/awards/create')->post('/awards/store/page', ['award_form'=>'page','awardpage'=>'Fixture page','awardpageurl'=>'bad'])
             ->assertRedirect('/awards/create')->assertSessionHasErrors('awardpageurl');
         $this->get('/awards/create')->assertOk()->assertSee('value="Fixture page"', false)->assertSee('id="awardpageurl-error"', false);
@@ -53,7 +58,11 @@ final class RemainingAccessPolicyTest extends TestCase
         $this->post('/awards/store/subcat', ['award' => "$page-$cat", 'awardsubcat' => 'Fixture category'])->assertRedirect();
         $subcat = DB::table('award_subcats')->where('title', 'Fixture category')->value('id');
         $this->get('/awards/'.$cat)->assertOk()->assertSee('Fixture category')->assertSee(route('awards.gameadd', $subcat));
-        $this->get('/awards/gameadd/'.$subcat)->assertOk()->assertSee('for="game"', false);
+        $response = $this->get('/awards/gameadd/'.$subcat)->assertOk()->assertSee('for="game"', false);
+        @$dom->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(1, $xpath->query('//*[@id="row_game"]')->length);
+        $this->assertSame(0, $xpath->query('//*[@id="row_game"]/ancestor::form')->length);
         $data = ['game' => $game['game'], 'place' => 1, 'subcatid' => $subcat, 'desc'=>'Fixture points'];
         $this->from('/awards/gameadd/'.$subcat)->post('/awards/gameadd', [...$data, 'place'=>-1])
             ->assertRedirect('/awards/gameadd/'.$subcat)->assertSessionHasErrors('place');

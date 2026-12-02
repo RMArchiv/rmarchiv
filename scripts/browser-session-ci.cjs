@@ -323,6 +323,9 @@ const sessionName = '__Host-rmarchiv-dev-session';
         console.log('Isolated event hub, create, edit, registration and responsive views passed.');
         // Awards: create website, award, category and game placement using actual forms.
         assert.equal((await editorPage.goto(origin+'/awards/create')).status(),200);
+        await editorPage.locator('#row_awardpage .aa-Form').waitFor({state:'visible'});
+        await editorPage.locator('#row_awardname .aa-Form').waitFor({state:'visible'});
+        assert.equal(await editorPage.locator('main form form').count(),0,'Award searches must not be nested in POST forms');
         const awardPageForm = editorPage.locator('form[action$="/awards/store/page"]');
         const awardCatForm = editorPage.locator('form[action$="/awards/store/cat"]');
         const awardSubForm = editorPage.locator('form[action$="/awards/store/subcat"]');
@@ -338,7 +341,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
         const submitAwardForm = async form => {
             await Promise.all([
                 editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
-                form.locator('button[type=submit]').click(),
+                form.locator('.rm-form-actions button[type=submit]').click(),
             ]);
         };
         await awardPageForm.locator('#awardpage-title').fill('CI Award Website');
@@ -355,6 +358,8 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await editorPage.locator('main a[href*="/awards/gameadd/"]').click();
         const awardGameForm=editorPage.locator('.rm-award-game-form');
         const awardGameSearch=awardGameForm.locator('#row_game input');
+        await awardGameSearch.waitFor({state:'visible'});
+        assert.equal(await editorPage.locator('main form form').count(),0);
         await awardGameSearch.fill('Synthetic Public Game');
         await editorPage.locator('.aa-Item').filter({hasText:'Synthetic Public Game'}).first().click();
         assert.match(await awardGameForm.locator('#game').inputValue(),/^[1-9][0-9]*$/);
@@ -368,6 +373,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
         const cdcForm = editorPage.locator('.rm-cdc-form');
         const cdcSearch = cdcForm.locator('#row_game input');
         await cdcSearch.waitFor({state:'visible'});
+        assert.equal(await editorPage.locator('main form form').count(),0);
         for(const width of [320,390,768,1024,1440]){
             await editorPage.setViewportSize({width,height:900});
             for(const theme of ['classic','modern']){
@@ -380,7 +386,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal(await cdcForm.locator('#gamename').inputValue(),'Synthetic Public Game');
         await Promise.all([
             editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
-            cdcForm.locator('button[type=submit]').click(),
+            cdcForm.locator('.rm-form-actions button[type=submit]').click(),
         ]);
         assert.equal((await editorPage.goto(origin+'/cdc')).status(),200);
         assert.ok(await editorPage.locator('.rm-catalog-row').filter({hasText:'Synthetic Public Game'}).locator('.rm-cdc-awarded time').isVisible());

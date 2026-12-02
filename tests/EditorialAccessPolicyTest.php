@@ -121,8 +121,13 @@ final class EditorialAccessPolicyTest extends TestCase
         DB::table('games')->where('id', $b['game'])->update(['title' => 'Fixture B', 'subtitle' => 'Second']);
         $this->actingAs($other)->getJson('/cdc/create')->assertForbidden();
         $this->postJson('/cdc', ['gamename' => 'Fixture A -=- First'])->assertForbidden();
-        $this->actingAs($editor)->get('/cdc/create')->assertOk()
+        $response = $this->actingAs($editor)->get('/cdc/create')->assertOk()
             ->assertSee('rm-cdc-form', false)->assertSee('for="gamename"', false);
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(1, $xpath->query('//*[@id="row_game"]')->length);
+        $this->assertSame(0, $xpath->query('//*[@id="row_game"]/ancestor::form')->length);
         $invalid = str_repeat('x', 512);
         $this->from('/cdc/create')->post('/cdc', ['gamename'=>$invalid])
             ->assertRedirect('/cdc/create')->assertSessionHasErrors('gamename');

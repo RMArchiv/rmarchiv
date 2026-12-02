@@ -7,23 +7,34 @@
         </x-common.page-heading>
         <x-common.form-errors />
         <div class="rm-award-sections">
-            <form action="{{ action('AwardController@store_page') }}" method="POST" class="card rm-editorial-form">
-                @csrf
-                <input type="hidden" name="award_form" value="page">
+            <div class="card rm-editorial-form">
                 <h2 class="card-header h5 mb-0">{{ __('app.add_award_website') }}</h2>
-                <div class="card-body">
+                <div id="row_awardpage-container" class="card-body pb-0" hidden>
                     <div class="rm-field rm-award-suggestion" id="row_awardpage" hidden>
                         <label class="form-label">{{ __('app.search') }}</label><div class="searchbar"></div>
                     </div>
+                </div>
+                <form action="{{ action('AwardController@store_page') }}" method="POST">
+                @csrf
+                <input type="hidden" name="award_form" value="page">
+                <div class="card-body">
+
                     <x-common.field name="awardpage" id="awardpage-title" :label="__('app.award_website')" :restore="old('award_form') === 'page'" :error="old('award_form') === 'category' ? '' : null" required maxlength="255" />
                     <x-common.field name="awardpageurl" type="url" :label="__('app.website_url')" maxlength="255" />
                 </div>
                 <div class="card-footer rm-form-actions"><button class="btn btn-primary" type="submit">{{ __('app.add_award_website') }}</button></div>
-            </form>
-            <form action="{{ action('AwardController@store_cat') }}" method="POST" class="card rm-editorial-form">
+                </form>
+            </div>
+            <div class="card rm-editorial-form">
+                <h2 class="card-header h5 mb-0">{{ __('app.add_award') }}</h2>
+                <div id="row_awardname-container" class="card-body pb-0" hidden>
+                    <div class="rm-field rm-award-suggestion" id="row_awardname" hidden>
+                        <label class="form-label">{{ __('app.search') }}</label><div class="searchbar"></div>
+                    </div>
+                </div>
+                <form action="{{ action('AwardController@store_cat') }}" method="POST">
                 @csrf
                 <input type="hidden" name="award_form" value="category">
-                <h2 class="card-header h5 mb-0">{{ __('app.add_award') }}</h2>
                 <div class="card-body">
                     <x-common.select-field name="awardpage" id="awardpage-id" :label="__('app.award_website')" :error="old('award_form') === 'page' ? '' : null" required>
                         <option value="">{{ __('app.choose_award_website') }}</option>
@@ -31,9 +42,7 @@
                             <option value="{{ $page->id }}" @selected(old('award_form') === 'category' && (string) old('awardpage') === (string) $page->id)>{{ $page->title }}</option>
                         @endforeach
                     </x-common.select-field>
-                    <div class="rm-field rm-award-suggestion" id="row_awardname" hidden>
-                        <label class="form-label">{{ __('app.search') }}</label><div class="searchbar"></div>
-                    </div>
+
                     <x-common.field name="awardname" :label="__('app.award_title')" required maxlength="255" />
                     <div class="row g-3">
                         <div class="col-sm-6">
@@ -56,7 +65,8 @@
                     </div>
                 </div>
                 <div class="card-footer rm-form-actions"><button class="btn btn-primary" type="submit">{{ __('app.add_award') }}</button></div>
-            </form>
+                </form>
+            </div>
             <form action="{{ action('AwardController@store_subcat') }}" method="POST" class="card rm-editorial-form">
                 @csrf
                 <input type="hidden" name="award_form" value="subcategory">
@@ -92,6 +102,7 @@
                 if (input) {
                     row.querySelector('label').htmlFor = input.id;
                     row.hidden = false;
+                    document.getElementById(rowId + '-container').hidden = false;
                 }
             }
         </script>
