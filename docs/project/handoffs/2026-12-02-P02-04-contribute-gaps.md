@@ -1,0 +1,13 @@
+# Übergabe P02-04 — Mitmachen und Archivlücken (#533)
+
+2026-12-02. Ausgang HEAD 7faf1d69, dev synchron/sauber. AGENTS, ROADMAP, WORKFLOW, ARCHITECTURE, QUALITY, DESIGN, TESTING, ADR-0007 und letzten Handoff gelesen. CI 46953364735 für 7faf1d69 in Bearbeitung, vorherige Fehler dokumentiert. Unabhängige UI-Arbeit nach ADR-0007, keine Gates freigegeben.
+
+## Umsetzung
+- Issue #533 vor Umsetzung angelegt. /submit als redaktioneller Mitmachen-Hub mit beschrifteten Karten für berechtigte Beiträge, Archivlücken und erlaubte Administration, Link im vorhandenen Beitrag-Menü. Bestehende Auth-Schranke erhalten; Spiel-/Ressource-/News-/Event-/Award-Aktionen nach bestehenden Policies, übrige Administration gemäß Navigation; kein neues Recht. Keine neuen Routen.
+- Vier öffentliche Archivlücken-Views teilen missing._listing: gemeinsamer Seitenkopf, Beschreibung, Quernavigation mit aria-current, tatsächliche Paginatortrefferzahl und bestehende Katalogzeilen/Sortierung/Seitenwechsel. Keine Änderung der MissingController-Abfragen oder Sichtbarkeitsregeln. Logo-Einreichung mit gemeinsamem Seitenkopf und Feldkomponente, nativem multipart POST/CSRF, akzeptierten Formaten und 2-MiB-Hinweis, Fehler-/Titel-Werteerhalt und Rücklink. Bestehende Uploadvalidierung und Storage unverändert. de/en/es, SCSS-Tokens, keine neuen Abhängigkeiten/Migration.
+- Feature-Regressionsprüfungen in SiteNavigationTest, GameVisibilityTest und StagedUploadSafetyTest: Gast-/Member-/Editor-Links, sichtbare Trefferzahl, fehlende Datei und Titelwiederherstellung. Isolierter CI-Browserfall prüft Hub/Logo-Formular in 20 Layoutkombinationen, Fehler-/Werteerhalt und echten synthetischen PNG-Upload. Keine echte Anmeldung oder Dateiupload auf DEV.
+
+## Nachweise / Grenzen
+DEV npm run build erfolgreich mit bekannten Warnungen, view:cache und PHP-Lint 233 kompilierter Views, view:clear; PHP-Lint aller geänderten Tests, JS-Syntax CI-Browser und diff --check grün. Read-only Chromium scripts/browser-gaps-editorial.cjs: HTTP 200 für vier Listen, 320/390/768/1024/1440 Classic/Modern (40 Kombinationen), jeweils 4 Querverweise und genau ein korrekter aktiver Link, kein Overflow. Drittanfragen blockiert, Browsercontainer entfernt. Neue Feature-/angemeldete Browserprüfungen noch nicht ausgeführt. Keine erneute lokale DB-Provisionierung nach früherer Toolblockade. #533 bleibt offen bis CI. Ältere offene Teilabnahmen unverändert; Event-/Contest-Ausbau weiterhin P07-09/10. Produktion und DEV-Bestandsdaten unverändert.
+
+Fortsetzung: CI des aktuellen HEAD auswerten, konkrete Regressionen beheben, restliche Formulare (insbesondere Spieleinreichung/Dateiverwaltung) modernisieren; Rückrolle gezielter Revert, npm run build und view:clear, keine Migration.

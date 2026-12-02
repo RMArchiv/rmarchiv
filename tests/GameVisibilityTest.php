@@ -127,6 +127,12 @@ final class GameVisibilityTest extends TestCase
                 ->assertDontSee('Synthetic Restricted Game')->assertDontSee('Visibility Banned Fixture')
                 ->assertDontSee('Visibility Deleted Fixture');
         }
+        foreach (['notags','gamescreens','gamefiles','gamedesc'] as $kind) {
+            $response = $this->get('/missing/'.$kind)->assertOk()
+                ->assertSee('rm-gap-navigation', false)->assertSee('aria-current="page"', false)
+                ->assertSee(trans_choice('contribute.results', 1, ['count'=>1]));
+            $this->assertSame(1, $response->viewData('games')->total());
+        }
         $this->get('/history/game/'.$public['game'])->assertOk();
         $this->actingAs($owner);
         $this->get('/reports/add/game/'.$restricted['game'])->assertNotFound();

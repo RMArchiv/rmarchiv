@@ -42,7 +42,7 @@ final class SiteNavigationTest extends TestCase
         foreach (['/', '/games', '/news', '/resources', '/developer', '/makers', '/awards', '/users', '/board', '/faq', '/tags', '/stats', '/cdc', '/search', '/login', '/register'] as $path) {
             $this->link($dom, $path);
         }
-        foreach (['/messages', '/user_settings', '/games/create', '/users/perm/role', '/reported/comments'] as $path) {
+        foreach (['/messages', '/user_settings', '/games/create', '/users/perm/role', '/reported/comments', '/submit'] as $path) {
             $this->link($dom, $path, false);
         }
         $this->assertSame(1, $dom->query('//header//input[@id="rm-global-term"]')->length);
@@ -88,6 +88,22 @@ final class SiteNavigationTest extends TestCase
         $this->assertSame(0, $dom->query('//a[contains(@class,"rm-message-shortcut")]//span[contains(@class,"rm-message-count")]')->length);
     }
 
+    public function test_contribution_hub_respects_policies_and_links_to_archive_gaps(): void
+    {
+        $this->get('/submit')->assertRedirect(route('login'));
+        $member = ArchiveFixtures::account('contribute-member');
+        $editor = ArchiveFixtures::account('contribute-editor', 'contribute-editor');
+        $this->grant('contribute-editor', ['create-games']);
+        $this->actingAs($member)->get('/submit')->assertOk()
+            ->assertSee('rm-contribute-action', false)->assertSee('id="rm-contribute-gaps"', false)
+            ->assertSee(url('submit/logo'))->assertSee(url('news/create'))->assertSee(url('missing/notags'))
+            ->assertDontSee(url('games/create'))->assertDontSee(url('resources/create'))
+            ->assertDontSee('id="rm-contribute-admin"', false);
+        $this->actingAs($editor)->get('/submit')->assertOk()
+            ->assertSee(url('games/create'))->assertSee(url('resources/create'))
+            ->assertSee(url('awards/create'))->assertDontSee(url('users/perm/role'));
+    }
+
     public function test_member_editor_and_moderator_see_only_eligible_actions(): void
     {
         $member = ArchiveFixtures::account('navigation-member');
@@ -98,7 +114,7 @@ final class SiteNavigationTest extends TestCase
         $this->grant('admin', ['admin-user', 'admin-board', 'admin-cdc', 'create-faq', 'create-games', 'admin-games']);
         $this->actingAs($member);
         $dom = $this->nav();
-        foreach (['/messages', '/messages/create', '/lists/'.$member->id, '/savegames/manager', '/reports', '/user_settings', '/news/create', '/submit/logo', '/logo/vote', '/missing/gamescreens', '/missing/gamefiles', '/missing/gamedesc', '/missing/notags'] as $path) {
+        foreach (['/messages', '/messages/create', '/lists/'.$member->id, '/savegames/manager', '/reports', '/user_settings', '/news/create', '/submit', '/submit/logo', '/logo/vote', '/missing/gamescreens', '/missing/gamefiles', '/missing/gamedesc', '/missing/notags'] as $path) {
             $this->link($dom, $path);
         }
         foreach (['/games/create', '/resources/create', '/users/perm/role', '/board/create', '/cdc/create', '/faq/create', '/awards/create', '/reported/comments', '/logo/admin'] as $path) {

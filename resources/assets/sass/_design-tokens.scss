@@ -732,3 +732,17 @@ body { font-size: var(--rm-body-size); }
 .rm-report-reason { white-space:pre-wrap; overflow-wrap:anywhere; }
 .rm-report-attachment { display:inline-flex; align-items:center; gap:.4rem; margin:.4rem .8rem .4rem 0; min-height:44px; }
 @media(max-width:767.98px) { .rm-report-layout { grid-template-columns:minmax(0,1fr); } }
+
+// Contribution hub and archive-gap navigation.
+.rm-contribute-section { margin-bottom: 2rem; }
+.rm-contribute-section > h2 { font-size: 1.35rem; margin-bottom: .85rem; }
+.rm-contribute-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr)); gap:.8rem; }
+.rm-contribute-action { text-decoration:none; color:inherit; min-width:0; overflow-wrap:anywhere; }
+.rm-contribute-action .card-body { display:grid; grid-template-columns:2.4rem minmax(0,1fr) auto; align-items:center; gap:.8rem; }
+.rm-contribute-action .rm-contribute-icon { font-size:1.35rem; color:var(--rm-accent); text-align:center; }
+.rm-contribute-action:hover { border-color:var(--rm-accent); color:inherit; }
+.rm-contribute-action:hover h3 { text-decoration:underline; }
+.rm-gap-navigation { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; }
+.rm-gap-navigation a { display:inline-flex; align-items:center; min-height:44px; padding:.45rem .8rem; border:1px solid var(--rm-border); border-radius:.55rem; }
+.rm-gap-navigation a[aria-current="page"] { color:var(--rm-accent); font-weight:600; border-color:currentColor; text-decoration:underline; }
+.rm-logo-submit { max-width:48rem; }

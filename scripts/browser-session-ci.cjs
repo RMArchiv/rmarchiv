@@ -140,6 +140,47 @@ const sessionName = '__Host-rmarchiv-dev-session';
         }
         await page.setViewportSize({width:1440,height:900});
 
+        // Contribution hub and logo submission use the member's existing permissions.
+        assert.equal((await page.goto(origin+'/submit')).status(),200);
+        assert.equal(await page.locator('main a[href$="/games/create"]').count(),0);
+        assert.equal(await page.locator('main a[href$="/submit/logo"]').count(),1);
+        assert.equal(await page.locator('main a[href*="/missing/"]').count(),4);
+        const contributeLayout=async label=>{
+            for(const width of [320,390,768,1024,1440]){
+                await page.setViewportSize({width,height:900});
+                for(const theme of ['classic','modern']){
+                    await page.locator('#rm-theme-footer').selectOption(theme);
+                    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'Contribution '+label+' overflow '+width+' '+theme);
+                }
+            }
+        };
+        await contributeLayout('hub');
+        await page.locator('main a[href$="/submit/logo"]').click();
+        await contributeLayout('logo form');
+        const logoForm=page.locator('.rm-logo-submit');
+        await logoForm.locator('#logoname').fill('CI logo fixture');
+        await logoForm.locator('#file').evaluate(el=>el.removeAttribute('required'));
+        await Promise.all([
+            page.waitForNavigation({waitUntil:'domcontentloaded'}),
+            logoForm.locator('button[type=submit]').click(),
+        ]);
+        assert.equal(await logoForm.locator('#logoname').inputValue(),'CI logo fixture');
+        assert.equal(await logoForm.locator('#file').getAttribute('aria-invalid'),'true');
+        assert.equal(await logoForm.locator('#file').inputValue(),'');
+        const logoPng=Buffer.from(await page.evaluate(()=>{
+            const canvas=document.createElement('canvas');
+            canvas.width=canvas.height=32;
+            canvas.getContext('2d').fillRect(0,0,32,32);
+            return canvas.toDataURL('image/png').split(',')[1];
+        }),'base64');
+        await logoForm.locator('#file').setInputFiles({name:'ci-logo.png',mimeType:'image/png',buffer:logoPng});
+        await Promise.all([
+            page.waitForURL(origin+'/submit/logo/success'),
+            logoForm.locator('button[type=submit]').click(),
+        ]);
+        await page.setViewportSize({width:1440,height:900});
+        console.log('Isolated contribution hub, logo validation and upload passed.');
         // Real CKEditor upload in an isolated private message.
         const recipients = await page.evaluate(async () => (await fetch('/ac_user/ci-browser-recipient')).json());
         assert.equal(recipients.length, 1);

@@ -173,6 +173,19 @@ final class StagedUploadSafetyTest extends TestCase
         $this->assertCount(1,$disk->files('logos'));
     }
 
+    public function test_logo_submission_form_restores_title_without_reusing_file_input(): void
+    {
+        $user = $this->uploader();
+        $path = '/submit/logo';
+        $this->actingAs($user)->get($path)->assertOk()
+            ->assertSee('rm-logo-submit', false)->assertSee('for="file"', false);
+        $this->from($path)->post($path, ['logoname'=>'Synthetic logo title'])
+            ->assertRedirect($path)->assertSessionHasErrors('file');
+        $this->get($path)->assertOk()->assertSee('value="Synthetic logo title"', false)
+            ->assertSee('id="logo-file-error"', false);
+        $this->assertDatabaseCount('logos', 0);
+    }
+
     public function test_byte_quota_accounts_for_actual_pending_file_size(): void
     {
         $user = $this->uploader();

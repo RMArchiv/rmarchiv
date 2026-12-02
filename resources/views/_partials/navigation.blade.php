@@ -70,6 +70,7 @@
                     @auth
                     <li><details class="rm-nav-group"><summary>{{ __('navigation.contribute') }}</summary>
                         <div class="rm-nav-panel">
+                            <x-common.nav-link path="/submit" :label="__('contribute.title')" />
                             @if($canGames)
                                 <x-common.nav-link path="/games/create" :label="__('app.submit_game')" />
                                 <x-common.nav-link path="/resources/create" :label="__('app.submit_resource')" />
