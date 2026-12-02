@@ -1,0 +1,12 @@
+# Übergabe P02-04 — Obyx-Regression (#527/#522)
+
+2026-12-02. Ausgang HEAD 1baae843, dev synchron/sauber. AGENTS, ROADMAP, WORKFLOW, ARCHITECTURE, QUALITY, DESIGN, TESTING, ADR-0007 und letzten Handoff gelesen. CI 46926318557 für 0415db20 failure: 230 Tests/4467 Assertions, Blade-Lint, RAR-Worker und beide Audits grün, isolierter HTTPS-Browser stoppt nach Shoutbox-POST bei fehlendem Widget. Job-Log über gh api gelesen, da gh run view --log-failed leer war. Keine neueren CI-Ergebnisse sichtbar.
+
+## Befund und Korrektur
+- #522 kommentiert, #527 vor Listener-Änderung angelegt. Neuer realer Listener-Feature-Test ohne Event-Fake reproduzierte in frischer isolierter DB HTTP 500: Attempt to read property id on null in ObyxListener, nachdem der Beitrag gespeichert wurde. Frühere Tests hatten Obyx gefaket.
+- Entscheidung: fehlende optionale Belohnungsdefinition als Warnung mit internem Reason protokollieren und keine Buchung erfinden; erfolgreiche Beiträge nicht nachträglich als fehlgeschlagen darstellen. Bestehende konfigurierte Punktevergabe unverändert; keine pauschale Fehlerunterdrückung, andere DB-Fehler bleiben sichtbar. Keine Änderung an Schema, Punktedefinitionen oder DEV-Daten. Betroffene Beiträge nutzen den gemeinsamen Listener.
+- Regressionstest prüft fehlende Definition mit Warnung, keine Punktebuchung, erfolgreichen Redirect und sichtbare Nachricht; danach konfigurierte synthetische Definition, genau eine Punktebuchung und zwei gespeicherte Beiträge. CI-Fixtures erhalten ausschließlich synthetische shoutbox/resource-add-Definitionen. Browser-Test prüft explizit POST 302, Redirect 200, Home-URL und Nachricht statt erst bei fehlendem DOM-Element zu timeouten.
+
+## Nachweise / Grenzen
+- CommunityRegressionTest 7 Tests/92 Assertions erfolgreich. Vollständiges isoliertes Workspace mit Git-Archiv des aktuellen HEAD, geänderten Dateien und gebauten Assets aktualisiert. Temporäre MariaDB 10.11 im internen Netz mit Healthcheck, vollständige PHP-Suite 233 Tests/4595 Assertions grün (110s). PHP-Lint Listener und Fixture, JS-Syntax Browser-Skript und git diff --check erfolgreich. DEV / und /shoutbox HTTP 200. Test-DB/Netz entfernt, keine echten Posts, keine Produktionsänderung.
+- Erneute authentifizierte Browser-CI noch nicht ausgeführt; #522/#527 offen. Auch #520/#523/#524/#525/#526 bis belegter Abnahme offen. Keine vollständige Paketfreigabe. Nächster Schritt: CI der jüngsten Commits prüfen, konkrete Regressionen beheben und restliche Communityformulare modernisieren. Rückrolle gezielter Revert; keine Migration.

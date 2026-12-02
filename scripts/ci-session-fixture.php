@@ -46,6 +46,10 @@ foreach (['create-games', 'admin-user', 'create-game-comments', 'create-faq', 'c
         ?: \DB::table('user_permissions')->insertGetId(['name' => $permission]);
     \DB::table('user_permission_role')->insertOrIgnore(['role_id' => $role, 'permission_id' => $id]);
 }
+// Synthetic reward definitions for real contribution POSTs in this isolated browser.
+foreach (['shoutbox', 'resource-add'] as $reason) {
+    \DB::table('obyx')->insert(['value'=>1, 'reason'=>$reason, 'reason_visible'=>'CI synthetic reward']);
+}
 \Tests\Support\ArchiveFixtures::game($account);
 \Tests\Support\ArchiveFixtures::game($account, true);
 echo "Isolated browser fixture ready\n";

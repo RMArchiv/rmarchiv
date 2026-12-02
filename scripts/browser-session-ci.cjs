@@ -339,10 +339,14 @@ const sessionName = '__Host-rmarchiv-dev-session';
         const shoutDisclosure = editorPage.locator('details.rm-landing-disclosure').filter({has:shoutForm});
         await shoutDisclosure.locator('summary').click();
         await shoutForm.locator('#onelinermsg').fill('CI shoutbox fixture');
-        await Promise.all([
+        const [shoutPost, shoutHome] = await Promise.all([
+            editorPage.waitForResponse(r=>new URL(r.url()).pathname==='/shoutbox' && r.request().method()==='POST'),
             editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
             shoutForm.locator('button[type=submit]').click(),
         ]);
+        assert.equal(shoutPost.status(),302,'Shoutbox POST must redirect successfully');
+        assert.equal(shoutHome.status(),200,'Shoutbox redirect must render home');
+        assert.equal(editorPage.url(),origin+'/');
         assert.ok(await editorPage.locator('.rm-shout-widget').textContent().then(t=>t.includes('CI shoutbox fixture')));
         assert.equal((await editorPage.goto(origin+'/shoutbox')).status(),200);
         assert.ok(await editorPage.locator('.rm-shout-entry').first().textContent().then(t=>t.includes('CI shoutbox fixture')));

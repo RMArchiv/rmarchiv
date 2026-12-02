@@ -109,6 +109,26 @@ final class CommunityRegressionTest extends TestCase
         $this->get('/shoutbox?page=2')->assertOk()->assertSee('Fixture message')->assertDontSee('Page fixture 25');
     }
 
+    public function test_shoutbox_post_with_real_obyx_listener(): void
+    {
+        $admin = $this->admin();
+        \Illuminate\Support\Facades\Log::spy();
+        $this->actingAs($admin)->get('/')->assertOk();
+        $this->post('/shoutbox', ['shout'=>'Real listener fixture'])->assertRedirect(route('home'));
+        $this->get('/')->assertOk()->assertSee('Real listener fixture');
+        $this->assertDatabaseHas('shoutbox', ['user_id'=>$admin->id, 'shout_md'=>'Real listener fixture']);
+        $this->assertDatabaseCount('user_obyx', 0);
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')
+            ->with('Missing Obyx reward definition', ['reason'=>'shoutbox'])->once();
+
+        $reward = DB::table('obyx')->insertGetId(['value'=>3,'reason'=>'shoutbox','reason_visible'=>'Synthetic shout reward']);
+        $this->post('/shoutbox', ['shout'=>'Configured reward fixture'])->assertRedirect(route('home'));
+        $this->get('/')->assertOk()->assertSee('Configured reward fixture');
+        $this->assertDatabaseHas('user_obyx', ['user_id'=>$admin->id,'obyx_id'=>$reward]);
+        $this->assertDatabaseCount('user_obyx', 1);
+        $this->assertDatabaseCount('shoutbox', 2);
+    }
+
     public function test_shoutbox_invalidates_warm_home_cache_for_all_members(): void
     {
         Event::fake([Obyx::class]);
