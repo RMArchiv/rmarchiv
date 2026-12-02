@@ -1,81 +1,49 @@
 @extends('layouts.app')
-@section('pagetitle', trans('app.add_game_to_award'))
+@section('pagetitle', __('app.add_game_to_award'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.add_game_to_award') }} {{ $award->awardpage->title .': '. $award->title .' - '. $award->year . ' ' . trans('app.month.'. $award->month) }}</h1>
-                    {!! Breadcrumbs::render('awards.gameadd', $subcatid) !!}
+        <x-common.page-heading :title="__('app.add_game_to_award')" :eyebrow="$award->title.' – '.$award->year" icon="fa-trophy">
+            {!! Breadcrumbs::render('awards.gameadd', $subcatid) !!}
+        </x-common.page-heading>
+        <x-common.form-errors />
+        <form method="POST" action="{{ action('AwardController@gameadd_store') }}" class="rm-award-game-form">
+            @csrf
+            <input name="subcatid" type="hidden" value="{{ $subcatid }}">
+            <div class="card rm-editorial-form">
+                <div class="card-body">
+                    <div class="rm-field" id="row_game" hidden>
+                        <label class="form-label" for="rm-award-game-search">{{ __('app.gametitle') }}</label>
+                        <div class="searchbar"></div>
+                    </div>
+                    <x-common.field name="game" type="number" :label="__('awards.game_id')" :help="__('awards.game_help')" required min="1" step="1" />
+                    <x-common.field name="place" type="number" :label="__('app.place')" required min="0" max="100000" step="1" />
+                    <x-common.field name="desc" :label="__('app.description')" maxlength="255" />
+                </div>
+                <div class="card-footer rm-form-actions">
+                    <a class="btn btn-secondary" href="{{ route('awards.show', $award->id) }}">{{ __('app.cancel') }}</a>
+                    <button class="btn btn-primary" type="submit">{{ __('app.submit') }}</button>
                 </div>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12">
-                @if (count($errors) > 0)
-                    <div class="row">
-                        <div class="alert alert-dismissible alert-warning">
-                            <button type="button" class="close" data-bs-dismiss="alert">&times;</button>
-                            <h4>Fehler!</h4>
-                            <p>
-                            <ul>
-                                @foreach($errors->all() as $error)
-                                    <li><strong>{{ $error }}</strong></li>
-                                @endforeach
-                            </ul>
-                            </p>
-                        </div>
-                    </div>
-                @endif
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12">
-                <form method="POST" action="{{action('AwardController@gameadd_store')}}">
-                    @csrf
-                    <input name="subcatid" type="hidden" value="{{ $subcatid }}">
-                    <div class="card">
-                        <div class="card-header">
-                            {{ trans('app.add_game_to_award') }}
-                        </div>
-                        <div class="card-body">
-                            <div class="form-horizontal">
-                                <fieldset>
-                                    <div class="form-group" id="row_game">
-                                        <label for="game">{{ trans('app.gametitle') }} *</label>
-                                        <input autocomplete="off" class="d-none auto form-control" name="game" id="game" placeholder="{{ trans('app.gametitle') }}" value=""/>
-                                        <div class="searchbar"></div>
-                                        <script type="module">
-                                            createAutocomplete({
-                                                apiPath: ()=>{return "ac_games"},
-                                                placeholder: "{{ trans('app.search') }}",
-                                                searchbarSelector:"#row_game .searchbar",
-                                                noResults:'{{ trans('app.game_not_found') }}',
-                                                type:"list",
-                                                action:"findId",
-                                                inputSelector:"#row_game .auto",
-                                                limit:9,
-                                                additionalProps:{}
-                                            });
-                                        </script>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="place">{{ trans('app.place') }} *</label>
-                                        <input autocomplete="off" class="form-control" name="place" id="place" placeholder="1" value=""/>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="desc">{{ trans('app.description') }}</label>
-                                        <input autocomplete="off" class="form-control" name="desc" id="desc" placeholder="123 points" value=""/>
-                                    </div>
-                                </fieldset>
-                            </div>
-                        </div>
-                        <div class="card-footer">
-                            <input type="submit" class="btn btn-primary" value="{{trans('app.submit')}}">
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
+        </form>
+        <script type="module">
+            createAutocomplete({
+                apiPath: () => 'ac_games',
+                placeholder: @json(__('app.search')),
+                searchbarSelector: '#row_game .searchbar',
+                noResults: @json(__('app.game_not_found')),
+                type: 'list',
+                action: 'findId',
+                inputSelector: '#game',
+                changeInputOnChange: false,
+                limit: 9,
+                additionalProps: {detachedMediaQuery: 'none', id: 'rm-award-game-search'}
+            });
+            const suggestions = document.querySelector('#row_game');
+            const input = suggestions.querySelector('input');
+            if (input) {
+                suggestions.querySelector('label').htmlFor = input.id;
+                suggestions.hidden = false;
+            }
+        </script>
     </div>
 @endsection

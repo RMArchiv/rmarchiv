@@ -141,6 +141,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P02-04.07 | [#522](https://github.com/RMArchiv/rmarchiv/issues/522) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Shoutbox und Verlauf im redaktionellen Design |
 | P02-04.08 | [#523](https://github.com/RMArchiv/rmarchiv/issues/523) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Entwickler- und Maker-Verzeichnisse im redaktionellen Design |
 | P02-04.09 | [#525](https://github.com/RMArchiv/rmarchiv/issues/525) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Coup-de-Coeur-Historie und Auswahlformular im redaktionellen Design |
+| P02-04.10 | [#526](https://github.com/RMArchiv/rmarchiv/issues/526) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Award-Übersicht, Details und Formulare im redaktionellen Design |
 | P06-02.01 | [#461](https://github.com/RMArchiv/rmarchiv/issues/461) | [#424](https://github.com/RMArchiv/rmarchiv/issues/424) | Notizfunktion für Spielmeldungen vervollständigen |
 | P07-07.01 | [#458](https://github.com/RMArchiv/rmarchiv/issues/458) | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) | Externe Webhook-Integration abnehmen |
 | P07-05.01 | [#463](https://github.com/RMArchiv/rmarchiv/issues/463) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Forenkategorie-Löschworkflow vervollständigen |

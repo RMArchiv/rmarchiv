@@ -1,169 +1,99 @@
 @extends('layouts.app')
-@section('pagetitle', trans('app.add_award'))
+@section('pagetitle', __('app.add_award'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.add_award') }}</h1>
-                    {!! Breadcrumbs::render('awards.catadd') !!}
+        <x-common.page-heading :title="__('app.add_award')" :eyebrow="__('app.awards')" icon="fa-trophy">
+            {!! Breadcrumbs::render('awards.catadd') !!}
+        </x-common.page-heading>
+        <x-common.form-errors />
+        <div class="rm-award-sections">
+            <form action="{{ action('AwardController@store_page') }}" method="POST" class="card rm-editorial-form">
+                @csrf
+                <input type="hidden" name="award_form" value="page">
+                <h2 class="card-header h5 mb-0">{{ __('app.add_award_website') }}</h2>
+                <div class="card-body">
+                    <div class="rm-field rm-award-suggestion" id="row_awardpage" hidden>
+                        <label class="form-label">{{ __('app.search') }}</label><div class="searchbar"></div>
+                    </div>
+                    <x-common.field name="awardpage" id="awardpage-title" :label="__('app.award_website')" :restore="old('award_form') === 'page'" :error="old('award_form') === 'category' ? '' : null" required maxlength="255" />
+                    <x-common.field name="awardpageurl" type="url" :label="__('app.website_url')" maxlength="255" />
                 </div>
-            </div>
-        </div>
-
-        <div class="row">
-            <div class="col-md-12">
-                @if (count($errors) > 0)
-                    <div class="row">
-                        <div class="alert alert-dismissible alert-warning">
-                            <button type="button" class="close" data-bs-dismiss="alert">&times;</button>
-                            <h4>Fehler!</h4>
-                            <p>
-                            <ul>
-                                @foreach($errors->all() as $error)
-                                    <li><strong>{{ $error }}</strong></li>
-                                @endforeach
-                            </ul>
-                            </p>
-                        </div>
+                <div class="card-footer rm-form-actions"><button class="btn btn-primary" type="submit">{{ __('app.add_award_website') }}</button></div>
+            </form>
+            <form action="{{ action('AwardController@store_cat') }}" method="POST" class="card rm-editorial-form">
+                @csrf
+                <input type="hidden" name="award_form" value="category">
+                <h2 class="card-header h5 mb-0">{{ __('app.add_award') }}</h2>
+                <div class="card-body">
+                    <x-common.select-field name="awardpage" id="awardpage-id" :label="__('app.award_website')" :error="old('award_form') === 'page' ? '' : null" required>
+                        <option value="">{{ __('app.choose_award_website') }}</option>
+                        @foreach($pages as $page)
+                            <option value="{{ $page->id }}" @selected(old('award_form') === 'category' && (string) old('awardpage') === (string) $page->id)>{{ $page->title }}</option>
+                        @endforeach
+                    </x-common.select-field>
+                    <div class="rm-field rm-award-suggestion" id="row_awardname" hidden>
+                        <label class="form-label">{{ __('app.search') }}</label><div class="searchbar"></div>
                     </div>
-                @endif
-            </div>
-        </div>
-
-        <div class="row">
-            <div class="col-md-12 mb-3">
-                <form action="{{ action('AwardController@store_page') }}" method="POST">
-                    @csrf
-                <div class="card">
-                    <div class="card-header">
-                        {{ trans('app.add_award_website') }}
-                    </div>
-                    <div class="card-body">
-                        <div class="form-group" id="row_awardpage">
-                            <label for="awardpage">{{ trans('app.add_award_website') }}</label>
-                            <input autocomplete="off" class="d-none auto form-control" name="awardpage" id="awardpage" placeholder="awardpage" value=""/>
-                            <div class="searchbar"></div>
-                            <script type="module">
-                                createAutocomplete({
-                                    apiPath: ()=>{return "ac_award_page"},
-                                    placeholder: "{{ trans('app.search') }}",
-                                    searchbarSelector:"#row_awardpage .searchbar",
-                                    noResults:'{{ trans('app.award_website_not_found') }}',
-                                    type:"list",
-                                    action:"find",
-                                    inputSelector:"#row_awardpage .auto",
-                                    additionalProps:{}
-                                });
-                            </script>
+                    <x-common.field name="awardname" :label="__('app.award_title')" required maxlength="255" />
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <x-common.select-field name="awarddate_year" :label="__('app.created_at_year')" required>
+                                <option value="">{{ __('app.created_at_year') }}</option>
+                                @for($year = 1900; $year <= 2100; $year++)
+                                    <option value="{{ $year }}" @selected((string) old('awarddate_year') === (string) $year)>{{ $year }}</option>
+                                @endfor
+                            </x-common.select-field>
                         </div>
-                        <div class="form-group">
-                            <label for="awardpageurl">{{ trans('app.website_url') }}</label>
-                            <input class="form-control" name="awardpageurl" id="awardpageurl" placeholder="url" value=""/>
+                        <div class="col-sm-6">
+                            <x-common.select-field name="awarddate_month" :label="__('app.created_at_month')" aria-describedby="award-month-help">
+                                <option value="0">{{ __('awards.no_month') }}</option>
+                                @for($month = 1; $month <= 12; $month++)
+                                    <option value="{{ $month }}" @selected((string) old('awarddate_month') === (string) $month)>{{ __('app.month.'.$month) }}</option>
+                                @endfor
+                            </x-common.select-field>
+                            <div id="award-month-help" class="form-text">{{ __('app.award_month_optional') }}</div>
                         </div>
-                    </div>
-                    <div class="card-footer">
-                        <input type="submit" class="btn btn-primary" value="{{trans('app.submit')}}">
                     </div>
                 </div>
-                </form>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
-                <form action="{{ action('AwardController@store_cat') }}" method="POST">
-                    @csrf
-                <div class="card">
-                    <div class="card-header">
-                        {{ trans('app.add_award') }}
-                    </div>
-                    <div class="card-body">
-                        <div class="form-group">
-                            <label for="awardpage">{{trans('app.award_website')}}</label>
-                            <select class="form-control form-select" name="awardpage" id="awardpage">
-                                <option value="0">{{ trans('app.choose_award_website') }}</option>
-                                @foreach($pages as $page)
-                                    <option value="{{ $page->id }}">{{ $page->title }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="form-group" id="row_awardname">
-                            <label for="awardname">{{ trans('app.award_title') }}</label>
-                            <input autocomplete="off" class="d-none auto form-control" name="awardname" id="awardname" placeholder="awardname" value=""/>
-                            <div class="searchbar"></div>
-                        </div>
-                        <script type="module">
-                            createAutocomplete({
-                                apiPath: ()=>{return "ac_award_cat"},
-                                placeholder: "{{ trans('app.search') }}",
-                                searchbarSelector:"#row_awardname .searchbar",
-                                noResults:'{{ trans('app.award_not_found') }}',
-                                type:"list",
-                                action:"find",
-                                inputSelector:"#row_awardname .auto",
-                                additionalProps:{}}
-                            );
-                        </script>
-                        <div class="form-group">
-                            <label for="awarddate">{{trans('app.created_at')}}</label>
-                            <div class="form-inline" id="awarddate">
-                                <select class="form-control form-select" name="awarddate_month" id="awarddate_month">
-                                    <option value="0">{{trans('app.created_at_month')}}</option>
-                                    @for($i = 1; $i < 13; $i++)
-                                        <option value="{{ $i }}">{{ trans('app.month.'.$i) }}</option>
-                                    @endfor
-                                </select>
-                                <select class="form-control form-select" name="awarddate_year" id="awarddate_year">
-                                    <option value="0">{{trans('app.created_at_year')}}</option>
-                                    @for($i = 1990; $i < date("Y") + 1; $i++)
-                                        <option value="{{ $i }}">{{ $i }}</option>
-                                    @endfor
-                                </select>
-                                {{ trans('app.award_month_optional') }}
-                            </div>
-                        </div>
-                    </div>
-                    <div class="card-footer">
-                        <input class="btn btn-primary" type="submit" value="{{trans('app.submit')}}">
-                    </div>
+                <div class="card-footer rm-form-actions"><button class="btn btn-primary" type="submit">{{ __('app.add_award') }}</button></div>
+            </form>
+            <form action="{{ action('AwardController@store_subcat') }}" method="POST" class="card rm-editorial-form">
+                @csrf
+                <input type="hidden" name="award_form" value="subcategory">
+                <h2 class="card-header h5 mb-0">{{ __('app.add_award_category') }}</h2>
+                <div class="card-body">
+                    <x-common.select-field name="award" :label="__('app.award_category')" required>
+                        <option value="">{{ __('app.choose_award_category') }}</option>
+                        @foreach($awards as $entry)
+                            @php($key = $entry->pageid.'-'.$entry->catid)
+                            <option value="{{ $key }}" @selected(old('award') === $key)>{{ $entry->year }} – {{ $entry->pagetitle }} – {{ $entry->cattitle }}@if($entry->month >= 1 && $entry->month <= 12) – {{ __('app.month.'.$entry->month) }}@endif</option>
+                        @endforeach
+                    </x-common.select-field>
+                    <x-common.field name="awardsubcat" :label="__('app.award_category_title')" required maxlength="255" />
                 </div>
-                </form>
-            </div>
+                <div class="card-footer rm-form-actions"><button class="btn btn-primary" type="submit">{{ __('app.add_award_category') }}</button></div>
+            </form>
         </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
-                <form action="{{ action('AwardController@store_subcat') }}" method="POST">
-                    @csrf
-                <div class="card">
-                    <div class="card-header">
-                        {{ trans('app.add_award_category') }}
-                    </div>
-                    <div class="card-body">
-                        <div class="form-group">
-                            <label for="award">{{ trans('app.award_category') }}</label>
-                            <select class="form-control form-select" name="award" id="award">
-                                <option value="0">{{ trans('app.choose_award_category') }}</option>
-                                @foreach($awards as $aw)
-                                    <option value="{{ $aw->pageid }}-{{ $aw->catid }}">
-                                        {{ $aw->year }} - {{ $aw->pagetitle }} - {{ $aw->cattitle }}
-                                        @if($aw->month <> 0)
-                                            - {{ trans('app.month.'.$aw->month) }}
-                                        @endif
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="awardsubcat">{{ trans('app.award_category_title') }}</label>
-                            <input autocomplete="off" class="auto form-control" name="awardsubcat" id="awardsubcat" placeholder="{{ trans('app.award_category_title') }}" value=""/>
-                        </div>
-                    </div>
-                    <div class="card-footer">
-                        <input class="btn btn-primary" type="submit" value="{{trans('app.submit')}}">
-                    </div>
-                </div>
-                </form>
-            </div>
-        </div>
+        <a class="btn btn-secondary mt-3" href="{{ route('awards.index') }}">{{ __('app.cancel') }}</a>
+        <script type="module">
+            for (const [rowId, inputId, api, empty, id] of [
+                ['row_awardpage', 'awardpage-title', 'ac_award_page', @json(__('app.award_website_not_found')), 'rm-award-page-search'],
+                ['row_awardname', 'awardname', 'ac_award_cat', @json(__('app.award_not_found')), 'rm-award-title-search']
+            ]) {
+                createAutocomplete({
+                    apiPath: () => api, placeholder: @json(__('app.search')),
+                    searchbarSelector: '#' + rowId + ' .searchbar',
+                    noResults: empty, type: 'list', action: 'find',
+                    inputSelector: '#' + inputId, changeInputOnChange: false,
+                    limit: 9, additionalProps: {detachedMediaQuery: 'none', id}
+                });
+                const row = document.getElementById(rowId);
+                const input = row.querySelector('input');
+                if (input) {
+                    row.querySelector('label').htmlFor = input.id;
+                    row.hidden = false;
+                }
+            }
+        </script>
     </div>
 @endsection

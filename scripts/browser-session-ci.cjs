@@ -269,6 +269,48 @@ const sessionName = '__Host-rmarchiv-dev-session';
             editorPage.waitForURL(url => url.pathname !== '/login'),
             editorPage.locator('form[action$="/login"] button[type=submit]').click(),
         ]);
+        // Awards: create website, award, category and game placement using actual forms.
+        assert.equal((await editorPage.goto(origin+'/awards/create')).status(),200);
+        const awardPageForm = editorPage.locator('form[action$="/awards/store/page"]');
+        const awardCatForm = editorPage.locator('form[action$="/awards/store/cat"]');
+        const awardSubForm = editorPage.locator('form[action$="/awards/store/subcat"]');
+        for(const width of [320,390,768,1024,1440]){
+            await editorPage.setViewportSize({width,height:900});
+            for(const theme of ['classic','modern']){
+                await editorPage.locator('#rm-theme-footer').selectOption(theme);
+                assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'Awards form overflow '+width+' '+theme);
+                const ids = await editorPage.locator('main [id]').evaluateAll(nodes=>nodes.map(node=>node.id));
+                assert.equal(new Set(ids).size,ids.length);
+            }
+        }
+        const submitAwardForm = async form => {
+            await Promise.all([
+                editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
+                form.locator('button[type=submit]').click(),
+            ]);
+        };
+        await awardPageForm.locator('#awardpage-title').fill('CI Award Website');
+        await submitAwardForm(awardPageForm);
+        await awardCatForm.locator('#awardpage-id').selectOption({label:'CI Award Website'});
+        await awardCatForm.locator('#awardname').fill('CI Award');
+        await awardCatForm.locator('#awarddate_year').selectOption('2020');
+        await submitAwardForm(awardCatForm);
+        await awardSubForm.locator('#award').selectOption({label:'2020 – CI Award Website – CI Award'});
+        await awardSubForm.locator('#awardsubcat').fill('CI Award Category');
+        await submitAwardForm(awardSubForm);
+        assert.equal((await editorPage.goto(origin+'/awards')).status(),200);
+        await editorPage.getByRole('link',{name:'CI Award',exact:true}).click();
+        await editorPage.locator('main a[href*="/awards/gameadd/"]').click();
+        const awardGameForm=editorPage.locator('.rm-award-game-form');
+        const awardGameSearch=awardGameForm.locator('#row_game input');
+        await awardGameSearch.fill('Synthetic Public Game');
+        await editorPage.locator('.aa-Item').filter({hasText:'Synthetic Public Game'}).first().click();
+        assert.match(await awardGameForm.locator('#game').inputValue(),/^[1-9][0-9]*$/);
+        await awardGameForm.locator('#place').fill('1');
+        await awardGameForm.locator('#desc').fill('CI placement notes');
+        await submitAwardForm(awardGameForm);
+        assert.ok(await editorPage.locator('.rm-catalog-row').filter({hasText:'CI placement notes'}).isVisible());
+        console.log('Isolated award website, category and game placement passed.');
         // CDC: preserve native input and verify optional autocomplete selection.
         assert.equal((await editorPage.goto(origin+'/cdc/create')).status(),200);
         const cdcForm = editorPage.locator('.rm-cdc-form');

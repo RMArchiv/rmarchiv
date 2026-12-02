@@ -680,3 +680,9 @@ body { font-size: var(--rm-body-size); }
 .rm-cdc-form .aa-InputWrapper, .rm-cdc-form .aa-Input { min-width: 0; max-width: 100%; }
 .rm-cdc-form .form-control { min-height: 44px; }
 .rm-cdc-awarded { color: var(--rm-accent); font-weight: 600; }
+
+// Awards: shared catalog rows and editorial form panels.
+.rm-award-sections { display: grid; gap: 1rem; min-width: 0; }
+.rm-award-index-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; overflow-wrap: anywhere; }
+.rm-award-game-form { max-width: 48rem; }
+:is(.rm-award-game-form, .rm-award-suggestion) :is(.searchbar, .aa-Autocomplete, .aa-Form, .aa-InputWrapper, .aa-Input) { min-width: 0; max-width: 100%; }

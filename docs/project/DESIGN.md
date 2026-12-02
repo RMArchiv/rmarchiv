@@ -94,3 +94,7 @@ Ein zusätzlicher kompakter Panel im vorhandenen Entdeckungsraster, kein neues L
 ### Coup-de-Cœur (#525)
 
 Historie nutzt gemeinsame Katalogzeilen und Seitenkopf, bestehende Reihenfolge, Daten und Sichtbarkeit. Optionales Auszeichnungsdatum mit semantischem time und lokalisierter Anzeige in der gemeinsamen Zeile; kein neues Kataloglayout. Create-Aktion nur nach bestehender CDC-Policy. Auswahlformular mit nativem erforderlichem Titel-/Untertitelfeld, dokumentierter bestehender Titel-Syntax, gemeinsamen Feldfehlern/Alteingaben und optionaler Autocomplete, die nur bei Auswahl das native Feld aktualisiert. Keine Änderung der POST-Route, serverseitigen Suche, Policy, Duplikatlogik oder Datenhaltung. Neue Texte de/en/es.
+
+### Awards (#526)
+
+Jahresweise gruppierte Award-Karten und Detailseiten mit Kategorien und gemeinsamen Katalogzeilen, textlich sichtbare Platzierung und vorhandene Beschreibung, Leerzustände und erlaubte Aktionen nach Game-Create-Policy. Vier getrennte bestehende POST-Formulare, eindeutige IDs auch bei gleichnamigen Feldern, formularbezogene Fehler-/Alteingaben, gemeinsame Field/SelectField und native Titel-/ID-Eingaben mit optionalen bestehenden Suchvorschlägen. Monat optional, Jahresauswahl gemäß bestehender serverseitiger Validierung 1900–2100. Neue Texte de/en/es. Keine Änderung der Datenhaltung, Controller-Policies oder POST-Verträge.

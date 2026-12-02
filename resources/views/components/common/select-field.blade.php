@@ -1,7 +1,7 @@
-@props(['name', 'label', 'id' => null])
+@props(['name', 'label', 'id' => null, 'error' => null])
 @php
     $id = $id ?? $name;
-    $message = $errors->first($name);
+    $message = $error ?? $errors->first($name);
     $described = array_filter([$attributes->get('aria-describedby'), $message ? $id.'-error' : null]);
 @endphp
 <div class="rm-field">

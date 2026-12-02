@@ -192,7 +192,7 @@ Breadcrumbs::for('awards', function (BreadcrumbTrail $breadcrumbs) {
 // Home -> Awards -> [Award]
 Breadcrumbs::for('awards.show', function (BreadcrumbTrail $breadcrumbs, $award_cat) {
     $breadcrumbs->parent('awards');
-    $breadcrumbs->push($award_cat->awardpage->title.': '.$award_cat->title, action('AwardController@show', $award_cat->id));
+    $breadcrumbs->push(($award_cat->awardpage?->title ?? __('app.awards')).': '.$award_cat->title, action('AwardController@show', $award_cat->id));
 });
 
 // Home -> Awards -> [Award] -> Add Game
@@ -206,7 +206,7 @@ Breadcrumbs::for('awards.gameadd', function (BreadcrumbTrail $breadcrumbs, $subc
 // Home -> Awards -> Add Award Cats
 Breadcrumbs::for('awards.catadd', function (BreadcrumbTrail $breadcrumbs) {
     $breadcrumbs->parent('home');
-    $breadcrumbs->push('Awards hinzufügen', action('AwardController@index'));
+    $breadcrumbs->push(__('app.add_award'), action('AwardController@create'));
 });
 
 //----------------- Messanger / PN -----------------------------------------------------------------------------------//

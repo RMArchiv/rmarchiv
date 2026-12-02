@@ -16,6 +16,10 @@
             @if($game->catalogDevelopers->isNotEmpty())<span><x-util.devlinks :developers="$game->catalogDevelopers" /></span>@endif
         </div>
         <div class="rm-catalog-meta">
+            @isset($awardEntry)
+                <span class="rm-cdc-awarded">{{ __('app.place') }} {{ $awardEntry->place }}</span>
+                @if($awardEntry->description)<span>{{ $awardEntry->description }}</span>@endif
+            @endisset
             @isset($awardedAt)
                 <span class="rm-cdc-awarded"><i class="fa fa-calendar" aria-hidden="true"></i> {{ __('cdc.awarded') }} <time datetime="{{ $awardedAt->toAtomString() }}">{{ $awardedAt->copy()->locale(app()->getLocale())->isoFormat('LL') }}</time></span>
             @endisset

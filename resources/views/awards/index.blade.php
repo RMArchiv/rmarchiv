@@ -1,45 +1,32 @@
 @extends('layouts.app')
-@section('pagetitle', trans('app.awards'))
+@section('pagetitle', __('app.awards'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.awards') }}
-                        @if(Auth::check())
-                            <div class="float-end">
-                                <a href="{{ route('awards.create') }}" role="button" class="btn btn-primary"><span class="fa fa-plus"></span></a>
-                            </div>
-                        @endif
-                    </h1>
-                    {!! Breadcrumbs::render('awards') !!}
-                </div>
-            </div>
-        </div>
-        {{ $ayear = null }}
-        <div class="row">
-            @foreach($awards->groupBy('year') as $cats)
-                <div class="col-md-12 mb-3">
-                    <div class="card">
-                        <div class="card-header">
-                            {{ $cats->first()->year }}
-                        </div>
-                        <ul class="list-group">
-                            @foreach($cats as $aws)
-                                <li class="list-group-item">
-                                    <span class="text-muted">{{ $aws->awardpage->title }}</span>
-                                    <span> • </span>
-                                    <a href="{{ action('AwardController@show', $aws->id) }}">{{ $aws->title }}</a>
-                                    @if($aws->month <> 0)
-                                        <span> • </span>
-                                        ({{ trans('app.month.'.$aws->month) }})
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ul>
-                    </div>
-                </div>
-            @endforeach
+        <x-common.page-heading :title="__('app.awards')" :eyebrow="__('home.community_kicker')" icon="fa-trophy">
+            {!! Breadcrumbs::render('awards') !!}
+            @can('create', \App\Models\Game::class)
+                <x-slot:actions><a class="btn btn-primary" href="{{ route('awards.create') }}">{{ __('app.add_award') }}</a></x-slot:actions>
+            @endcan
+        </x-common.page-heading>
+        <div class="rm-award-sections">
+            @forelse($awards->groupBy('year') as $year => $entries)
+                <section class="card" aria-labelledby="rm-award-year-{{ $loop->index }}">
+                    <h2 class="card-header h5 mb-0" id="rm-award-year-{{ $loop->index }}">{{ $year }}</h2>
+                    <ul class="list-group list-group-flush">
+                        @foreach($entries as $entry)
+                            <li class="list-group-item rm-award-index-row">
+                                <div>
+                                    <a class="rm-directory-name" href="{{ route('awards.show', $entry->id) }}">{{ $entry->title }}</a>
+                                    @if($entry->awardpage)<div class="text-muted small">{{ $entry->awardpage->title }}</div>@endif
+                                </div>
+                                @if($entry->month >= 1 && $entry->month <= 12)<span class="text-muted">{{ __('app.month.'.$entry->month) }}</span>@endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @empty
+                <x-common.state state="empty" :title="__('awards.empty')" />
+            @endforelse
         </div>
     </div>
 @endsection

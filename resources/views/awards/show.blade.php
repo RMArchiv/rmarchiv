@@ -1,113 +1,31 @@
 @extends('layouts.app')
-@section('pagetitle', $award->awardpage->title .': '. $award->title .' - '. $award->year . ' ' . trans('app.month.'. $award->month))
+@section('pagetitle', $award->title.' – '.$award->year)
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ $award->awardpage->title .': '. $award->title .' - '. $award->year . ' ' . trans('app.month.'. $award->month) }}</h1>
-                    {!! Breadcrumbs::render('awards.show', $award) !!}
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
-                @foreach($award->subcats as $s)
-                    <div class="card">
-                        <div class="card-header">
-                            {{ $s->title }}
-                            @if(Auth::check())
-                                <div class="float-end">
-                                    <a href="{{ route('awards.gameadd', $s->id) }}" role="button" class="btn btn-primary"><span class="fa fa-plus"></span></a>
-                                </div>
-                            @endif
-                        </div>
-                        <ul class="list-group">
-                            @foreach($s->game_awards as $a)
-                                <li class="list-group-item media" style="margin-top: 0px;">
-                                    <a class="float-end" href="{{ url('games', $a->game->id) }}"><span class="badge">{{ $a->game->comments }}</span></a>
-                                    <div class="float-start">
-                                        @php
-                                            if ($a->place == 1) {
-                                                $icon = 'medal_gold.png';
-                                            } elseif ($a->place == 2) {
-                                                $icon = 'medal_silver.png';
-                                            } elseif ($a->place == 3) {
-                                                $icon = 'medal_bronze.png';
-                                            } else {
-                                                $icon = 'no';
-                                            }
-                                        @endphp
-                                        @if($icon != 'no')
-                                            {{ trans('app.place') }} {{ $a->place }}
-                                            <img src="/assets/{{ $icon }}" alt="{{ $a->place }}" title="{{ $a->place }}">
-                                        @else
-                                            {{ trans('app.place') }} {{ $a->place  }}
-                                        @endif
-                                    </div>
-                                    <a class="float-start" href="{{ url('games', $a->game->id) }}">
-                                        <img width="100" height="75" loading="lazy" decoding="async" class="rm-list-preview mx-3" src='{{ route('screenshot.preview', [$a->game->id, 1, 240]) }}' alt='{{ trans('app.titlescreen') }}' title='{{ trans('app.titlescreen') }}'/>
-                                    </a>
-                                    <div class="thread-info">
-                                        <div class="media-heading">
-                                            @if($a->game->gamefiles->count() > 0)
-                                                <span class='typeiconlist'>
-                                                <span class='typei type_{{ $a->game->gamefiles->first()->gamefiletype->short }}'
-                                                      title='{{ $a->game->gamefiles->first()->gamefiletype->title }}'>{{ $a->game->gamefiles->first()->gamefiletype->title }}</span>
-                                            </span>
-                                            @endif
-                                            <span class="platformiconlist">
-                                            <a href="{{ route('maker.show', $a->game->maker->id) }}">
-                                                <span class="typei type_{{ $a->game->maker->short }}" title="{{ $a->game->maker->title }}">
-                                                    {{ $a->game->maker->title }}
-                                                </span>
-                                            </a>
-                                        </span>
-                                            <a href='{{ url('games', $a->game->id) }}'>
-                                                {{ $a->game->title }}
-                                                @if($a->game->subtitle)
-                                                    <small> - {{ $a->game->subtitle }}</small>
-                                                @endif
-                                                <span><img src="/assets/lng/16/{{ strtoupper($a->game->language->short) }}.png"
-                                                           title="{{ $a->game->language->name }}"></span>
-                                            </a>
-                                            @if($a->game->cdcs->count() > 0)
-                                                <div class="cdcstack">
-                                                    <img src="/assets/cdc.png" title="{{ trans('app.coupdecoeur') }}" alt="{{ trans('app.coupdecoeur') }}">
-                                                </div>
-                                            @endif
-                                        </div>
-                                        <div class="media-body" style="font-size: 12px;">
-                                            <x-util.devlinks :developers="$a->game->catalogDevelopers" /><br>
-                                            {{ trans('app.release_date') }}:
-                                            {{ $a->game->catalogReleaseDate() }}
-                                            <span> • </span>
-                                            {{ trans('app.addition_date') }} {{ \Carbon\Carbon::parse($a->game->created_at)->diffForHumans() }}
-                                            <span> • </span>
-                                            <img src='/assets/rate_up.gif' alt='{{ trans('app.rate_up') }}'/> {{ $a->game->voteup ?? 0 }} -
-                                            <img src='/assets/rate_down.gif' alt='{{ trans('app.rate_down') }}'/> {{ $a->game->votedown ?? 0 }}
-                                            <span> • </span>
-                                            AVG: {{ number_format(floatval($a->game->avg), 2) }}&nbsp;
-                                            @if($a->game->avg > 0)
-                                                <img src='/assets/rate_up.gif' alt='{{ trans('app.rate_up') }}'/>
-                                            @elseif($a->game->avg == 0)
-                                                <img src='/assets/rate_neut.gif' alt='{{ trans('app.rate_neut') }}'/>
-                                            @elseif($a->game->avg < 0)
-                                                <img src='/assets/rate_down.gif' alt='{{ trans('app.rate_down') }}'/>
-                                            @endif
-                                            <div class="float-end">
-                                                @foreach($a->game->tags as $tag)
-                                                    <a class="badge rounded-pill text-warning bg-tertiary" href="{{ action('TaggingController@showGames', [$tag->tag_id]) }}"><span class="label label-primary">{{ $tag->tag->title }}</span></a>
-                                                @endforeach
-                                            </div>
-                                        </div>
-                                    </div>
-                                </li>
-                            @endforeach
-                        </ul>
+        <x-common.page-heading :title="$award->title.' – '.$award->year" :eyebrow="$award->awardpage?->title ?? __('app.awards')" icon="fa-trophy">
+            {!! Breadcrumbs::render('awards.show', $award) !!}
+            @if($award->month >= 1 && $award->month <= 12)<p class="mb-0">{{ __('app.month.'.$award->month) }}</p>@endif
+        </x-common.page-heading>
+        <div class="rm-award-sections">
+            @forelse($award->subcats as $category)
+                <section class="card" aria-labelledby="rm-award-category-{{ $category->id }}">
+                    <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                        <h2 class="h5 mb-0" id="rm-award-category-{{ $category->id }}">{{ $category->title }}</h2>
+                        @can('create', \App\Models\Game::class)
+                            <a class="btn btn-sm btn-primary" href="{{ route('awards.gameadd', $category->id) }}">{{ __('app.add_game_to_award') }}</a>
+                        @endcan
                     </div>
-                @endforeach
-            </div>
+                    <ul class="list-group list-group-flush">
+                        @forelse($category->game_awards as $entry)
+                            @include('_partials.tables.game_table_row', ['game' => $entry->game, 'awardEntry' => $entry])
+                        @empty
+                            <li class="list-group-item"><x-common.state state="empty" :title="__('awards.no_games')" /></li>
+                        @endforelse
+                    </ul>
+                </section>
+            @empty
+                <x-common.state state="empty" :title="__('awards.no_categories')" />
+            @endforelse
         </div>
     </div>
 @endsection

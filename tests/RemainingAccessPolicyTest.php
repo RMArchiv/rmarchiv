@@ -30,23 +30,42 @@ final class RemainingAccessPolicyTest extends TestCase
         $member = ArchiveFixtures::account('award-member');
         $this->grant('editor', 'create-games');
         $game = ArchiveFixtures::game($editor);
+        $this->get('/awards')->assertOk()->assertSee('data-state="empty"', false);
+        $this->actingAs($member)->get('/awards')->assertOk()->assertDontSee(route('awards.create'));
+        $this->getJson('/awards/create')->assertForbidden();
         $this->actingAs($member)->postJson('/awards/store/page', ['awardpage' => 'Fixture page'])->assertForbidden();
         $this->actingAs($editor)->postJson('/awards/store/page', ['awardpage' => 'Fixture page', 'awardpageurl' => 'javascript:alert(1)'])->assertUnprocessable();
+        $this->get('/awards/create')->assertOk()->assertSee('id="awardpage-title"', false)->assertSee('id="awardpage-id"', false);
+        $this->from('/awards/create')->post('/awards/store/page', ['award_form'=>'page','awardpage'=>'Fixture page','awardpageurl'=>'bad'])
+            ->assertRedirect('/awards/create')->assertSessionHasErrors('awardpageurl');
+        $this->get('/awards/create')->assertOk()->assertSee('value="Fixture page"', false)->assertSee('id="awardpageurl-error"', false);
         $this->post('/awards/store/page', ['awardpage' => 'Fixture page'])->assertRedirect();
         $page = DB::table('award_pages')->where('title', 'Fixture page')->value('id');
         $this->post('/awards/store/page', ['awardpage' => 'Other page'])->assertRedirect();
         $other = DB::table('award_pages')->where('title', 'Other page')->value('id');
         $this->post('/awards/store/cat', ['awardpage' => $page, 'awardname' => 'Fixture award', 'awarddate_year' => 2020, 'awarddate_month' => 0])->assertRedirect();
         $cat = DB::table('award_cats')->where('title', 'Fixture award')->value('id');
+        $this->get('/awards/'.$cat)->assertOk()->assertSee('data-state="empty"', false);
+        $this->from('/awards/create')->post('/awards/store/cat', ['award_form'=>'category','awardpage'=>$page,'awardname'=>'','awarddate_year'=>2020,'awarddate_month'=>0])
+            ->assertRedirect('/awards/create')->assertSessionHasErrors('awardname');
+        $this->get('/awards/create')->assertOk()->assertSee('id="awardname-error"', false)->assertSee('value="'.$page.'" selected', false);
         $this->postJson('/awards/store/subcat', ['award' => "$other-$cat", 'awardsubcat' => 'Bad relation'])->assertNotFound();
         $this->post('/awards/store/subcat', ['award' => "$page-$cat", 'awardsubcat' => 'Fixture category'])->assertRedirect();
         $subcat = DB::table('award_subcats')->where('title', 'Fixture category')->value('id');
-        $data = ['game' => $game['game'], 'place' => 1, 'subcatid' => $subcat];
+        $this->get('/awards/'.$cat)->assertOk()->assertSee('Fixture category')->assertSee(route('awards.gameadd', $subcat));
+        $this->get('/awards/gameadd/'.$subcat)->assertOk()->assertSee('for="game"', false);
+        $data = ['game' => $game['game'], 'place' => 1, 'subcatid' => $subcat, 'desc'=>'Fixture points'];
+        $this->from('/awards/gameadd/'.$subcat)->post('/awards/gameadd', [...$data, 'place'=>-1])
+            ->assertRedirect('/awards/gameadd/'.$subcat)->assertSessionHasErrors('place');
+        $this->get('/awards/gameadd/'.$subcat)->assertOk()->assertSee('id="place-error"', false)->assertSee('value="Fixture points"', false);
         $this->postJson('/awards/gameadd', [...$data, 'game' => 999999999])->assertUnprocessable();
         $this->post('/awards/gameadd', $data)->assertRedirect();
         $this->post('/awards/gameadd', $data)->assertRedirect();
         $this->assertSame(1, DB::table('games_awards')->where('game_id', $game['game'])->count());
         $this->assertDatabaseHas('games_awards', ['award_page_id' => $page, 'award_cat_id' => $cat, 'award_subcat_id' => $subcat]);
+        $this->get('/awards/'.$cat)->assertOk()->assertSee('rm-catalog-row', false)->assertSee('Fixture points');
+        $this->actingAs($member)->get('/awards/'.$cat)->assertOk()->assertDontSee(route('awards.gameadd', $subcat));
+        $this->getJson('/awards/gameadd/'.$subcat)->assertForbidden();
     }
 
     public function test_faq_editorial_views_and_validation_recovery(): void
