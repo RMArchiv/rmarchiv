@@ -126,34 +126,42 @@ class GameController extends Controller
             'msg'       => 'nullable|string',
         ]);
 
-        $devid = DatabaseHelper::developerId_from_developerName($request->get('developer'));
-        if ($devid == 0) {
-            $devid = DatabaseHelper::developer_add_and_get_developerId($request->get('developer'));
+        $newDeveloper = false;
+        $g = DB::transaction(function () use ($request, &$newDeveloper) {
+            $devid = DatabaseHelper::developerId_from_developerName($request->get('developer'));
+            if ($devid == 0) {
+                $devid = DatabaseHelper::developer_add_and_get_developerId($request->get('developer'));
+                $newDeveloper = true;
+            }
+
+            $langid = DatabaseHelper::langId_from_short($request->get('language'));
+
+            $g = new Game();
+            $g->title = trim($request->get('title'));
+            $g->subtitle = trim($request->get('subtitle', ''));
+            $g->desc_md = $request->input('msg') ?? '';
+            $g->desc_html = \Markdown::convert($g->desc_md);
+            $g->website_url = $request->get('websiteurl', '');
+            $g->maker_id = $request->get('maker');
+            $g->lang_id = $langid;
+            $g->user_id = \Auth::id();
+            $g->youtube = $request->get('youtube');
+            $g->atelier_id = $request->get('atelier_id');
+            $g->license_id = $request->get('license');
+            $g->save();
+            app(\App\Services\ContentAttachments::class)->bind($g, \Auth::user());
+
+            $gd = new GamesDeveloper;
+            $gd->user_id = \Auth::id();
+            $gd->game_id = $g->id;
+            $gd->developer_id = $devid;
+            $gd->save();
+            return $g;
+        });
+
+        if ($newDeveloper) {
             event(new Obyx('dev-add', \Auth::id()));
         }
-
-        $langid = DatabaseHelper::langId_from_short($request->get('language'));
-
-        $g = new Game();
-        $g->title = trim($request->get('title'));
-        $g->subtitle = trim($request->get('subtitle', ''));
-        $g->desc_md = $request->input('msg') ?? '';
-        $g->desc_html = \Markdown::convert($g->desc_md);
-        $g->website_url = $request->get('websiteurl', '');
-        $g->maker_id = $request->get('maker');
-        $g->lang_id = $langid;
-        $g->user_id = \Auth::id();
-        $g->youtube = $request->get('youtube');
-        $g->atelier_id = $request->get('atelier_id');
-        $g->license_id = $request->get('license');
-        $g->save();
-
-        $gd = new GamesDeveloper;
-        $gd->user_id = \Auth::id();
-        $gd->game_id = $g->id;
-        $gd->developer_id = $devid;
-        $gd->save();
-
         event(new Obyx('game-add', \Auth::id()));
 
         return redirect()->action('MsgBoxController@game_add', [$g->id]);
@@ -220,7 +228,7 @@ class GameController extends Controller
      */
     public function edit($id)
     {
-        $this->authorize('update', Game::findOrFail($id));
+        $this->authorize('update', Game::whereNull('deleted_at')->findOrFail($id));
         $makers = Maker::get();
 
         $langs = \DB::table('languages')
@@ -267,19 +275,24 @@ class GameController extends Controller
         $this->validate($request, ['title' => 'required|string|max:255', 'maker' => 'required|exists:makers,id', 'language' => 'required|exists:languages,short', 'subtitle' => 'nullable|string|max:255', 'msg' => 'nullable|string']);
         $lang = Language::whereShort($request->get('language'))->first();
 
-        $game->title = trim($request->get('title'));
-        $game->subtitle = trim($request->input('subtitle') ?? '');
-        $game->maker_id = $request->get('maker');
-        $game->lang_id = $lang->id;
-        $game->desc_md = $request->input('msg') ?? '';
-        $game->desc_html = \Markdown::convert($game->desc_md);
-        $game->website_url = $request->get('websiteurl');
-        $game->youtube = $request->get('youtube');
-        $game->atelier_id = $request->get('atelier_id');
-        $game->release_date = Carbon::createFromDate($request->get('releasedate_year'), $request->get('releasedate_month'), $request->get('releasedate_day'));
-        $game->license_id = $request->get('license');
-        $game->makerpendium_article = $request->get('makerpendium_article');
-        $game->save();
+        DB::transaction(function () use ($request, $id, $lang) {
+            $game = Game::whereNull('deleted_at')->lockForUpdate()->findOrFail($id);
+            $this->authorize('update', $game);
+            $game->title = trim($request->get('title'));
+            $game->subtitle = trim($request->input('subtitle') ?? '');
+            $game->maker_id = $request->get('maker');
+            $game->lang_id = $lang->id;
+            $game->desc_md = $request->input('msg') ?? '';
+            $game->desc_html = \Markdown::convert($game->desc_md);
+            $game->website_url = $request->get('websiteurl');
+            $game->youtube = $request->get('youtube');
+            $game->atelier_id = $request->get('atelier_id');
+            $game->release_date = Carbon::createFromDate($request->get('releasedate_year'), $request->get('releasedate_month'), $request->get('releasedate_day'));
+            $game->license_id = $request->get('license');
+            $game->makerpendium_article = $request->get('makerpendium_article');
+            $game->save();
+            app(\App\Services\ContentAttachments::class)->bind($game, \Auth::user());
+        });
 
         return redirect()->action('GameController@edit', [$id]);
     }

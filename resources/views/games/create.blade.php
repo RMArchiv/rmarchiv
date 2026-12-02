@@ -106,7 +106,8 @@
                                 <fieldset>
                                     <legend></legend>
                                     <div class="content">
-                                        @include('_partials.markdown_editor')
+                                        @include('_partials.markdown_editor', ['uploadUrl' => route('attachment.content', ['context' => 'game'], false)])
+                                        <p class="form-text">{{ __('content_media.game_help') }}</p>
                                     </div>
                                 </fieldset>
                             </div>

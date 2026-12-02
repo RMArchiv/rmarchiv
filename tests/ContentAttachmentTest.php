@@ -62,7 +62,7 @@ final class ContentAttachmentTest extends TestCase
         $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png')
             ->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Cache-Control', 'no-store, private');
         $this->head($url)->assertOk();
-        $this->getJson('/api/v3/news/'.$id)->assertOk()->assertSee($url);
+        $this->getJson('/api/v3/news/'.$id)->assertOk()->assertJsonPath('data.news_md', $data['msg']);
         $this->actingAs($moderator)->post('/news/'.$id.'/approve/0')->assertRedirect();
         Auth::logout();
         $this->get($url)->assertNotFound();
@@ -116,5 +116,99 @@ final class ContentAttachmentTest extends TestCase
         $this->get($draft)->assertNotFound();
         $this->postJson($path, ['msg' => 'Expired '.$draft])->assertNotFound();
         $this->assertDatabaseCount('user_reports', 1);
+    }
+
+    public function test_game_description_media_follows_catalog_and_explicit_editor_access(): void
+    {
+        $editor = ArchiveFixtures::account('content-game-editor', 'game-media-editor');
+        $member = ArchiveFixtures::account('content-game-viewer');
+        $other = ArchiveFixtures::account('content-game-other-editor', 'game-media-editor');
+        $this->grant('game-media-editor', 'create-games');
+        \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);
+        $fixture = ArchiveFixtures::game($editor);
+        $game = \App\Models\Game::findOrFail($fixture['game']);
+        $path = '/games/'.$game->id;
+        $this->actingAs($member)->postJson('/attachment/content/game', [
+            'upload' => UploadedFile::fake()->image('fixture.png'),
+        ])->assertForbidden();
+        $this->actingAs($editor)->get($path.'/edit')->assertOk()
+            ->assertSee('data-upload-url="/attachment/content/game"', false);
+        $this->get('/games/create')->assertOk()->assertSee('data-upload-url="/attachment/content/game"', false);
+        $url = $this->upload('game');
+        $this->get($url)->assertOk();
+        $data = ['title' => 'Fixture game with image', 'subtitle' => '', 'maker' => $game->maker_id,
+            'language' => 'en', 'license' => $game->license_id, 'websiteurl' => '', 'youtube' => '',
+            'atelier_id' => 0, 'releasedate_year' => 2000, 'releasedate_month' => 1,
+            'releasedate_day' => 1, 'msg' => '![Fixture]('.$url.')'];
+        $this->actingAs($other)->putJson($path, $data)->assertNotFound();
+        $this->assertDatabaseHas('games', ['id' => $game->id, 'title' => $game->title]);
+        $this->actingAs($editor)->put($path, $data)->assertRedirect();
+        $this->assertDatabaseHas('content_attachments', ['filename' => basename($url), 'game_id' => $game->id]);
+        Auth::logout();
+        $this->get($url)->assertOk();
+        $this->getJson('/api/v3/games/'.$game->id)->assertOk()->assertJsonPath('data.description_md', $data['msg']);
+        DB::table('games')->where('id', $game->id)->update(['nsfw' => 1]);
+        $this->get($url)->assertNotFound();
+        $this->actingAs($member)->get($url)->assertNotFound();
+        $this->post('/user_settings/nsfw', ['show_nsfw' => 1])->assertRedirect();
+        $this->get($url)->assertOk();
+        DB::table('games')->where('id', $game->id)->update(['is_banned' => 1]);
+        $this->get($url)->assertNotFound();
+        $this->actingAs($other)->get($url)->assertOk();
+        DB::table('games')->where('id', $game->id)->update(['deleted_at' => now()]);
+        $this->get($url)->assertNotFound();
+        $this->get($path.'/edit')->assertNotFound();
+        DB::table('games')->where('id', $game->id)->delete();
+        $this->actingAs($editor)->get($url)->assertNotFound();
+        $this->assertDatabaseHas('content_attachments', ['filename' => basename($url), 'game_id' => null]);
+        $this->assertNotNull(DB::table('content_attachments')->where('filename', basename($url))->value('bound_at'));
+        Storage::disk('content_attachments')->assertExists('images/'.basename($url));
+        $new = $this->upload('game');
+        $this->post('/games', [...$data, 'title' => 'Created image game', 'developer' => 'Synthetic developer',
+            'msg' => '![Fixture]('.$new.')'])->assertRedirect();
+        $id = DB::table('games')->where('title', 'Created image game')->value('id');
+        $this->assertDatabaseHas('content_attachments', ['filename' => basename($new), 'game_id' => $id]);
+        $this->postJson('/games', [...$data, 'title' => 'Rebound deleted media', 'developer' => 'Synthetic developer'])
+            ->assertNotFound();
+        $this->assertDatabaseMissing('games', ['title' => 'Rebound deleted media']);
+    }
+
+    public function test_event_description_images_follow_event_permission_and_current_reference(): void
+    {
+        $editor = ArchiveFixtures::account('content-event-editor', 'event-media-editor');
+        $otherEditor = ArchiveFixtures::account('content-event-other-editor', 'event-media-editor');
+        $member = ArchiveFixtures::account('content-event-viewer');
+        $this->grant('event-media-editor', 'admin-user');
+        $this->actingAs($member)->postJson('/attachment/content/event', [
+            'upload' => UploadedFile::fake()->image('fixture.png'),
+        ])->assertForbidden();
+        $this->actingAs($editor)->get('/events/create')->assertOk()
+            ->assertSee('data-upload-url="/attachment/content/event"', false);
+        $url = $this->upload('event');
+        $this->get($url)->assertOk();
+        $this->actingAs($otherEditor)->get($url)->assertNotFound();
+        $data = ['title' => 'Event attachment fixture', 'desc' => '![Fixture]('.$url.')',
+            'start' => now()->addDays(2)->toDateTimeString(), 'end' => now()->addDays(3)->toDateTimeString(),
+            'slots' => 0, 'price' => 0, 'reg_start' => now()->subDay()->toDateString(),
+            'reg_end' => now()->addDay()->toDateString()];
+        $this->postJson('/events', $data)->assertNotFound();
+        $this->assertDatabaseCount('events', 0);
+        $this->actingAs($editor)->post('/events', $data)->assertRedirect();
+        $id = DB::table('events')->where('title', $data['title'])->value('id');
+        $this->assertDatabaseHas('content_attachments', ['filename' => basename($url), 'event_id' => $id]);
+        $this->get('/events/'.$id)->assertOk()->assertSee($url, false);
+        $this->get('/events/'.$id.'/edit')->assertOk()->assertSee('data-upload-url="/attachment/content/event"', false);
+        $this->actingAs($otherEditor)->get($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+        $this->actingAs($member)->get($url)->assertNotFound();
+        Auth::logout();
+        $this->get($url)->assertNotFound();
+        $this->actingAs($editor)->put('/events/'.$id, [...$data, 'desc' => 'Removed'])->assertRedirect();
+        $this->get($url)->assertNotFound();
+        $this->put('/events/'.$id, $data)->assertRedirect();
+        $this->get($url)->assertOk();
+        DB::table('events')->where('id', $id)->delete();
+        $this->get($url)->assertNotFound();
+        $this->postJson('/events', $data)->assertNotFound();
+        Storage::disk('content_attachments')->assertExists('images/'.basename($url));
     }
 }

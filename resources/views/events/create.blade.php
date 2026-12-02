@@ -28,7 +28,8 @@
                         <div class="mb-3"> [<span class="req">req</span>]</div>
                         <div class="row" id="row_desc">
                             <label for="desc">beschreibung:</label>
-                            <textarea class="form-control" name="desc" id="desc" maxlength="9999" rows="10" placeholder="eventbeschreibung"></textarea>
+                            @include('_partials.markdown_editor', ['editorName' => 'desc', 'uploadUrl' => route('attachment.content', ['context' => 'event'], false)])
+                            <p class="form-text">{{ __('content_media.event_help') }}</p>
                         </div>
                         <div class="mb-3"> [<span class="req">req</span>]</div>
                         <div class="input-group" id="row_start">

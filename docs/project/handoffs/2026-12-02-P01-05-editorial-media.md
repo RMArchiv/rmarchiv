@@ -17,3 +17,7 @@ Datum 2026-12-02. Ausgangsrevision 46ff027e, dev sauber und origin/dev identisch
 ## Fortsetzung / Rückrolle
 
 Neue CI prüfen, weitere konkrete private Medienkontexte und übrige #454/#467-Kriterien abgleichen. #467/#454 bleiben offen. Historische Medienklassifikation und physischer Draft-Cleanup bedürfen gesonderter Entscheidung; keine automatische Löschung. Rückrolle gezielter Code-Revert und Cache-Clear, neue Tabelle/Dateien/SoftDelete-Zustände erhalten; keine ungeschützte Veröffentlichung als Rückrollweg. Keine Produktivfreigabe.
+
+## CI-Folgeprüfung
+
+CI 46829976483: Worker success; PHPUnit 201 Tests/3549 Assertions, eine fehlgeschlagene Assertion auf rohen JSON-Response mit escaped Schrägstrichen. Response enthielt korrektes News-Medienfeld. Test prüft nun exakt data.news_md mittels assertJsonPath, keine Abschwächung der Zugriffskontrolle. Restliche News-Prüfungen und Browser noch nicht abgenommen; erneute CI zusammen mit Spiel-/Event-Medien. #467 offen.

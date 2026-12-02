@@ -160,7 +160,8 @@
                         {{trans('app.description')}}
                     </div>
                     <div class="card-body">
-                        @include('_partials.markdown_editor', ['edit_text' => $game->desc_md])
+                        @include('_partials.markdown_editor', ['edit_text' => $game->desc_md, 'uploadUrl' => route('attachment.content', ['context' => 'game'], false)])
+                        <p class="form-text">{{ __('content_media.game_help') }}</p>
                     </div>
 
                     <div class="card-header">

@@ -56,6 +56,7 @@ class EventController extends Controller
                 'start_date' => Carbon::parse($data['start']), 'end_date' => Carbon::parse($data['end']),
             ]);
             $event->save();
+            app(\App\Services\ContentAttachments::class)->bind($event, \Auth::user());
             abort_if($data['slots'] > 0 && $event->users_registered()->count() > $data['slots'], 422);
             EventSetting::updateOrCreate(['event_id' => $event->id], [
                 'slots' => $data['slots'], 'reg_price' => $data['price'],

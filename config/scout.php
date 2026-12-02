@@ -48,6 +48,9 @@ return [
 
     'queue' => false,
 
+    // Do not publish index changes for rolled-back game/content transactions.
+    'after_commit' => true,
+
     /*
     |--------------------------------------------------------------------------
     | Algolia Configuration

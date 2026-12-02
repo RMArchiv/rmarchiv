@@ -39,6 +39,13 @@ if (!\Illuminate\Support\Facades\Schema::hasTable('users')
 
 $account = \Tests\Support\ArchiveFixtures::account('ci-browser-session');
 \Tests\Support\ArchiveFixtures::account('ci-browser-recipient');
+\Tests\Support\ArchiveFixtures::account('ci-browser-editor', 'ci-content-editor');
+$role = \DB::table('user_roles')->where('name', 'ci-content-editor')->value('id');
+foreach (['create-games', 'admin-user'] as $permission) {
+    $id = \DB::table('user_permissions')->where('name', $permission)->value('id')
+        ?: \DB::table('user_permissions')->insertGetId(['name' => $permission]);
+    \DB::table('user_permission_role')->insertOrIgnore(['role_id' => $role, 'permission_id' => $id]);
+}
 \Tests\Support\ArchiveFixtures::game($account);
 \Tests\Support\ArchiveFixtures::game($account, true);
 echo "Isolated browser fixture ready\n";

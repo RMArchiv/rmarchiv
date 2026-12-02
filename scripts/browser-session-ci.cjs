@@ -79,13 +79,13 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await page.waitForFunction(() => window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized === 'ready');
         assert.equal(await page.locator('#msg').getAttribute('data-upload-url'), '/attachment/message');
         await page.locator('#inputSubject').fill('CI private image');
-        const uploadFixture = browserPage => browserPage.evaluate(async () => {
+        const uploadFixture = (browserPage, editorName = 'msg') => browserPage.evaluate(async name => {
             const canvas = document.createElement('canvas');
             canvas.width = canvas.height = 16;
             canvas.getContext('2d').fillRect(0, 0, 16, 16);
             const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-            window.rmarchivEditors.msg.execute('uploadImage', { file: [new File([blob], 'fixture.png', { type: 'image/png' })] });
-        });
+            window.rmarchivEditors[name].execute('uploadImage', { file: [new File([blob], 'fixture.png', { type: 'image/png' })] });
+        }, editorName);
         await uploadFixture(page);
         await page.waitForFunction(() => window.rmarchivEditors.msg.getData().includes('/storage/message-attachments/'));
         const body = await page.evaluate(() => window.rmarchivEditors.msg.getData());
@@ -147,6 +147,32 @@ const sessionName = '__Host-rmarchiv-dev-session';
             assert.ok((await page.content()).includes(mediaPath));
             console.log('Isolated private ' + kind + ' image upload and owner access passed.');
         }
+        // Authorized game and event editors use the same context-aware uploader.
+        const editorContext = await newContext();
+        const editorPage = await editorContext.newPage();
+        await editorPage.goto(origin + '/login', { waitUntil: 'domcontentloaded' });
+        await editorPage.locator('#email').fill('ci-browser-editor@example.invalid');
+        await editorPage.locator('#password').fill('fixture-password-not-for-deployment');
+        await Promise.all([
+            editorPage.waitForURL(url => url.pathname !== '/login'),
+            editorPage.locator('form[action$="/login"] button[type=submit]').click(),
+        ]);
+        const catalog = await editorPage.evaluate(async () => (await fetch('/api/v3/games')).json());
+        const game = catalog.data.find(game => game.title === 'Synthetic Public Game');
+        assert.ok(game);
+        for (const [kind, path, editorName] of [['game', '/games/' + game.id + '/edit', 'msg'], ['event', '/events/create', 'desc']]) {
+            assert.equal((await editorPage.goto(origin + path, { waitUntil: 'domcontentloaded' })).status(), 200);
+            await editorPage.waitForFunction(name => window.rmarchivEditors?.[name] && document.getElementById(name)?.dataset.editorInitialized === 'ready', editorName);
+            assert.equal(await editorPage.locator('#' + editorName).getAttribute('data-upload-url'), '/attachment/content/' + kind);
+            await uploadFixture(editorPage, editorName);
+            await editorPage.waitForFunction(name => window.rmarchivEditors[name].getData().includes('/storage/content-attachments/'), editorName);
+            const markdown = await editorPage.evaluate(name => window.rmarchivEditors[name].getData(), editorName);
+            const mediaPath = markdown.match(/\/storage\/content-attachments\/[a-f0-9-]+\.png/)[0];
+            assert.equal((await fetchMedia(editorPage, mediaPath)).status, 200);
+            assert.equal((await fetchMedia(recipientPage, mediaPath)).status, 404);
+            console.log('Isolated ' + kind + ' editor upload and private draft passed.');
+        }
+        await editorContext.close();
         await recipientContext.close();
 
         // Replaying the pre-login guest session cannot authenticate a second browser.

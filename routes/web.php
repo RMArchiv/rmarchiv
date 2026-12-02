@@ -298,7 +298,7 @@ Route::group(['prefix' => 'events', 'middleware' => ['permission:admin-user']], 
 // TODO check for auth to reduce harm
 //Attachment Routen
 Route::post('attachment/upload', 'SubmitController@attachment_submit')->middleware('auth')->middleware('throttle:30,1,image-upload');
-Route::post('attachment/content/{context}', 'SubmitController@content_attachment_submit')->whereIn('context', ['news', 'report'])->middleware('auth')->middleware('throttle:30,1,image-upload')->name('attachment.content');
+Route::post('attachment/content/{context}', 'SubmitController@content_attachment_submit')->whereIn('context', ['news', 'report', 'game', 'event'])->middleware('auth')->middleware('throttle:30,1,image-upload')->name('attachment.content');
 Route::get('storage/content-attachments/{filename}', 'StoredContentController@contentAttachment')->name('storage.content-attachment');
 Route::post('attachment/message', 'SubmitController@message_attachment_submit')->middleware('auth')->middleware('throttle:30,1,image-upload')->name('attachment.message');
 Route::get('storage/message-attachments/{filename}', 'StoredContentController@messageAttachment')->name('storage.message-attachment');

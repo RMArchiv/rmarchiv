@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\News;
+use App\Models\Game;
+use App\Models\Event;
 use App\Models\User;
 use App\Models\UserReport;
 use Illuminate\Http\UploadedFile;
@@ -20,11 +22,17 @@ final class ContentAttachments
     private const NAME = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|gif|webp)';
     private const MAX_DRAFTS = 32;
     private const DRAFT_HOURS = 24;
+    private const CONTEXTS = [
+        'news' => [News::class, 'news_id', 'news_md'],
+        'report' => [UserReport::class, 'report_id', 'reason'],
+        'game' => [Game::class, 'game_id', 'desc_md'],
+        'event' => [Event::class, 'event_id', 'description'],
+    ];
 
     public function upload(User $owner, UploadedFile $file, string $context): string
     {
-        abort_unless(in_array($context, ['news', 'report'], true), 404);
-        abort_unless(Gate::forUser($owner)->allows('create', $context === 'news' ? News::class : UserReport::class), 403);
+        abort_unless(isset(self::CONTEXTS[$context]), 404);
+        abort_unless(Gate::forUser($owner)->allows('create', self::CONTEXTS[$context][0]), 403);
         $extension = strtolower($file->getClientOriginalExtension());
         abort_unless(UploadContent::image($file->getRealPath(), $extension), 422);
         $filename = Str::uuid()->toString().'.'.$extension;
@@ -35,7 +43,7 @@ final class ContentAttachments
             DB::transaction(function () use ($owner, $context, $file, $filename, $disk, &$written) {
                 User::whereKey($owner->id)->lockForUpdate()->firstOrFail();
                 $recent = DB::table('content_attachments')->where('user_id', $owner->id)
-                    ->whereNull('news_id')->whereNull('report_id')
+                    ->whereNull('news_id')->whereNull('report_id')->whereNull('game_id')->whereNull('event_id')->whereNull('bound_at')
                     ->where('created_at', '>=', now()->subHours(self::DRAFT_HOURS))->count();
                 abort_if($recent >= self::MAX_DRAFTS, 429);
                 abort_if($disk->exists(self::FOLDER.'/'.$filename), 503);
@@ -68,25 +76,29 @@ final class ContentAttachments
     }
 
     /** Call within the transaction that creates or updates the owning record. */
-    public function bind(News|UserReport $content, User $actor): void
+    public function bind(News|UserReport|Game|Event $content, User $actor): void
     {
-        $isNews = $content instanceof News;
-        $context = $isNews ? 'news' : 'report';
-        $column = $isNews ? 'news_id' : 'report_id';
-        $otherColumn = $isNews ? 'report_id' : 'news_id';
-        $names = self::names($isNews ? $content->news_md : $content->reason);
+        $context = match (true) {
+            $content instanceof News => 'news',
+            $content instanceof UserReport => 'report',
+            $content instanceof Game => 'game',
+            $content instanceof Event => 'event',
+        };
+        [, $column, $field] = self::CONTEXTS[$context];
+        $names = self::names($content->{$field});
         abort_if(count($names) > self::MAX_DRAFTS, 422);
         sort($names);
         foreach ($names as $name) {
             $attachment = DB::table('content_attachments')->where('filename', $name)->lockForUpdate()->first();
-            abort_unless($attachment && $attachment->context === $context && $attachment->{$otherColumn} === null, 404);
+            abort_unless($attachment && $attachment->context === $context
+                && $this->validBinding($attachment, $column), 404);
             if ($attachment->{$column} !== null) {
                 abort_unless((int) $attachment->{$column} === (int) $content->id, 404);
                 continue;
             }
-            abort_unless((int) $attachment->user_id === (int) $actor->id && $this->draftValid($attachment), 404);
+            abort_unless($attachment->bound_at === null && (int) $attachment->user_id === (int) $actor->id && $this->draftValid($attachment), 404);
             DB::table('content_attachments')->where('filename', $name)->update([
-                $column => $content->id, 'updated_at' => now(),
+                $column => $content->id, 'bound_at' => now(), 'updated_at' => now(),
             ]);
         }
     }
@@ -100,21 +112,39 @@ final class ContentAttachments
         if (!$attachment) {
             return false;
         }
-        if ($attachment->news_id === null && $attachment->report_id === null) {
-            return $viewer && (int) $attachment->user_id === (int) $viewer->id && $this->draftValid($attachment);
+        $definition = self::CONTEXTS[$attachment->context] ?? null;
+        if (!$definition) {
+            return false;
         }
+        [$model, $column, $field] = $definition;
+        if (!$this->validBinding($attachment, $column)) {
+            return false;
+        }
+        if ($attachment->{$column} === null) {
+            return $attachment->bound_at === null && $viewer && (int) $attachment->user_id === (int) $viewer->id && $this->draftValid($attachment);
+        }
+        $content = $model::find($attachment->{$column});
+        if (!$content || !in_array($filename, self::names($content->{$field}), true)) {
+            return false;
+        }
+        if ($content instanceof Game) {
+            if ($content->deleted_at !== null) {
+                return false;
+            }
+            return Game::visibleTo($viewer)->whereKey($content->id)->exists()
+                || ($viewer && Gate::forUser($viewer)->allows('update', $content));
+        }
+        return Gate::forUser($viewer)->allows('view', $content);
+    }
 
-        if ($attachment->context === 'news' && $attachment->news_id !== null && $attachment->report_id === null) {
-            $news = News::find($attachment->news_id);
-            return $news !== null && in_array($filename, self::names($news->news_md), true)
-                && Gate::forUser($viewer)->allows('view', $news);
+    private function validBinding(object $attachment, string $column): bool
+    {
+        foreach (self::CONTEXTS as [, $target]) {
+            if ($target !== $column && $attachment->{$target} !== null) {
+                return false;
+            }
         }
-        if ($attachment->context === 'report' && $attachment->report_id !== null && $attachment->news_id === null) {
-            $report = UserReport::find($attachment->report_id);
-            return $viewer && $report && in_array($filename, self::names($report->reason), true)
-                && Gate::forUser($viewer)->allows('view', $report);
-        }
-        return false;
+        return true;
     }
 
     private function draftValid(object $attachment): bool
