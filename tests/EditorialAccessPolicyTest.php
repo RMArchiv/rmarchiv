@@ -206,7 +206,9 @@ final class EditorialAccessPolicyTest extends TestCase
             ->assertSee('value="Fixture wizard"', false)->assertSee('value="Fixture description"', false)
             ->assertSee('value="invalid"', false)->assertSee('id="url-error"', false);
         $this->post($path, [...$details,'content_type'=>'archive'])->assertOk()
-            ->assertSee('id="fine-uploader"', false)->assertSee('id="qq-template"', false);
+            ->assertSee('id="fine-uploader"', false)->assertSee('id="qq-template"', false)
+            ->assertSee(__('resource_upload.choose'))->assertSee(__('resource_upload.drop'))
+            ->assertSee('aria-label="'.__('resource_upload.cancel').'"', false);
         $this->assertDatabaseMissing('resources', ['title'=>'Fixture wizard']);
     }
 

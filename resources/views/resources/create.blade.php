@@ -100,7 +100,7 @@
     </div>
     @if($step === 4 && $contentType !== 'url')
     <script type="text/template" id="qq-template">
-        <div class="qq-uploader-selector qq-uploader qq-gallery" qq-drop-area-text="Drop files here">
+        <div class="qq-uploader-selector qq-uploader qq-gallery" qq-drop-area-text="{{ __('resource_upload.drop') }}">
             <div class="qq-total-progress-bar-container-selector qq-total-progress-bar-container">
                 <div role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"
                      class="qq-total-progress-bar-selector qq-progress-bar qq-total-progress-bar"></div>
@@ -109,10 +109,10 @@
                 <span class="qq-upload-drop-area-text-selector"></span>
             </div>
             <div class="qq-upload-button-selector qq-upload-button">
-                <div>{{ trans('app.upload.action') }}</div>
+                <div>{{ __('resource_upload.choose') }}</div>
             </div>
             <span class="qq-drop-processing-selector qq-drop-processing">
-                    <span>Processing dropped files...</span>
+                    <span>{{ __('resource_upload.processing') }}</span>
                     <span class="qq-drop-processing-spinner-selector qq-drop-processing-spinner"></span>
                 </span>
             <ul class="qq-upload-list-selector qq-upload-list" role="region" aria-live="polite"
@@ -125,30 +125,30 @@
                     </div>
                     <span class="qq-upload-spinner-selector qq-upload-spinner"></span>
                     <div class="qq-thumbnail-wrapper">
-                        <img class="qq-thumbnail-selector" qq-max-size="120" qq-server-scale>
+                        <img alt="" class="qq-thumbnail-selector" qq-max-size="120" qq-server-scale>
                     </div>
-                    <button type="button" class="qq-upload-cancel-selector qq-upload-cancel">X</button>
+                    <button type="button" class="qq-upload-cancel-selector qq-upload-cancel" aria-label="{{ __('resource_upload.cancel') }}">×</button>
                     <button type="button" class="qq-upload-retry-selector qq-upload-retry">
-                        <span class="qq-btn qq-retry-icon" aria-label="Retry"></span>
-                        Retry
+                        <span class="qq-btn qq-retry-icon" aria-hidden="true"></span>
+                        {{ __('resource_upload.retry') }}
                     </button>
 
                     <div class="qq-file-info">
                         <div class="qq-file-name">
                             <span class="qq-upload-file-selector qq-upload-file"></span>
                             <span class="qq-edit-filename-icon-selector qq-btn qq-edit-filename-icon"
-                                  aria-label="Edit filename"></span>
+                                  aria-label="{{ __('resource_upload.edit') }}"></span>
                         </div>
-                        <input class="qq-edit-filename-selector qq-edit-filename" tabindex="0" type="text">
+                        <input class="qq-edit-filename-selector qq-edit-filename" aria-label="{{ __('resource_upload.edit') }}" tabindex="0" type="text">
                         <span class="qq-upload-size-selector qq-upload-size"></span>
-                        <button type="button" class="qq-btn qq-upload-delete-selector qq-upload-delete">
-                            <span class="qq-btn qq-delete-icon" aria-label="Delete"></span>
+                        <button type="button" class="qq-btn qq-upload-delete-selector qq-upload-delete" aria-label="{{ __('resource_upload.delete') }}">
+                            <span class="qq-btn qq-delete-icon" aria-hidden="true"></span>
                         </button>
-                        <button type="button" class="qq-btn qq-upload-pause-selector qq-upload-pause">
-                            <span class="qq-btn qq-pause-icon" aria-label="Pause"></span>
+                        <button type="button" class="qq-btn qq-upload-pause-selector qq-upload-pause" aria-label="{{ __('resource_upload.pause') }}">
+                            <span class="qq-btn qq-pause-icon" aria-hidden="true"></span>
                         </button>
-                        <button type="button" class="qq-btn qq-upload-continue-selector qq-upload-continue">
-                            <span class="qq-btn qq-continue-icon" aria-label="Continue"></span>
+                        <button type="button" class="qq-btn qq-upload-continue-selector qq-upload-continue" aria-label="{{ __('resource_upload.resume') }}">
+                            <span class="qq-btn qq-continue-icon" aria-hidden="true"></span>
                         </button>
                     </div>
                 </li>
@@ -157,15 +157,15 @@
             <dialog class="qq-alert-dialog-selector">
                 <div class="qq-dialog-message-selector"></div>
                 <div class="qq-dialog-buttons">
-                    <button type="button" class="qq-cancel-button-selector">Close</button>
+                    <button type="button" class="qq-cancel-button-selector">{{ __('resource_upload.close') }}</button>
                 </div>
             </dialog>
 
             <dialog class="qq-confirm-dialog-selector">
                 <div class="qq-dialog-message-selector"></div>
                 <div class="qq-dialog-buttons">
-                    <button type="button" class="qq-cancel-button-selector">No</button>
-                    <button type="button" class="qq-ok-button-selector">Yes</button>
+                    <button type="button" class="qq-cancel-button-selector">{{ __('resource_upload.no') }}</button>
+                    <button type="button" class="qq-ok-button-selector">{{ __('resource_upload.yes') }}</button>
                 </div>
             </dialog>
 
@@ -173,8 +173,8 @@
                 <div class="qq-dialog-message-selector"></div>
                 <input type="text">
                 <div class="qq-dialog-buttons">
-                    <button type="button" class="qq-cancel-button-selector">Cancel</button>
-                    <button type="button" class="qq-ok-button-selector">Ok</button>
+                    <button type="button" class="qq-cancel-button-selector">{{ __('resource_upload.cancel') }}</button>
+                    <button type="button" class="qq-ok-button-selector">{{ __('resource_upload.ok') }}</button>
                 </div>
             </dialog>
         </div>
@@ -211,7 +211,7 @@
                 enableAuto: true
             },
             text: {
-                uploadButton: @json(__('app.upload.action'))
+                uploadButton: @json(__('resource_upload.choose'))
             },
             callbacks: {
                 onComplete: function (id, fileName, responseJSON) {
@@ -238,6 +238,10 @@
                     }
                 }
             }
+        });
+        // FineUploader creates the native file input dynamically.
+        document.querySelectorAll('#fine-uploader input[type=file]').forEach(input => {
+            input.setAttribute('aria-label', @json(__('resource_upload.choose')));
         });
     </script>
     @endif

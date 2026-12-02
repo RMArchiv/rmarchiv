@@ -82,3 +82,7 @@ Verlauf mit gemeinsamem Seitenkopf und bestehender Pagination, gemeinsame Eintr�
 ### Entwickler- und Maker-Verzeichnisse (#523)
 
 Gemeinsamer Seitenkopf und bestehende Breadcrumbs, responsive Verzeichnis-Karten mit umbrechenden Namenslinks und sichtbaren Spielzahlen. Entwickler-Sortierung über bestehende GET-Links mit aria-sort und sichtbarem Pfeil; Maker-Routen unverändert. Einträge ohne sichtbare Spiele und ohne Namen vor der Pagination ausschließen, bisherige GameVisibility-Regeln behalten. Leerzustände bei fehlenden Treffern; bestehende Detailseiten nutzen die gemeinsame Katalogliste, Modell im Controller statt wiederholter Blade-Queries laden. Keine neuen UI-Texte außerhalb vorhandener Übersetzungen. Keine Änderung der Datenhaltung oder Spielrechte.
+
+### Ressourcen-Assistent: Dateizweig (#520)
+
+Vorhandene FineUploader-Oberfläche im Assistenten nutzt Theme-Tokens für Auswahlbutton, Fokus und Dropzone; statische Dialog-/Bedienelemente sind de/en/es lokalisiert, initiales natives Dateifeld erhält zugänglichen Namen. Unveränderte Staging-, Größen-/Format-, Rechte- und Publish-Regeln. Legacy-FineUploader-/Server-Fehlermeldungen können weiterhin Englisch enthalten. Isolierter Browsernachweis für tatsächlichen Upload und Veröffentlichung zusätzlich zur URL-Variante erforderlich.

@@ -372,6 +372,42 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal(await wizard.locator('input[name=desc]').inputValue(),'Synthetic description');
         assert.ok(await wizard.locator('#url-error').isVisible());
         console.log('Isolated resource wizard steps, responsive layout and URL error recovery passed.');
+        // File branch: use the real FineUploader multipart request, not a mock.
+        assert.equal((await editorPage.goto(wizardPath)).status(),200);
+        await wizard.locator('#type').selectOption('gfx');
+        await nextStep();
+        await wizard.locator('#cat').selectOption('charset');
+        await nextStep();
+        await wizard.locator('#title').fill('CI resource image fixture');
+        await wizard.locator('#desc').fill('Synthetic upload description');
+        await wizard.locator('#content_type').selectOption('image');
+        await nextStep();
+        const fileInput = wizard.locator('#fine-uploader input[type=file]');
+        await fileInput.waitFor({state:'attached'});
+        await wizardLayout(4);
+        const png = Buffer.from(await editorPage.evaluate(() => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 16;
+            canvas.getContext('2d').fillRect(0,0,16,16);
+            return canvas.toDataURL('image/png').split(',')[1];
+        }), 'base64');
+        const uploadResponse = editorPage.waitForResponse(r => new URL(r.url()).pathname === '/resources/upload' && r.request().method() === 'POST');
+        await fileInput.setInputFiles({name:'ci-resource-fixture.png',mimeType:'image/png',buffer:png});
+        const staged = await uploadResponse;
+        assert.equal(staged.status(),200);
+        const stagedData = await staged.json();
+        assert.equal(stagedData.success,true);
+        await wizard.locator('input[name=uuid]').waitFor({state:'attached'});
+        assert.equal(await wizard.locator('input[name=uuid]').count(),1);
+        assert.equal(await wizard.locator('input[name=uuid]').inputValue(),stagedData.uuid);
+        assert.equal(await wizard.locator('input[name=ext]').inputValue(),'png');
+        await wizardLayout(4);
+        await Promise.all([
+            editorPage.waitForURL(origin+'/resources'),
+            wizard.locator('button[type=submit]').click(),
+        ]);
+        assert.ok(await editorPage.getByRole('link',{name:'CI resource image fixture',exact:true}).isVisible());
+        console.log('Isolated resource wizard file upload and publication passed.');
         const catalog = await editorPage.evaluate(async () => (await fetch('/api/v3/games')).json());
         const game = catalog.data.find(game => game.title === 'Synthetic Public Game');
         assert.ok(game);
