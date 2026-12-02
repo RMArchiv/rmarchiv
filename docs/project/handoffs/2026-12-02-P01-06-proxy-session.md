@@ -16,3 +16,7 @@ Datum 2026-12-02. Ausgangsrevision d0b8db7c, Branch dev, sauberer Arbeitsstand. 
 ## Fortsetzung / Rückrollpfad
 
 CI prüfen, #455 nicht schließen, solange erforderliche Proxy-/Session-/Browser-Nachweise fehlen. DEV-Login/Remember-me per autorisiertem Testkonto oder isoliertem Browser vollständig prüfen; keine echten Benutzerdaten verändern. DEV-Consent- und Drittinhalte-Abnahme sowie Sitemap/Sichtbarkeit gemäß P01-05 weiterhin offen. #396 bleibt IN_PROGRESS; P01-04 BLOCKED, DONE 3/52. Rückrollpfad: gezielter Revert, nur neu hinzugefügte DEV-TRUSTED_PROXIES-Zeile bei Bedarf entfernen, config:clear und view:clear; Rückkehr zu alten Cookie-Namen würde die Isolationskorrektur zurücknehmen und ist kein Normalbetrieb. Kein Schema-/Asset-/Dependency-Update, keine Produktionsfreigabe.
+
+## CI-Nachtrag
+
+CI 46780319267 für 381c4afa vollständig success; verify und rar-worker grün, PHPUnit 179 Tests/2991 Assertions. Synthetischer Login/Remember-me/Logout mit erzwungener CSRF-Prüfung und expliziter Proxy-Vertrag abgenommen. #455 bleibt offen wegen echter Browser-/Client-IP-Abnahme und verbleibendem Legacy-Parent-Domain-Vertrag. Nächster unabhängiger ursprünglicher Schritt: Consent-aware Discord-/YouTube-Einbettungen und Sitemap-Abgrenzung, Sichtbarkeit nur im Rahmen der belegten P01-05-Voraussetzungen. Keine Produktion.
