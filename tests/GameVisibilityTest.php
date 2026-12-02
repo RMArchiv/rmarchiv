@@ -105,8 +105,10 @@ final class GameVisibilityTest extends TestCase
         config(['services.backup_download.token' => $secret]);
         $headers = ['Authorization' => 'Bearer '.$secret];
         $this->postJson('/tako/downlbla', ['id' => $restricted['file']], $headers)->assertOk();
-        $this->postJson('/tako/downlbla', ['id' => $banned['file']], $headers)->assertForbidden();
-        $this->postJson('/tako/downlbla', ['id' => $deleted['file']], $headers)->assertForbidden();
+        $this->postJson('/tako/downlbla', ['id' => $banned['file']], $headers)->assertForbidden()
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->postJson('/tako/downlbla', ['id' => $deleted['file']], $headers)->assertForbidden()
+            ->assertHeader('Cache-Control', 'no-store, private');
         $this->assertSame([$public['game']], Game::catalogVisible()->pluck('id')->map(fn ($id) => (int) $id)->all());
     }
 }

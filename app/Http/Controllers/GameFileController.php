@@ -89,7 +89,10 @@ class GameFileController extends Controller
             && is_string($token) && hash_equals($secret, $token), 403);
         $request->validate(['id' => 'required|integer|min:1', 'filename' => 'prohibited']);
         $file = GamesFile::findOrFail($request->input('id'));
-        $this->authorize('backup', $file);
+        if (\Gate::denies('backup', $file)) {
+            return response()->json(['message' => 'Archive not accessible.'], 403)
+                ->header('Cache-Control', 'private, no-store');
+        }
         $path = app(\App\Services\ArchiveDownload::class)->path($file->filename, 'games');
 
         return response()->download($path, (string) $file->id, ['Cache-Control' => 'private, no-store']);

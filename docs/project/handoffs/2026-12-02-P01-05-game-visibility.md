@@ -19,3 +19,7 @@ Datum 2026-12-02. Ausgangsrevision e19737b1, dev sauber vor Umsetzung. OIDC #505
 ## Rest / Fortsetzung
 
 #454 offen: CI-Ergebnis prüfen und ggf. Regressionen korrigieren. Weitere historische Ausgabe-/Aggregat-/Tag-/Profil-/Listen-/API-Pfade und Cache-Grenzen prüfen, #467 Medienkontext (Attachments, Rohpfade, Player-Sitzungen etc.) gesondert. Vollständige Auth-/API-/Rollen-/Sichtbarkeitsmatrix und autorisierte Live-/OIDC-Provider-Abnahme #453 fehlen, P01-04-Abhängigkeit bleibt. #455/#396 BLOCKED, keine Freigabe durch weitere Teilimplementierungen. Rückrollpfad: gezielter Revert des App-/Test-/Dokumentationsdiffs, route:clear/view:clear; additive Spalte bleibt erhalten, kein blindes migrate:rollback oder Datenverlust. Keine Produktion.
+
+## CI-Folgekorrektur
+
+CI 46791460373: RAR-Worker success, Verify PHPUnit 194 Tests/3306 Assertions, ein Fehler in GameVisibilityTest (gesperrtes Archiv nach erfolgreichem Backup-Aufruf und API-Abfragen HTTP 500 statt 403), Browserstufe übersprungen. Expliziter 403-JSON-Response mit no-store bei unveränderter Gate-Ablehnung im Backup-Controller statt Exception-Rendering. Vorhandener Negativtest bleibt erhalten und prüft zusätzlich Cache-Header. Der detaillierte Stacktrace war nicht in den CI-Logs enthalten; tatsächlicher Erfolg muss durch nächste CI belegt werden. Keine Änderung der Berechtigungsbedingungen. #454 bleibt offen.
