@@ -56,6 +56,7 @@ foreach (['shoutbox', 'resource-add'] as $reason) {
 ]);
 \DB::table('user_credit_types')->insert(['title'=>'CI contributor']);
 $publicGame = \Tests\Support\ArchiveFixtures::game($account);
+\Tests\Support\ArchiveFixtures::savegame($account,$publicGame['file'],1);
 \Tests\Support\ArchiveFixtures::game($account, true);
 $comment = \DB::table('comments')->insertGetId([
     'user_id'=>$account->id, 'content_id'=>$publicGame['game'], 'content_type'=>'game',

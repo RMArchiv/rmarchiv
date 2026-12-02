@@ -784,3 +784,11 @@ body { font-size: var(--rm-body-size); }
 .rm-screenshot-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; gap:1rem; }
 .rm-screenshot-current { width:100%; height:auto; aspect-ratio:4/3; object-fit:contain; background:var(--rm-bg); }
 @media(max-width:767.98px) { .rm-screenshot-layout { grid-template-columns:minmax(0,1fr); } }
+
+// Personal save exports and native upload.
+.rm-savegame-list { display:grid; gap:.9rem; }
+.rm-savegame-version,.rm-savegame-slot { min-width:0; overflow-wrap:anywhere; }
+.rm-savegame-title { display:flex; align-items:flex-start; gap:.8rem; }
+.rm-savegame-title > i { color:var(--rm-accent); font-size:1.5rem; padding:.2rem; }
+.rm-savegame-meta { display:flex; flex-wrap:wrap; gap:.5rem 1rem; margin-top:.8rem; color:var(--rm-muted); }
+.rm-savegame-upload { max-width:48rem; scroll-margin-top:1rem; }

@@ -181,6 +181,38 @@ const sessionName = '__Host-rmarchiv-dev-session';
         ]);
         await page.setViewportSize({width:1440,height:900});
         console.log('Isolated contribution hub, logo validation and upload passed.');
+        // Own saves: actual export, slot validation, upload and confirmed deletion.
+        assert.equal((await page.goto(origin+'/savegames/manager')).status(),200);
+        assert.equal(await page.locator('.rm-savegame-version').count(),1);
+        await contributeLayout('savegame overview');
+        const saveVersionUrl=await page.locator('.rm-savegame-version .card-footer a').getAttribute('href');
+        assert.equal((await page.goto(saveVersionUrl)).status(),200);
+        await contributeLayout('savegame details');
+        const saveCard=page.locator('.rm-savegame-slot');
+        assert.equal(await saveCard.count(),1);
+        const exportUrl=await saveCard.locator('a[href$="/download"]').getAttribute('href');
+        const exported=await context.request.get(exportUrl);
+        assert.equal(exported.status(),200);
+        assert.equal(await exported.text(),'synthetic-save-data');
+        const saveForm=page.locator('#savegame-upload form');
+        await saveForm.locator('#slot').selectOption('2');
+        await saveForm.locator('#file').evaluate(el=>el.removeAttribute('required'));
+        await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),saveForm.locator('button[type=submit]').click()]);
+        assert.equal(await saveForm.locator('#file').getAttribute('aria-invalid'),'true');
+        assert.equal(await saveForm.locator('#slot').inputValue(),'2');
+        // Minimal synthetic LSD header exercises the existing upload contract.
+        await saveForm.locator('#file').setInputFiles({name:'fixture.lsd',mimeType:'application/octet-stream',buffer:Buffer.concat([Buffer.from([11]),Buffer.from('LcfSaveData')])});
+        await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),saveForm.locator('button[type=submit]').click()]);
+        assert.equal(await saveCard.count(),2);
+        const uploaded=saveCard.filter({has:page.locator('h3', {hasText:/2$/})});
+        const uploadedExport=await context.request.get(await uploaded.locator('a[href$="/download"]').getAttribute('href'));
+        assert.equal(uploadedExport.status(),200);
+        assert.equal(Buffer.compare(await uploadedExport.body(),Buffer.concat([Buffer.from([11]),Buffer.from('LcfSaveData')])),0);
+        await uploaded.locator('summary').click();
+        await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),uploaded.locator('button[type=submit]').click()]);
+        assert.equal(await saveCard.count(),1);
+        await page.setViewportSize({width:1440,height:900});
+        console.log('Isolated savegame overview, export, validation, upload and deletion passed.');
         // Real CKEditor upload in an isolated private message.
         const recipients = await page.evaluate(async () => (await fetch('/ac_user/ci-browser-recipient')).json());
         assert.equal(recipients.length, 1);
@@ -448,8 +480,13 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await Promise.all([editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),creditForm.locator('button[type=submit]').click()]);
         assert.ok(await editorPage.locator('.rm-edit-relation-list').filter({hasText:'CI contributor'}).count());
         const screenshotUrl=origin+'/games/'+createdGame+'/screenshot/create/1';
-        await editorPage.locator('main a[href$="/screenshot/create/1"]').click();
+        const [slotResponse]=await Promise.all([
+            editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
+            editorPage.locator('main a[href$="/screenshot/create/1"]').click(),
+        ]);
+        assert.equal(slotResponse.status(),200);
         assert.equal(editorPage.url(),screenshotUrl);
+        await editorPage.locator('.rm-screenshot-slots').waitFor({state:'visible'});
         assert.equal(await editorPage.locator('.rm-screenshot-slots a').count(),16);
         await versionsLayout('screenshot empty');
         const screenshotForm=editorPage.locator('form[action*="/screenshot/upload/"]');
@@ -467,7 +504,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal((await editorPage.goto(screenshotUrl)).status(),200);
         assert.equal(await editorPage.locator('.rm-screenshot-slot[aria-current=page] img').count(),1);
         await versionsLayout('screenshot occupied');
-        await editorPage.locator('.rm-screenshot-slot[href$="/create/16"]').click();
+        await Promise.all([editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),editorPage.locator('.rm-screenshot-slot[href$="/create/16"]').click()]);
         assert.equal(await editorPage.locator('.rm-screenshot-slot[aria-current=page]').getAttribute('href'),origin+'/games/'+createdGame+'/screenshot/create/16');
         await screenshotForm.locator('#file').setInputFiles({name:'ci-screen-16.png',mimeType:'image/png',buffer:screenshotPng});
         await Promise.all([editorPage.waitForURL(origin+'/screenshot/upload/success/'+createdGame),screenshotForm.locator('button[type=submit]').click()]);

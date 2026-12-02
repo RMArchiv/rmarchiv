@@ -1,126 +1,69 @@
 @extends('layouts.app')
-@section('pagetitle', trans('app.savegames'))
+@section('pagetitle', __('app.savegames'))
 @section('content')
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.savegames_for') }}: {{ $gamefile->game->title }}
-                        <small>{{ $gamefile->game->subtitle }}</small>
-                    </h1>
-                    {!! Breadcrumbs::render('savegamemanager.show', $gamefile) !!}
+<div class="container">
+    <x-common.page-heading :title="__('app.savegames_for').': '.$gamefile->game->title" :eyebrow="__('app.savegame_manager')" :description="__('app.gamefile_version').' '.$gamefile->release_version" icon="fa-save">
+        {!! Breadcrumbs::render('savegamemanager.show',$gamefile) !!}
+        <x-slot:actions>
+            <a class="btn btn-secondary" href="{{ action('SavegameManagerController@index') }}">{{ __('savegames_ui.back') }}</a>
+            @unless($gamefile->trashed())<a class="btn btn-primary" href="#savegame-upload">{{ __('app.upload_savegame') }}</a>@endunless
+        </x-slot:actions>
+    </x-common.page-heading>
+    <x-common.form-errors />
+    @if($gamefile->trashed())<div class="alert alert-warning" role="status">{{ __('app.archive_save_export_notice') }}</div>@endif
+    <section class="rm-savegame-list" aria-labelledby="rm-savegame-slots">
+        <h2 class="h5" id="rm-savegame-slots">{{ trans_choice('savegames_ui.count', count($savegames), ['count'=>count($savegames)]) }}</h2>
+        @forelse($savegames as $s)
+            <article class="card rm-savegame-slot">
+                <div class="card-body">
+                    <h3 class="h5">{{ __('savegames_ui.slot', ['slot'=>$s['slot']]) }}</h3>
+                    @if(isset($s['data'][100]['char1_face']['img_idx'], $s['data'][100]['char1_face']['url']) && $s['data'][100]['char1_face']['url'] !== '')
+                        <span aria-hidden="true" class="facei face_{{ $s['data'][100]['char1_face']['img_idx']+1 }}" style="background-image: url({{ $s['data'][100]['char1_face']['url'] }})"></span>
+                    @endif
+                    @if(isset($s['data'][100]['char1_name']['data']))
+                        <strong>{{ $s['data'][100]['char1_name']['data'] }}</strong>
+                        <p>{{ __('app.level') }}: {{ $s['data'][100]['char1_level']['data'] ?? '–' }} · {{ __('app.hp') }}: {{ $s['data'][100]['char1_hp']['data'] ?? '–' }}</p>
+                    @else
+                        <p class="text-muted">{{ __('savegames_ui.metadata_unavailable') }}</p>
+                    @endif
+                    <p class="mb-0 text-muted">{{ __('app.date') }}: <time datetime="{{ $s['date']->toAtomString() }}">{{ $s['date']->copy()->locale(app()->getLocale())->isoFormat('LLL') }}</time></p>
                 </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12">
-                @if ($errors->any())
-                    <div class="alert alert-danger">
-                        <ul>
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
-                @if ($gamefile->trashed())
-                    <div class="alert alert-warning" role="status">{{ trans('app.archive_save_export_notice') }}</div>
-                @endif
-                <div class="card">
-                    <div class="card-header">
-                        {{ trans('app.savegames') }}
-                        @unless($gamefile->trashed())
-                            <div class="float-end">
-                                <button type="button" class="btn btn-secondary btn-xs" data-bs-toggle="modal" data-bs-target=".savegame-upload">{{ trans('app.upload.action') }}</button>
-                            </div>
-                        @endunless
-                    </div>
-                    <ul class="media-list">
-                        @foreach($savegames as $s)
-                            <li class="media">
-                                <div class="media-body active">
-                                    <div class="media">
-                                        @if(isset($s['data'][100]['char1_face']['img_idx'], $s['data'][100]['char1_face']['url']))
-                                        <div class="float-start">
-                                            <span class="facei face_{{ $s['data'][100]['char1_face']['img_idx']+1 }} mb-3" style="background-image: url({{ $s['data'][100]['char1_face']['url'] }})">faceset</span>
-                                        </div>
-                                        @endif
-                                        <div class="btn-group float-end img-rounded" role="group">
-                                            <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target=".savegame-delete-{{ $s['id'] }}">{{ trans('app.delete') }}</button>
-                                            <a href="{{ action('SavegameManagerController@download', $s['id']) }}" class="btn btn-secondary btn-sm">{{ trans('app.download') }}</a>
-                                            @can('play', $gamefile)
-                                                <a href="{{ action('Player2kController@index', $gamefile_id).'?load-game-id='.$s['slot'] }}" class="btn btn-primary btn-sm">{{ trans('app.play_in_browser') }}</a>
-                                            @endcan
-                                        </div>
-                                        <div class="media-body">
-                                            Slot: {{ $s['slot'] }}<br>
-                                            <strong>Name: {{ $s['data'][100]['char1_name']['data'] ?? '—' }}</strong>
-                                            <br>
-                                            <small class="text-muted">
-                                                {{ trans('app.level') }}: {{ $s['data'][100]['char1_level']['data'] ?? '—' }}
-                                                <span> • </span>
-                                                {{ trans('app.hp') }}: {{ $s['data'][100]['char1_hp']['data'] ?? '—' }}
-                                                <span> • </span>
-                                                {{ trans('app.date') }}: {{ $s['date'] }}
-                                            </small>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="modal fade savegame-delete-{{ $s['id'] }}" tabindex="-1" role="dialog" aria-labelledby="myLargeModalLabel">
-                                    <div class="modal-dialog modal-lg">
-                                        <div class="modal-content">
-                                            <div class="modal-body">
-                                                <H2>{{ trans('app.delete_savegame') }}</H2>
-                                                <h4>{{ trans('app.are_you_sure_to_delete_savegame') }}</h4>
-                                                <form method="POST" action="{{ action('SavegameManagerController@delete', $s['id']) }}" class="d-inline">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-danger btn-sm">{{ trans('app.confirm_delete') }}</button>
-                                                </form>
-                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ trans('app.close') }}</button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
+                <div class="card-footer rm-form-actions">
+                    <a class="btn btn-secondary" href="{{ action('SavegameManagerController@download',$s['id']) }}">{{ __('app.download') }}</a>
+                    @can('play',$gamefile)
+                        <a class="btn btn-primary" href="{{ action('Player2kController@index',$gamefile_id).'?load-game-id='.$s['slot'] }}">{{ __('app.play_in_browser') }}</a>
+                    @endcan
+                    <x-common.confirm-delete :action="action('SavegameManagerController@delete',$s['id'])" />
                 </div>
-            </div>
-        </div>
-    </div>
-
+            </article>
+        @empty
+            <div class="card card-body"><x-common.state state="empty" :title="__('savegames_ui.empty_version')" /></div>
+        @endforelse
+    </section>
     @unless($gamefile->trashed())
-    <div class="modal fade savegame-upload" tabindex="-1" role="dialog" aria-labelledby="myLargeModalLabel">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-body">
-                    <form method="POST" action="{{ action('SavegameManagerController@store') }}" enctype="multipart/form-data">
-                        @csrf
-                    <input type="hidden" name="gamefile_id" value="{{$gamefile->id}}">
-                    <H2>{{ trans('app.upload_savegame') }}</H2>
-                    <h4>{{ trans('app.upload_savegames_only_for_the_right_gameversion') }}</h4>
-                    <label for="file">{{ trans('app.savegame') }}:</label>
-                    <input name="file" id="file" type="file" value=""/>
-                    <br>
-                    <label for="slot">{{ trans('app.savegame_slot') }}:</label><br>
-                    <select class="form-select" name="slot" id="slot">
-                        @for($i = 1; $i <= 15; $i++)
-                            <option value="{{ $i }}">{{ $i }}</option>
+        <section class="card mt-3 rm-editorial-form rm-savegame-upload" id="savegame-upload" aria-labelledby="rm-savegame-upload-heading">
+            <h2 class="card-header h5 mb-0" id="rm-savegame-upload-heading">{{ __('app.upload_savegame') }}</h2>
+            <form method="POST" action="{{ action('SavegameManagerController@store') }}" enctype="multipart/form-data">
+                @csrf
+                <input type="hidden" name="gamefile_id" value="{{ $gamefile->id }}">
+                <div class="card-body">
+                    <p>{{ __('app.upload_savegames_only_for_the_right_gameversion') }}</p>
+                    <div class="rm-field">
+                        <label class="form-label" for="file">{{ __('app.savegame') }}</label>
+                        <input type="file" id="file" name="file" accept=".lsd" required class="form-control @error('file') is-invalid @enderror" aria-describedby="savegame-file-help @error('file') savegame-file-error @enderror" @error('file') aria-invalid="true" @enderror>
+                        <p class="form-text" id="savegame-file-help">{{ __('savegames_ui.file_help') }}</p>
+                        @error('file')<div class="invalid-feedback" id="savegame-file-error">{{ $message }}</div>@enderror
+                    </div>
+                    <x-common.select-field name="slot" :label="__('app.savegame_slot')" required>
+                        @for($i=1;$i<=15;$i++)
+                            <option value="{{ $i }}" @selected(is_scalar(old('slot',1)) && (string)old('slot',1)===(string)$i)>{{ __('savegames_ui.slot',['slot'=>$i]) }}{{ in_array($i,array_column($savegames,'slot')) ? ' · '.__('savegames_ui.occupied') : '' }}</option>
                         @endfor
-                    </select>
-                    <br>
-                    <p class="text-danger">
-                        {{ trans('app.attention_uploading_can_overwrite') }}
-                    </p>
-                    <br><br>
-                    <button type="submit" class="btn btn-secondary">{{ trans('app.upload.action') }}</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ trans('app.close') }}</button>
-                    </form>
+                    </x-common.select-field>
+                    <p class="text-warning mb-0">{{ __('app.attention_uploading_can_overwrite') }}</p>
                 </div>
-            </div>
-        </div>
-    </div>
+                <div class="card-footer rm-form-actions"><button type="submit" class="btn btn-primary">{{ __('app.upload.action') }}</button></div>
+            </form>
+        </section>
     @endunless
+</div>
 @endsection
