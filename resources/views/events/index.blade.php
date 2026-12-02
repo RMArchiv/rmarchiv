@@ -1,63 +1,30 @@
 @extends('layouts.app')
+@section('pagetitle', __('events.title'))
 @section('content')
-    <div class="container" id='content'>
-        <h1>eventliste</h1>
-        <table id='rmarchivbox_groupmain' class='table pagedtable'>
-            <thead>
-            <tr class='sortable'>
-                <th>status</th>
-                <th>eventname</th>
-                <th>beginn</th>
-                <th>ende</th>
-                <th>anmeldungen</th>
-                <th>freie plätze</th>
-                <th>anmeldung offen</th>
-                <th>kommentare</th>
-                <th>erstellt am</th>
-            </tr>
-            </thead>
-            @foreach($events as $e)
-                <tr>
-                    <td>
-                        @if($e->start_date > \Carbon\Carbon::now())
-                            <span style="color: green;">steht an</span>
-                        @elseif($e->start_date < \Carbon\Carbon::now() and $e->end_date > \Carbon\Carbon::now())
-                            <span style="color: yellow;">läuft</span>
-                        @elseif($e->end_date < \Carbon\Carbon::now())
-                            <span style="color: red;">vorbei</span>
-                        @endif
-                    </td>
-                    <td><a href="{{ action('EventController@show', $e->id) }}">{{ $e->title }}</a></td>
-                    <td><time datetime='{{ $e->start_date }}' title='{{ $e->start_date }}'>{{ \Carbon\Carbon::parse($e->start_date)->diffForHumans() }}</time></td>
-                    <td><time datetime='{{ $e->end_date }}' title='{{ $e->end_date }}'>{{ \Carbon\Carbon::parse($e->end_date)->diffForHumans() }}</time></td>
-                    <td>{{ $e->users_registered->count() }}</td>
-                    <td>{{ $e->settings->slots }}</td>
-                    <td>
-                        @if($e->end_date < \Carbon\Carbon::now())
-                            <span style="color: red;">vorbei</span>
-                        @else
-                            @if($e->settings->reg_allowed)
-                                @if($e->settings->reg_start_date > \Carbon\Carbon::now())
-                                    <span style="color: green;">steht an</span>
-                                @elseif($e->settings->reg_start_date < \Carbon\Carbon::now() and $e->settings->reg_end_date > \Carbon\Carbon::now())
-                                    <span style="color: yellow;">anmeldung läuft</span>
-                                @elseif($e->settings->reg_end_date < \Carbon\Carbon::now())
-                                    <span style="color: red;">anmeldung geschlossen</span>
-                                @endif
-                            @else
-                                <span>–</span>
-                            @endif
-                        @endif
-                    </td>
-                    <td>{{ $e->comments->count() }}</td>
-                    <td><time datetime='{{ $e->created_at }}' title='{{ $e->created_at }}'>{{ \Carbon\Carbon::parse($e->created_at)->diffForHumans() }}</time></td>
-                </tr>
-            @endforeach
-
-        </table>
-
-        <div class="content">
-            wenn du ein neues event anlegen willst, dann mach das gerne <a href="{{ action('EventController@create') }}">hier</a>.
-        </div>
+<div class="container">
+    <x-common.page-heading :title="__('events.title')" :eyebrow="__('home.community_kicker')" :description="__('events.intro')" icon="fa-calendar">
+        <x-slot:actions>@can('create', \App\Models\Event::class)<a class="btn btn-primary" href="{{ route('events.create') }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ __('events.create') }}</a>@endcan</x-slot:actions>
+        {!! Breadcrumbs::render('events') !!}
+    </x-common.page-heading>
+    <div class="rm-event-summary">
+        <div><i class="fa fa-calendar" aria-hidden="true"></i><strong>{{ $active->count() }}</strong><span>{{ __('events.upcoming_section') }}</span></div>
+        <div><i class="fa fa-history" aria-hidden="true"></i><strong>{{ $past->count() }}</strong><span>{{ __('events.past_section') }}</span></div>
+        <div><i class="fa fa-user-check" aria-hidden="true"></i><strong>{{ $active->where('viewer_registered', true)->count() }}</strong><span>{{ __('events.my_active') }}</span></div>
     </div>
+    <nav class="rm-event-jump" aria-label="{{ __('events.title') }}">
+        <a href="#events-active">{{ __('events.upcoming_section') }}</a><a href="#events-past">{{ __('events.past_section') }}</a>
+    </nav>
+    @foreach(['active'=>$active, 'past'=>$past] as $group=>$entries)
+        <section class="rm-event-section" aria-labelledby="events-{{ $group }}">
+            <h2 id="events-{{ $group }}">{{ __('events.'.($group === 'active' ? 'upcoming_section' : 'past_section')) }}</h2>
+            <div class="rm-event-grid">
+                @forelse($entries as $event)
+                    @include('events._card')
+                @empty
+                    <div class="card card-body rm-event-empty"><x-common.state state="empty" :title="__('events.'.($group === 'active' ? 'no_upcoming' : 'no_past'))" /></div>
+                @endforelse
+            </div>
+        </section>
+    @endforeach
+</div>
 @endsection

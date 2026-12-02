@@ -79,6 +79,29 @@ class Event extends Model
             && ((int) $settings->slots === 0 || $this->users_registered()->count() < (int) $settings->slots);
     }
 
+    public function phase(): string
+    {
+        return now()->gt(\Carbon\Carbon::parse($this->end_date)) ? 'past'
+            : (now()->lt(\Carbon\Carbon::parse($this->start_date)) ? 'upcoming' : 'running');
+    }
+
+    // Display only: mutations still use registrationOpen() under the event lock.
+    public function registrationStatus(): string
+    {
+        $settings = $this->settings;
+        if (!$settings || !$settings->reg_allowed || !$settings->reg_start_date || !$settings->reg_end_date) {
+            return 'disabled';
+        }
+        if ($this->phase() === 'past' || now()->gt(\Carbon\Carbon::parse($settings->reg_end_date)->endOfDay())) {
+            return 'closed';
+        }
+        if (now()->lt(\Carbon\Carbon::parse($settings->reg_start_date))) {
+            return 'pending';
+        }
+        $count = $this->users_registered_count ?? $this->users_registered()->count();
+        return (int) $settings->slots > 0 && $count >= (int) $settings->slots ? 'full' : 'open';
+    }
+
     public function user()
     {
         return $this->hasOne('App\Models\User', 'id', 'user_id');

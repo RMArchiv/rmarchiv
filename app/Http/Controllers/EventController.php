@@ -14,12 +14,19 @@ class EventController extends Controller
     public function index()
     {
         $this->authorize('viewAny', Event::class);
-        return view('events.index', ['events' => Event::with('settings')->orderByDesc('start_date')->get()]);
+        $events = Event::with('settings')->withCount('users_registered')
+            ->withExists(['users_registered as viewer_registered' => fn ($q) => $q->where('user_id', \Auth::id())])
+            ->orderByDesc('start_date')->get();
+        return view('events.index', [
+            'active' => $events->reject(fn (Event $event) => $event->phase() === 'past')->sortBy('start_date'),
+            'past' => $events->filter(fn (Event $event) => $event->phase() === 'past'),
+        ]);
     }
 
     public function show($id)
     {
-        $event = Event::with('settings')->findOrFail($id);
+        $event = Event::with(['settings', 'user:id,name', 'comments' => fn ($q) => $q->where('deleted', 0)->orderBy('created_at')])
+            ->withCount('users_registered')->findOrFail($id);
         $this->authorize('view', $event);
         abort_unless($event->settings, 404);
         return view('events.show', ['event' => $event, 'reg_user' => $event->users_registered()->where('user_id', \Auth::id())->get()]);
@@ -93,7 +100,7 @@ class EventController extends Controller
 
     public function register($eventid)
     {
-        $event = Event::with('settings')->findOrFail($eventid);
+        $event = Event::with('settings')->withCount('users_registered')->findOrFail($eventid);
         $this->authorize('register', $event);
         abort_unless($event->settings, 404);
         return view('events.register', ['event' => $event, 'reg_user' => $event->users_registered()->where('user_id', \Auth::id())->get()]);

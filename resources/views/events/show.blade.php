@@ -1,162 +1,84 @@
 @extends('layouts.app')
-@section('pagetitle', 'event: '.$event?->title)
+@section('pagetitle', $event->title)
 @section('content')
-    <div class="container" id="content">
-        @if(!empty($event))
-            <div id="prodpagecontainer">
-                <div class="rmarchivtbl rmarchivbox_newsbox" id="rmarchivbox_prodmain">
-                    <div class="d-flex flex-row justify-content-between">
-                        <h2>
-                            {{ $event->title }}
-                        </h2>
-
-                        @if(Auth::check())
-                            <div class='btn-toolbar align-self-start'>
-                                <div class='btn-group'>
-                                    {{-- @permission(('create-events')) --}}
-                                        <a href="{{ action('EventController@edit', [ 'id' => $event->id]) }}" role="button" class="btn btn-primary"><span class="fa fa-edit"></span></a>
-                                    {{-- @endpermission --}}
-                                </div>
-                            </div>
-                        @endif
-                    </div>
-                    <div class="content">
-                        <table id='rmarchiv_prodlist' class='boxtable pagedtable'>
-                            <tr>
-                                <td width="50%">
-                                    {!! Markdown::convertToHtml($event->description) !!}
-                                </td>
-                                <td>
-                                    <table>
-                                        <tr>
-                                            <td>
-                                                Slots: {{ $event->users_registered->count() }}/{{ $event->settings->slots }}
-                                                @if($event->registrationOpen())
-                                                    @if($reg_user->count() == 0)
-                                                        [<a href="{{ action('EventController@register', $event->id) }}">anmelden</a>]
-                                                    @else
-                                                        (du bist angemeldet)
-                                                    @endif
-                                                @else
-                                                    (anmeldung geschlossen)
-                                                @endif
-                                            </td>
-                                        </tr>
-                                    </table>
-                                </td>
-                            </tr>
-                        </table>
-
-                    </div>
-                    <div class="foot">
-                        Event erstellt von <a href='{{ url('users', $event->user_id) }}'>{{ $event->user->name }}</a> :: <time datetime='{{ $event->created_at }}' title='{{ $event->created_at }}'>{{ \Carbon\Carbon::parse($event->created_at)->diffForHumans() }}</time>
-                    </div>
-                    @if(Auth::check())
-                        <div class="foot d-flex gap-1">
-                            @if(Auth::user()->settings->is_admin)
-                            <form action="{{ url('/event', $event->id) }}" method="post">
-                                {{ csrf_field() }}
-                                <input type="hidden" name="_method" value="DELETE">
-                                {{-- TODO: Delete has no implementation --}}
-                                <a href="" >
-                                    [{{ trans('app.delete') }}]
-                                </a>
-                            </form>
-                            @endif
-                            @permission(('edit-news'))
-                            :: <a href="{{ action('EventController@edit', $event->id) }}">[{{ trans('app.edit') }}]</a>
-                            @endpermission
-                        </div>
-                    @endif
+<div class="container">
+    <x-common.page-heading :title="$event->title" :eyebrow="__('events.title')" icon="fa-calendar">
+        <x-slot:actions>
+            @can('update', $event)<a class="btn btn-secondary" href="{{ route('events.edit', $event->id) }}"><i class="fa fa-edit" aria-hidden="true"></i> {{ __('app.edit') }}</a>@endcan
+            @if($reg_user->isEmpty() && $event->registrationStatus() === 'open')
+                @can('register', $event)<a class="btn btn-primary" href="{{ route('events.register', $event->id) }}">{{ __('events.register') }}</a>@endcan
+            @endif
+        </x-slot:actions>
+        {!! Breadcrumbs::render('events.show', $event) !!}
+    </x-common.page-heading>
+    <div class="rm-event-detail">
+        <section class="card" aria-labelledby="event-description">
+            <h2 class="card-header h5 mb-0" id="event-description">{{ __('app.description') }}</h2>
+            <div class="card-body rm-editorial-prose">{!! \App\Helpers\InlineBoxHelper::renderMarkdown($event->description, null, false) !!}</div>
+            @if($event->user)<div class="card-footer">{{ __('app.submitted_by') }} <a href="{{ url('users', $event->user_id) }}">{{ $event->user->name }}</a></div>@endif
+        </section>
+        <aside class="card" aria-labelledby="event-registration">
+            <h2 class="card-header h5 mb-0" id="event-registration">{{ __('events.registration') }}</h2>
+            <div class="card-body">
+                <div class="rm-event-statuses mb-3">
+                    <span class="rm-event-status">{{ __('events.phase_'.$event->phase()) }}</span>
+                    <span class="rm-event-status" data-status="{{ $event->registrationStatus() }}">{{ __('events.registration_'.$event->registrationStatus()) }}</span>
+                    @if($reg_user->isNotEmpty())<span class="rm-event-status" data-status="open">{{ __('events.registered') }}</span>@endif
                 </div>
-
-                <div class='rmarchivtbl' id='rmarchivbox_prodpopularityhelper'>
-                    <h2>{{ trans('app.link') }}</h2>
-                    <div class='content'>
-                        <p>{{ trans('app.popularity_helper') }}</p>
-                        <input type='text' value='{{ Request::fullUrl() }}' size='50' readonly='readonly' />
-                    </div>
-                </div>
-
-                <div class='rmarchivtbl' id='rmarchivbox_prodcomments'>
-                    <h2>{{trans('app.comments')}}</h2>
-                    @if($event->comments->where('deleted', 0)->count() > 0)
-                        @foreach($event->comments->where('deleted', 0) as $comment)
-                            <div class='comment cite-{{ $comment->user_id }}' id='c{{ $comment->id }}'>
-                                <div class='content'>
-                                    {!! \App\Helpers\InlineBoxHelper::renderMarkdown($comment->comment_md, $comment->comment_html) !!}
-                                </div>
-                                <div class='foot'>
-                                    @if($comment->vote_up == 1 and $comment->vote_down == 0)
-                                        <span class='vote up'>up</span>
-                                    @elseif($comment->vote_up == 0 and $comment->vote_down == 1)
-                                        <span class='vote down'>down</span>
-                                    @endif
-
-                                    <span class='tools' data-cid='{{ $event->id }}'></span> hinzugefügt am {{ $comment->created_at }} von <a href='{{ url('user', $comment->user_id) }}' class='user'>{{ $comment->name }}</a>
-                                    @include('reports._partials.report-button', [
-                                        'reportType' => 'comment',
-                                        'reportId' => $comment->id,
-                                        'reportLabel' => $event->title,
-                                    ])
-                                    <a href='{{ url('users', $comment->user_id) }}' class='usera' title="{{ $comment->name }}"><img src='//{{ config('app.avatar_path') }}?gender=male&id={{ $comment->user_id }}' alt="{{ $comment->name }}" class='avatar' />
-                                    </a>
-                                </div>
-                            </div>
-                        @endforeach
-                    @else
-                        <div class="comment">
-                            <div class="content">
-                                {{trans('app.no_comments_available')}}
-                            </div>
-                        </div>
-                    @endif
-                    </div>
-
-
-                <div class='rmarchivtbl' id='rmarchivbox_prodsubmitchanges'>
-                    <h2>kommentarhinweise</h2>
-                    <div class='content'>
-                        <p>{{ trans('app.comments.tip1') }}</p>
-                        <p>{{ trans('app.comments.tip2') }}</p>
-                        <p>{{ trans('app.comments.tip3') }}</p>
-                        <p>{{ trans('app.comments.tip4') }}</p>
-                    </div>
-                </div>
-
-                @if(\Gate::allows('create', [\App\Models\Comment::class, 'event']))
-                    <div class='rmarchivtbl' id='rmarchivbox_prodpost'>
-                        <h2>kommentar hinzufügen</h2>
-                        <form method="POST" action="{{ action("CommentController@add") }}">
-                            @csrf
-                        <input type="hidden" name="content_id" value="{{$event->id}}">
-                        <input type="hidden" name="content_type" value="event">
-                        <div class='content'>
-                            @if(CheckRateable::checkRateable('news', $event->id, Auth::id()) === true)
-                                <div id='prodvote'>
-                                    hier wird dieses event bewertet:<br>
-                                    dieses event<br>
-                                    <input type='radio' name='rating' id='ratingrulez' value='up' />
-                                    <label for='ratingrulez'>ist super</label>
-                                    <input type='radio' name='rating' id='ratingpig' value='neut' checked='checked' />
-                                    <label for='ratingpig'>ist ok</label>
-                                    <input type='radio' name='rating' id='ratingsucks' value='down' />
-                                    <label for='ratingsucks'>ist scheiße</label>
-                                </div>
-                            @endif
-                            @include('_partials.markdown_editor', ['uploadUrl' => route('attachment.content', ['context' => 'comment'], false)])
-                            <p class="form-text">{{ __('content_media.comment_help') }}</p>
-                            <div><a href='/?page=faq#markdown'><b>markdown</b></a> kann benutzt werden</div>
-                        </div>
-                        <div class='foot'>
-                            <button class="btn btn-primary" id='submit'>{{ trans('app.submit') }}</button>
-                        </div>
-                        </form>
-                    </div>
+                @include('events._facts')
+                @include('events._capacity')
+                @if($reg_user->isEmpty() && $event->registrationStatus() === 'open')
+                    @can('register', $event)<a class="btn btn-primary w-100 mt-3" href="{{ route('events.register', $event->id) }}">{{ __('events.register') }}</a>@endcan
                 @endif
             </div>
-        @else
-            <h2>Zu dieser id existiert kein Event</h2>
-        @endif
+        </aside>
     </div>
+    <section class="card mt-3" aria-labelledby="event-share">
+        <h2 class="card-header h5 mb-0" id="event-share">{{ __('app.link') }}</h2>
+        <div class="card-body"><label class="form-label" for="event-link">{{ __('events.share_private') }}</label><input id="event-link" class="form-control" readonly value="{{ route('events.show', $event->id) }}"></div>
+    </section>
+    <section class="card mt-3" aria-labelledby="event-comments">
+        <h2 class="card-header h5 mb-0" id="event-comments">{{ __('app.comments') }}</h2>
+        <div class="card-body">
+            @forelse($event->comments as $comment)
+                <article class="rm-news-comment" id="c{{ $comment->id }}">
+                    <div class="rm-editorial-prose">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            @if($comment->user)<a href="{{ url('users', $comment->user_id) }}">{{ $comment->user->name }}</a>@endif
+                            <time datetime="{{ $comment->created_at->toAtomString() }}">{{ $comment->created_at->diffForHumans() }}</time>
+                            @if($comment->vote_up)<span>{{ __('app.rate_up') }}</span>@elseif($comment->vote_down)<span>{{ __('app.rate_down') }}</span>@endif
+                            @include('reports._partials.report-button', ['reportType'=>'comment','reportId'=>$comment->id,'reportLabel'=>$event->title])
+                        </div>
+                        {!! \App\Helpers\InlineBoxHelper::renderMarkdown($comment->comment_md, $comment->comment_html) !!}
+                    </div>
+                </article>
+            @empty
+                <x-common.state state="empty" :title="__('app.no_comments_available')" />
+            @endforelse
+        </div>
+        @can('create', [\App\Models\Comment::class, 'event'])
+            <div class="card-body border-top">
+                <h3 class="h5">{{ __('app.add_comment') }}</h3>
+                <x-common.form-errors />
+                <form method="POST" action="{{ action('CommentController@add') }}">
+                    @csrf
+                    <input type="hidden" name="content_id" value="{{ $event->id }}">
+                    <input type="hidden" name="content_type" value="event">
+                    @if(\App\Helpers\CheckRateableHelper::checkRateable('event', $event->id, Auth::id()))
+                        <fieldset class="mb-3"><legend class="fs-6">{{ __('events.rating') }}</legend>
+                            @foreach(['up'=>'app.rate_up','neut'=>'app.rate_neut','down'=>'app.rate_down'] as $value=>$label)
+                                <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="rating" id="event-rating-{{ $value }}" value="{{ $value }}" @checked(old('rating', 'neut') === $value)><label class="form-check-label" for="event-rating-{{ $value }}">{{ __($label) }}</label></div>
+                            @endforeach
+                        </fieldset>
+                    @endif
+                    <label class="form-label" for="msg">{{ __('app.add_comment') }}</label>
+                    @include('_partials.markdown_editor', ['editorError'=>$errors->has('msg'),'uploadUrl'=>route('attachment.content', ['context'=>'comment'], false)])
+                    @error('msg')<div class="text-danger" id="msg-error">{{ $message }}</div>@enderror
+                    <p class="form-text">{{ __('content_media.comment_help') }}</p>
+                    <button class="btn btn-primary" type="submit">{{ __('app.submit') }}</button>
+                </form>
+            </div>
+        @endcan
+    </section>
+</div>
 @endsection

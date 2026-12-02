@@ -109,6 +109,24 @@
                     @endif
                 </div>
             @endif
+            @can('viewAny', \App\Models\Event::class)
+                <section class="rm-landing-panel mb-3" aria-labelledby="rm-home-events">
+                    <div class="rm-landing-panel-heading">
+                        <h3 id="rm-home-events"><i class="fa fa-calendar" aria-hidden="true"></i> {{ __('events.title') }}</h3>
+                        <a href="{{ route('events') }}">{{ __('home.view_all') }}</a>
+                    </div>
+                    <ul class="rm-landing-rows">
+                        @forelse($upcomingEvents as $event)
+                            <li><a class="rm-landing-row-link" href="{{ route('events.show', $event->id) }}">
+                                <span><strong>{{ $event->title }}</strong><small>{{ \Carbon\Carbon::parse($event->start_date)->locale(app()->getLocale())->isoFormat('LLL') }} · {{ __('events.registration_'.$event->registrationStatus()) }}</small></span>
+                                <i class="fa fa-chevron-right" aria-hidden="true"></i>
+                            </a></li>
+                        @empty
+                            <li class="p-3 text-muted">{{ __('events.no_upcoming') }} <a href="{{ route('events.create') }}">{{ __('events.create') }}</a></li>
+                        @endforelse
+                    </ul>
+                </section>
+            @endcan
             <div class="rm-landing-community-actions">
                 <a href="{{ url('/shoutbox') }}"><i class="fa fa-comment" aria-hidden="true"></i> {{ __('app.shoutbox_widget_title') }} <i class="fa fa-arrow-right" aria-hidden="true"></i></a>
                 <a href="{{ url('/cdc') }}"><i class="fa fa-heart" aria-hidden="true"></i> {{ __('app.coupdecoeur') }} <i class="fa fa-arrow-right" aria-hidden="true"></i></a>

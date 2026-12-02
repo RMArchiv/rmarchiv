@@ -269,6 +269,58 @@ const sessionName = '__Host-rmarchiv-dev-session';
             editorPage.waitForURL(url => url.pathname !== '/login'),
             editorPage.locator('form[action$="/login"] button[type=submit]').click(),
         ]);
+        // Events: existing admin-only access, actual form create/edit and registration.
+        assert.equal((await editorPage.goto(origin+'/')).status(),200);
+        assert.equal(await editorPage.locator('#rm-home-events').count(),1);
+        assert.equal(await editorPage.locator('#rm-navigation a[href$="/events"]').count(),1);
+        assert.equal((await editorPage.goto(origin+'/events')).status(),200);
+        const eventLayout=async label=>{
+            for(const width of [320,390,768,1024,1440]){
+                await editorPage.setViewportSize({width,height:900});
+                for(const theme of ['classic','modern']){
+                    await editorPage.locator('#rm-theme-footer').selectOption(theme);
+                    await editorPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                    assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'Event '+label+' overflow '+width+' '+theme);
+                }
+            }
+        };
+        await eventLayout('empty hub');
+        assert.equal((await editorPage.goto(origin+'/events/create')).status(),200);
+        await editorPage.waitForFunction(()=>window.rmarchivEditors?.desc && document.querySelector('#desc')?.dataset.editorInitialized==='ready');
+        await eventLayout('create');
+        const eventForm=editorPage.locator('.rm-event-form');
+        const fixtureDate=days=>new Date(Date.now()+days*86400000).toISOString().slice(0,10);
+        await eventForm.locator('#title').fill('CI community event');
+        await editorPage.evaluate(()=>window.rmarchivEditors.desc.setData('Synthetic event description'));
+        await eventForm.locator('#start').fill(fixtureDate(2)+'T12:00');
+        await eventForm.locator('#end').fill(fixtureDate(3)+'T12:00');
+        await eventForm.locator('#slots').fill('1');
+        await eventForm.locator('#reg_allowed').check();
+        await eventForm.locator('#reg_start').fill(fixtureDate(-1));
+        await eventForm.locator('#reg_end').fill(fixtureDate(1));
+        const [eventResponse]=await Promise.all([
+            editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
+            eventForm.locator('button[type=submit]').click(),
+        ]);
+        assert.equal(eventResponse.status(),200);
+        assert.match(new URL(editorPage.url()).pathname,/^\/events\/\d+$/);
+        const eventUrl=editorPage.url();
+        await eventLayout('detail');
+        await editorPage.locator('main a[href$="/edit"]').click();
+        await editorPage.waitForFunction(()=>window.rmarchivEditors?.desc && document.querySelector('#desc')?.dataset.editorInitialized==='ready');
+        await eventLayout('edit');
+        await eventForm.locator('#title').fill('CI community event edited');
+        await Promise.all([editorPage.waitForURL(eventUrl),eventForm.locator('button[type=submit]').click()]);
+        const registerUrl=await editorPage.locator('main a[href*="/events/register/"]').first().getAttribute('href');
+        assert.equal((await editorPage.goto(registerUrl)).status(),200);
+        await eventLayout('registration');
+        await Promise.all([editorPage.waitForURL(eventUrl),eventForm.locator('button[type=submit]').click()]);
+        assert.equal(await editorPage.locator('main a[href*="/events/register/"]').count(),0);
+        assert.ok(await editorPage.locator('main .rm-event-status[data-status="full"]').count());
+        assert.equal((await editorPage.goto(origin+'/events')).status(),200);
+        await eventLayout('populated hub');
+        assert.ok(await editorPage.locator('.rm-event-card').filter({hasText:'CI community event edited'}).count());
+        console.log('Isolated event hub, create, edit, registration and responsive views passed.');
         // Awards: create website, award, category and game placement using actual forms.
         assert.equal((await editorPage.goto(origin+'/awards/create')).status(),200);
         const awardPageForm = editorPage.locator('form[action$="/awards/store/page"]');

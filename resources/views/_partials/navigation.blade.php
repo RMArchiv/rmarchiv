@@ -4,6 +4,7 @@
     $canManage = $viewer && $viewer->can('managePermissions', \App\Models\User::class);
     $canBoard = $viewer && $viewer->hasPermission('admin-board');
     $canCdc = $viewer && $viewer->can('create', \App\Models\GamesCoupdecoeur::class);
+    $canEvents = $viewer && $viewer->can('viewAny', \App\Models\Event::class);
     $canFaq = $viewer && $viewer->hasPermission('create-faq');
     $canGames = $viewer && $viewer->can('create', \App\Models\Game::class);
     $canReports = $viewer && count(array_intersect(['comment', 'board_post'], app(\App\Policies\UserReportPolicy::class)->moderationTypes($viewer))) > 0;
@@ -61,6 +62,7 @@
                         <div class="rm-nav-panel">
                             <x-common.nav-link path="/news" :label="__('app.news')" />
                             <x-common.nav-link path="/board" :label="__('app.board')" />
+                            @if($canEvents)<x-common.nav-link path="/events" :label="__('events.title')" />@endif
                             <x-common.nav-link path="/users" :label="__('app.users')" />
                             <x-common.nav-link path="/faq" :label="__('app.faq')" />
                         </div>
@@ -93,12 +95,13 @@
                             <form method="POST" action="{{ route('logout') }}" class="m-0">@csrf<button type="submit" class="rm-nav-link">{{ __('app.logout') }}</button></form>
                         </div>
                     </details></li>
-                    @if($canManage || $canBoard || $canCdc || $canFaq || $canGames || $canReports || $viewer->hasPermission('admin-games'))
+                    @if($canManage || $canBoard || $canCdc || $canFaq || $canGames || $canEvents || $canReports || $viewer->hasPermission('admin-games'))
                     <li><details class="rm-nav-group" id="rm-admin-menu"><summary><i class="fa fa-cog" aria-hidden="true"></i> {{ __('navigation.administration') }}</summary>
                         <div class="rm-nav-panel">
                             @if($canManage)<x-common.nav-link path="/users/perm/role" :label="__('app.user_permissions')" />@endif
                             @if($canBoard)<x-common.nav-link path="/board/create" :label="__('app.add_board_category')" />@endif
                             @if($canCdc)<x-common.nav-link path="/cdc/create" :label="__('app.add_coupdecoeur')" />@endif
+                            @if($canEvents)<x-common.nav-link path="/events/create" :label="__('events.create')" />@endif
                             @if($canFaq)<x-common.nav-link path="/faq/create" :label="__('app.add_faq')" />@endif
                             @if($canGames)<x-common.nav-link path="/awards/create" :label="__('app.add_award')" />@endif
                             @if($canReports)<x-common.nav-link path="/reported/comments" :label="__('app.reported_comments')" />@endif

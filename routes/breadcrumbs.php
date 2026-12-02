@@ -399,3 +399,24 @@ Breadcrumbs::for('ressource', function (BreadcrumbTrail $breadcrumbs, $ressource
     $breadcrumbs->parent('ressources');
     $breadcrumbs->push($ressource->title, action('GameController@show', $ressource->id));
 });
+
+Breadcrumbs::for('events', function (BreadcrumbTrail $breadcrumbs) {
+    $breadcrumbs->parent('home');
+    $breadcrumbs->push(__('events.title'), route('events'));
+});
+Breadcrumbs::for('events.show', function (BreadcrumbTrail $breadcrumbs, $event) {
+    $breadcrumbs->parent('events');
+    $breadcrumbs->push($event->title, route('events.show', $event->id));
+});
+Breadcrumbs::for('events.create', function (BreadcrumbTrail $breadcrumbs) {
+    $breadcrumbs->parent('events');
+    $breadcrumbs->push(__('events.create'), route('events.create'));
+});
+Breadcrumbs::for('events.edit', function (BreadcrumbTrail $breadcrumbs, $event) {
+    $breadcrumbs->parent('events.show', $event);
+    $breadcrumbs->push(__('events.edit'), route('events.edit', $event->id));
+});
+Breadcrumbs::for('events.register', function (BreadcrumbTrail $breadcrumbs, $event) {
+    $breadcrumbs->parent('events.show', $event);
+    $breadcrumbs->push(__('events.register'), route('events.register', $event->id));
+});

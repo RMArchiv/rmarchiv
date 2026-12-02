@@ -34,23 +34,68 @@ final class IntegrationAccessPolicyTest extends TestCase
         $admin = ArchiveFixtures::account('events-admin', 'admin');
         $second = ArchiveFixtures::account('events-second', 'admin');
         $member = ArchiveFixtures::account('events-member');
-        $this->grant('admin', 'admin-user');
+        $this->grant('admin', 'admin-user', 'create-game-comments');
         $data = ['title' => 'Fixture event', 'desc' => 'Fixture description', 'start' => now()->addDays(2)->toDateTimeString(),
             'end' => now()->addDays(3)->toDateTimeString(), 'slots' => 1, 'price' => 0,
             'reg_allowed' => 'on', 'reg_start' => now()->subDay()->toDateString(), 'reg_end' => now()->addDay()->toDateString()];
-        $this->actingAs($member)->postJson('/events', $data)->assertForbidden();
+        $this->get('/')->assertOk()->assertDontSee('id="rm-home-events"', false)->assertDontSee(route('events'));
+        $this->actingAs($member)->get('/')->assertOk()->assertDontSee('id="rm-home-events"', false)->assertDontSee(route('events'));
+        $this->getJson('/events')->assertForbidden();
+        $this->postJson('/events', $data)->assertForbidden();
+        $this->actingAs($admin)->get('/events')->assertOk()->assertSee('rm-event-summary', false)->assertSee('data-state="empty"', false);
+        $this->get('/')->assertOk()->assertSee('id="rm-home-events"', false)->assertSee(route('events'));
+        $this->get('/events/create')->assertOk()->assertSee('for="desc"', false)->assertSee('type="datetime-local"', false);
+        $this->from('/events/create')->post('/events', [...$data, 'title'=>''])->assertRedirect('/events/create')->assertSessionHasErrors('title');
+        $this->get('/events/create')->assertOk()->assertSee('id="title-error"', false)->assertSee('Fixture description');
         $this->actingAs($admin)->postJson('/events', [...$data, 'end' => now()->subDay()->toDateTimeString()])->assertUnprocessable();
         $this->post('/events', $data)->assertRedirect();
         $id = DB::table('events')->where('title', $data['title'])->value('id');
+        $this->get('/events')->assertOk()->assertSee('rm-event-card', false)->assertSee('data-status="open"', false)->assertSee('Fixture event');
+        $this->get('/')->assertOk()->assertSee('Fixture event')->assertSee(route('events.show', $id));
+        $this->get('/events/'.$id)->assertOk()->assertSee('rm-event-detail', false)->assertSee('Fixture description')->assertSee(route('events.register', $id));
+        $this->get('/events/'.$id.'/edit')->assertOk()->assertSee('value="Fixture event"', false);
+        $this->post('/comment', ['content_type'=>'event','content_id'=>$id,'msg'=>'**Fixture event comment**','rating'=>'up'])->assertRedirect();
+        $this->get('/events/'.$id)->assertOk()->assertSee('<strong>Fixture event comment</strong>', false)->assertSee('for="msg"', false);
+        $this->get('/events/register/'.$id)->assertOk()->assertSee('action="'.route('events.register.store', $id).'"', false)->assertSee('type="submit"', false);
         $this->post('/events/register/'.$id)->assertRedirect();
         $this->post('/events/register/'.$id)->assertRedirect();
         $this->assertSame(1, DB::table('event_user_registered')->where('event_id', $id)->count());
-        $this->actingAs($second)->postJson('/events/register/'.$id)->assertConflict();
+        $this->get('/events/'.$id)->assertOk()->assertSee(__('events.registered'))->assertDontSee(route('events.register', $id));
+        $this->actingAs($second)->get('/events/'.$id)->assertOk()->assertSee('data-status="full"', false)->assertDontSee(route('events.register', $id));
+        $this->postJson('/events/register/'.$id)->assertConflict();
         $this->put('/events/'.$id, [...$data, 'slots' => 0])->assertRedirect();
         $this->post('/events/register/'.$id)->assertRedirect();
         $this->assertSame(2, DB::table('event_user_registered')->where('event_id', $id)->count());
+        $this->get('/events/'.$id)->assertOk()->assertSee(__('events.unlimited'))->assertSee(__('events.registered'));
+        $this->actingAs($member)->get('/')->assertOk()->assertDontSee('Fixture event')->assertDontSee('id="rm-home-events"', false);
+        $this->getJson('/events/'.$id)->assertForbidden();
         $this->getJson('/api/v3/events/'.$id, $this->token($member))->assertForbidden();
         $this->getJson('/api/v3/events/'.$id, $this->token($admin))->assertOk()->assertJsonPath('data.slots', 0);
+    }
+
+    public function test_event_hub_separates_past_pending_and_running_events(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-02 12:00:00'));
+        $admin = ArchiveFixtures::account('event-hub-admin', 'admin');
+        $this->grant('admin', 'admin-user');
+        $this->actingAs($admin);
+        $base = ['desc'=>'**Event body**', 'slots'=>0, 'price'=>10, 'reg_allowed'=>'1'];
+        foreach ([
+            ['title'=>'Past fixture','start'=>'2026-11-01 10:00','end'=>'2026-11-02 10:00','reg_start'=>'2026-10-01','reg_end'=>'2026-11-01'],
+            ['title'=>'Running fixture','start'=>'2026-12-01 10:00','end'=>'2026-12-03 10:00','reg_start'=>'2026-11-01','reg_end'=>'2026-12-02'],
+            ['title'=>'Pending fixture','start'=>'2026-12-10 10:00','end'=>'2026-12-11 10:00','reg_start'=>'2026-12-05','reg_end'=>'2026-12-09'],
+        ] as $fields) {
+            $this->post('/events', [...$base, ...$fields])->assertRedirect();
+        }
+        $this->get('/events')->assertOk()
+            ->assertViewHas('active', fn ($events)=>$events->pluck('title')->values()->all()===['Running fixture','Pending fixture'])
+            ->assertViewHas('past', fn ($events)=>$events->pluck('title')->all()===['Past fixture'])
+            ->assertSee('data-status="closed"', false)->assertSee('data-status="pending"', false)->assertSee('data-status="open"', false);
+        $this->get('/')->assertOk()->assertSee('Running fixture')->assertSee('Pending fixture')->assertDontSee('Past fixture');
+        $id = DB::table('events')->where('title', 'Pending fixture')->value('id');
+        $this->get('/events/register/'.$id)->assertOk()->assertDontSee('type="submit">'.__('events.register').'</button>', false)->assertSee(__('events.registration_pending'));
+        $this->postJson('/events/register/'.$id)->assertConflict();
+        $this->travelBack();
     }
 
     public function test_webhook_fails_closed_and_debug_mutations_require_permission(): void

@@ -84,6 +84,11 @@ class IndexController extends Controller
             ? BoardThread::with(['last_user:id,name', 'cat:id,title'])
                 ->orderByDesc('last_created_at')->orderByDesc('id')->limit(4)->get()
             : collect();
+        $upcomingEvents = $user?->can('viewAny', \App\Models\Event::class)
+            ? \App\Models\Event::with('settings')->withCount('users_registered')
+                ->whereHas('settings')->where('end_date', '>=', now())
+                ->orderBy('start_date')->orderBy('id')->limit(3)->get()
+            : collect();
         $unreadThreadIds = BoardUnread::ids($threads, $user?->id);
         $shoutbox = $widgets['shoutbox']
             ? Cache::remember(Shoutbox::HOME_CACHE_KEY, now()->addMinutes(2), fn () =>
@@ -98,7 +103,7 @@ class IndexController extends Controller
 
         return view('index.index', array_merge($stats, compact(
             'widgets', 'cdc', 'featured', 'latestadded', 'latestreleased', 'topalltime',
-            'previewGameIds', 'news', 'threads', 'unreadThreadIds', 'shoutbox', 'historical'
+            'previewGameIds', 'news', 'threads', 'unreadThreadIds', 'shoutbox', 'historical', 'upcomingEvents'
         )));
     }
 
