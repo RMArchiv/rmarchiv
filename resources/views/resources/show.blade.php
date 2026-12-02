@@ -238,7 +238,8 @@
                                             <label for='ratingsucks'>{{ trans('app.rate_down') }}</label>
                                         </div>
                                     @endif
-                                    @include('_partials.markdown_editor')
+                                    @include('_partials.markdown_editor', ['uploadUrl' => route('attachment.content', ['context' => 'comment'], false)])
+                                    <p class="form-text">{{ __('content_media.comment_help') }}</p>
                                     <div><a href='/?page=faq#markdown'>{{ trans('app.markdown_is_usable_here') }}</a>
                                     </div>
                                 </div>

@@ -40,10 +40,10 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `ac_search_new/{term}` | `AutocompleteController@searchNew` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_tag/{term}` | `AutocompleteController@tag` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_user/{term}` | `AutocompleteController@user` | web | public username/ID only; search limits P01-06 |
-| POST | `attachment/content/{context}` | `SubmitController@content_attachment_submit` | web, auth, throttle:30,1,image-upload | news/report/game/event only; context create policy; own raster draft; CSRF; quota |
+| POST | `attachment/content/{context}` | `SubmitController@content_attachment_submit` | web, auth, throttle:30,1,image-upload | news/report/game/event/comment/list only; context create policy; own raster draft; CSRF; quota |
 | POST | `attachment/message` | `SubmitController@message_attachment_submit` | web, auth, throttle:30,1,image-upload | own private message draft; CSRF; raster limits; draft quota |
 | POST | `attachment/upload` | `SubmitController@attachment_submit` | web, auth, throttle:30,1,image-upload | auth; non-banned; raster <=2 MiB, max 4096 px per dimension / 4M pixels; actual MIME and decoded image; CSRF |
-| GET\|HEAD | `storage/content-attachments/{filename}` | `StoredContentController@contentAttachment` | web | own unexpired draft or current news/report/game/event reference with context policy; no-store |
+| GET\|HEAD | `storage/content-attachments/{filename}` | `StoredContentController@contentAttachment` | web | own unexpired draft or current news/report/game/event/comment/list reference with context policy; no-store |
 | GET\|HEAD | `storage/message-attachments/{filename}` | `StoredContentController@messageAttachment` | web | own unexpired draft or current thread participant; private storage, no-store |
 | GET\|HEAD | `storage/attachments/{filename}` | `StoredContentController@attachment` | web | public historical image URL; canonical attachments subtree; raster MIME only; no-store/nosniff |
 | GET\|HEAD | `storage/resources/{filename}` | `StoredContentController@resource` | web | exact published resource path; canonical resources subtree; raster preview or attachment; no-store/nosniff |

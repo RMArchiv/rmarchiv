@@ -103,12 +103,17 @@ class UserListsController extends Controller
 
         $desc = (string) $request->input('desc', '');
 
-        $list = new UserList();
-        $list->user_id = Auth::id();
-        $list->title = $title;
-        $list->desc_md = $desc;
-        $list->desc_html = $desc !== '' ? Markdown::convert($desc) : '';
-        $list->save();
+        $this->authorize('create', UserList::class);
+        $list = \DB::transaction(function () use ($title, $desc) {
+            $list = new UserList();
+            $list->user_id = Auth::id();
+            $list->title = $title;
+            $list->desc_md = $desc;
+            $list->desc_html = $desc !== '' ? Markdown::convert($desc) : '';
+            $list->save();
+            app(\App\Services\ContentAttachments::class)->bind($list, Auth::user());
+            return $list;
+        });
 
         return response()->json([
             'status_code' => 201,
@@ -140,10 +145,16 @@ class UserListsController extends Controller
         $title = trim((string) $request->input('title', $list->title));
         $desc = (string) $request->input('desc', $list->desc_md);
 
-        $list->title = $title === '' ? $list->title : $title;
-        $list->desc_md = $desc;
-        $list->desc_html = $desc !== '' ? Markdown::convert($desc) : '';
-        $list->save();
+        $list = \DB::transaction(function () use ($listId, $title, $desc) {
+            $list = UserList::lockForUpdate()->findOrFail($listId);
+            $this->authorize('update', $list);
+            $list->title = $title === '' ? $list->title : $title;
+            $list->desc_md = $desc;
+            $list->desc_html = $desc !== '' ? Markdown::convert($desc) : '';
+            $list->save();
+            app(\App\Services\ContentAttachments::class)->bind($list, Auth::user());
+            return $list;
+        });
 
         return response()->json([
             'status_code' => 200,

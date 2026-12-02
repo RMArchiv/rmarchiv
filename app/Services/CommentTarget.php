@@ -6,6 +6,7 @@ use App\Models\Game;
 use App\Models\News;
 use App\Models\Resource;
 use App\Models\Event;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
 final class CommentTarget
@@ -13,6 +14,11 @@ final class CommentTarget
     public const TYPES = ['game', 'news', 'resource', 'event'];
 
     public static function find(string $type, int $id, bool $publicNewsOnly = false): ?Model
+    {
+        return self::findForViewer($type, $id, \Auth::user(), $publicNewsOnly);
+    }
+
+    public static function findForViewer(string $type, int $id, ?User $viewer, bool $publicNewsOnly = false): ?Model
     {
         $model = match ($type) {
             'game' => Game::class,
@@ -25,14 +31,14 @@ final class CommentTarget
             return null;
         }
         $target = $model === Game::class
-            ? Game::visibleTo(\Auth::user())->find($id)
+            ? Game::visibleTo($viewer)->find($id)
             : $model::find($id);
-        if ($target instanceof Event && \Gate::denies('view', $target)) {
+        if ($target instanceof Event && \Gate::forUser($viewer)->denies('view', $target)) {
             return null;
         }
         if ($target instanceof News && ($publicNewsOnly
             ? (int) $target->approved !== 1
-            : \Gate::denies('view', $target))) {
+            : \Gate::forUser($viewer)->denies('view', $target))) {
             return null;
         }
         return $target;

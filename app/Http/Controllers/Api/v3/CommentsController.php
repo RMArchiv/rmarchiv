@@ -90,11 +90,13 @@ class CommentsController extends Controller
         }
         $comment = \DB::transaction(function () use ($target, $type, $contentId, $request, $html) {
             $target->newQuery()->lockForUpdate()->findOrFail($contentId);
+            abort_unless(\App\Services\CommentTarget::find($type, $contentId, true), 404);
             $comment = Comment::create([
                 'user_id' => Auth::id(), 'content_type' => $type, 'content_id' => $contentId,
                 'comment_md' => $request->input('comment'), 'comment_html' => $html,
                 'vote_up' => 0, 'vote_down' => 0, 'deleted' => 0, 'delete_reason' => '',
             ]);
+            app(\App\Services\ContentAttachments::class)->bind($comment, Auth::user());
             if ($type === 'game') {
                 \App\Helpers\DatabaseHelper::setVotesAndComments($contentId);
             }

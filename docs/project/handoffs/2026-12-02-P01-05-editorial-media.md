@@ -21,3 +21,5 @@ Neue CI prüfen, weitere konkrete private Medienkontexte und übrige #454/#467-K
 ## CI-Folgeprüfung
 
 CI 46829976483: Worker success; PHPUnit 201 Tests/3549 Assertions, eine fehlgeschlagene Assertion auf rohen JSON-Response mit escaped Schrägstrichen. Response enthielt korrektes News-Medienfeld. Test prüft nun exakt data.news_md mittels assertJsonPath, keine Abschwächung der Zugriffskontrolle. Restliche News-Prüfungen und Browser noch nicht abgenommen; erneute CI zusammen mit Spiel-/Event-Medien. #467 offen.
+
+CI 46831900500 vollständig success (203 Tests/3622 Assertions, News- und Report-Upload/Owner-/Fremdprüfung im echten isolierten Browser). #467-Kontextteil abgenommen, Parent bleibt für andere Kontexte offen.

@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\News;
 use App\Models\Game;
 use App\Models\Event;
+use App\Models\Comment;
+use App\Models\UserList;
 use App\Models\User;
 use App\Models\UserReport;
 use Illuminate\Http\UploadedFile;
@@ -27,12 +29,18 @@ final class ContentAttachments
         'report' => [UserReport::class, 'report_id', 'reason'],
         'game' => [Game::class, 'game_id', 'desc_md'],
         'event' => [Event::class, 'event_id', 'description'],
+        'comment' => [Comment::class, 'comment_id', 'comment_md'],
+        'list' => [UserList::class, 'list_id', 'desc_md'],
     ];
 
     public function upload(User $owner, UploadedFile $file, string $context): string
     {
         abort_unless(isset(self::CONTEXTS[$context]), 404);
-        abort_unless(Gate::forUser($owner)->allows('create', self::CONTEXTS[$context][0]), 403);
+        // CommentPolicy uses the same create permission for all four target types.
+        $allowed = $context === 'comment'
+            ? Gate::forUser($owner)->allows('create', [Comment::class, 'game'])
+            : Gate::forUser($owner)->allows('create', self::CONTEXTS[$context][0]);
+        abort_unless(!$owner->isBanned() && $allowed, 403);
         $extension = strtolower($file->getClientOriginalExtension());
         abort_unless(UploadContent::image($file->getRealPath(), $extension), 422);
         $filename = Str::uuid()->toString().'.'.$extension;
@@ -43,7 +51,7 @@ final class ContentAttachments
             DB::transaction(function () use ($owner, $context, $file, $filename, $disk, &$written) {
                 User::whereKey($owner->id)->lockForUpdate()->firstOrFail();
                 $recent = DB::table('content_attachments')->where('user_id', $owner->id)
-                    ->whereNull('news_id')->whereNull('report_id')->whereNull('game_id')->whereNull('event_id')->whereNull('bound_at')
+                    ->whereNull('news_id')->whereNull('report_id')->whereNull('game_id')->whereNull('event_id')->whereNull('comment_id')->whereNull('list_id')->whereNull('bound_at')
                     ->where('created_at', '>=', now()->subHours(self::DRAFT_HOURS))->count();
                 abort_if($recent >= self::MAX_DRAFTS, 429);
                 abort_if($disk->exists(self::FOLDER.'/'.$filename), 503);
@@ -76,13 +84,15 @@ final class ContentAttachments
     }
 
     /** Call within the transaction that creates or updates the owning record. */
-    public function bind(News|UserReport|Game|Event $content, User $actor): void
+    public function bind(News|UserReport|Game|Event|Comment|UserList $content, User $actor): void
     {
         $context = match (true) {
             $content instanceof News => 'news',
             $content instanceof UserReport => 'report',
             $content instanceof Game => 'game',
             $content instanceof Event => 'event',
+            $content instanceof Comment => 'comment',
+            $content instanceof UserList => 'list',
         };
         [, $column, $field] = self::CONTEXTS[$context];
         $names = self::names($content->{$field});
@@ -133,6 +143,10 @@ final class ContentAttachments
             }
             return Game::visibleTo($viewer)->whereKey($content->id)->exists()
                 || ($viewer && Gate::forUser($viewer)->allows('update', $content));
+        }
+        if ($content instanceof Comment) {
+            return (int) $content->deleted === 0
+                && CommentTarget::findForViewer($content->content_type, $content->content_id, $viewer) !== null;
         }
         return Gate::forUser($viewer)->allows('view', $content);
     }

@@ -211,4 +211,82 @@ final class ContentAttachmentTest extends TestCase
         $this->postJson('/events', $data)->assertNotFound();
         Storage::disk('content_attachments')->assertExists('images/'.basename($url));
     }
+
+    public function test_comment_media_follows_parent_and_moderation_in_web_and_api(): void
+    {
+        $author = ArchiveFixtures::account('content-comment-author', 'media-commenter');
+        $other = ArchiveFixtures::account('content-comment-other', 'media-commenter');
+        $moderator = ArchiveFixtures::account('content-comment-moderator', 'media-comment-moderator');
+        $this->grant('media-commenter', 'create-game-comments');
+        $this->grant('media-comment-moderator', 'admin-comments');
+        \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);
+        $game = ArchiveFixtures::game($author);
+        $this->actingAs($author)->get('/games/'.$game['game'])->assertOk()
+            ->assertSee('data-upload-url="/attachment/content/comment"', false);
+        $url = $this->upload('comment');
+        $data = ['content_type' => 'game', 'content_id' => $game['game'], 'msg' => '![Fixture]('.$url.')'];
+        $this->actingAs($other)->postJson('/comment', $data)->assertNotFound();
+        $this->assertDatabaseCount('comments', 0);
+        $this->actingAs($author)->post('/comment', $data)->assertRedirect();
+        $id = DB::table('comments')->where('comment_md', $data['msg'])->value('id');
+        $this->assertDatabaseHas('content_attachments', ['filename' => basename($url), 'comment_id' => $id]);
+        Auth::logout();
+        $this->get($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+        $this->getJson('/api/v3/comments?type=game&id='.$game['game'])->assertOk()->assertJsonPath('data.0.comment_md', $data['msg']);
+        $this->actingAs($moderator)->post('/comment/delete/'.$id, ['reason' => 'Fixture moderation'])->assertRedirect();
+        $this->get($url)->assertNotFound();
+        $this->post('/comment/restore/'.$id)->assertRedirect();
+        Auth::logout();
+        $this->get($url)->assertOk();
+        DB::table('games')->where('id', $game['game'])->update(['nsfw' => 1]);
+        $this->get($url)->assertNotFound();
+        $this->actingAs($author)->get($url)->assertNotFound();
+        $this->post('/user_settings/nsfw', ['show_nsfw' => 1])->assertRedirect();
+        $this->get($url)->assertOk();
+        DB::table('games')->where('id', $game['game'])->update(['is_banned' => 1]);
+        $this->get($url)->assertNotFound();
+        DB::table('games')->where('id', $game['game'])->update(['is_banned' => 0, 'nsfw' => 0]);
+        $apiUrl = $this->upload('comment');
+        $token = str_repeat('c', 64);
+        DB::table('users')->where('id', $author->id)->update(['api_token' => hash('sha256', $token)]);
+        Auth::logout();
+        $this->postJson('/api/v3/comments', ['type' => 'game', 'id' => $game['game'],
+            'comment' => '![Fixture]('.$apiUrl.')'], ['Authorization' => 'Bearer '.$token])->assertCreated();
+        $this->get($apiUrl)->assertOk();
+        DB::table('comments')->where('id', $id)->update(['deleted_at' => now()]);
+        $this->get($url)->assertNotFound();
+    }
+
+    public function test_list_media_is_public_only_after_owner_saves_and_cannot_rebind(): void
+    {
+        $author = ArchiveFixtures::account('content-list-owner');
+        $other = ArchiveFixtures::account('content-list-other');
+        $this->actingAs($author)->get('/lists/create')->assertOk()
+            ->assertSee('data-upload-url="/attachment/content/list"', false);
+        $url = $this->upload('list');
+        $data = ['title' => 'Image list fixture', 'desc' => '![Fixture]('.$url.')'];
+        $this->actingAs($other)->get($url)->assertNotFound();
+        $this->postJson('/lists/create', $data)->assertNotFound();
+        $this->assertDatabaseCount('user_lists', 0);
+        $this->actingAs($author)->post('/lists/create', $data)->assertRedirect();
+        $id = DB::table('user_lists')->where('title', $data['title'])->value('id');
+        $this->assertDatabaseHas('content_attachments', ['filename' => basename($url), 'list_id' => $id]);
+        Auth::logout();
+        $this->get('/lists/'.$author->id.'/show/'.$id)->assertOk()->assertSee($url, false);
+        $this->get($url)->assertOk();
+        $this->getJson('/api/v3/lists/'.$id)->assertOk()->assertJsonPath('data.desc_md', $data['desc']);
+        $this->actingAs($author)->postJson('/lists/create', $data)->assertNotFound();
+        $token = str_repeat('l', 64);
+        DB::table('users')->where('id', $author->id)->update(['api_token' => hash('sha256', $token)]);
+        Auth::logout();
+        $headers = ['Authorization' => 'Bearer '.$token];
+        $this->putJson('/api/v3/users/me/lists/'.$id, ['desc' => 'Removed'], $headers)->assertOk();
+        $this->get($url)->assertNotFound();
+        $this->putJson('/api/v3/users/me/lists/'.$id, ['desc' => $data['desc']], $headers)->assertOk();
+        $this->get($url)->assertOk();
+        $this->deleteJson('/api/v3/users/me/lists/'.$id, [], $headers)->assertOk();
+        $this->actingAs($author)->get($url)->assertNotFound();
+        $this->postJson('/lists/create', $data)->assertNotFound();
+        Storage::disk('content_attachments')->assertExists('images/'.basename($url));
+    }
 }

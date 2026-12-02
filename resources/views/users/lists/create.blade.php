@@ -33,7 +33,8 @@
                         </div>
                         <div class="input-group">
                             <label class="input-group-text" for="desc">{{ trans('app.description') }}:</label>
-                            <textarea class="form-control" name="desc" id="desc" maxlength="9999" rows="10" placeholder="{{ trans('app.description') }}"></textarea>
+                            @include('_partials.markdown_editor', ['editorName' => 'desc', 'uploadUrl' => route('attachment.content', ['context' => 'list'], false)])
+                            <p class="form-text">{{ __('content_media.list_help') }}</p>
                         </div>
                     </div>
                     <div class="card-footer">

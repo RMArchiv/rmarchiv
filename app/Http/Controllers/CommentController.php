@@ -67,15 +67,17 @@ class CommentController extends Controller
         abort_if(mb_strlen($html) > 6000, 422);
         $rated = \DB::transaction(function () use ($type, $id, $target, $data, $html) {
             $target->newQuery()->lockForUpdate()->findOrFail($id);
+            abort_unless(\App\Services\CommentTarget::find($type, $id), 404);
             $rate = $data['rating'] ?? 'neut';
             $allowed = CheckRateableHelper::checkRateable($type, $id, Auth::id());
             $up = (int) ($allowed && $rate === 'up');
             $down = (int) ($allowed && $rate === 'down');
-            Comment::create([
+            $comment = Comment::create([
                 'user_id' => Auth::id(), 'content_type' => $type, 'content_id' => $id,
                 'comment_md' => $data['msg'], 'comment_html' => $html,
                 'vote_up' => $up, 'vote_down' => $down, 'deleted' => 0, 'delete_reason' => '',
             ]);
+            app(\App\Services\ContentAttachments::class)->bind($comment, Auth::user());
             if ($type === 'game') {
                 DatabaseHelper::setVotesAndComments($id);
             }

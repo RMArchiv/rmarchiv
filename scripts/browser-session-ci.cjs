@@ -160,7 +160,12 @@ const sessionName = '__Host-rmarchiv-dev-session';
         const catalog = await editorPage.evaluate(async () => (await fetch('/api/v3/games')).json());
         const game = catalog.data.find(game => game.title === 'Synthetic Public Game');
         assert.ok(game);
-        for (const [kind, path, editorName] of [['game', '/games/' + game.id + '/edit', 'msg'], ['event', '/events/create', 'desc']]) {
+        for (const [kind, path, editorName] of [
+            ['game', '/games/' + game.id + '/edit', 'msg'],
+            ['event', '/events/create', 'desc'],
+            ['comment', '/games/' + game.id, 'msg'],
+            ['list', '/lists/create', 'desc'],
+        ]) {
             assert.equal((await editorPage.goto(origin + path, { waitUntil: 'domcontentloaded' })).status(), 200);
             await editorPage.waitForFunction(name => window.rmarchivEditors?.[name] && document.getElementById(name)?.dataset.editorInitialized === 'ready', editorName);
             assert.equal(await editorPage.locator('#' + editorName).getAttribute('data-upload-url'), '/attachment/content/' + kind);

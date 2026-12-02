@@ -144,7 +144,8 @@
                                     <label for='ratingsucks'>ist scheiße</label>
                                 </div>
                             @endif
-                            @include('_partials.markdown_editor')
+                            @include('_partials.markdown_editor', ['uploadUrl' => route('attachment.content', ['context' => 'comment'], false)])
+                            <p class="form-text">{{ __('content_media.comment_help') }}</p>
                             <div><a href='/?page=faq#markdown'><b>markdown</b></a> kann benutzt werden</div>
                         </div>
                         <div class='foot'>

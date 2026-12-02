@@ -18,3 +18,7 @@ Datum 2026-12-02. Ausgangsrevision 64b86ee4, dev sauber und origin/dev identisch
 ## Rest / Fortsetzung
 
 CI-Ergebnis prüfen und konkrete Fehler korrigieren. #454/#467 bleiben offen: private/ eingeschränkte Kommentar-/Listen-Kontexte und vorhandene historische öffentliche Anhänge sowie vollständige Sichtbarkeits-/Rollen-/Dateigrenzmatrix prüfen; keine unnötigen neuen Sicherheitsprogramme. Historischer Bestand und physischer Draft-Cleanup bleiben getrennte Aufbewahrungs-/Klassifikationsentscheidung, keine rückwirkende Privatheitszusage. #453 reale OIDC-Provider-Abnahme, #455 echte autorisierte Session-Abnahme und P01-04-Abhängigkeit bleiben offen. Rückrolle gezielter Code-Revert, config/route/view-Clear, Registry/Spalten/Originaldateien erhalten; kein blindes migrate:rollback, keine ungeschützte Veröffentlichung. Keine Produktivfreigabe.
+
+## CI-Abnahme
+
+CI 46831900500 für 4de1691d vollständig success (203 PHPUnit-Tests/3622 Assertions, RAR-Worker und isolierter HTTPS-Browser mit PN-/News-/Report-/Game-/Event-Upload). News-JSON-Assertion korrigiert und erfolgreich, keine Restregression. #467 bleibt für Kommentar-/Listenmedien und dokumentierte Restprüfung offen.

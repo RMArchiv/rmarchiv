@@ -18,26 +18,28 @@ class UserListController extends Controller
 {
     public function create()
     {
+        $this->authorize('create', UserList::class);
         return view('users.lists.create');
     }
 
     public function store(Request $request)
     {
-        abort_if($request->user()->isBanned(), 403);
+        $this->authorize('create', UserList::class);
         $this->validate($request, [
             'title' => 'required|string|max:255',
             'desc'  => 'required|string|max:5000',
         ]);
 
-        if (\Auth::check()) {
-            \DB::table('user_lists')->insert([
+        \DB::transaction(function () use ($request) {
+            $list = UserList::create([
                 'user_id'    => \Auth::id(),
                 'title'      => $request->get('title'),
                 'desc_md'    => $request->get('desc'),
                 'desc_html'  => \Markdown::convert($request->get('desc')),
                 'created_at' => Carbon::now(),
             ]);
-        }
+            app(\App\Services\ContentAttachments::class)->bind($list, \Auth::user());
+        });
 
         return \Redirect::back();
     }
@@ -79,6 +81,7 @@ class UserListController extends Controller
     {
         // Existing lists are public; the URL must identify the actual owner.
         $list = UserList::whereUserId($userid)->findOrFail($listid);
+        $this->authorize('view', $list);
         $arr = $list->listitems()->where('content_type', 'game')->pluck('content_id')->toArray();
         $games = Game::visibleTo(\Auth::user())->whereKey($arr)->get();
 
@@ -98,7 +101,8 @@ class UserListController extends Controller
                 'user_id',
                 'created_at',
             ])
-            ->selectRaw('(SELECT COUNT(*) FROM user_list_items WHERE list_id = user_lists.id) as count')
+            ->withCount(['listitems as count' => fn ($items) => $items->where('content_type', 'game')
+                ->whereHas('game', fn ($game) => $game->visibleTo(\Auth::user()))])
             ->orderBy('title')
             ->get();
 
