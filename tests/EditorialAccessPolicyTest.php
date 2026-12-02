@@ -180,6 +180,36 @@ final class EditorialAccessPolicyTest extends TestCase
         $this->getJson('/api/v3/comments?type=game&id=999999999')->assertNotFound();
     }
 
+    public function test_resource_wizard_retains_step_and_scalar_values_after_validation(): void
+    {
+        $editor = ArchiveFixtures::account('resource-wizard-editor', 'editor');
+        $member = ArchiveFixtures::account('resource-wizard-member');
+        $this->grant('editor', 'create-games');
+        $path = '/resources/create';
+        $this->actingAs($member)->getJson($path)->assertForbidden();
+        $this->actingAs($editor)->get($path)->assertOk()
+            ->assertSee('rm-resource-wizard', false)->assertSee('name="step" value="2"', false)
+            ->assertDontSee('id="fine-uploader"', false);
+        $this->post($path, ['step'=>2, 'type'=>'gfx'])->assertOk()
+            ->assertSee('name="step" value="3"', false)->assertSee('value="charset"', false);
+        $this->post($path, ['step'=>3, 'type'=>'gfx', 'cat'=>'charset'])->assertOk()
+            ->assertSee('name="step" value="4"', false)->assertSee('for="title"', false);
+        $details = ['step'=>4,'type'=>'gfx','cat'=>'charset','title'=>'Fixture wizard','desc'=>'Fixture description','content_type'=>'url'];
+        $this->from($path)->post($path, [...$details,'desc'=>''])->assertRedirect($path)->assertSessionHasErrors('desc');
+        $this->get($path)->assertOk()->assertSee('name="step" value="4"', false)
+            ->assertSee('value="Fixture wizard"', false)->assertSee('id="desc-error"', false);
+        $this->post($path, $details)->assertOk()->assertSee('name="step" value="5"', false)
+            ->assertSee('for="url"', false)->assertDontSee('id="fine-uploader"', false);
+        $this->from($path)->post($path.'/store', [...$details,'step'=>5,'url'=>'invalid'])
+            ->assertRedirect($path)->assertSessionHasErrors('url');
+        $this->get($path)->assertOk()->assertSee('name="step" value="5"', false)
+            ->assertSee('value="Fixture wizard"', false)->assertSee('value="Fixture description"', false)
+            ->assertSee('value="invalid"', false)->assertSee('id="url-error"', false);
+        $this->post($path, [...$details,'content_type'=>'archive'])->assertOk()
+            ->assertSee('id="fine-uploader"', false)->assertSee('id="qq-template"', false);
+        $this->assertDatabaseMissing('resources', ['title'=>'Fixture wizard']);
+    }
+
     public function test_resource_creation_checks_permission_types_and_url(): void
     {
         \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);

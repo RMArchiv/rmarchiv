@@ -1,171 +1,104 @@
 @extends('layouts.app')
 @section('pagetitle', trans('app.add_resource'))
 @section('content')
+    @php
+        // Validation redirects return to GET; restore only scalar submitted values.
+        $types = ['gfx', 'sfx', 'scripts', 'tools'];
+        $contentTypes = ['url', 'audio', 'video', 'image', 'archive'];
+        $categories = [
+            'gfx' => ['autotiles'=>'autotiles','backdrop'=>'backdrops','battle'=>'battle','battlecharset'=>'battlecharset','battleweapon'=>'battleweapon','charset'=>'charset','chipset'=>'chipset','faceset'=>'faceset','gameover'=>'gameovers','monster'=>'monster','panorama'=>'panorama','pictures'=>'pictures','title'=>'titles','transition'=>'transition','system'=>'system'],
+            'sfx' => ['music'=>'music','sounds'=>'sounds'],
+            'scripts' => ['rm2k'=>'rm2k','rm2k3'=>'rm2k3','rmxp'=>'rmxp','rmvx'=>'rmvx','rmmv'=>'rmmv'],
+            'tools' => ['rtp'=>'rtp','audio'=>'audio','video'=>'video','gfx'=>'gfx','text'=>'text','misc'=>'misc'],
+        ];
+        $request = $request ?? null;
+        $value = function ($key) use ($request) {
+            $input = isset($request) ? $request->input($key) : old($key);
+            return is_scalar($input) ? (string) $input : '';
+        };
+        $type = $value('type');
+        $category = $value('cat');
+        $contentType = $value('content_type');
+        $step = isset($request) ? (int) $value('step') : max(1, min(4, (int) $value('step') - 1));
+        if ($errors->has('type') || !in_array($type, $types, true)) $step = 1;
+        elseif ($errors->has('cat') || $category === '') $step = min($step, 2);
+        elseif ($errors->hasAny(['title','desc','msg','content_type']) || !in_array($contentType, $contentTypes, true)) $step = min($step, 3);
+    @endphp
     <div id="content" class="container">
-        @if(Auth::check())
-            @if(isset($request) == false)
-                <form method="POST" action="{{url('resources/create')}}">
-                    @csrf
-                <div class="rmarchivtbl" id="rmarchivbox_submitprod">
-                    <input type="hidden" name="step" value="2">
-                    <h2>{{ trans('app.add_resource') }}</h2>
-                    <div class="content">
-                        <div class="formifier">
-                            <div class='row' id='row_type'>
-                                <label for='type'>{{ trans('app.type') }}</label>
-                                <select class="form-select" name='type' id='type' required>
-                                    <option disabled selected value="">{{ trans('app.choose_type') }}</option>
-                                    <option value="gfx">{{ trans('app.gfx') }}</option>
-                                    <option value="sfx">{{ trans('app.sfx') }}</option>
-                                    <option value="scripts">{{ trans('app.scripts') }}</option>
-                                    <option value="tools">{{ trans('app.tools') }}</option>
-                                </select>
-                                <span>[<span class="req">req</span>]</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="foot">
-                        <input class="btn btn-primary" type="submit" value="{{ trans('app.next') }}">
-                    </div>
-                </div>
-                </form>
-            @else
-                @if($request->get('step') == 2)
-                    <form method="POST" action="{{ url('resources/create') }}">
-                        @csrf
-                    <div class="rmarchivtbl" id="rmarchivbox_submitprod">
-                        <input type="hidden" name="step" value="3">
-                        <input type="hidden" name="type" value="{{$request->get('type')}}">
-                        <h2>{{ trans('app.step') }} → {{ $request->get('type') }}</h2>
-                        <div class="content">
-                            <div class="formifier">
-                                <div class='row' id='row_cat'>
-                                    <label for='cat'>{{ trans('app.category') }}:</label>
-                                    <select class="form-select" name='cat' id='cat' required>
-                                        <option disabled selected value="">{{ trans('app.choose_category') }}</option>
-                                        @if($request->get('type') == 'gfx')
-                                            <option value="autotiles">{{ trans('app.autotiles') }}</option>
-                                            <option value="backdrop">{{ trans('app.backdrops') }}</option>
-                                            <option value="battle">{{ trans('app.battle') }}</option>
-                                            <option value="battlecharset">{{ trans('app.battlecharset') }}</option>
-                                            <option value="battleweapon">{{ trans('app.battleweapon') }}</option>
-                                            <option value="charset">{{ trans('app.charset') }}</option>
-                                            <option value="chipset">{{ trans('app.chipset') }}</option>
-                                            <option value="faceset">{{ trans('app.faceset') }}</option>
-                                            <option value="gameover">{{ trans('app.gameovers') }}</option>
-                                            <option value="monster">{{ trans('app.monster') }}</option>
-                                            <option value="panorama">{{ trans('app.panorama') }}</option>
-                                            <option value="pictures">{{ trans('app.pictures') }}</option>
-                                            <option value="title">{{ trans('app.titles') }}</option>
-                                            <option value="transition">{{ trans('app.transition') }}</option>
-                                            <option value="system">{{ trans('app.system') }}</option>
-                                        @elseif($request->get('type') == 'sfx')
-                                            <option value="music">{{ trans('app.music') }}</option>
-                                            <option value="sounds">{{ trans('app.sounds') }}</option>
-                                        @elseif($request->get('type') == 'scripts')
-                                            <option value="rm2k">{{ trans('app.rm2k') }}</option>
-                                            <option value="rm2k3">{{ trans('app.rm2k3') }}</option>
-                                            <option value="rmxp">{{ trans('app.rmxp') }}</option>
-                                            <option value="rmvx">{{ trans('app.rmvx') }}</option>
-                                            <option value="rmmv">{{ trans('app.rmmv') }}</option>
-                                        @elseif($request->get('type') == 'tools')
-                                            <option value="rtp">{{ trans('app.rtp') }}</option>
-                                            <option value="audio">{{ trans('app.audio') }}</option>
-                                            <option value="video">{{ trans('app.video') }}</option>
-                                            <option value="gfx">{{ trans('app.gfx') }}</option>
-                                            <option value="text">{{ trans('app.text') }}</option>
-                                            <option value="misc">{{ trans('app.misc') }}</option>
-                                        @endif
-                                    </select>
-                                    <span>[<span class="req">req</span>]</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="foot">
-                            <input class="btn btn-primary" type="submit" value="{{ trans('app.next') }}">
-                        </div>
-                    </div>
-                    </form>
-                @elseif($request->get('step') == 3)
-                <form method="POST" action="{{ url('resources/create') }}">
-                    @csrf
-                    <div class="rmarchivtbl" id="rmarchivbox_submitprod">
-                        <input type="hidden" name="step" value="4">
-                        <input type="hidden" name="type" value="{{ $request->get('type') }}">
-                        <input type="hidden" name="cat" value="{{ $request->get('cat') }}">
-                        <h2>{{ trans('app.step') }} → {{ $request->get('type') }} → {{ $request->get('cat') }}</h2>
-                        <div class="content">
-                            <div class="formifier">
-                                <div class='row' id='row_title'>
-                                    <label for='title'>{{ trans('app.resource_title') }}:</label>
-                                    <input class="form-control" type="text" name="title" id="title">
-                                    <span>[<span class="req">req</span>]</span>
-                                </div>
-                                <div class="row" id="row_desc">
-                                    <label for="desc">{{ trans('app.description') }}:</label>
-                                    <textarea class="form-control" name="desc" id="desc" maxlength="4000" rows="10" placeholder="{{ trans('app.description') }}"></textarea>
-                                </div>
-                                {{-- TODO Removed unused inline attachment maybe needed in future --}}
-                                <div class='row' id='row_type'>
-                                    <label for='content_type'>{{ trans('app.content_type') }}</label>
-                                    <select class="form-select" name='content_type' id='content_type'>
-                                        <option value="0">{{ trans('app.choose_content_type') }}</option>
-                                        <option value="url">{{ trans('app.url') }}</option>
-                                        <option value="audio">{{ trans('app.audio') }}</option>
-                                        <option value="video">{{ trans('app.video') }}</option>
-                                        <option value="image">{{ trans('app.image') }}</option>
-                                        <option value="archive">{{ trans('app.archive') }}</option>
-                                    </select>
-                                    <span>[<span class="req">req</span>]</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="foot">
-                            <input class="btn btn-primary" type="submit" value="{{ trans('app.next') }}">
-                        </div>
-                    </div>
-                </form>
-
-                @elseif($request->get('step') == 4)
-                    <form method="POST" action="{{ url('resources/create/store') }}">
-                        @csrf
-                    <div class="rmarchivtbl" id="rmarchivbox_submitprod">
-                        <input type="hidden" name="step" value="5">
-                        <input type="hidden" name="type" value="{{ $request->get('type') }}">
-                        <input type="hidden" name="cat" value="{{ $request->get('cat') }}">
-                        <input type="hidden" name="title" value="{{ $request->get('title') }}">
-                        <input type="hidden" name="desc" value="{{ $request->get('desc') }}">
-                        <input type="hidden" name="msg" value="{{ $request->get('desc') }}">
-                        <input type="hidden" name="content_type" value="{{ $request->get('content_type') }}">
-                        <h2>{{ trans('app.step') }} → {{ $request->get('type') }} → {{ $request->get('cat') }}</h2>
-                        <div class="content">
-                            <div class="formifier">
-                                @if($request->get('content_type') == 'url')
-                                    <div class='row' id='row_url'>
-                                        <label for='url'>{{ trans('app.url') }}:</label>
-                                        <input type="text" name="url" id="url" placeholder="http://www.blablubb.de">
-                                        <span>[<span class="req">req</span>]</span>
-                                    </div>
-                                @else
-                                    <div class="row" id="row_file">
-                                        <label for="fine-uploader">{{trans('app.upload_file')}}:</label>
-                                        <div id="fine-uploader"></div>
-                                        <span>[<span class="req">req</span>]</span>
-                                    </div>
-                                @endif
-                            </div>
-                        </div>
-                        <div class="foot">
-                            <input class="btn btn-primary mt-2" type="submit" value="{{ trans('app.submit') }}">
-                        </div>
-                    </div>
-                </form>
-                @endif
+        <x-common.page-heading :title="__('app.add_resource')" :eyebrow="__('app.resources')" icon="fa-box-archive">
+            <x-slot:actions>
+                <a class="btn btn-outline-secondary" href="{{ route('resources') }}">{{ __('app.cancel') }}</a>
+            </x-slot:actions>
+        </x-common.page-heading>
+        <x-common.form-errors />
+        <form method="POST" action="{{ $step === 4 ? route('resources.store') : route('resources.create_steps') }}" class="rm-resource-wizard">
+            @csrf
+            <input type="hidden" name="step" value="{{ $step + 1 }}">
+            @if($step > 1)<input type="hidden" name="type" value="{{ $type }}">@endif
+            @if($step > 2)<input type="hidden" name="cat" value="{{ $category }}">@endif
+            @if($step === 4)
+                <input type="hidden" name="title" value="{{ $value('title') }}">
+                <input type="hidden" name="desc" value="{{ $value('desc') }}">
+                <input type="hidden" name="msg" value="{{ $value('desc') }}">
+                <input type="hidden" name="content_type" value="{{ $contentType }}">
             @endif
-        @endif
+            <div class="card rm-editorial-form">
+                <div class="card-header">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span class="fw-semibold">{{ __('app.step') }} {{ $step }} / 4</span>
+                        <span class="text-muted">
+                            @if($step > 1){{ __('app.'.$type) }}@endif
+                            @if($step > 2) / {{ isset($categories[$type][$category]) ? __('app.'.$categories[$type][$category]) : $category }}@endif
+                        </span>
+                    </div>
+                    <x-common.progressbar :percent="$step * 25" :label="__('app.step').' '.$step.' / 4" />
+                </div>
+                <div class="card-body">
+                    @if($step === 1)
+                        <x-common.select-field name="type" :label="__('app.type')" required>
+                            <option disabled value="" @selected(!in_array($type, $types, true))>{{ __('app.choose_type') }}</option>
+                            @foreach($types as $option)
+                                <option value="{{ $option }}" @selected($type === $option)>{{ __('app.'.$option) }}</option>
+                            @endforeach
+                        </x-common.select-field>
+                    @elseif($step === 2)
+                        <x-common.select-field name="cat" :label="__('app.category')" required>
+                            <option disabled value="" @selected(!isset($categories[$type][$category]))>{{ __('app.choose_category') }}</option>
+                            @foreach($categories[$type] as $option => $label)
+                                <option value="{{ $option }}" @selected($category === $option)>{{ __('app.'.$label) }}</option>
+                            @endforeach
+                        </x-common.select-field>
+                    @elseif($step === 3)
+                        <x-common.field name="title" :label="__('app.resource_title')" :value="$value('title')" required maxlength="255" />
+                        <div class="rm-field">
+                            <label for="desc" class="form-label">{{ __('app.description') }}</label>
+                            <textarea name="desc" id="desc" rows="8" maxlength="4000" required
+                                class="form-control @error('desc') is-invalid @enderror"
+                                @error('desc') aria-invalid="true" aria-describedby="desc-error" @enderror>{{ $value('desc') }}</textarea>
+                            @error('desc')<div class="invalid-feedback" id="desc-error">{{ $message }}</div>@enderror
+                        </div>
+                        <x-common.select-field name="content_type" :label="__('app.content_type')" required>
+                            <option disabled value="" @selected(!in_array($contentType, $contentTypes, true))>{{ __('app.choose_content_type') }}</option>
+                            @foreach($contentTypes as $option)
+                                <option value="{{ $option }}" @selected($contentType === $option)>{{ __('app.'.$option) }}</option>
+                            @endforeach
+                        </x-common.select-field>
+                    @elseif($contentType === 'url')
+                        <x-common.field name="url" type="url" :label="__('app.url')" :value="$value('url')" required maxlength="1000" />
+                    @else
+                        <div role="group" aria-labelledby="rm-resource-upload-label">
+                            <span id="rm-resource-upload-label" class="form-label">{{ __('app.upload_file') }}</span>
+                            <div id="fine-uploader"></div>
+                        </div>
+                    @endif
+                </div>
+                <div class="card-footer rm-form-actions">
+                    <button class="btn btn-primary" type="submit">{{ __($step === 4 ? 'app.submit' : 'app.next') }}</button>
+                </div>
+            </div>
+        </form>
     </div>
+    @if($step === 4 && $contentType !== 'url')
     <script type="text/template" id="qq-template">
         <div class="qq-uploader-selector qq-uploader qq-gallery" qq-drop-area-text="Drop files here">
             <div class="qq-total-progress-bar-container-selector qq-total-progress-bar-container">
@@ -248,7 +181,7 @@
     </script>
     <script type="module">
         var uploader = new qq.FineUploader({
-            debug: true,
+            debug: false,
             autoUpload: true,
             element: document.getElementById('fine-uploader'),
             chunking: {
@@ -278,7 +211,7 @@
                 enableAuto: true
             },
             text: {
-                uploadButton: 'Datei wählen'
+                uploadButton: @json(__('app.upload.action'))
             },
             callbacks: {
                 onComplete: function (id, fileName, responseJSON) {
@@ -298,6 +231,7 @@
                         extNode.setAttribute("value",responseJSON.ext)
 
                         let uploader = document.querySelector("#fine-uploader");
+                        uploader.querySelectorAll('input[name="uuid"], input[name="filename"], input[name="ext"]').forEach(node => node.remove());
                         uploader.append(uuidNode);
                         uploader.append(filenameNode);
                         uploader.append(extNode);
@@ -306,4 +240,5 @@
             }
         });
     </script>
+    @endif
 @endsection

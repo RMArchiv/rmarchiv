@@ -82,7 +82,8 @@ export const ckEditorConfig = {
 			'numberedList',
 			'todoList'
 		],
-		shouldNotGroupWhenFull: false
+		// Wrap the toolbar instead of allowing an intrinsic-width row during viewport resize.
+		shouldNotGroupWhenFull: true
 	},
 	plugins: [
 

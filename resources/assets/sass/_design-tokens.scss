@@ -540,6 +540,10 @@ body { font-size: var(--rm-body-size); }
 
 // Resource and community detail pages share the editorial surfaces.
 .rm-resource-detail > .row + .row { margin-top: 1rem; }
+.rm-resource-wizard { max-width: 48rem; }
+.rm-resource-wizard .form-control, .rm-resource-wizard .form-select { min-height: 44px; }
+.rm-resource-wizard .card-header { overflow-wrap: anywhere; }
+.rm-resource-wizard .qq-uploader { min-width: 0; max-width: 100%; }
 .rm-resource-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: 1rem; align-items: start; }
 .rm-resource-main, .rm-resource-aside { min-width: 0; overflow-wrap: anywhere; }
 .rm-resource-main img { object-fit: contain; border-radius: .55rem; }

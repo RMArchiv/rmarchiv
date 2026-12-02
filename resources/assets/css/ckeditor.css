@@ -16,7 +16,8 @@
 	word-break: break-word;
 }
 
-.editor-container_classic-editor .editor-container__editor {
-	min-width: 795px;
-	max-width: 795px;
+.editor-container__editor, .editor-container__editor .ck-editor,
+.editor-container__editor .ck-toolbar__items {
+	min-width: 0;
+	max-width: 100%;
 }

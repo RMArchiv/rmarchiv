@@ -150,13 +150,17 @@ const sessionName = '__Host-rmarchiv-dev-session';
             await page.setViewportSize({width,height:900});
             for (const theme of ['classic','modern']) {
                 await page.locator('#rm-theme-footer').selectOption(theme);
+                await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
                 const composeLayout = await page.evaluate(() => {
                     const form = document.querySelector('.rm-editorial-form');
                     const bounds = form.getBoundingClientRect();
                     const overflowing = [...form.querySelectorAll('.card-body, .ck-editor, .recipient-section, #recipient-list, .aa-Form')]
                         .filter(el => el.getBoundingClientRect().right > bounds.right + 1)
                         .map(el => el.className || el.id);
-                    return { overflow: document.documentElement.scrollWidth - innerWidth, overflowing };
+                    const outside = [...document.querySelectorAll('body *')]
+                        .filter(el => el.getBoundingClientRect().right > innerWidth + 1 && el.getBoundingClientRect().width > 0)
+                        .slice(0, 12).map(el => ({ tag: el.tagName, class: el.getAttribute('class'), right: Math.round(el.getBoundingClientRect().right) }));
+                    return { overflow: document.documentElement.scrollWidth - innerWidth, overflowing, outside };
                 });
                 assert.ok(composeLayout.overflow <= 1 && composeLayout.overflowing.length === 0,
                     'message compose overflow '+width+' '+theme+' '+JSON.stringify(composeLayout));
@@ -265,6 +269,48 @@ const sessionName = '__Host-rmarchiv-dev-session';
             editorPage.waitForURL(url => url.pathname !== '/login'),
             editorPage.locator('form[action$="/login"] button[type=submit]').click(),
         ]);
+        // Resource wizard: actual POST transitions and server-side validation recovery.
+        const wizardPath = origin + '/resources/create';
+        assert.equal((await editorPage.goto(wizardPath)).status(), 200);
+        const wizard = editorPage.locator('.rm-resource-wizard');
+        const nextStep = async () => {
+            await Promise.all([
+                editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
+                wizard.locator('button[type=submit]').click(),
+            ]);
+        };
+        const wizardLayout = async step => {
+            assert.equal(await wizard.locator('input[name=step]').inputValue(),String(step+1));
+            assert.equal(await wizard.locator('[role=progressbar]').first().getAttribute('aria-valuenow'),(step*25).toFixed(2));
+            for (const width of [320,390,768,1024,1440]) {
+                await editorPage.setViewportSize({width,height:900});
+                for (const theme of ['classic','modern']) {
+                    await editorPage.locator('#rm-theme-footer').selectOption(theme);
+                    assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),
+                        'resource wizard overflow '+step+' '+width+' '+theme);
+                }
+            }
+        };
+        await wizardLayout(1);
+        await wizard.locator('#type').selectOption('gfx');
+        await nextStep();
+        await wizardLayout(2);
+        await wizard.locator('#cat').selectOption('charset');
+        await nextStep();
+        await wizardLayout(3);
+        await wizard.locator('#title').fill('CI resource wizard');
+        await wizard.locator('#desc').fill('Synthetic description');
+        await wizard.locator('#content_type').selectOption('url');
+        await nextStep();
+        await wizardLayout(4);
+        await wizard.locator('#url').fill('ftp://example.invalid/resource');
+        await nextStep();
+        assert.equal(await wizard.locator('#url').inputValue(),'ftp://example.invalid/resource');
+        assert.equal(await wizard.locator('#url').getAttribute('aria-invalid'),'true');
+        assert.equal(await wizard.locator('input[name=title]').inputValue(),'CI resource wizard');
+        assert.equal(await wizard.locator('input[name=desc]').inputValue(),'Synthetic description');
+        assert.ok(await wizard.locator('#url-error').isVisible());
+        console.log('Isolated resource wizard steps, responsive layout and URL error recovery passed.');
         const catalog = await editorPage.evaluate(async () => (await fetch('/api/v3/games')).json());
         const game = catalog.data.find(game => game.title === 'Synthetic Public Game');
         assert.ok(game);
