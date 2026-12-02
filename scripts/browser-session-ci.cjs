@@ -150,7 +150,16 @@ const sessionName = '__Host-rmarchiv-dev-session';
             await page.setViewportSize({width,height:900});
             for (const theme of ['classic','modern']) {
                 await page.locator('#rm-theme-footer').selectOption(theme);
-                assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'message compose overflow '+width+' '+theme);
+                const composeLayout = await page.evaluate(() => {
+                    const form = document.querySelector('.rm-editorial-form');
+                    const bounds = form.getBoundingClientRect();
+                    const overflowing = [...form.querySelectorAll('.card-body, .ck-editor, .recipient-section, #recipient-list, .aa-Form')]
+                        .filter(el => el.getBoundingClientRect().right > bounds.right + 1)
+                        .map(el => el.className || el.id);
+                    return { overflow: document.documentElement.scrollWidth - innerWidth, overflowing };
+                });
+                assert.ok(composeLayout.overflow <= 1 && composeLayout.overflowing.length === 0,
+                    'message compose overflow '+width+' '+theme+' '+JSON.stringify(composeLayout));
                 assert.ok(await page.locator('label[for="inputSubject"]').isVisible());
             }
         }

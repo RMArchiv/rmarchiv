@@ -556,7 +556,9 @@ body { font-size: var(--rm-body-size); }
 .rm-catalog-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: .45rem; }
 .rm-catalog-actions .btn { min-height: 44px; }
 .rm-user-list-games .rm-catalog-actions { flex-direction: column; align-items: flex-end; }
-.rm-editorial-form .card-body { display: grid; gap: .65rem; }
+.rm-editorial-form .card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+.rm-editorial-form .card-body > *, .rm-editorial-form .form-group,
+.rm-editorial-form .editor-container__editor, .rm-editorial-form .ck-editor { min-width: 0; max-width: 100%; }
 .rm-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .rm-form-actions .btn { min-height: 44px; }
 .rm-profile-summary { display: grid; grid-template-columns: minmax(0, 10rem) minmax(0, 1fr); gap: 1rem; align-items: center; }
@@ -610,7 +612,11 @@ body { font-size: var(--rm-body-size); }
 .rm-setting-row .rm-settings-action { flex-shrink: 0; }
 .recipient-section, .recipient-section .input-group, .recipient-section #recipient-list { min-width: 0; }
 .recipient-section #recipient-list { flex-wrap: wrap; }
-.recipient-section [data-username] { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.recipient-section [data-username] { min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.recipient-section .rm-recipient-name, .recipient-section .latest-overview label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.recipient-section .aa-Autocomplete, .recipient-section .aa-Form,
+.recipient-section .aa-InputWrapper, .recipient-section .aa-InputWrapperPrefix,
+.recipient-section .aa-Input { min-width: 0; max-width: 100%; }
 @media (max-width: 575.98px) {
   .rm-pm-thread { grid-template-columns: 38px minmax(0, 1fr) auto; gap: .5rem; padding: .8rem; }
   .rm-pm-avatar img { max-width: 38px; }
