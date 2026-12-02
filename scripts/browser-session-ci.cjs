@@ -325,6 +325,47 @@ const sessionName = '__Host-rmarchiv-dev-session';
             editorPage.waitForURL(url => url.pathname !== '/login'),
             editorPage.locator('form[action$="/login"] button[type=submit]').click(),
         ]);
+        // Native game submission fields plus the optional separate developer search.
+        assert.equal((await editorPage.goto(origin+'/games/create')).status(),200);
+        const gameForm=editorPage.locator('.rm-game-create-form');
+        const devSearch=editorPage.locator('#row_developer .aa-Input');
+        await devSearch.waitFor({state:'visible'});
+        await editorPage.waitForFunction(()=>window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized==='ready');
+        assert.equal(await editorPage.locator('main form form').count(),0);
+        for(const width of [320,390,768,1024,1440]){
+            await editorPage.setViewportSize({width,height:900});
+            for(const theme of ['classic','modern']){
+                await editorPage.locator('#rm-theme-footer').selectOption(theme);
+                await editorPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'Game submission overflow '+width+' '+theme);
+            }
+        }
+        await devSearch.fill('CI existing developer');
+        await editorPage.locator('.aa-Item').filter({hasText:'CI existing developer'}).first().click();
+        await editorPage.waitForFunction(()=>document.querySelector('#developer')?.value==='CI existing developer');
+        await gameForm.locator('#maker').selectOption({index:1});
+        await gameForm.locator('#language').selectOption('en');
+        await gameForm.locator('#license').selectOption({index:1});
+        await gameForm.locator('#subtitle').fill('CI subtitle');
+        await gameForm.locator('#atelier_id').fill('0');
+        await editorPage.evaluate(()=>window.rmarchivEditors.msg.setData('Synthetic game description'));
+        await gameForm.locator('#title').evaluate(el=>el.removeAttribute('required'));
+        await Promise.all([
+            editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
+            gameForm.locator('button[type=submit]').click(),
+        ]);
+        assert.equal(await gameForm.locator('#title').getAttribute('aria-invalid'),'true');
+        assert.equal(await gameForm.locator('#developer').inputValue(),'CI existing developer');
+        assert.equal(await gameForm.locator('#subtitle').inputValue(),'CI subtitle');
+        await gameForm.locator('#title').fill('CI submitted game');
+        await Promise.all([
+            editorPage.waitForURL(url=>/^\/games\/success\/\d+$/.test(url.pathname)),
+            gameForm.locator('button[type=submit]').click(),
+        ]);
+        const createdGame= new URL(editorPage.url()).pathname.split('/').pop();
+        assert.equal((await editorPage.goto(origin+'/games/'+createdGame)).status(),200);
+        assert.ok(await editorPage.locator('main').textContent().then(t=>t.includes('CI submitted game') && t.includes('CI existing developer')));
+        console.log('Isolated game submission, selection, validation and persistence passed.');
         // Report moderation is a distinct policy-gated page.
         assert.equal((await editorPage.goto(origin+'/reported/comments')).status(),200);
         const reportCard=editorPage.locator('.rm-report-card').filter({hasText:'CI moderation fixture'});

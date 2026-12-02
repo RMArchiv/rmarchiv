@@ -50,6 +50,10 @@ foreach (['create-games', 'admin-user', 'create-game-comments', 'create-faq', 'c
 foreach (['shoutbox', 'resource-add'] as $reason) {
     \DB::table('obyx')->insert(['value'=>1, 'reason'=>$reason, 'reason_visible'=>'CI synthetic reward']);
 }
+\DB::table('developer')->insert([
+    'name'=>'CI existing developer', 'short'=>'', 'website_url'=>'', 'user_id'=>$account->id,
+    'created_at'=>now(), 'updated_at'=>now(),
+]);
 $publicGame = \Tests\Support\ArchiveFixtures::game($account);
 \Tests\Support\ArchiveFixtures::game($account, true);
 $comment = \DB::table('comments')->insertGetId([

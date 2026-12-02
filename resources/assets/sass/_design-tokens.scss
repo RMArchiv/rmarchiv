@@ -746,3 +746,10 @@ body { font-size: var(--rm-body-size); }
 .rm-gap-navigation a { display:inline-flex; align-items:center; min-height:44px; padding:.45rem .8rem; border:1px solid var(--rm-border); border-radius:.55rem; }
 .rm-gap-navigation a[aria-current="page"] { color:var(--rm-accent); font-weight:600; border-color:currentColor; text-decoration:underline; }
 .rm-logo-submit { max-width:48rem; }
+
+// Game submission: native fields remain usable independently of the search enhancement.
+.rm-game-submission { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2.1fr); align-items:start; gap:1rem; }
+.rm-game-submission-main,.rm-game-submission-guide { min-width:0; overflow-wrap:anywhere; }
+.rm-game-submission .searchbar,.rm-game-submission .aa-Autocomplete,.rm-game-submission .aa-Form,.rm-game-submission .aa-InputWrapper,.rm-game-submission .aa-Input { min-width:0; max-width:100%; }
+.rm-game-submission-guide li { margin-bottom:.45rem; }
+@media(max-width:767.98px) { .rm-game-submission { grid-template-columns:minmax(0,1fr); } }

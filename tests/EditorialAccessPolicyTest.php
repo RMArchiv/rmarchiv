@@ -143,6 +143,51 @@ final class EditorialAccessPolicyTest extends TestCase
         $this->actingAs($other)->get('/cdc')->assertOk()->assertSee('Fixture B')->assertDontSee(route('cdc.create'));
     }
 
+    public function test_game_submission_native_fields_and_existing_or_new_developer(): void
+    {
+        $editor = ArchiveFixtures::account('submission-editor', 'submission-editor');
+        $member = ArchiveFixtures::account('submission-member');
+        $this->grant('submission-editor', 'create-games');
+        $fixture = ArchiveFixtures::game($editor);
+        $game = DB::table('games')->where('id', $fixture['game'])->first();
+        $developer = DB::table('developer')->insertGetId([
+            'name'=>'Existing submission developer', 'short'=>'', 'website_url'=>'',
+            'user_id'=>$editor->id, 'created_at'=>now(), 'updated_at'=>now(),
+        ]);
+        $data = ['title'=>'Submission fixture', 'subtitle'=>'Subtitle fixture',
+            'maker'=>$game->maker_id, 'language'=>'en', 'license'=>$game->license_id,
+            'developer'=>'Existing submission developer', 'msg'=>'**Fixture description**',
+            'websiteurl'=>'https://example.invalid/game', 'youtube'=>'', 'atelier_id'=>0];
+        $this->actingAs($member)->get('/games/create')->assertForbidden();
+        $this->postJson('/games', $data)->assertForbidden();
+        $response = $this->actingAs($editor)->get('/games/create')->assertOk()
+            ->assertSee('rm-game-create-form', false)->assertSee('for="developer"', false)
+            ->assertSee('data-upload-url="/attachment/content/game"', false);
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($response->getContent(), LIBXML_NONET);
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(1, $xpath->query('//*[@id="row_developer"]')->length);
+        $this->assertSame(0, $xpath->query('//*[@id="row_developer"]/ancestor::form')->length);
+        $this->assertSame(1, $xpath->query('//form//input[@id="developer"][@required]')->length);
+        $this->from('/games/create')->post('/games', [...$data, 'title'=>''], ['Accept'=>'text/html'])
+            ->assertRedirect('/games/create')->assertSessionHasErrors('title');
+        $this->get('/games/create')->assertOk()->assertSee('id="title-error"', false)
+            ->assertSee('value="Subtitle fixture"', false)->assertSee('value="Existing submission developer"', false)
+            ->assertSee('value="'.$game->maker_id.'" selected', false)
+            ->assertSee('value="en" selected', false)->assertSee('**Fixture description**');
+        $this->post('/games', $data)->assertRedirect();
+        $id = DB::table('games')->where('title', $data['title'])->value('id');
+        $this->assertNotNull($id);
+        $this->assertDatabaseHas('games_developer', ['game_id'=>$id, 'developer_id'=>$developer]);
+        $this->assertDatabaseCount('developer', 1);
+        $this->post('/games', [...$data, 'title'=>'New developer submission', 'developer'=>'New submission developer'])->assertRedirect();
+        $newGame = DB::table('games')->where('title', 'New developer submission')->value('id');
+        $newDeveloper = DB::table('developer')->where('name', 'New submission developer')->value('id');
+        $this->assertNotNull($newDeveloper);
+        $this->assertDatabaseHas('games_developer', ['game_id'=>$newGame, 'developer_id'=>$newDeveloper]);
+        $this->assertDatabaseCount('developer', 2);
+    }
+
     public function test_developer_relations_require_editor_and_matching_game(): void
     {
         $editor = ArchiveFixtures::account('dev-editor', 'editor');

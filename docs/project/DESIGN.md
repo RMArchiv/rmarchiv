@@ -112,3 +112,7 @@ Spielmeldeformular mit gemeinsamen Seitenkopf, beschriftetem Markdowneditor, bes
 ### Mitmachen und Archivlücken (#533)
 
 Mitmachen-Hub mit beschrifteten Aktionskarten für bestehende Beiträge und Archivlücken, Administration nur bei tatsächlich zulässigen Aktionen; Hauptnavigation verlinkt den bisherigen authentifizierten /submit-Einstieg. Vier öffentliche Archivlücken-Listen teilen ein Layout mit Seitenkopf, Quernavigation und realer Gesamtzahl, vorhandene Katalogzeilen, Sortierung und Pagination. Keine neuen fachlichen Lückenkriterien oder erfundenen Statistiken. Logo-Einreichung mit nativem Multipart-Formular, Beschriftungen, Format-/Größenhinweis, Titel-Alteingabe und Feldfehlern; Dateiauswahl bleibt nach Fehler leer. Bestehende Policy-/Upload-Verträge erhalten. de/en/es, beide Themes.
+
+### Spieleinreichung (#534)
+
+Redaktioneller Seitenkopf, Checkliste und responsive Formularsektionen mit nativen beschrifteten Pflichtfeldern, Maker-/Sprach-/Lizenzauswahl, scalar-Alteingaben, Feldfehlern, bestehendem Markdowneditor und geschütztem Game-Medienkontext. Entwicklernamen sichtbar und ohne JavaScript eingebbar, optionale vorhandene Entwickler-Autocomplete als separates Geschwisterelement außerhalb des POST-Formulars. Nur explizite Auswahl übernimmt den Namen. Vorhandene Entwicklerzuordnung und Neuanlage bleiben unverändert; Lizenzwahl 0 bleibt entsprechend bestehendem Backend möglich, keine neuen Pflichtfelder oder POST-Regeln. de/en/es, beide Themes.
