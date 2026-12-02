@@ -6,7 +6,7 @@ Alle Pakete starten TODO; Status ausschließlich in ../STATUS.md. Reihenfolge un
 
 - Abhängigkeiten: P01-08.
 - Einstiegspunkte: resources/assets/sass/, components/common/, layouts/.
-- Umsetzung: Classic-Farben erhalten; semantische Tokens, Typografie, Spacing, Buttons, Icons, Cards, Inputs, Alerts, Badges, Empty/Error/Loading/Disabled/Success, Fokus; alte Bootstrap-Klassen migrieren. Modernes Theme als opt-in auf gemeinsamen Komponenten, Einstellung persistieren.
+- Umsetzung: Classic-Farben erhalten; semantische Tokens, Typografie, Spacing, Buttons, Icons, Cards, Inputs, Alerts, Badges, Empty/Error/Loading/Disabled/Success, Fokus; alte Bootstrap-Klassen migrieren. Nutzerfreigabe 02.12.2026: modernes redaktionelles Erscheinungsbild als Default bei fehlender/ungültiger Präferenz, explizite Classic-Präferenzen persistieren.
 - Abnahme / Tests: Komponentenübersicht mit Zuständen; Classic und Modern ohne duplizierte Views; WCAG AA Kontrast/Fokus, 320–1440px, i18n de/en/es; keine Regression in Formularen.
 - Übergabe: Diff, Testergebnisse, Schema-/Config-Änderungen, Restarbeiten und Rückrollpfad im Handoff dokumentieren.
 
@@ -30,7 +30,7 @@ Alle Pakete starten TODO; Status ausschließlich in ../STATUS.md. Reihenfolge un
 
 - Abhängigkeiten: P02-01,P02-02.
 - Einstiegspunkte: games/show.blade.php, components/, resources/, users/, auth/, board/.
-- Umsetzung: Gemeinsame Seitenköpfe, Aktionsleisten, Tabs mit URL/History, Gallery-Fallback, Formulare mit Feldfehlern/Werteerhalt, lesbare Tabellen; alte GIF-Icons schrittweise, barrierefreie Labels; komplette Lokalisierung sichtbarer neuer UI-Strings. Keine fachlichen Funktionen vortäuschen.
+- Umsetzung: Genehmigten redaktionellen Archiv-Look aus Startseite/Header über gemeinsame 82rem-Breiten-/Abstands-Tokens und Seitenrahmen auf alle weiteren Seiten übertragen. Gemeinsame Seitenköpfe, Aktionsleisten, Tabs mit URL/History, Gallery-Fallback, Formulare mit Feldfehlern/Werteerhalt, lesbare Tabellen; alte GIF-Icons schrittweise, barrierefreie Labels; komplette Lokalisierung sichtbarer neuer UI-Strings. Keine fachlichen Funktionen vortäuschen.
 - Abnahme / Tests: Login, Game-Edit, Forum, Ressourcen und Listen im gleichen visuellen Muster; Fehler-/Leerzustände, Keyboard, mobile/desktop und de/en/es belegt.
 - Übergabe: Diff, Testergebnisse, Schema-/Config-Änderungen, Restarbeiten und Rückrollpfad im Handoff dokumentieren.
 

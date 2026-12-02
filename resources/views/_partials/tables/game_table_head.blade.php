@@ -12,7 +12,7 @@
         'comments' => 'app.comments',
     ];
 @endphp
-<li class="list-group-item action">
+<li class="list-group-item rm-catalog-sorting action">
     <span class="text-capitalize">{{ trans('app.sort.order_by') }}:</span>
     @foreach($sortOptions as $column => $label)
         @php
@@ -29,14 +29,14 @@
                 default => action($action, $params),
             };
         @endphp
-        @unless($loop->first)<span> • </span>@endunless
-        <a class="{{ $selected ? ($direction === 'asc' ? 'activated' : 'activated reverse') : '' }}"
+        <a @if($selected) aria-current="true" @endif class="{{ $selected ? ($direction === 'asc' ? 'activated' : 'activated reverse') : '' }}"
            href="{{ $sortUrl . App\Helpers\MiscHelper::getQueryString() }}">
             @if($column === 'voteup' || $column === 'votedown')
-                <img src="/assets/{{ $column === 'voteup' ? 'rate_up' : 'rate_down' }}.gif" alt="{{ trans($label) }}">
+                <i class="fa {{ $column === 'voteup' ? 'fa-thumbs-up' : 'fa-thumbs-down' }}" aria-hidden="true"></i> {{ __($label) }}
             @else
                 {{ trans($label) }}
             @endif
+            @if($selected)<i class="fa {{ $direction === 'asc' ? 'fa-arrow-up' : 'fa-arrow-down' }}" aria-hidden="true"></i><span class="visually-hidden">{{ __('design.sort_'.$direction) }}</span>@endif
         </a>
     @endforeach
 </li>

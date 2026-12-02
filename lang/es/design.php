@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'apply_filters' => 'Aplicar filtros',
+    'sort_asc' => 'Ascendente',
+    'sort_desc' => 'Descendente',
     'appearance' => 'Apariencia',
     'classic' => 'Clásico',
     'modern' => 'Moderno',

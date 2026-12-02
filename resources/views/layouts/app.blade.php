@@ -7,7 +7,7 @@
     $pageLocale = app()->getLocale();
 @endphp
 <!DOCTYPE html>
-<html data-rm-theme="classic" xmlns="http://www.w3.org/1999/xhtml" lang="{{ str_replace('_', '-', $pageLocale) }}">
+<html data-rm-theme="modern" xmlns="http://www.w3.org/1999/xhtml" lang="{{ str_replace('_', '-', $pageLocale) }}">
 <head>
     <meta charset="utf-8" />
     <meta http-equiv="content-type" content="text/html; charset=utf-8" />
@@ -65,7 +65,7 @@
 
 @if(Auth::check())
     @if(Auth::user()->isBanned())
-        <div class="col-md-12 mt-3">
+        <div class="rm-page-content">
             <div class="container">
                 <div class="col-md-12">
                     <div class="card">
@@ -87,7 +87,7 @@
         @if(Route::currentRouteName() == 'home')
             @yield('content')
         @else
-            <div class="col-md-12 mt-3">
+            <div class="rm-page-content">
                 @yield('content')
             </div>
         @endif
@@ -96,7 +96,7 @@
     @if(Route::currentRouteName() == 'home')
         @yield('content')
     @else
-        <div class="col-md-12 mt-3">
+        <div class="rm-page-content">
             @yield('content')
         </div>
     @endif

@@ -1,6 +1,6 @@
-<ol class="breadcrumb">
-    <li class="breadcrumb-item"><a href="{{ url('/resources/gfx') }}">{{ trans('app.gfx') }}</a></li>
-    <li class="breadcrumb-item"><a href="{{ url('/resources/sfx') }}">{{ trans('app.sfx') }}</a></li>
-    <li class="breadcrumb-item"><a href="{{ url('/resources/scripts') }}">{{ trans('app.scripts') }}</a></li>
-    <li class="breadcrumb-item active" aria-current="page"><a href="{{ url('/resources/tools') }}">{{ trans('app.tools') }}</a></li>
-</ol>
+<nav class="rm-resource-nav" aria-label="{{ __('app.resources_overview') }}">
+    @foreach(['' => 'app.resources_overview', 'gfx' => 'app.gfx', 'sfx' => 'app.sfx', 'scripts' => 'app.scripts', 'tools' => 'app.tools'] as $type => $label)
+        @php($active = $type === '' ? request()->is('resources') : request()->is('resources/'.$type, 'resources/'.$type.'/*'))
+        <a href="{{ url('/resources'.($type === '' ? '' : '/'.$type)) }}" @if($active) class="rm-resource-active" aria-current="{{ request()->is('resources'.($type === '' ? '' : '/'.$type)) ? 'page' : 'location' }}" @endif>{{ __($label) }}</a>
+    @endforeach
+</nav>

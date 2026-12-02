@@ -31,7 +31,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
         // The theme is a browser-local visual choice, independent of login and consent.
         const themeSelect = page.locator('#rm-theme-footer');
         await themeSelect.waitFor();
-        assert.equal(await page.locator('html').getAttribute('data-rm-theme'), 'classic');
+        assert.equal(await page.locator('html').getAttribute('data-rm-theme'), 'modern');
         await themeSelect.selectOption('modern');
         assert.equal(await page.locator('html').getAttribute('data-rm-theme'), 'modern');
         assert.equal((await page.reload({ waitUntil: 'domcontentloaded' })).status(), 200);
@@ -39,7 +39,15 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal(await themeSelect.inputValue(), 'modern');
         await themeSelect.selectOption('classic');
         assert.equal(await page.locator('html').getAttribute('data-rm-theme'), 'classic');
-        console.log('Isolated browser theme persistence and reset passed.');
+        await page.reload({waitUntil:'domcontentloaded'});
+        await themeSelect.waitFor();
+        assert.equal(await themeSelect.inputValue(), 'classic');
+        assert.equal(await page.locator('html').getAttribute('data-rm-theme'), 'classic');
+        await page.evaluate(()=>localStorage.removeItem('rmarchiv.theme.v1'));
+        await page.reload({waitUntil:'domcontentloaded'});
+        await themeSelect.waitFor();
+        assert.equal(await page.locator('html').getAttribute('data-rm-theme'), 'modern');
+        console.log('Isolated browser default, explicit Classic persistence and reset passed.');
 
         // Real CSRF rejection before the legitimate form submission.
         const denied = await page.evaluate(async () => (await fetch('/login', {

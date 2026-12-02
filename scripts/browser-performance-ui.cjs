@@ -35,7 +35,7 @@ const widths = [320, 390, 768, 1024, 1440];
                     }
                     assert.ok(overflow <= 1, path + ' overflow ' + overflow);
                     const logo = await page.locator('.rm-header-logo').count();
-                    if (logo) assert.equal(Math.round((await page.locator('.rm-header-logo').boundingBox()).height), 64);
+                    if (logo) assert.equal(Math.round((await page.locator('.rm-header-logo').boundingBox()).height), width<576?48:56);
                 }
                 async function interaction(name) {
                     await page.waitForTimeout(150);
@@ -53,8 +53,8 @@ const widths = [320, 390, 768, 1024, 1440];
                 const image = await thumb.evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight,
                     boxWidth: img.getBoundingClientRect().width, boxHeight: img.getBoundingClientRect().height }));
                 assert.ok(image.width <= 240 && image.height <= 240 && image.width > 0);
-                assert.equal(Math.round(image.boxWidth), 100);
-                assert.equal(Math.round(image.boxHeight), 75);
+                assert.equal(Math.round(image.boxWidth), width<576?76:100);
+                assert.equal(Math.round(image.boxHeight), width<576?57:75);
                 // Open native dropdown and select a valid maker via keyboard; no form mutation.
                 await page.locator('#maker-select').focus();
                 await page.keyboard.press('ArrowDown');

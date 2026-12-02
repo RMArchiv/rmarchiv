@@ -1,4 +1,4 @@
-<footer class="text-center">
+<footer class="rm-site-footer text-center">
     <div class="my-3"><x-common.theme-control /></div>
     <ul class="list-unstyled">
         <li>

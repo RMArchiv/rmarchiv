@@ -1,6 +1,8 @@
-<div class="container" id="content">
-    <h1>{{ $title ?? "" }}</h1>
-    @include('resources.'. ($type ?? '') .'._partials.nav')
+<div class="rm-resource-table" id="content">
+    @isset($type)
+        <x-common.page-heading :title="$title" :eyebrow="__('home.archive')" icon="fa-folder-open" />
+        @include('resources.'. $type .'._partials.nav')
+    @endisset
     @php
         $currentSort = request('sort', 'created_at');
         $currentDirection = request('direction', 'desc');
@@ -21,6 +23,7 @@
         };
     @endphp
     <div class="card">
+    <div class="table-responsive rm-scroll-table" tabindex="0" role="region" aria-label="{{ $title }}">
     <table id='rmarchiv_prodlist' class='boxtable pagedtable table table-striped'>
         <thead>
         <tr class='sortable'>
@@ -66,6 +69,7 @@
             </tr>
         @endforeach
     </table>
+    </div>
         @if(method_exists($resources, 'links'))
             <div class="card-footer">
                 {{ $resources->links('vendor.pagination.bootstrap-4') }}

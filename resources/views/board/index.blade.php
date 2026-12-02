@@ -2,14 +2,9 @@
 @section('pagetitle', trans('app.board_overview'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.board_overview') }}</h1>
-                    {!! Breadcrumbs::render('forums') !!}
-                </div>
-            </div>
-        </div>
+        <x-common.page-heading :title="__('app.board_overview')" :eyebrow="__('home.archive')" icon="fa-comments">
+            {!! Breadcrumbs::render('forums') !!}
+        </x-common.page-heading>
         <div class="row">
             <div class="col-md-12 mb-3">
                 <div class="card">

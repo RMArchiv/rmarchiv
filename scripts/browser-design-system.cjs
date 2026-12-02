@@ -30,7 +30,7 @@ const contrast = (a,b) => {
                     }
                 };
                 await go('/design-system');
-                assert.equal(await page.locator('html').getAttribute('data-rm-theme'),'classic');
+                assert.equal(await page.locator('html').getAttribute('data-rm-theme'),'modern');
                 const report = [];
                 for (const theme of ['classic','modern']) {
                     await page.locator('#rm-theme-preview').selectOption(theme);
@@ -94,7 +94,7 @@ const contrast = (a,b) => {
                 await page.evaluate(()=>localStorage.setItem('rmarchiv.theme.v1','invalid'));
                 await page.reload({waitUntil:'load'});
                 await page.locator('#rm-theme-preview').waitFor();
-                assert.equal(await page.locator('html').getAttribute('data-rm-theme'),'classic');
+                assert.equal(await page.locator('html').getAttribute('data-rm-theme'),'modern');
                 console.log(JSON.stringify({width,report}));
             } finally { await context.close(); }
         }
@@ -128,7 +128,7 @@ const contrast = (a,b) => {
         await noJs.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
         const fallback=await noJs.newPage();
         assert.equal((await fallback.goto(origin+'/design-system')).status(),200);
-        assert.equal(await fallback.locator('html').getAttribute('data-rm-theme'),'classic');
+        assert.equal(await fallback.locator('html').getAttribute('data-rm-theme'),'modern');
         assert.equal(await fallback.locator('[data-rm-theme-control]:visible').count(),0);
         await noJs.close();
         console.log('Storage-disabled and no-JS fallbacks passed.');

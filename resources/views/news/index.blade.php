@@ -2,14 +2,9 @@
 @section('pagetitle', trans('app.news'))
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.news') }}</h1>
-                    {!! Breadcrumbs::render('news') !!}
-                </div>
-            </div>
-        </div>
+        <x-common.page-heading :title="__('app.news')" :eyebrow="__('home.archive')" icon="fa-newspaper">
+            {!! Breadcrumbs::render('news') !!}
+        </x-common.page-heading>
         <div class="row">
             <div class="col-md-12">
                 <div class="card">

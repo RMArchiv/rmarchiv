@@ -1,8 +1,10 @@
 // A visual preference only. No account data, cookies, or network requests.
 const KEY = 'rmarchiv.theme.v1';
-const valid = value => value === 'modern' ? 'modern' : 'classic';
-let theme = 'classic';
-try { theme = valid(window.localStorage.getItem(KEY)); } catch (_) { /* classic fallback */ }
+// The approved editorial look is the default. Keep explicit Classic choices.
+const DEFAULT = 'modern';
+const valid = value => value === 'classic' || value === 'modern' ? value : DEFAULT;
+let theme = DEFAULT;
+try { theme = valid(window.localStorage.getItem(KEY)); } catch (_) { /* default fallback */ }
 
 function apply(value) {
     theme = valid(value);

@@ -15,7 +15,7 @@ final class DesignSystemTest extends TestCase
     {
         config(['app.url' => 'https://dev.rmarchiv.de']);
         $this->get('https://dev.rmarchiv.de/design-system')->assertOk()
-            ->assertSee('data-rm-theme="classic"', false)
+            ->assertSee('data-rm-theme="modern"', false)
             ->assertSee('id="rm-theme-preview"', false)
             ->assertSee('data-state="empty"', false)
             ->assertSee('data-state="loading"', false)
@@ -39,6 +39,12 @@ final class DesignSystemTest extends TestCase
             foreach ($translation as $value) {
                 $this->assertNotEmpty($value);
             }
+            $html = Blade::render('<x-common.page-heading :title="$title" :description="$description" icon="fa-gamepad"><x-slot:actions><a href="/games">{{ __("app.games") }}</a></x-slot:actions><span>Breadcrumb fixture</span></x-common.page-heading>', ['title' => '<b>Fixture title</b>', 'description' => '<script>Fixture description</script>']);
+            $this->assertStringContainsString('class="rm-page-heading"', $html);
+            $this->assertStringContainsString('&lt;b&gt;Fixture title&lt;/b&gt;', $html);
+            $this->assertStringNotContainsString('<script>Fixture description</script>', $html);
+            $this->assertStringContainsString('rm-page-actions', $html);
+            $this->assertStringContainsString('Breadcrumb fixture', $html);
             $html = Blade::render('<x-common.theme-control id="test-theme" />');
             $this->assertStringContainsString(__('design.appearance'), $html);
             $this->assertStringContainsString('for="test-theme"', $html);

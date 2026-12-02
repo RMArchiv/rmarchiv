@@ -1,6 +1,6 @@
-<div class="d-flex gap-2 py-2">
+<div class="rm-catalog-filter">
     <form name="maker" action="{{ \App\Support\SiteEnvironment::canonical(request()) ?? url()->current() }}">
-        <div class="d-flex gap-2">
+        <div class="rm-catalog-filter-fields">
             <div class="input-group input-group-sm">
                 <label class="input-group-text" for="maker-select">{{ trans('app.maker') }}</label>
 
@@ -32,7 +32,7 @@
 @endforeach
                 </select>
             </div>
-            <button class="btn btn-secondary" title="filter">Filter</button>
+            <button class="btn btn-primary" type="submit"><i class="fa fa-filter" aria-hidden="true"></i> {{ __('design.apply_filters') }}</button>
         </div>
 
     </form>
