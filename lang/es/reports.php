@@ -1,0 +1,32 @@
+<?php
+
+return [
+    'title' => 'Denuncias',
+    'overview_intro' => 'Consulta tus denuncias y su estado. Los moderadores de juegos autorizados también ven las denuncias de juegos.',
+    'moderation_intro' => 'Revisa los comentarios y mensajes del foro denunciados.',
+    'back_to_game' => 'Volver al juego',
+    'create_heading' => 'Redactar denuncia',
+    'create_intro' => 'Describe el motivo con precisión y adjunta pruebas si es necesario.',
+    'reason' => 'Motivo de la denuncia',
+    'send' => 'Enviar denuncia',
+    'guidelines' => '¿Cuándo se puede denunciar un juego?',
+    'guidelines_intro' => 'La comunidad ha establecido los siguientes motivos:',
+    'reasons' => [
+        'Eres el desarrollador y no quieres que tu juego figure en la plataforma.',
+        'El juego contiene material potencialmente delictivo, como símbolos extremistas prohibidos, incitación al odio o material de abuso sexual infantil.',
+        'El juego muestra contenido sexual con genitales visibles.',
+        'Se discrimina sistemáticamente a personas por su género, origen o religión.',
+        'Se divulgan tus datos personales sin consentimiento, como fotos identificables o direcciones.',
+        'Puedes demostrar sin lugar a dudas que se han utilizado gráficos o audios creados por ti sin permiso.',
+    ],
+    'review' => 'El equipo revisará la denuncia y se pondrá en contacto contigo si es necesario.',
+    'archive_policy' => 'Según las directrices actuales del archivo, las fichas de los juegos suelen mantenerse; se pueden retirar los enlaces de descarga para que los desarrolladores publiquen una versión revisada.',
+    'contact' => 'Otras vías de contacto',
+    'contact_intro' => 'También puedes contactar con el archivo por correo electrónico a',
+    'or' => 'o mediante',
+    'open' => 'Abierta',
+    'closed' => 'Cerrada',
+    'empty' => 'No hay contenido denunciado.',
+    'note' => 'Nota de moderación',
+    'save_note' => 'Guardar nota',
+];

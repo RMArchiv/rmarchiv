@@ -147,6 +147,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P02-04.11 | [#527](https://github.com/RMArchiv/rmarchiv/issues/527) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Fehlende Obyx-Definition darf gespeicherte Beiträge nicht abbrechen |
 | P02-04.12 | [#528](https://github.com/RMArchiv/rmarchiv/issues/528) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Event-Hub, Navigation und Eventformulare |
 | P02-04.13 | [#531](https://github.com/RMArchiv/rmarchiv/issues/531) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Autocomplete-Formulare von Award- und CDC-Speicherformularen trennen |
+| P02-04.14 | [#532](https://github.com/RMArchiv/rmarchiv/issues/532) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Meldungsbereich und Moderationsansichten im redaktionellen Design |
 | P06-02.01 | [#461](https://github.com/RMArchiv/rmarchiv/issues/461) | [#424](https://github.com/RMArchiv/rmarchiv/issues/424) | Notizfunktion für Spielmeldungen vervollständigen |
 | P07-07.01 | [#458](https://github.com/RMArchiv/rmarchiv/issues/458) | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) | Externe Webhook-Integration abnehmen |
 | P07-05.01 | [#463](https://github.com/RMArchiv/rmarchiv/issues/463) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Forenkategorie-Löschworkflow vervollständigen |

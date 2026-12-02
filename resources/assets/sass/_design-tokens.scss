@@ -719,3 +719,16 @@ body { font-size: var(--rm-body-size); }
 .rm-event-form { max-width:56rem; }
 .rm-event-empty { grid-column:1/-1; }
 @media(max-width:767.98px) { .rm-event-detail { grid-template-columns:minmax(0,1fr); } }
+
+// Reports: stacked cards avoid a nine-column table on narrow screens.
+.rm-report-layout { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); align-items:start; gap:1rem; }
+.rm-report-list { display:grid; gap:1rem; }
+.rm-report-card, .rm-report-layout > * { min-width:0; overflow-wrap:anywhere; }
+.rm-report-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.6rem 1rem; padding-bottom:.8rem; border-bottom:1px solid var(--rm-border); }
+.rm-report-meta dt { font-size:.8rem; color:var(--rm-muted); font-weight:500; }
+.rm-report-meta dd { margin:0; }
+.rm-report-status { display:inline-block; padding:.3rem .6rem; border-radius:.5rem; border:1px solid var(--rm-border); font-size:.85rem; font-weight:600; }
+.rm-report-status[data-status="open"] { color:var(--rm-accent); border-color:currentColor; }
+.rm-report-reason { white-space:pre-wrap; overflow-wrap:anywhere; }
+.rm-report-attachment { display:inline-flex; align-items:center; gap:.4rem; margin:.4rem .8rem .4rem 0; min-height:44px; }
+@media(max-width:767.98px) { .rm-report-layout { grid-template-columns:minmax(0,1fr); } }

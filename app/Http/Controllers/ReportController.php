@@ -19,7 +19,7 @@ class ReportController extends Controller
     public function index()
     {
         abort_unless(\Auth::user()?->hasPermission('admin-games'), 403);
-        $r = UserReport::where('content_type', 'game')->get();
+        $r = $this->reportList(UserReport::where('content_type', 'game'));
 
         return view('reports.index', [
             'reports' => $r,
@@ -58,9 +58,10 @@ class ReportController extends Controller
             if (\Auth::user()->hasPermission('admin-games')) {
                 $ur = UserReport::where(function ($query) {
                     $query->where('content_type', 'game')->orWhere('user_id', \Auth::id());
-                })->get();
+                });
+                $ur = $this->reportList($ur);
             } else {
-                $ur = UserReport::whereUserId(\Auth::id())->get();
+                $ur = $this->reportList(UserReport::whereUserId(\Auth::id()));
             }
         } else {
             $ur = collect();
@@ -69,6 +70,13 @@ class ReportController extends Controller
         return view('reports.index', [
             'reports' => $ur,
         ]);
+    }
+
+    private function reportList(\Illuminate\Database\Eloquent\Builder $query)
+    {
+        return $query->with(['user:id,name', 'user_closed:id,name', 'game:id,title',
+            'comment.game', 'comment.news', 'comment.resource', 'comment.event', 'boardPost.thread'])
+            ->orderBy('closed')->orderByDesc('created_at')->orderByDesc('id')->paginate(25);
     }
 
     public function close_ticket($id)
@@ -170,11 +178,10 @@ class ReportController extends Controller
     {
         abort_unless($this->canModerateReports(), 403);
 
-        $data = $request->validate([
+        $report = ReportTarget::moderationQuery(\Auth::user(), $this->visibleReportTypes())->findOrFail($id);
+        $data = $request->validateWithBag('reportNote'.$report->id, [
             'closed_remarks' => ['nullable', 'string', 'max:5000'],
         ]);
-
-        $report = ReportTarget::moderationQuery(\Auth::user(), $this->visibleReportTypes())->findOrFail($id);
         $report->closed_remarks = $data['closed_remarks'] ?? null;
         $report->closed_at = Carbon::now();
         $report->closed_user_id = \Auth::id();

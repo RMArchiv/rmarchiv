@@ -240,6 +240,17 @@ const sessionName = '__Host-rmarchiv-dev-session';
             assert.equal((await page.goto(origin + path, { waitUntil: 'domcontentloaded' })).status(), 200);
             await page.waitForFunction(() => window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized === 'ready');
             assert.equal(await page.locator('#msg').getAttribute('data-upload-url'), '/attachment/content/' + kind);
+            const reportLayout = async label => {
+                for (const width of [320,390,768,1024,1440]) {
+                    await page.setViewportSize({width,height:900});
+                    for(const theme of ['classic','modern']){
+                        await page.locator('#rm-theme-footer').selectOption(theme);
+                        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'Report '+label+' overflow '+width+' '+theme);
+                    }
+                }
+            };
+            if(kind==='report') await reportLayout('form');
             if (kind === 'news') {
                 await page.locator('#title').fill('CI private news image');
                 await page.locator('#cat').fill('General');
@@ -257,6 +268,10 @@ const sessionName = '__Host-rmarchiv-dev-session';
             assert.equal((await fetchMedia(page, mediaPath)).status, 200);
             assert.equal((await fetchMedia(recipientPage, mediaPath)).status, 404);
             assert.ok((await page.content()).includes(mediaPath));
+            if(kind==='report'){
+                await reportLayout('overview');
+                assert.ok(await page.locator('.rm-report-card').filter({hasText:mediaPath}).count());
+            }
             console.log('Isolated private ' + kind + ' image upload and owner access passed.');
         }
         // Authorized game and event editors use the same context-aware uploader.
@@ -269,6 +284,30 @@ const sessionName = '__Host-rmarchiv-dev-session';
             editorPage.waitForURL(url => url.pathname !== '/login'),
             editorPage.locator('form[action$="/login"] button[type=submit]').click(),
         ]);
+        // Report moderation is a distinct policy-gated page.
+        assert.equal((await editorPage.goto(origin+'/reported/comments')).status(),200);
+        const reportCard=editorPage.locator('.rm-report-card').filter({hasText:'CI moderation fixture'});
+        assert.equal(await reportCard.count(),1);
+        for(const width of [320,390,768,1024,1440]){
+            await editorPage.setViewportSize({width,height:900});
+            for(const theme of ['classic','modern']){
+                await editorPage.locator('#rm-theme-footer').selectOption(theme);
+                await editorPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'Moderation overflow '+width+' '+theme);
+            }
+        }
+        await reportCard.locator('textarea[name=closed_remarks]').fill('CI reviewed note');
+        await Promise.all([
+            editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
+            reportCard.locator('form[action$="/note"] button[type=submit]').click(),
+        ]);
+        assert.equal(await reportCard.locator('textarea[name=closed_remarks]').inputValue(),'CI reviewed note');
+        await Promise.all([
+            editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
+            reportCard.locator('form[action$="/status"] button[type=submit]').click(),
+        ]);
+        assert.equal(await reportCard.locator('.rm-report-status').getAttribute('data-status'),'closed');
+        console.log('Isolated report moderation, note, status and responsive views passed.');
         // Events: existing admin-only access, actual form create/edit and registration.
         assert.equal((await editorPage.goto(origin+'/')).status(),200);
         assert.equal(await editorPage.locator('#rm-home-events').count(),1);

@@ -58,8 +58,32 @@ final class PrivateContentPolicyTest extends TestCase
         $this->post('/reports/open/'.$id)->assertRedirect();
         $this->assertDatabaseHas('user_reports', ['id' => $id, 'closed' => 0]);
         $this->actingAs($reporter)->postJson('/reports/add/game/999999999', ['msg' => 'Invalid target'])->assertNotFound();
-        $this->post('/reports/add/game/'.$game['game'], ['msg' => 'Valid report'])->assertRedirect();
+        $path = '/reports/add/game/'.$game['game'];
+        $this->get($path)->assertOk()->assertSee('rm-report-layout', false)->assertSee('for="msg"', false);
+        $invalid = str_repeat('x', 5001);
+        $this->from($path)->post($path, ['msg'=>$invalid])->assertRedirect($path)->assertSessionHasErrors('msg');
+        $this->get($path)->assertOk()->assertSee('id="msg-error"', false)->assertSee($invalid);
+        $this->post($path, ['msg' => 'Valid report'])->assertRedirect();
         $this->assertDatabaseHas('user_reports', ['user_id' => $reporter->id, 'reason' => 'Valid report']);
+    }
+
+    public function test_report_overview_paginates_without_disclosing_other_members_reports(): void
+    {
+        $owner = ArchiveFixtures::account('reports-list-owner');
+        $other = ArchiveFixtures::account('reports-list-other');
+        $game = ArchiveFixtures::game($owner);
+        $this->actingAs($owner)->get('/reports')->assertOk()->assertSee('data-state="empty"', false);
+        for ($i=0; $i<26; $i++) {
+            $id = ArchiveFixtures::report($owner, $game['game']);
+            DB::table('user_reports')->where('id', $id)->update(['reason'=>'Owner report '.$i]);
+        }
+        $foreign = ArchiveFixtures::report($other, $game['game']);
+        DB::table('user_reports')->where('id', $foreign)->update(['reason'=>'Foreign confidential fixture']);
+        $response = $this->get('/reports')->assertOk()->assertSee('rm-report-card', false)
+            ->assertDontSee('Foreign confidential fixture')->assertDontSee('/reports/close/', false);
+        $this->assertSame(26, $response->viewData('reports')->total());
+        $this->assertCount(25, $response->viewData('reports'));
+        $this->get('/reports?page=2')->assertOk()->assertSee('Owner report 0')->assertDontSee('Foreign confidential fixture');
     }
 
     public function test_report_api_only_returns_own_reports_and_validates_target(): void
@@ -126,7 +150,17 @@ final class PrivateContentPolicyTest extends TestCase
         $this->actingAs($limited)->get('/reported/comments')->assertOk()->assertSee('Report game fixture')->assertDontSee('Report news fixture')->assertDontSee('Report event fixture');
         $this->postJson('/reported/comments/'.$reports['news'].'/status', ['closed' => '1'])->assertNotFound();
         $this->assertDatabaseHas('user_reports', ['id' => $reports['event'], 'closed' => 0]);
-        $this->actingAs($admin)->get('/reported/comments')->assertOk()->assertSee('Report event fixture');
+        $this->actingAs($admin)->get('/reported/comments')->assertOk()->assertSee('Report event fixture')
+            ->assertSee('for="report-note-'.$reports['event'].'"', false);
+        $invalidNote = str_repeat('n', 5001);
+        $this->from('/reported/comments')->post('/reported/comments/'.$reports['event'].'/note', ['closed_remarks'=>$invalidNote])
+            ->assertRedirect('/reported/comments')->assertSessionHasErrorsIn('reportNote'.$reports['event'], 'closed_remarks');
+        $this->get('/reported/comments')->assertOk()
+            ->assertSee('id="report-note-'.$reports['event'].'-error"', false)
+            ->assertDontSee('id="report-note-'.$reports['game'].'-error"', false)->assertSee($invalidNote);
+        $this->from('/reported/comments')->post('/reported/comments/'.$reports['event'].'/note', ['closed_remarks'=>'Reviewed synthetic event'])
+            ->assertRedirect();
+        $this->get('/reported/comments')->assertOk()->assertSee('Reviewed synthetic event');
         $this->post('/reported/comments/'.$reports['event'].'/status', ['closed' => '1'])->assertRedirect();
         $this->assertDatabaseHas('user_reports', ['id' => $reports['event'], 'closed' => 1, 'closed_user_id' => $admin->id]);
     }

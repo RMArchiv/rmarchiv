@@ -1,0 +1,32 @@
+<?php
+
+return [
+    'title' => 'Reports',
+    'overview_intro' => 'View your reports and their status. Authorized game moderators can also see game reports.',
+    'moderation_intro' => 'Review reported comments and forum posts.',
+    'back_to_game' => 'Back to game',
+    'create_heading' => 'Write a report',
+    'create_intro' => 'Describe the reason as precisely as possible and attach evidence if needed.',
+    'reason' => 'Reason for report',
+    'send' => 'Submit report',
+    'guidelines' => 'When can a game be reported?',
+    'guidelines_intro' => 'The community has established the following reporting grounds:',
+    'reasons' => [
+        'You are the developer and do not want your game listed on the platform.',
+        'The game contains potentially criminal content, such as prohibited extremist symbols, incitement to hatred or child sexual abuse material.',
+        'The game depicts sexual content with visible genitals.',
+        'People are systematically discriminated against on the basis of gender, origin or religion.',
+        'Your personal information, such as identifiable photos or addresses, is disclosed without consent.',
+        'You can conclusively demonstrate that graphics or audio you created were used without permission.',
+    ],
+    'review' => 'The team reviews your report and contacts you if necessary.',
+    'archive_policy' => 'Under the existing archive guidelines, game entries generally remain; download links may be removed so developers can provide a revised version.',
+    'contact' => 'Other ways to contact us',
+    'contact_intro' => 'You can also contact the archive by email at',
+    'or' => 'or via',
+    'open' => 'Open',
+    'closed' => 'Closed',
+    'empty' => 'No reported content.',
+    'note' => 'Moderation note',
+    'save_note' => 'Save note',
+];

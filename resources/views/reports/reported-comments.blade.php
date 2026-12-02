@@ -1,102 +1,49 @@
 @extends('layouts.app')
-@section('pagetitle', trans('app.reported_comments'))
+@section('pagetitle', __('app.reported_comments'))
 @section('content')
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.reported_comments') }}</h1>
+<div class="container">
+    <x-common.page-heading :title="__('app.reported_comments')" :eyebrow="__('navigation.administration')" :description="__('reports.moderation_intro')" icon="fa-flag" />
+    <div class="rm-report-list">
+        @forelse($reports as $report)
+            <article class="card rm-report-card" aria-labelledby="report-{{ $report->id }}-title">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div><div class="text-muted small">{{ $report->reportTypeLabel() }} · #{{ $report->id }}</div><h2 class="h5 mb-0" id="report-{{ $report->id }}-title">{{ $report->reportedSubject() }}</h2></div>
+                    <span class="rm-report-status" data-status="{{ $report->closed ? 'closed' : 'open' }}">{{ $report->closed ? __('reports.closed') : __('reports.open') }}</span>
                 </div>
-            </div>
-        </div>
-
-        <div class="row">
-            <div class="col-md-12">
-                <div class="card">
-                    <div class="card-header">{{ $reports->links('vendor.pagination.bootstrap-4') }}</div>
-                    <div class="card-body table-responsive">
-                        @if($reports->count() === 0)
-                            {{ trans('app.no_reported_content') }}
-                        @else
-                            <table class="table table-striped align-middle">
-                                <thead>
-                                <tr>
-                                    <th>{{ trans('app.type') }}</th>
-                                    <th>{{ trans('app.content') }}</th>
-                                    <th>{{ trans('app.report_reason') }}</th>
-                                    <th>{{ trans('app.status') }}</th>
-                                    <th>{{ trans('app.note') }}</th>
-                                    <th>{{ trans('app.user') }}</th>
-                                    <th>{{ trans('app.last_change_by') }}</th>
-                                    <th>{{ trans('app.original_post') }}</th>
-                                    <th>{{ trans('app.actions') }}</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                @foreach($reports as $report)
-                                    <tr>
-                                        <td>{{ $report->reportTypeLabel() }}</td>
-                                        <td>
-                                            <div><strong>{{ $report->reportedSubject() }}</strong></div>
-                                            <div class="text-muted small">{{ $report->reportedExcerpt() }}</div>
-                                        </td>
-                                        <td>
-                                {{ $report->reason }}
-                                @foreach(\App\Services\ContentAttachments::names($report->reason) as $filename)
-                                    <div><a href="{{ route('storage.content-attachment', $filename) }}">{{ __('content_media.open_image') }} {{ $loop->iteration }}</a></div>
-                                @endforeach
-                            </td>
-                                        <td>
-                                            @if($report->closed)
-                                                <span class="badge text-bg-success">{{ trans('app.done') }}</span>
-                                            @else
-                                                <span class="badge text-bg-warning">{{ trans('app.open') }}</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <form method="POST" action="{{ route('reports.comments.note', $report->id) }}">
-                                                @csrf
-                                                <textarea class="form-control form-control-sm mb-2" name="closed_remarks" rows="3">{{ $report->closed_remarks }}</textarea>
-                                                <button type="submit" class="btn btn-sm btn-secondary">{{ trans('app.save_note') }}</button>
-                                            </form>
-                                        </td>
-                                        <td>
-                                            <a href="{{ url('users', $report->user_id) }}">{{ $report->user->name }}</a><br>
-                                            <small class="text-muted">{{ $report->created_at }}</small>
-                                        </td>
-                                        <td>
-                                            @if($report->user_closed)
-                                                <a href="{{ url('users', $report->user_closed->id) }}">{{ $report->user_closed->name }}</a><br>
-                                            @endif
-                                            @if($report->closed_at)
-                                                <small class="text-muted">{{ $report->closed_at }}</small>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if($report->reportedUrl())
-                                                <a href="{{ $report->reportedUrl() }}">{{ trans('app.show_original') }}</a>
-                                            @else
-                                                <span class="text-muted">{{ trans('app.not_available') }}</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <form method="POST" action="{{ route('reports.comments.status', $report->id) }}">
-                                                @csrf
-                                                <input type="hidden" name="closed" value="{{ $report->closed ? 0 : 1 }}">
-                                                <button type="submit" class="btn btn-sm {{ $report->closed ? 'btn-outline-warning' : 'btn-outline-success' }}">
-                                                    {{ $report->closed ? trans('app.reopen') : trans('app.close_report') }}
-                                                </button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        @endif
-                    </div>
-                    <div class="card-footer">{{ $reports->links('vendor.pagination.bootstrap-4') }}</div>
+                <div class="card-body">
+                    @include('reports._meta')
+                    @if($report->reportedExcerpt())
+                        <h3 class="h6">{{ __('app.original_post') }}</h3>
+                        <p class="rm-report-reason text-muted">{{ $report->reportedExcerpt() }}</p>
+                    @endif
+                    <h3 class="h6">{{ __('reports.reason') }}</h3>
+                    @include('reports._reason')
+                    @if($report->reportedUrl())<p class="mt-2"><a href="{{ $report->reportedUrl() }}">{{ __('app.show_original') }}</a></p>@else<p class="text-muted">{{ __('app.not_available') }}</p>@endif
+                    @php
+                        $noteError = $errors->getBag('reportNote'.$report->id)->first('closed_remarks');
+                        $noteValue = $noteError ? old('closed_remarks', $report->closed_remarks) : $report->closed_remarks;
+                        $noteValue = is_scalar($noteValue) ? $noteValue : '';
+                    @endphp
+                    <form method="POST" action="{{ route('reports.comments.note', $report->id) }}" class="mt-3">
+                        @csrf
+                        <label class="form-label" for="report-note-{{ $report->id }}">{{ __('reports.note') }}</label>
+                        <textarea class="form-control mb-2 @if($noteError) is-invalid @endif" id="report-note-{{ $report->id }}" name="closed_remarks" rows="3" maxlength="5000" @if($noteError) aria-invalid="true" aria-describedby="report-note-{{ $report->id }}-error" @endif>{{ $noteValue }}</textarea>
+                        @if($noteError)<div class="invalid-feedback d-block" id="report-note-{{ $report->id }}-error">{{ $noteError }}</div>@endif
+                        <button type="submit" class="btn btn-secondary">{{ __('reports.save_note') }}</button>
+                    </form>
                 </div>
-            </div>
-        </div>
+                <div class="card-footer rm-form-actions">
+                    <form method="POST" action="{{ route('reports.comments.status', $report->id) }}">
+                        @csrf
+                        <input type="hidden" name="closed" value="{{ $report->closed ? 0 : 1 }}">
+                        <button type="submit" class="btn btn-primary">{{ $report->closed ? __('app.reopen') : __('app.close_report') }}</button>
+                    </form>
+                </div>
+            </article>
+        @empty
+            <div class="card card-body"><x-common.state state="empty" :title="__('reports.empty')" /></div>
+        @endforelse
     </div>
+    @if($reports->hasPages())<div class="mt-3">{{ $reports->links('vendor.pagination.bootstrap-4') }}</div>@endif
+</div>
 @endsection

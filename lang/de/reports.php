@@ -1,0 +1,32 @@
+<?php
+
+return [
+    'title' => 'Meldungen',
+    'overview_intro' => 'Hier findest du deine Meldungen und ihren Bearbeitungsstand. Berechtigte Spielemoderatoren sehen zusätzlich die Spielmeldungen.',
+    'moderation_intro' => 'Gemeldete Kommentare und Forenbeiträge prüfen und bearbeiten.',
+    'back_to_game' => 'Zurück zum Spiel',
+    'create_heading' => 'Meldung verfassen',
+    'create_intro' => 'Beschreibe den Grund möglichst konkret und füge bei Bedarf Belege hinzu.',
+    'reason' => 'Meldungsgrund',
+    'send' => 'Meldung absenden',
+    'guidelines' => 'Wann kann ein Spiel gemeldet werden?',
+    'guidelines_intro' => 'Die Community hat folgende Meldegründe festgelegt:',
+    'reasons' => [
+        'Du bist Entwickler und möchtest dein Spiel nicht auf der Plattform gelistet haben.',
+        'Das Spiel enthält strafrechtlich relevante Inhalte, etwa verfassungsfeindliche Symbole, Volksverhetzung oder Darstellungen sexuellen Kindesmissbrauchs.',
+        'Das Spiel zeigt sexuelle Inhalte mit sichtbaren Genitalien.',
+        'Menschen werden aufgrund von Geschlecht, Herkunft oder Religion systematisch diskriminiert.',
+        'Deine persönlichen Daten werden ohne Einverständnis offengelegt, etwa erkennbare Fotos oder Adressen.',
+        'Du kannst zweifelsfrei belegen, dass eine von dir erstellte Grafik oder Audiodatei ohne Erlaubnis verwendet wurde.',
+    ],
+    'review' => 'Das Team prüft die Meldung und nimmt bei Bedarf Kontakt mit dir auf.',
+    'archive_policy' => 'Nach den bisherigen Archivrichtlinien bleiben die Spieleinträge grundsätzlich erhalten; gegebenenfalls werden Downloadlinks entfernt, damit Entwickler eine überarbeitete Version bereitstellen können.',
+    'contact' => 'Alternative Kontaktwege',
+    'contact_intro' => 'Du erreichst das Archiv auch per E-Mail an',
+    'or' => 'oder über',
+    'open' => 'Offen',
+    'closed' => 'Geschlossen',
+    'empty' => 'Keine gemeldeten Inhalte vorhanden.',
+    'note' => 'Bearbeitungsnotiz',
+    'save_note' => 'Notiz speichern',
+];

@@ -41,7 +41,7 @@ $account = \Tests\Support\ArchiveFixtures::account('ci-browser-session');
 \Tests\Support\ArchiveFixtures::account('ci-browser-recipient');
 \Tests\Support\ArchiveFixtures::account('ci-browser-editor', 'ci-content-editor');
 $role = \DB::table('user_roles')->where('name', 'ci-content-editor')->value('id');
-foreach (['create-games', 'admin-user', 'create-game-comments', 'create-faq', 'create-shoutbox', 'admin-cdc'] as $permission) {
+foreach (['create-games', 'admin-user', 'create-game-comments', 'create-faq', 'create-shoutbox', 'admin-cdc', 'admin-comments'] as $permission) {
     $id = \DB::table('user_permissions')->where('name', $permission)->value('id')
         ?: \DB::table('user_permissions')->insertGetId(['name' => $permission]);
     \DB::table('user_permission_role')->insertOrIgnore(['role_id' => $role, 'permission_id' => $id]);
@@ -50,6 +50,15 @@ foreach (['create-games', 'admin-user', 'create-game-comments', 'create-faq', 'c
 foreach (['shoutbox', 'resource-add'] as $reason) {
     \DB::table('obyx')->insert(['value'=>1, 'reason'=>$reason, 'reason_visible'=>'CI synthetic reward']);
 }
-\Tests\Support\ArchiveFixtures::game($account);
+$publicGame = \Tests\Support\ArchiveFixtures::game($account);
 \Tests\Support\ArchiveFixtures::game($account, true);
+$comment = \DB::table('comments')->insertGetId([
+    'user_id'=>$account->id, 'content_id'=>$publicGame['game'], 'content_type'=>'game',
+    'comment_md'=>'Synthetic reported comment', 'comment_html'=>'<p>Synthetic reported comment</p>',
+    'vote_up'=>0, 'vote_down'=>0, 'deleted'=>0, 'delete_reason'=>'', 'created_at'=>now(),
+]);
+\DB::table('user_reports')->insert([
+    'user_id'=>$account->id, 'content_id'=>$comment, 'content_type'=>'comment',
+    'reason'=>'CI moderation fixture', 'closed'=>0, 'closed_at'=>now(), 'created_at'=>now(), 'updated_at'=>now(),
+]);
 echo "Isolated browser fixture ready\n";
