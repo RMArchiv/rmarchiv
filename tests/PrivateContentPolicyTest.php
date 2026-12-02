@@ -152,17 +152,42 @@ final class PrivateContentPolicyTest extends TestCase
         $this->assertDatabaseHas('user_reports', ['id' => $reports['event'], 'closed' => 0]);
         $this->actingAs($admin)->get('/reported/comments')->assertOk()->assertSee('Report event fixture')
             ->assertSee('for="report-note-'.$reports['event'].'"', false);
-        $invalidNote = str_repeat('n', 5001);
-        $this->from('/reported/comments')->post('/reported/comments/'.$reports['event'].'/note', ['closed_remarks'=>$invalidNote])
-            ->assertRedirect('/reported/comments')->assertSessionHasErrorsIn('reportNote'.$reports['event'], 'closed_remarks');
-        $this->get('/reported/comments')->assertOk()
-            ->assertSee('id="report-note-'.$reports['event'].'-error"', false)
-            ->assertDontSee('id="report-note-'.$reports['game'].'-error"', false)->assertSee($invalidNote);
-        $this->from('/reported/comments')->post('/reported/comments/'.$reports['event'].'/note', ['closed_remarks'=>'Reviewed synthetic event'])
-            ->assertRedirect();
-        $this->get('/reported/comments')->assertOk()->assertSee('Reviewed synthetic event');
         $this->post('/reported/comments/'.$reports['event'].'/status', ['closed' => '1'])->assertRedirect();
         $this->assertDatabaseHas('user_reports', ['id' => $reports['event'], 'closed' => 1, 'closed_user_id' => $admin->id]);
+    }
+
+    public function test_moderation_note_web_validation_is_scoped_to_its_report(): void
+    {
+        $admin = ArchiveFixtures::account('note-web-admin', 'admin');
+        $game = ArchiveFixtures::game($admin);
+        $comment = DB::table('comments')->insertGetId([
+            'user_id'=>$admin->id, 'content_id'=>$game['game'], 'content_type'=>'game',
+            'comment_md'=>'Synthetic note context', 'comment_html'=>'<p>Synthetic note context</p>',
+            'vote_up'=>0, 'vote_down'=>0, 'deleted'=>0, 'delete_reason'=>'', 'created_at'=>now(),
+        ]);
+        $ids = [];
+        foreach (['First note fixture','Second note fixture'] as $reason) {
+            $ids[] = DB::table('user_reports')->insertGetId([
+                'user_id'=>$admin->id, 'content_type'=>'comment', 'content_id'=>$comment,
+                'reason'=>$reason, 'closed'=>0, 'closed_at'=>now(), 'created_at'=>now(), 'updated_at'=>now(),
+            ]);
+        }
+        [$id, $other] = $ids;
+        $path = '/reported/comments';
+        $note = $path.'/'.$id.'/note';
+        $this->actingAs($admin)->get($path)->assertOk()->assertSee('for="report-note-'.$id.'"', false);
+        $invalid = str_repeat('n', 5001);
+        $this->from($path)->post($note, ['closed_remarks'=>$invalid], ['Accept'=>'text/html'])
+            ->assertRedirect($path)->assertSessionHasErrorsIn('reportNote'.$id, 'closed_remarks');
+        $this->get($path)->assertOk()
+            ->assertSee('id="report-note-'.$id.'-error"', false)
+            ->assertDontSee('id="report-note-'.$other.'-error"', false)->assertSee($invalid);
+        $this->assertDatabaseHas('user_reports', ['id'=>$id, 'closed_remarks'=>null]);
+        $this->post($note, ['closed_remarks'=>'Reviewed synthetic report'], ['Accept'=>'text/html'])->assertRedirect();
+        $this->get($path)->assertOk()->assertSee('Reviewed synthetic report');
+        $this->assertDatabaseHas('user_reports', ['id'=>$id, 'closed_remarks'=>'Reviewed synthetic report']);
+        $this->assertDatabaseHas('user_reports', ['id'=>$other, 'closed_remarks'=>null]);
+        $this->postJson($note, ['closed_remarks'=>$invalid])->assertUnprocessable();
     }
 
     public function test_savegame_manager_is_owner_only_and_handles_unparseable_data(): void

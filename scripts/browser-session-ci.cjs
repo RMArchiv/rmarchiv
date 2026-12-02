@@ -296,7 +296,17 @@ const sessionName = '__Host-rmarchiv-dev-session';
                 assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'Moderation overflow '+width+' '+theme);
             }
         }
-        await reportCard.locator('textarea[name=closed_remarks]').fill('CI reviewed note');
+        const reportNote = reportCard.locator('textarea[name=closed_remarks]');
+        // Exercise server-side limits independently of native maxlength.
+        await reportNote.evaluate(el=>el.removeAttribute('maxlength'));
+        await reportNote.fill('n'.repeat(5001));
+        await Promise.all([
+            editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
+            reportCard.locator('form[action$="/note"] button[type=submit]').click(),
+        ]);
+        assert.equal(await reportNote.getAttribute('aria-invalid'),'true');
+        assert.equal((await reportNote.inputValue()).length,5001);
+        await reportNote.fill('CI reviewed note');
         await Promise.all([
             editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
             reportCard.locator('form[action$="/note"] button[type=submit]').click(),
@@ -399,9 +409,18 @@ const sessionName = '__Host-rmarchiv-dev-session';
         const awardGameSearch=awardGameForm.locator('#row_game input');
         await awardGameSearch.waitFor({state:'visible'});
         assert.equal(await editorPage.locator('main form form').count(),0);
+        const awardCandidates=await editorPage.evaluate(async()=> {
+            const response=await fetch('/ac_games/'+encodeURIComponent('Synthetic Public Game'));
+            if(!response.ok) throw new Error('Award search HTTP '+response.status);
+            return response.json();
+        });
+        const awardCandidate=awardCandidates.find(item=>item.value==='Synthetic Public Game');
+        assert.ok(awardCandidate);
         await awardGameSearch.fill('Synthetic Public Game');
         await editorPage.locator('.aa-Item').filter({hasText:'Synthetic Public Game'}).first().click();
-        assert.match(await awardGameForm.locator('#game').inputValue(),/^[1-9][0-9]*$/);
+        // Algolia resolves its pre-selection input refresh asynchronously.
+        await editorPage.waitForFunction(id=>document.querySelector('.rm-award-game-form #game')?.value===String(id),awardCandidate.id);
+        assert.equal(await awardGameForm.locator('#game').inputValue(),String(awardCandidate.id));
         await awardGameForm.locator('#place').fill('1');
         await awardGameForm.locator('#desc').fill('CI placement notes');
         await submitAwardForm(awardGameForm);
@@ -422,6 +441,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
         }
         await cdcSearch.fill('Synthetic Public Game');
         await editorPage.locator('.aa-Item').filter({hasText:'Synthetic Public Game'}).first().click();
+        await editorPage.waitForFunction(()=>document.querySelector('.rm-cdc-form #gamename')?.value==='Synthetic Public Game');
         assert.equal(await cdcForm.locator('#gamename').inputValue(),'Synthetic Public Game');
         await Promise.all([
             editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),
