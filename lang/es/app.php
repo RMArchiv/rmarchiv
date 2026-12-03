@@ -1,6 +1,21 @@
 <?php
 
 return [
+    'new_username' => 'Nuevo nombre de usuario',
+    'password_confirm' => 'Confirmar contraseña',
+    'report' => 'Denunciar',
+    'report_content' => 'Denunciar contenido',
+    'report_content_for' => 'Denuncia de',
+    'report_reason' => 'Motivo de la denuncia',
+    'report_submit' => 'Enviar denuncia',
+    'content' => 'Contenido',
+    'note' => 'Nota',
+    'status' => 'Estado',
+    'done' => 'Resuelto',
+    'open' => 'Abierto',
+    'last_change_by' => 'Última modificación por',
+    'no_reported_content' => 'No hay comentarios ni mensajes del foro denunciados.',
+    'save_note' => 'Guardar nota',
     'archive_withdraw' => 'Retirar versión',
     'archive_withdraw_confirm' => '¿Retirar esta versión del acceso público? Se conserva el fichero original.',
     'archive_withdrawn_heading' => 'Versiones retiradas',
@@ -543,6 +558,11 @@ return [
     'screenshot-add' => 'Subir una captura de pantalla',
     'shoutbox'       => 'Publicar un grito',
     'thread-add'     => 'Crear un tema en el foro',
+    'contest_place_1' => 'Primer puesto en concurso',
+    'contest_jury' => 'Jurado del concurso',
+    'contest_place_2' => 'Segundo puesto en concurso',
+    'contest_place_3' => 'Tercer puesto en concurso',
+    'logo-vote' => 'Valoración de un logotipo',
   ],
   'widget' => [
     'disable_widget_alltimetop'    => 'Bloque de los mejores de todos los tiempos',

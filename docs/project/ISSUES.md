@@ -168,6 +168,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P02-04.31 | [#550](https://github.com/RMArchiv/rmarchiv/issues/550) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Gemeinsame Erfolgsseiten modernisieren |
 | P02-04.32 | [#551](https://github.com/RMArchiv/rmarchiv/issues/551) | [#549](https://github.com/RMArchiv/rmarchiv/issues/549) | Gemeinsame Accessibility-Befunde aus DEV-Audit beheben |
 | P02-04.33 | [#552](https://github.com/RMArchiv/rmarchiv/issues/552) | [#549](https://github.com/RMArchiv/rmarchiv/issues/549) | Sichere nichtvisuelle CAPTCHA-Alternative prüfen |
+| P02-04.34 | [#553](https://github.com/RMArchiv/rmarchiv/issues/553) | [#549](https://github.com/RMArchiv/rmarchiv/issues/549) | Sprachkatalog und sichtbare Restübersetzungen bereinigen |
 | P06-02.01 | [#461](https://github.com/RMArchiv/rmarchiv/issues/461) | [#424](https://github.com/RMArchiv/rmarchiv/issues/424) | Notizfunktion für Spielmeldungen vervollständigen |
 | P07-07.01 | [#458](https://github.com/RMArchiv/rmarchiv/issues/458) | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) | Externe Webhook-Integration abnehmen |
 | P07-05.01 | [#463](https://github.com/RMArchiv/rmarchiv/issues/463) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Forenkategorie-Löschworkflow vervollständigen |

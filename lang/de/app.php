@@ -48,7 +48,7 @@ return [
     '403_description' => 'Du hast keine Berechtigung, diese Seite aufzurufen.',
     'return_home' => 'Zur Startseite',
     '413_error' => 'Die gestellte Anfrage war zu groß',
-    '501_error' => 'TODO: 501_error',
+    '501_error' => 'Fehler 501: Nicht implementiert',
     'accessdenied' => 'Zugriff verweigert!',
     'actions' => 'Aktionen',
     'activity' => 'Aktivität',
@@ -559,6 +559,7 @@ return [
         'contest_place_2' => 'Contest-Platz 2',
         'contest_place_3' => 'Contest-Platz 3',
         'logo-vote' => 'Logo-Bewertung abgegeben',
+        'thread-add' => 'Forenthema erstellt',
     ],
     'widget' => [
         'disable_widget_alltimetop' => 'Alltime Top Widget',

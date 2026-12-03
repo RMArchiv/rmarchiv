@@ -51,6 +51,27 @@ final class DesignSystemTest extends TestCase
         }
     }
 
+    public function test_legacy_application_catalog_has_matching_translations(): void
+    {
+        $catalogs = [];
+        foreach (['de','en','es'] as $locale) {
+            $catalog = require lang_path($locale.'/app.php');
+            unset($catalog['LLH:obsolete']);
+            $flat = \Illuminate\Support\Arr::dot($catalog);
+            unset($flat['month.0']);
+            ksort($flat);
+            $catalogs[$locale] = $flat;
+            foreach ($flat as $key => $value) {
+                $this->assertIsString($value, $locale.'.'.$key);
+                $this->assertNotSame('', trim($value), $locale.'.'.$key);
+                $this->assertStringNotContainsString('TODO:', $value, $locale.'.'.$key);
+            }
+        }
+        foreach (['en','es'] as $locale) {
+            $this->assertSame(array_keys($catalogs['de']), array_keys($catalogs[$locale]), $locale);
+        }
+    }
+
     public function test_shared_controls_are_semantic_and_translation_keys_are_complete(): void
     {
         $keys = array_keys(require lang_path('de/design.php'));
