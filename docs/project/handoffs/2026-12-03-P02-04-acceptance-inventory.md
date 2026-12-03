@@ -1,0 +1,13 @@
+# Übergabe P02-04 — Abnahmematrix und Erfolgsseiten (#549/#550)
+
+Ausgang eaaa3223, dev sauber und synchron. AGENTS, README, STATUS, Phase 02, QUALITY, DESIGN, ADR-0007, vorheriger Handoff und Issue-Inventar geprüft. CI 47052801573: PHP 245 Tests/5178 Assertions, Worker und isolierte Informationsseiten/Ressourcenkommentar/-bewertung erfolgreich; isolierter Player-Browser danach falscher Pfad für Versionskarte. Korrektur: /games/{id}/gamefiles, bestehender Controller und Fixture geprüft. #546/#548 bleiben bis vollständiger grüner CI offen.
+
+## Umsetzung und Nachweise
+
+#549 vor Matrixarbeit angelegt. P02-04-ACCEPTANCE.md ordnet ursprüngliche Kriterien den dokumentierten Teilnachweisen zu, inventarisiert statisch aktive Seitengruppen und grenzt historische/inaktive Views, DEV-Referenz und Medienpfade ab. Keine vollständige Laufzeit-/WCAG-/i18n-Freigabe behauptet. #550 vor Umbau angelegt: aktive gemeinsame Erfolgsansicht (Logo, Kommentar, Spiel, Screenshot, CDC) verwendet gemeinsame page-heading/state-Komponenten, sichere escaped Texte und Weiterlink, tatsächliche URLs/Redirect-Verträge unverändert. Keine Mutation durch direkte Renderingchecks. DEV-Chromium-Smoke via scripts/dev-success-browser.cjs 70 Layout-/Sprachkombinationen bestanden: DE 5 Breiten × 2 Themes × 5 Routen, EN/ES 1440 × 2 Themes × 5 Routen; Tastaturfokus, korrekter Weiterlink, Sprachkennung, Live-Status und kein Overflow. PHP-/JS-Syntax, 241 kompilierte Views, view:clear und git diff --check erfolgreich. Temporären Browsercontainer entfernt.
+
+Read-only PHP-Prüfung der neuen Sprachdateien im DEV-Container ohne App-/DB-Bootstrap: 942 EN/ES-Werte, keine fehlenden/zusätzlichen Schlüssel, leeren Werte oder TODO. Hostseitiger direkter php -r durch MCP-Policy nicht verfügbar, temporäre Datei unter .qa und Container /tmp verwendet und entfernt. Automatischer Test in DesignSystemTest erweitert auf DE/EN/ES. Legacy app.php/validation.php explizit nicht durch Schlüsselgleichheitstest abgedeckt; 14 TODO-Zeilen im Alt-app.php erfasst. Isolierter Ressourcen-Kommentar-Erfolgstest ergänzt, neue CI noch nicht ausgeführt.
+
+## Rest
+
+#549 Abnahmematrix vorhanden, Querschnitts-Audit offen. Nächster Fokus: neue CI (bei Erfolg #546/#548/#550 schließen), repräsentative Seiten bei 200% Zoom, Tastatur/Fokus, Screenreader, Kontrast und sichtbaren Altübersetzungen prüfen. P02-01 BLOCKED, P02-02/03/04 IN_PROGRESS, P02-05 nicht freigegeben. Keine Player-Laufzeit-/Rechtstext-/Produktionsfreigabe. #547 offen, separate Betreiberentscheidung. Keine Inhaltsmutation oder Produktion. Rückrollpfad gezielter Revert und view:clear.

@@ -1064,6 +1064,9 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await editorPage.locator('#rating-up').check();
         await editorPage.evaluate(()=>window.rmarchivEditors.msg.setData('CI resource rating fixture'));
         await Promise.all([editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),editorPage.locator('#resource-reply button[type=submit]').click()]);
+        const confirmation = editorPage.locator('main [data-state=success]');
+        assert.equal(await confirmation.getAttribute('role'),'status');
+        assert.equal(new URL(await confirmation.locator('a').getAttribute('href'),origin).href,resourceDetailUrl);
         await editorPage.goto(resourceDetailUrl);
         assert.equal(await editorPage.locator('[data-resource-average]').innerText(),'1.00');
         assert.equal(await editorPage.locator('[data-resource-comment]').count(),1);
@@ -1095,7 +1098,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
         const game = catalog.data.find(game => game.title === 'Synthetic Public Game');
         assert.ok(game);
         // The player UI shell is not a runtime/gameplay release test.
-        await editorPage.goto(origin+'/games/'+game.id);
+        assert.equal((await editorPage.goto(origin+'/games/'+game.id+'/gamefiles')).status(),200);
         const fileLabel=await editorPage.locator('.rm-gamefile-card').first().getAttribute('aria-labelledby');
         const playerFileId=fileLabel.match(/^rm-gamefile-(\d+)$/)[1];
         const playerBlock=route=>route.abort();

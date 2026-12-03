@@ -164,3 +164,7 @@ Redaktionelle Informationsseiten mit gemeinsamen Seitenköpfen und als Deutsch g
 ### Player-Oberflächen und Fehlerseiten (#548)
 
 Gemeinsame redaktionelle Player-Hülle, Rücknavigation, beschrifteter Status/Vollbildbutton und fokussierbare Spielfläche. EasyRPG-Stile und Touch-Aktion auf den Spielbereich begrenzt, Seitentasten nicht global blockieren. MV-Sandbox/Bridge und Laufzeitfreigabe unverändert. MV-Nichtverfügbarkeit als gemeinsamer Statuszustand mit HTTP 503. Eigenständiges robustes Fehlerlayout ohne externe Assets, Datenbank-/Navigationsabhängigkeiten und interne Ausnahmetexte; lokalisierte Texte DE/EN/ES, Theme-Präferenz, echte HTTP-Codes, noindex, Startseitenlink beziehungsweise POST-Logout für gesperrte Konten. Keine Spielbarkeitsfreigabe durch UI-Smoke.
+
+### Gemeinsame Erfolgsansichten (#550)
+
+Bestehende Bestätigungsrouten mit gemeinsamem Seitenkopf und Live-Erfolgszustand, escaped Titel/Text/Link, klare Weiteraktion. Keine Änderung der POST-/Redirect-Verträge. Direkte GET-Aufrufe sind nur Renderingnachweis, keine Mutation. Querschnitts-Abnahme anhand [P02-04-Abnahmematrix](P02-04-ACCEPTANCE.md).

@@ -342,7 +342,10 @@ final class EditorialAccessPolicyTest extends TestCase
         $this->grant('editor', 'create-game-comments');
         $this->actingAs($editor->fresh())->get($path)->assertOk()->assertSee('data-rmarchiv-editor', false)
             ->assertSee('for="msg"', false)->assertSee('id="rating-up"', false);
-        $this->post('/comment', ['content_id'=>$id,'content_type'=>'resource','msg'=>'Fixture resource review','rating'=>'up'])->assertRedirect();
+        $success = route('news.comment.add.success',['resource',$id]);
+        $this->post('/comment', ['content_id'=>$id,'content_type'=>'resource','msg'=>'Fixture resource review','rating'=>'up'])->assertRedirect($success);
+        $this->get($success)->assertOk()->assertSee('data-state="success"',false)
+            ->assertSee(__('app.msgbox.comment.title'))->assertSee('href="'.url($path).'"',false);
         $this->assertDatabaseHas('comments', ['content_id'=>$id,'content_type'=>'resource','vote_up'=>1,'comment_md'=>'Fixture resource review']);
         $this->get($path)->assertOk()->assertSee('Fixture resource review')->assertSee('data-resource-average>1.00', false)
             ->assertDontSee('id="rating-up"', false);

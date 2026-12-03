@@ -29,6 +29,28 @@ final class DesignSystemTest extends TestCase
         $this->get('https://dev.rmarchiv.de/design-system')->assertNotFound();
     }
 
+    public function test_editorial_translation_files_have_complete_keys_in_supported_languages(): void
+    {
+        foreach (glob(lang_path('de/*.php')) as $file) {
+            $name = basename($file);
+            // The legacy application catalogue and framework validation are separate migration scopes.
+            if (in_array($name, ['app.php','validation.php'], true)) continue;
+            $expected = \Illuminate\Support\Arr::dot(require $file);
+            foreach (['de','en','es'] as $locale) {
+                $path = lang_path($locale.'/'.$name);
+                $this->assertFileExists($path);
+                $actual = \Illuminate\Support\Arr::dot(require $path);
+                $this->assertSame([], array_diff_key($expected,$actual), $locale.'/'.$name.' missing keys');
+                $this->assertSame([], array_diff_key($actual,$expected), $locale.'/'.$name.' extra keys');
+                foreach ($actual as $key=>$value) {
+                    $this->assertIsString($value, $locale.'/'.$name.'.'.$key);
+                    $this->assertNotSame('', trim($value), $locale.'/'.$name.'.'.$key);
+                    $this->assertStringNotContainsString('TODO:', $value, $locale.'/'.$name.'.'.$key);
+                }
+            }
+        }
+    }
+
     public function test_shared_controls_are_semantic_and_translation_keys_are_complete(): void
     {
         $keys = array_keys(require lang_path('de/design.php'));
