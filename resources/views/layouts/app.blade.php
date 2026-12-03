@@ -1,5 +1,5 @@
 @php
-    $privateLibrary = request()->is('library','library/*','lists/create') || (request()->is('lists/*') && (isset($list) && !$list->is_public || isset($owner) && (int)Auth::id() === (int)$owner->id));
+    $privateLibrary = request()->is('library','library/*','lists/create','lists/*/edit') || (request()->is('lists/*') && (isset($list) && !$list->is_public || isset($owner) && (int)Auth::id() === (int)$owner->id));
     $publicSite = !$privateLibrary && \App\Support\SiteEnvironment::isPublic(request());
     $canonical = $privateLibrary ? null : (isset($gameShare) ? $gameShare['url'] : \App\Support\SiteEnvironment::canonical(request()));
     $pageTitle = html_entity_decode(trim(strip_tags($__env->yieldContent('pagetitle'))), ENT_QUOTES | ENT_HTML5, 'UTF-8');

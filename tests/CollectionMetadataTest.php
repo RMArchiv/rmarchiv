@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Models\UserList;
+use App\Services\CollectionMetadata;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\ArchiveFixtures;
+
+final class CollectionMetadataTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_owner_editor_conflicts_and_private_metadata_boundaries(): void
+    {
+        $owner=ArchiveFixtures::account('collection-edit-owner');
+        $other=ArchiveFixtures::account('collection-edit-other','admin');
+        $game=ArchiveFixtures::game($owner);
+        $id=DB::table('user_lists')->insertGetId(['user_id'=>$owner->id,'title'=>'Original collection','desc_md'=>'Original **description**','desc_html'=>'<p>Original <strong>description</strong></p>','is_public'=>0,'created_at'=>now(),'updated_at'=>now()]);
+        $path='/lists/'.$id.'/edit';
+        $detail='/lists/'.$owner->id.'/show/'.$id;
+        $this->actingAs($owner)->post('/lists/'.$id.'/add_game/'.$game['game'])->assertRedirect();
+        $items=DB::table('user_list_items')->where('list_id',$id)->get()->toJson();
+        $revision=CollectionMetadata::revision(UserList::findOrFail($id));
+        $this->get($detail)->assertOk()->assertSee('data-collection-edit-link',false);
+        $this->get($path)->assertOk()->assertSee('value="Original collection"',false)
+            ->assertSee('Original **description**')->assertSee($revision)
+            ->assertHeader('Cache-Control','no-store, private')->assertDontSee('rel="canonical"',false);
+        $this->post($path,['title'=>'','desc'=>'Private invalid draft','revision'=>$revision])
+            ->assertStatus(422)->assertSee('Private invalid draft')->assertSessionMissing('_old_input.desc');
+        foreach([
+            ['title'=>'Unsupported 🎮','desc'=>'Valid'],
+            ['title'=>'Valid','desc'=>str_repeat('&',2000)],
+            ['title'=>'Valid','desc'=>str_repeat('a',5001)],
+        ] as $invalid) $this->postJson($path,$invalid+['revision'=>$revision])->assertUnprocessable();
+        $this->postJson($path,['title'=>'Changed','desc'=>'New','revision'=>$revision,'visibility'=>'public'])->assertUnprocessable();
+        $before=DB::table('revisions')->where('revisionable_type',UserList::class)->where('revisionable_id',$id)->count();
+        $this->post($path,['title'=>'Updated ä collection','desc'=>'**Updated** <script>literal</script>','revision'=>$revision])->assertRedirect($detail);
+        $this->get($detail)->assertOk()->assertSee('Updated ä collection')->assertSee('<strong>Updated</strong>',false)->assertDontSee('<script>literal</script>',false);
+        $this->assertDatabaseHas('user_lists',['id'=>$id,'is_public'=>0,'user_id'=>$owner->id]);
+        $this->assertSame($before,DB::table('revisions')->where('revisionable_type',UserList::class)->where('revisionable_id',$id)->count());
+        $this->assertSame($items,DB::table('user_list_items')->where('list_id',$id)->get()->toJson());
+        $this->postJson($path,['title'=>'Stale overwrite','desc'=>'Old','revision'=>$revision])->assertStatus(409);
+        $this->assertDatabaseHas('user_lists',['id'=>$id,'title'=>'Updated ä collection']);
+        $fresh=CollectionMetadata::revision(UserList::findOrFail($id));
+        $this->post('/lists/'.$id.'/visibility',['visibility'=>'public','confirm'=>'1'])->assertRedirect();
+        $this->postJson($path,['title'=>'Stale after visibility','desc'=>'Old','revision'=>$fresh])->assertStatus(409);
+        $this->actingAs($other)->getJson($path)->assertForbidden();
+        $this->actingAs($owner)->post('/lists/'.$id.'/visibility',['visibility'=>'private'])->assertRedirect();
+        $this->actingAs($other)->getJson($path)->assertNotFound();
+        $this->postJson($path,['title'=>'Foreign','desc'=>'Foreign','revision'=>$fresh])->assertNotFound();
+        Auth::logout();
+        $this->get($path)->assertRedirect(route('login'));
+        $this->get($detail)->assertNotFound();
+    }
+
+    public function test_editor_requires_real_csrf_token(): void
+    {
+        $owner=ArchiveFixtures::account('collection-edit-csrf');
+        $id=DB::table('user_lists')->insertGetId(['user_id'=>$owner->id,'title'=>'Original','desc_md'=>'Original','desc_html'=>'Original','is_public'=>0,'created_at'=>now(),'updated_at'=>now()]);
+        $revision=CollectionMetadata::revision(UserList::findOrFail($id));
+        $this->actingAs($owner)->withSession(['_token'=>'fixture-csrf-token']);
+        $this->app->instance(\App\Http\Middleware\VerifyCsrfToken::class,new class($this->app,$this->app['encrypter']) extends \App\Http\Middleware\VerifyCsrfToken {
+            protected function runningUnitTests(){return false;}
+        });
+        $input=['title'=>'Changed','desc'=>'Fixture','revision'=>$revision];
+        $path='/lists/'.$id.'/edit';
+        $this->postJson($path,$input)->assertStatus(419);
+        $this->postJson($path,$input+['_token'=>'wrong'])->assertStatus(419);
+        $this->assertDatabaseHas('user_lists',['id'=>$id,'title'=>'Original']);
+        $this->post($path,$input+['_token'=>'fixture-csrf-token'])->assertRedirect();
+        $this->assertDatabaseHas('user_lists',['id'=>$id,'title'=>'Changed']);
+    }
+
+    public function test_legacy_api_partial_updates_share_the_locked_metadata_service(): void
+    {
+        $owner=ArchiveFixtures::account('collection-api-editor');
+        $id=DB::table('user_lists')->insertGetId(['user_id'=>$owner->id,'title'=>'Fixture title','desc_md'=>'Fixture description','desc_html'=>'<p>Fixture description</p>','is_public'=>0,'created_at'=>now(),'updated_at'=>now()]);
+        DB::table('users')->where('id',$owner->id)->update(['api_token'=>hash('sha256','fixture-collection-edit')]);
+        $headers=['Authorization'=>'Bearer fixture-collection-edit'];
+        $path='/api/v3/users/me/lists/'.$id;
+        $this->putJson($path,['title'=>'API title'],$headers)->assertOk()->assertJsonPath('data.desc_md','Fixture description');
+        $this->putJson($path,['desc'=>'**API description**'],$headers)->assertOk()->assertJsonPath('data.title','API title');
+        $this->putJson($path,['desc'=>''],$headers)->assertOk()->assertJsonPath('data.desc_md','');
+        $state=DB::table('user_lists')->where('id',$id)->first();
+        $this->travel(2)->seconds();
+        $this->putJson($path,['title'=>'API title'],$headers)->assertOk();
+        $this->assertSame($state->updated_at,DB::table('user_lists')->where('id',$id)->value('updated_at'));
+        $this->assertDatabaseHas('user_lists',['id'=>$id,'is_public'=>0,'title'=>'API title','desc_md'=>'']);
+    }
+}

@@ -3,8 +3,12 @@
 @section('content')
     <div class="container">
         <x-common.page-heading :title="$list->title" :eyebrow="__('app.userlist')" icon="fa-list" :description="$list->user->name">
+            <x-slot:actions>
+                @can('update',$list)<a class="btn btn-primary" data-collection-edit-link href="{{ route('lists.edit',$list->id) }}"><i class="fa fa-pencil" aria-hidden="true"></i> {{ __('collections.edit') }}</a>@endcan
+            </x-slot:actions>
             {!! Breadcrumbs::render('userlist.show', $list->user, $list) !!}
         </x-common.page-heading>
+        @if(session('collection_saved'))<p role="status" class="alert alert-success" data-collection-saved>{{ __('collections.saved') }}</p>@endif
         <div class="row">
             <div class="col-md-12 mb-3">
                 <div class="card">

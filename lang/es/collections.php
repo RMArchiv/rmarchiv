@@ -9,4 +9,11 @@ return [
     'confirm_publish' => 'Quiero publicar esta colección.',
     'make_private' => 'Hacer privada',
     'publish' => 'Publicar',
+    'edit' => 'Editar colección',
+    'edit_help' => 'Cambia el título y la descripción. La visibilidad y los juegos no cambian.',
+    'saved' => 'Colección guardada.',
+    'invalid_edit' => 'Entrada inválida.',
+    'invalid_title' => 'Introduce un título válido.',
+    'description_too_large' => 'La descripción formateada es demasiado larga. Acórtala.',
+    'conflict' => 'La colección ha cambiado. Vuelve a abrir el editor antes de guardar.',
 ];

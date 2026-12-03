@@ -31,6 +31,9 @@
                         <td>{{ $list->count }}</td>
                         <td>{{ $list->created_at }}</td>
                         <td>
+                            @can('update',$list)
+                                <a class="btn btn-secondary mb-1" href="{{ route('lists.edit',$list->id) }}">{{ __('collections.edit') }}</a>
+                            @endcan
                             @can('delete', $list)
                                 <button type="button" class="btn btn-primary d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#modal-{{ $list->id }}">
                                     <i class="fa fa-trash" aria-hidden="true"></i><span>{{ trans('app.delete') }}</span>

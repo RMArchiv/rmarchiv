@@ -9,4 +9,11 @@ return [
     'confirm_publish' => 'Ich möchte diese Sammlung öffentlich freigeben.',
     'make_private' => 'Privat machen',
     'publish' => 'Veröffentlichen',
+    'edit' => 'Sammlung bearbeiten',
+    'edit_help' => 'Titel und Beschreibung ändern. Sichtbarkeit und Spiele bleiben unverändert.',
+    'saved' => 'Sammlung gespeichert.',
+    'invalid_edit' => 'Ungültige Eingabe.',
+    'invalid_title' => 'Bitte gib einen gültigen Titel ein.',
+    'description_too_large' => 'Die formatierte Beschreibung ist zu lang. Bitte kürze sie.',
+    'conflict' => 'Die Sammlung wurde zwischenzeitlich geändert. Öffne den Editor erneut, bevor du speicherst.',
 ];

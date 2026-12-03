@@ -280,3 +280,7 @@ Private Bibliothekskarten zeigen vorhandene Speicherplätze und Versionsanzahl, 
 ### Sammlungssichtbarkeit (#589)
 
 Neue Sammlung mit eindeutigem Privat-/Öffentlich-Select (privat vorausgewählt), Erklärung des Profils/öffentlicher URL. Eigene Übersicht kennzeichnet Status, Detail bietet separaten Sichtbarkeitswechsel mit ausdrücklicher Bestätigung und Hinweis auf freigegebene Titel/Texte/Bilder/Spiele. Alte öffentliche Listen weiterhin über dieselbe URL erreichbar, private Ziele 404 für Fremde, keine privaten Profil-Einträge. DE/EN/ES, Modern/Classic. Weiterer Listen-Editor und Reihenfolge folgen.
+
+### Sammlungseditor (#590)
+
+Owner-Aktion Bearbeiten in eigener Sammlungsübersicht und Detail. Separater Titel-/Markdown-Editor mit bestehenden Uploads und Cancel/Rückkehr, Sichtbarkeit ausdrücklich unverändert, Statusmeldung nach Save. Validierungsfehler im privaten Formular mit begrenztem Draft statt Session-Flash; veralteter Zustand 409 mit Hinweis auf erneutes Öffnen. DE/EN/ES, Modern/Classic, native Formularübermittlung. Reihenfolge folgt separat.

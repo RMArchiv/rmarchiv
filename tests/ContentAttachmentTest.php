@@ -280,6 +280,18 @@ final class ContentAttachmentTest extends TestCase
         $this->actingAs($other)->get($url)->assertNotFound();
         $this->actingAs($author)->post('/lists/'.$id.'/visibility',['visibility'=>'public','confirm'=>'1'])->assertRedirect();
         $this->actingAs($other)->get($url)->assertOk();
+        $this->actingAs($author);
+        $edit = '/lists/'.$id.'/edit';
+        $revision = \App\Services\CollectionMetadata::revision(\App\Models\UserList::findOrFail($id));
+        $this->get($edit)->assertOk()->assertSee('data-upload-url="/attachment/content/list"',false);
+        $newImage = $this->upload('list');
+        $this->post($edit,['title'=>$data['title'],'desc'=>$data['desc']."\n\n![Second](".$newImage.")",'revision'=>$revision])->assertRedirect();
+        $this->assertDatabaseHas('content_attachments',['filename'=>basename($newImage),'list_id'=>$id]);
+        $this->actingAs($other)->get($newImage)->assertOk();
+        $this->actingAs($author);
+        $revision = \App\Services\CollectionMetadata::revision(\App\Models\UserList::findOrFail($id));
+        $this->post($edit,$data+['revision'=>$revision])->assertRedirect();
+        $this->actingAs($other)->get($newImage)->assertNotFound();
         $this->actingAs($author)->postJson('/lists/create', $data)->assertNotFound();
         $token = str_repeat('l', 64);
         DB::table('users')->where('id', $author->id)->update(['api_token' => hash('sha256', $token)]);

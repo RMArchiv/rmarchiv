@@ -9,4 +9,11 @@ return [
     'confirm_publish' => 'I want to publish this collection.',
     'make_private' => 'Make private',
     'publish' => 'Publish',
+    'edit' => 'Edit collection',
+    'edit_help' => 'Change the title and description. Visibility and games remain unchanged.',
+    'saved' => 'Collection saved.',
+    'invalid_edit' => 'Invalid input.',
+    'invalid_title' => 'Enter a valid title.',
+    'description_too_large' => 'The formatted description is too long. Please shorten it.',
+    'conflict' => 'The collection changed in the meantime. Reopen the editor before saving.',
 ];

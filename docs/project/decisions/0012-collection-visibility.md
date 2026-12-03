@@ -11,3 +11,7 @@ Status: Accepted für DEV-Teilimplementierung 2026-12-03 (#589). P04-03, ADR-000
 ## Rückrollpfad
 
 Niemals is_public droppen oder alte Controller/Policies wieder live schalten, solange private Listen existieren: das würde private Daten veröffentlichen. Bei Rückrollbedarf zuerst Listenoberflächen/API und List-Anhangszugriff sowie alle indirekten Profil-/Spieledetail-Listenausgaben geschlossen halten oder die geprüften Sichtbarkeitsfilter/Policies beibehalten, erst dann gezielt UI-Code rückrollen. Schema und Inhalte erhalten. Kein blindes down. Siehe Handoff.
+
+## Ergänzung #590 — Metadaten bearbeiten
+
+Titel/Beschreibung über getrennten Owner-Webeditor und gemeinsamen CollectionMetadata-Dienst mit API-PUT, aktuellem Actor/List-Lock und transaktionalem Attachment-Bind. Web-Fingerprint über Inhalt/Sichtbarkeit, stale 409, API-Teilupdate unter Lock, keine Änderung von Sichtbarkeit/Items. Private Bearbeitungen ohne neue Legacy-Revisionstexte, öffentliche Revisionsfunktion beibehalten; unveränderte Updates idempotent. Temporäre Validierung bestehender utf8mb3-/VARCHAR-Grenzen, vierbyteige Zeichen abweisen und verlustfreien Rücklesevergleich, #591 vor vollständiger Abnahme. Keine Schemaänderung. Rückrollschutz von ADR-0012 bleibt verbindlich, ältere Sichtbarkeits-Controller niemals ungeschützt aktivieren.

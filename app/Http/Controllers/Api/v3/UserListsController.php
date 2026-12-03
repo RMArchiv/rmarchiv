@@ -139,23 +139,11 @@ class UserListsController extends Controller
             return response()->json(['status_code' => 403, 'message' => 'Not allowed to modify this list.'], 403);
         }
 
-        $validation = \Validator::make($request->all(), ['title' => 'sometimes|required|string|max:255', 'desc' => 'nullable|string|max:5000']);
-        if ($validation->fails()) {
-            return response()->json(['status_code' => 422, 'message' => 'Invalid input.', 'errors' => $validation->errors()], 422);
+        try {
+            $list = app(\App\Services\CollectionMetadata::class)->update(Auth::user(),(int)$listId,$request->only(['title','desc']));
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['status_code'=>422,'message'=>'Invalid input.','errors'=>$e->errors()],422);
         }
-        $title = trim((string) $request->input('title', $list->title));
-        $desc = (string) $request->input('desc', $list->desc_md);
-
-        $list = \DB::transaction(function () use ($listId, $title, $desc) {
-            $list = UserList::lockForUpdate()->findOrFail($listId);
-            $this->authorize('update', $list);
-            $list->title = $title === '' ? $list->title : $title;
-            $list->desc_md = $desc;
-            $list->desc_html = $desc !== '' ? Markdown::convert($desc) : '';
-            $list->save();
-            app(\App\Services\ContentAttachments::class)->bind($list, Auth::user());
-            return $list;
-        });
 
         return response()->json([
             'status_code' => 200,

@@ -96,6 +96,36 @@ class UserListController extends Controller
         ]);
     }
 
+    public function edit($listid)
+    {
+        $list = UserList::visibleTo(\Auth::user())->findOrFail($listid);
+        $this->authorize('update',$list);
+        return view('users.lists.edit',['list'=>$list,'draft'=>null]);
+    }
+
+    public function update(Request $request, $listid, \App\Services\CollectionMetadata $metadata)
+    {
+        $list = UserList::visibleTo(\Auth::user())->findOrFail($listid);
+        $this->authorize('update',$list);
+        abort_if(array_diff(array_keys($request->all()),['_token','title','desc','revision']),422);
+        $revision = $request->input('revision');
+        abort_unless(is_string($revision) && preg_match('/\A[a-f0-9]{64}\z/D',$revision),422);
+        $draft = $request->only(['title','desc']);
+        // Both fields are required in the web form (an empty description is allowed).
+        abort_unless(array_key_exists('title',$draft) && array_key_exists('desc',$draft),422);
+        try {
+            $list = $metadata->update($request->user(),(int)$listid,$draft,$revision);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // Do not flash private draft content into the session.
+            if ($request->expectsJson()) return response()->json(['message'=>__('collections.invalid_edit'),'errors'=>$e->errors()],422);
+            $draft = array_map(fn ($value)=>is_string($value) && mb_check_encoding($value,'UTF-8') ? mb_substr($value,0,6000,'UTF-8') : '',$draft);
+            $errors = new \Illuminate\Support\ViewErrorBag();
+            $errors->put('default',new \Illuminate\Support\MessageBag($e->errors()));
+            return response()->view('users.lists.edit',compact('list','draft','errors','revision'),422);
+        }
+        return redirect()->route('userlist.show',[$list->user_id,$list->id])->with('collection_saved',true);
+    }
+
     public function visibility(Request $request, $listid)
     {
         $data = $request->validate(['visibility'=>'required|in:private,public']);
