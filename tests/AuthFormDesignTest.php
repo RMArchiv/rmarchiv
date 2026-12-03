@@ -47,6 +47,19 @@ final class AuthFormDesignTest extends TestCase
         $this->assertDatabaseCount('users', 0);
     }
 
+    public function test_registration_alternative_has_native_fields_and_preserves_existing_image_flow(): void
+    {
+        $this->get('/register')->assertOk()->assertSee('name="captcha"',false)
+            ->assertSee(route('register',['method'=>'assisted']),false)
+            ->assertDontSee('name="registration_code"',false);
+        $this->get('/register?method=assisted')->assertOk()
+            ->assertSee('name="registration_method" value="assisted"',false)
+            ->assertSee('for="registration_code"',false)->assertSee('name="registration_code"',false)
+            ->assertSee('name="my_name"',false)->assertSee('name="my_time"',false)
+            ->assertSee('mailto:webmaster@rmarchiv.de',false)->assertDontSee('name="captcha"',false)
+            ->assertSee(route('register',['method'=>'captcha']),false);
+    }
+
     public function test_password_reset_view_and_real_isolated_reset_flow(): void
     {
         $user = ArchiveFixtures::account('fixture-reset-ui');

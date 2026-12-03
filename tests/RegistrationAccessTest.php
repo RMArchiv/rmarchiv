@@ -99,6 +99,77 @@ final class RegistrationAccessTest extends TestCase
         $this->assertGuest();
     }
 
+    private function assistedRegistration(string $code, string $name = 'fixture-assisted'): array
+    {
+        $data = $this->registration($name);
+        unset($data['captcha']);
+        return [...$data, 'registration_method'=>'assisted', 'registration_code'=>$code];
+    }
+
+    public function test_assisted_registration_is_email_bound_single_use_and_never_grants_extra_roles(): void
+    {
+        Event::fake([Obyx::class]);
+        $this->role('user', 19);
+        $this->role('admin', 4);
+        $this->grant(4, 'admin-user');
+        $invitations = app(\App\Services\RegistrationInvitation::class);
+        $code = $invitations->issue('fixture-assisted@example.invalid');
+        $data = $this->assistedRegistration($code);
+        $this->postJson('/register', [...$data, 'email'=>'other@example.invalid'])->assertUnprocessable()
+            ->assertJsonValidationErrors('registration_code');
+        $this->postJson('/register', [...$data, 'my_name'=>'bot'])->assertUnprocessable()
+            ->assertJsonValidationErrors('my_name');
+        $this->postJson('/register', [...$data, 'my_time'=>Crypt::encrypt(time())])->assertUnprocessable()
+            ->assertJsonValidationErrors('my_time');
+        $this->postJson('/register', [...$data, 'captcha'=>'fixturecaptcha'])->assertUnprocessable()
+            ->assertJsonValidationErrors('captcha');
+        $this->postJson('/register', [...$data, 'registration_method'=>['assisted']])->assertUnprocessable()
+            ->assertJsonValidationErrors('registration_method');
+        $this->assertDatabaseCount('users', 0);
+        $this->post('/register', [...$data, 'is_admin'=>1, 'role_id'=>4])->assertRedirect('/');
+        $account = User::where('email', $data['email'])->firstOrFail();
+        $this->assertAuthenticatedAs($account);
+        $this->assertSame(['user'], $account->roles()->pluck('name')->all());
+        $this->assertSame(0, (int) $account->is_admin);
+        $this->assertFalse($account->hasPermission('admin-user'));
+        $this->assertFalse($invitations->consume($code, $data['email']));
+        Event::assertDispatched(Obyx::class);
+    }
+
+    public function test_assisted_registration_rejects_missing_invalid_and_expired_codes_without_flashing_them(): void
+    {
+        $this->role('user', 19);
+        $service = app(\App\Services\RegistrationInvitation::class);
+        $code = $service->issue('fixture-assisted@example.invalid');
+        $data = $this->assistedRegistration($code);
+        $this->postJson('/register', [...$data, 'registration_code'=>''])->assertUnprocessable()
+            ->assertJsonValidationErrors('registration_code');
+        $this->postJson('/register', [...$data, 'registration_code'=>['bad']])->assertUnprocessable()
+            ->assertJsonValidationErrors('registration_code');
+        $this->postJson('/register', [...$data, 'registration_method'=>'captcha'])->assertUnprocessable()
+            ->assertJsonValidationErrors(['captcha','registration_code']);
+        $this->travel(25)->hours();
+        $data['my_time'] = Crypt::encrypt(time() - 10);
+        $this->from('/register?method=assisted')->post('/register', $data)
+            ->assertRedirect('/register?method=assisted')->assertSessionHasErrors('registration_code')
+            ->assertSessionMissing('_old_input.registration_code');
+        $this->get('/register?method=assisted')->assertOk()->assertSee('id="registration_code-error"',false)
+            ->assertDontSee($code,false);
+        $this->travelBack();
+        $this->assertDatabaseCount('users', 0);
+        $this->assertGuest();
+    }
+
+    public function test_assisted_registration_and_image_registration_share_post_rate_limit(): void
+    {
+        $this->role('user', 19);
+        for ($i=0; $i<10; $i++) {
+            $this->postJson('/register', [])->assertUnprocessable();
+        }
+        $this->postJson('/register', ['registration_method'=>'assisted'])->assertStatus(429);
+        $this->assertDatabaseCount('users', 0);
+    }
+
     public function test_legacy_api_uses_existing_hashed_token_and_rejects_banned_accounts(): void
     {
         $member = ArchiveFixtures::account('legacy-member');

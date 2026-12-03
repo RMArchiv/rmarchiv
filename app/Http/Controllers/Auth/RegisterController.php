@@ -10,6 +10,8 @@ namespace App\Http\Controllers\Auth;
 use App\Events\Obyx;
 use App\Models\User;
 use App\Services\RegistrationDefaults;
+use App\Services\RegistrationInvitation;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use App\Http\Controllers\Controller;
@@ -46,6 +48,7 @@ class RegisterController extends Controller
     public function __construct()
     {
         $this->middleware('guest');
+        $this->middleware('throttle:10,1,local-registration')->only('register');
     }
 
     /**
@@ -57,7 +60,9 @@ class RegisterController extends Controller
      */
     protected function validator(array $data)
     {
+        $assisted = ($data['registration_method'] ?? null) === 'assisted';
         return Validator::make($data, [
+            'registration_method' => 'sometimes|required|string|in:captcha,assisted',
             'my_name'   => 'bail|nullable|string|honeypot',
             'my_time'   => 'bail|required|string|max:4096|honeytime:5',
             'name'      => 'bail|required|string|max:255|unique:users,name',
@@ -66,7 +71,8 @@ class RegisterController extends Controller
                 function ($attribute, $value, $fail) {
                     if (strlen($value) > 72) { $fail(__('validation.max.string', ['attribute' => $attribute, 'max' => 72])); }
                 }],
-            'captcha'   => 'bail|required|string|max:255|captcha',
+            'captcha' => $assisted ? 'prohibited' : 'bail|required|string|max:255|captcha',
+            'registration_code' => $assisted ? ['bail','required','string','size:64','regex:/\\A[a-f0-9]{64}\\z/D'] : 'prohibited',
         ]);
     }
 
@@ -85,6 +91,10 @@ class RegisterController extends Controller
                 $role = $defaults->role();
             } catch (\RuntimeException $exception) {
                 abort(503);
+            }
+            if (($data['registration_method'] ?? null) === 'assisted'
+                && !app(RegistrationInvitation::class)->consume($data['registration_code'], $data['email'])) {
+                throw ValidationException::withMessages(['registration_code' => __('registration_ui.invalid_code')]);
             }
             $user = User::create([
                 'name' => $data['name'],

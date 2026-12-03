@@ -1209,6 +1209,57 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await oldRemember.close();
         await context.close();
         console.log('Isolated HTTPS browser login, intended redirect, CSRF, session replay, remember-me and logout passed.');
+
+        // Real isolated assisted signup; the synthetic code never enters logs.
+        const fs = require('node:fs');
+        const fixturePath = require('node:path').join(process.env.RUNNER_TEMP, 'rm-assisted-fixture.code');
+        const invitationCode = fs.readFileSync(fixturePath,'utf8');
+        fs.unlinkSync(fixturePath);
+        assert.ok(/^[a-f0-9]{64}$/.test(invitationCode));
+        const assistedContext = await newContext();
+        try {
+            const registration = await assistedContext.newPage();
+            assert.equal((await registration.goto(origin+'/register')).status(),200);
+            await registration.locator('a[href$="method=assisted"]').click();
+            await registration.waitForURL(/\/register\?method=assisted$/);
+            assert.equal(await registration.locator('input[name=captcha]').count(),0);
+            assert.equal(await registration.locator('label[for=registration_code]').count(),1);
+            const fill = async(email, name) => {
+                await registration.locator('#name').fill(name);
+                await registration.locator('#email').fill(email);
+                await registration.locator('#password').fill('fixture-password-not-for-deployment');
+                await registration.locator('#password-confirm').fill('fixture-password-not-for-deployment');
+                await registration.locator('#registration_code').fill(invitationCode);
+                await registration.waitForTimeout(5100); // Keep the existing honeypot timing check.
+            };
+            await fill('ci-assisted-other@example.invalid','ci-assisted-other');
+            await Promise.all([registration.waitForNavigation({waitUntil:'domcontentloaded'}),registration.locator('.rm-auth-form button[type=submit]').click()]);
+            assert.ok(await registration.locator('#registration_code-error').isVisible());
+            assert.ok(await registration.locator('#registration_code').inputValue()==='');
+            await fill('ci-assisted-signup@example.invalid','ci-assisted-signup');
+            await Promise.all([registration.waitForURL(origin+'/'),registration.locator('.rm-auth-form button[type=submit]').click()]);
+            assert.equal((await registration.goto(origin+'/user_settings')).status(),200);
+            assert.equal(new URL(registration.url()).pathname,'/user_settings');
+            assert.equal((await registration.goto(origin+'/users/perm/role')).status(),403);
+        } finally {await assistedContext.close();}
+        const reusedContext=await newContext();
+        try {
+            const reuse=await reusedContext.newPage();
+            await reuse.goto(origin+'/register?method=assisted');
+            await reuse.waitForTimeout(5100);
+            const result=await reuse.evaluate(async(code)=>{
+                const body=new URLSearchParams(new FormData(document.querySelector('.rm-auth-form')));
+                body.set('name','ci-assisted-replay');
+                body.set('email','ci-assisted-replay@example.invalid');
+                body.set('password','fixture-password-not-for-deployment');
+                body.set('password_confirmation','fixture-password-not-for-deployment');
+                body.set('registration_code',code);
+                const response=await fetch('/register',{method:'POST',headers:{Accept:'application/json'},body});
+                return {status:response.status,codeRejected:Boolean((await response.json()).errors?.registration_code)};
+            },invitationCode);
+            assert.deepEqual(result,{status:422,codeRejected:true});
+        } finally {await reusedContext.close();}
+        console.log('Isolated assisted registration, email binding and ordinary account permissions passed.');
     } finally {
         await browser.close();
     }

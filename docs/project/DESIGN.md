@@ -172,3 +172,7 @@ Bestehende Bestätigungsrouten mit gemeinsamem Seitenkopf und Live-Erfolgszustan
 ### Querschnitts-Accessibility-Korrekturen (#551)
 
 Textlinks in Footer, Logo-Credit, Forumsmetadaten, Kommentarüberschriften, Spiel-Download und redaktionellen Texten durch Unterstreichung unterscheidbar; Online-Footerlink mit realem Ziel und Mindestzielhöhe. Editorfläche, Upload-Schaltfläche und Outline-Danger-Aktionen mit kontrastreichen semantischen Tokens. Dekorative Lizenz-Icons mit versteckter Textbeschriftung statt unzulässigem aria-label; redundanten leeren Kommentarlink entfernt. Bild-CAPTCHA mit lokalisiertem Zweck-Alttext, sichere nichtvisuelle Alternative separat #552. Automatisierte axe-Prüfung ergänzt die manuelle Abnahme, ersetzt sie nicht.
+
+### Nichtvisuelle Registrierungsalternative (#552)
+
+Standard-Bild-CAPTCHA bleibt erhalten. Separater nativer Formularmodus mit eindeutiger Beschriftung, E-Mail-Anfrage an bestehende Kontaktadresse, Hinweis auf manuelle Prüfung und Einmalcode als nicht wiederbefülltes Passwortfeld. Keine Bildinterpretation/JS nötig. DE/EN/ES. Kein Passwort oder medizinische Angaben in Anfragen. Sicherheits-/Betriebsvertrag siehe [REGISTRATION-ASSISTANCE.md](REGISTRATION-ASSISTANCE.md); keine automatische Registrierung ohne gültige Challenge oder manuelle Einladung.

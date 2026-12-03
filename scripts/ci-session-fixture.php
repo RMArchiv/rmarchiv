@@ -18,6 +18,7 @@ $checks = [
     'databaseSession' => config('session.driver') === 'database',
     'oidcDisabled' => !config('oidc.enabled'),
     'mailArray' => config('mail.default') === 'array',
+    'sharedCache' => config('cache.default') === 'file',
 ];
 if (in_array(false, $checks, true)) {
     fwrite(STDERR, 'Unsafe browser fixture environment: '.json_encode($checks).PHP_EOL);
@@ -90,4 +91,19 @@ $comment = \DB::table('comments')->insertGetId([
     'user_id'=>$account->id, 'content_id'=>$comment, 'content_type'=>'comment',
     'reason'=>'CI moderation fixture', 'closed'=>0, 'closed_at'=>now(), 'created_at'=>now(), 'updated_at'=>now(),
 ]);
+// Only the guarded, disposable browser fixture can issue this synthetic code.
+\DB::table('user_roles')->insertOrIgnore(['name'=>'user','display_name'=>'User','description'=>'Synthetic signup role','created_at'=>now(),'updated_at'=>now()]);
+$inviteFile = rtrim((string) getenv('RUNNER_TEMP'), '/').'/rm-assisted-fixture.code';
+if (!getenv('RUNNER_TEMP') || file_exists($inviteFile)) {
+    throw new RuntimeException('Invalid disposable fixture code path.');
+}
+$invite = $app->make(\App\Services\RegistrationInvitation::class)->issue('ci-assisted-signup@example.invalid');
+$previousUmask = umask(0077);
+try {
+    if (file_put_contents($inviteFile, $invite, LOCK_EX) !== 64) {
+        throw new RuntimeException('Could not write disposable fixture code.');
+    }
+} finally {
+    umask($previousUmask);
+}
 echo "Isolated browser fixture ready\n";
