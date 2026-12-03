@@ -203,6 +203,8 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P03-05.04a | [#581](https://github.com/RMArchiv/rmarchiv/issues/581) | [#408](https://github.com/RMArchiv/rmarchiv/issues/408), [#580](https://github.com/RMArchiv/rmarchiv/issues/580) | Nutzerentscheidung: Daumenstimmen und Kommentare unabhängig |
 | P03-05.04b | [#582](https://github.com/RMArchiv/rmarchiv/issues/582) | [#408](https://github.com/RMArchiv/rmarchiv/issues/408), [#581](https://github.com/RMArchiv/rmarchiv/issues/581) | Sichtbare Blade-Direktive |
 | P03-06.01 | [#583](https://github.com/RMArchiv/rmarchiv/issues/583) | [#409](https://github.com/RMArchiv/rmarchiv/issues/409) | Integrierte Entdeckungsjourney und HTML-Budget |
+| P04-01.01 | [#584](https://github.com/RMArchiv/rmarchiv/issues/584) | [#410](https://github.com/RMArchiv/rmarchiv/issues/410) | Privates Bibliotheksmodell und Statusdienst |
+| P04-01.02 | [#585](https://github.com/RMArchiv/rmarchiv/issues/585) | [#410](https://github.com/RMArchiv/rmarchiv/issues/410), [#584](https://github.com/RMArchiv/rmarchiv/issues/584) | Verlustfreie vollständige Unicode-Notizen |
 
 ## Pflege
 
