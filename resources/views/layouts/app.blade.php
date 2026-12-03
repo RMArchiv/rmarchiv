@@ -1,6 +1,7 @@
 @php
-    $publicSite = \App\Support\SiteEnvironment::isPublic(request());
-    $canonical = isset($gameShare) ? $gameShare['url'] : \App\Support\SiteEnvironment::canonical(request());
+    $privateLibrary = request()->is('library','library/*');
+    $publicSite = !$privateLibrary && \App\Support\SiteEnvironment::isPublic(request());
+    $canonical = $privateLibrary ? null : (isset($gameShare) ? $gameShare['url'] : \App\Support\SiteEnvironment::canonical(request()));
     $pageTitle = html_entity_decode(trim(strip_tags($__env->yieldContent('pagetitle'))), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $siteTitle = 'rmarchiv.de :: your online rpgmaker resource';
     $fullTitle = $pageTitle === '' ? $siteTitle : $pageTitle.' :: '.$siteTitle;
@@ -66,7 +67,9 @@
 <body>
 @php
     try {
-        \App\Helpers\DatabaseHelper::setOnline(Request::url());
+        if (!$privateLibrary) {
+            \App\Helpers\DatabaseHelper::setOnline(Request::url());
+        }
     } catch (\Throwable $e) {
     }
 @endphp

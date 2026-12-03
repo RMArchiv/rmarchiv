@@ -89,6 +89,9 @@
                             <x-common.nav-link :path="'/users/'.$viewer->id" :label="__('navigation.profile')" />
                             <x-common.nav-link path="/messages" :label="__('app.unreaded_pms')"> <span class="badge">{{ $unread }}</span></x-common.nav-link>
                             <x-common.nav-link path="/messages/create" :label="__('app.create_new_pm')" />
+                            @can('viewAny', \App\Models\UserGameState::class)
+                                <x-common.nav-link path="/library" :label="__('library.title')" />
+                            @endcan
                             <x-common.nav-link :path="'/lists/'.$viewer->id" :label="__('app.userlists')" />
                             <x-common.nav-link path="/savegames/manager" :label="__('app.savegame_manager')" />
                             <x-common.nav-link path="/reports" :label="__('navigation.reported_games')" />

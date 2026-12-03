@@ -1,6 +1,6 @@
 <?php
 
 return [
-    // The foundation has no public routes. Keep disabled until the private UI is accepted.
+    // Private routes require an explicit environment opt-in. Default off.
     'enabled' => env('RMARCHIV_LIBRARY_ENABLED', false),
 ];

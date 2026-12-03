@@ -42,6 +42,28 @@ final class PersonalLibrary
         return $this->owned($actor)->where('game_id',$gameId)->first();
     }
 
+    /** Private paginated overview. Hidden games retain only their owner's state. */
+    public function overview(User $actor, array $filters): array
+    {
+        $actor = $this->freshActor($actor);
+        $base = $this->owned($actor);
+        $counts = (clone $base)->reorder()->select('status')->selectRaw('COUNT(*) AS total')
+            ->groupBy('status')->toBase()->get()->pluck('total','status');
+        $favorites = (clone $base)->where('favorite',true)->count();
+        $query = (clone $base)->with(['game'=>fn ($q)=>$q->visibleTo($actor)->select('games.id','games.title','games.subtitle')]);
+        if (($filters['status'] ?? '') === 'none') $query->whereNull('status');
+        elseif (!empty($filters['status'])) $query->where('status',$filters['status']);
+        if (!empty($filters['favorite'])) $query->where('favorite',true);
+        if (($filters['q'] ?? '') !== '') {
+            $term = str_replace(['!','%','_'],['!!','!%','!_'],$filters['q']);
+            $query->whereIn('game_id',Game::visibleTo($actor)->select('games.id')
+                ->where(fn ($q)=>$q->whereRaw("title LIKE ? ESCAPE '!'",['%'.$term.'%'])
+                    ->orWhereRaw("subtitle LIKE ? ESCAPE '!'",['%'.$term.'%']))->toBase());
+        }
+        $query->orderBy('updated_at',($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')->orderBy('id');
+        return ['entries'=>$query->paginate(20)->appends($filters),'counts'=>$counts,'favorites'=>$favorites];
+    }
+
     /**
      * Replace the user's complete state. All named states can be corrected freely.
      * Null status supports favorites or notes without inventing a play status.

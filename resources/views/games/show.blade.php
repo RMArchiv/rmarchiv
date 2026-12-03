@@ -10,6 +10,9 @@
                 <x-slot:actions>
                     <a class="btn {{ $releaseOverview['hasAvailable'] ? 'btn-primary' : 'btn-secondary' }}" href="#game-downloads"><i class="fa fa-download" aria-hidden="true"></i> {{ $releaseOverview['hasAvailable'] ? __('app.downloads') : __('release_overview.versions') }}</a>
                     @auth
+                        @can('viewAny', \App\Models\UserGameState::class)
+                            <a class="btn btn-secondary" data-library-link href="{{ route('library.edit',$game->id) }}"><i class="fa fa-bookmark" aria-hidden="true"></i> {{ __('library.edit') }}</a>
+                        @endcan
                         <div class="dropdown">
                             <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="fa fa-list" aria-hidden="true"></i> {{ __('app.userlist') }}

@@ -17,6 +17,12 @@ final class PreventNonPublicIndexing
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
 
+        if ($request->is('library','library/*')) {
+            $response->headers->set('Cache-Control','private, no-store');
+            $response->headers->set('X-Robots-Tag','noindex, nofollow');
+            $response->headers->set('Referrer-Policy','no-referrer');
+        }
+
         return $response;
     }
 }

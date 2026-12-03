@@ -131,6 +131,15 @@ Route::resource('developer', 'DeveloperController')->only(['index', 'show']);
 Route::get('developer/index/{orderby?}/{direction?}', 'DeveloperController@index')->name('developer.index.sorted');
 Route::get('developer/{id}/{orderby?}/{direction?}', 'DeveloperController@show')->name('developer.show.sorted');
 
+// Private personal library, independent of historical public lists.
+Route::middleware(['auth','throttle:60,1,private-library'])->prefix('library')->group(function () {
+    Route::get('/', 'LibraryController@index')->name('library.index');
+    Route::get('export', 'LibraryController@export')->name('library.export');
+    Route::get('games/{game}', 'LibraryController@edit')->whereNumber('game')->name('library.edit');
+    Route::post('games/{game}', 'LibraryController@store')->whereNumber('game')->name('library.store');
+    Route::post('games/{game}/remove', 'LibraryController@remove')->whereNumber('game')->name('library.remove');
+});
+
 // Private curation of historical alternate names, independent of public profile URLs.
 Route::get('archive-aliases/{kind}/{id}', 'AliasController@index')->whereIn('kind', ['game', 'developer'])->whereNumber('id')->middleware('auth')->name('archive-aliases.index');
 Route::post('archive-aliases/{kind}/{id}', 'AliasController@store')->whereIn('kind', ['game', 'developer'])->whereNumber('id')->middleware(['auth', 'throttle:30,1,alias-curation'])->name('archive-aliases.store');
