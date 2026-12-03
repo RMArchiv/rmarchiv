@@ -252,3 +252,7 @@ Abschnitt #game-related mit Navigationsanker, maximal sechs responsive Karten, T
 ### Detailabschnitte und Archivhistorie (#578)
 
 Native Navigationsanker für Übersicht, Downloads, Beschreibung, Auszeichnungen/Mitwirkende, Kompatibilität, ähnliche Spiele, Archivhistorie und Kommentare; vorhandene IDs erhalten. Fokusfähige Ziele mit tabindex=-1 und Scrollabstand, keine JS-Pflicht oder versteckte Tabs. Kompakte Historienvorschau bis 3 Einträge mit Zeit/Änderungslabels, expliziter Leerzustand, Link zur vollständigen vorhandenen History für sichtbare Spiele. Kompatibilitätsangaben in übersichtlicher Metadatengruppe; unbekannt ist kein Fehler und kein Kompatibilitätsversprechen. DE/EN/ES, beide Themes.
+
+### Historische Links und Teilen (#579)
+
+Zwei native Detailabschnitte #game-links/#game-share, zehn Navigationsanker, historische Herkunft und Hostname, sichtbarer Hinweis auf ungeprüfte Erreichbarkeit/Inhalte/Betreiber, sichere externe Links im neuen Tab mit noreferrer, ungültige Einträge neutral ohne Link. Share-URL readonly und ohne Query, Kopieren bei vorhandener Clipboard-API mit Live-Status und manuellem Fallback (auch ohne JS). Keine öffentlichen NSFW-Share-Inhalte. Vorhandener Popularitätshinweis bleibt im Share-Abschnitt für öffentliche Spiele. DE/EN/ES, beide Themes.

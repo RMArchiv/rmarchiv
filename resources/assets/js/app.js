@@ -7,6 +7,7 @@ import "./themePreference";
 import "./bootstrap";
 import "./externalEmbed";
 import "./gameGallery";
+import "./gameShare";
 
 /**
  * Next, we will create a fresh Vue application instance and attach it to

@@ -198,6 +198,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P03-05.01 | [#576](https://github.com/RMArchiv/rmarchiv/issues/576) | [#408](https://github.com/RMArchiv/rmarchiv/issues/408) | Ähnliche Spiele mit nachvollziehbarem Ranking |
 | P03-05.01a | [#577](https://github.com/RMArchiv/rmarchiv/issues/577) | [#408](https://github.com/RMArchiv/rmarchiv/issues/408), [#576](https://github.com/RMArchiv/rmarchiv/issues/576) | Verwaiste Tagrelationen abfangen |
 | P03-05.02 | [#578](https://github.com/RMArchiv/rmarchiv/issues/578) | [#408](https://github.com/RMArchiv/rmarchiv/issues/408) | Abschnittsstruktur und Archivhistorie auf Spieledetailseiten |
+| P03-05.03 | [#579](https://github.com/RMArchiv/rmarchiv/issues/579) | [#408](https://github.com/RMArchiv/rmarchiv/issues/408) | Historische Links und sichere Share-Metadaten |
 
 ## Pflege
 

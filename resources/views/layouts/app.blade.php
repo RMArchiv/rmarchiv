@@ -1,6 +1,6 @@
 @php
     $publicSite = \App\Support\SiteEnvironment::isPublic(request());
-    $canonical = \App\Support\SiteEnvironment::canonical(request());
+    $canonical = isset($gameShare) ? $gameShare['url'] : \App\Support\SiteEnvironment::canonical(request());
     $pageTitle = html_entity_decode(trim(strip_tags($__env->yieldContent('pagetitle'))), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $siteTitle = 'rmarchiv.de :: your online rpgmaker resource';
     $fullTitle = $pageTitle === '' ? $siteTitle : $pageTitle.' :: '.$siteTitle;
@@ -17,22 +17,34 @@
 
     <title>{{ $fullTitle }}</title>
 
-    @if($publicSite)
+    @if($publicSite && !($gameShare['restricted'] ?? false))
         <?= Meta::tag('robots'); ?>
     @else
         <meta name="robots" content="noindex, nofollow">
     @endif
 
     <meta property="og:site_name" content="rmarchiv.de">
-    <meta property="og:title" content="{{ $fullTitle }}">
-    <meta name="twitter:title" content="{{ $fullTitle }}">
+    <meta property="og:title" content="{{ $gameShare['title'] ?? $fullTitle }}">
+    <meta name="twitter:title" content="{{ $gameShare['title'] ?? $fullTitle }}">
     <meta property="og:locale" content="{{ ['de' => 'de_DE', 'en' => 'en_US', 'es' => 'es_ES'][$pageLocale] ?? 'de_DE' }}">
     @if($canonical !== null)
         <meta property="og:url" content="{{ $canonical }}">
         <link rel="canonical" href="{{ $canonical }}">
     @endif
-    <?= Meta::tag('description'); ?>
-    <?= Meta::tag('image'); ?>
+    @if(isset($gameShare))
+        <meta name="description" content="{{ $gameShare['description'] }}">
+        <meta property="og:description" content="{{ $gameShare['description'] }}">
+        <meta name="twitter:description" content="{{ $gameShare['description'] }}">
+        <meta property="og:type" content="website">
+        <meta name="twitter:card" content="summary">
+        @if($gameShare['image'])
+            <meta property="og:image" content="{{ $gameShare['image'] }}">
+            <meta name="twitter:image" content="{{ $gameShare['image'] }}">
+        @endif
+    @else
+        <?= Meta::tag('description'); ?>
+        <?= Meta::tag('image'); ?>
+    @endif
 
     <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon"/>
 

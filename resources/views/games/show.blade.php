@@ -42,6 +42,8 @@
                 <a href="#game-compatibility">{{ __('game_context.compatibility') }}</a>
                 <a href="#game-related">{{ __('related_games.title') }}</a>
                 <a href="#game-history">{{ __('history_ui.eyebrow') }}</a>
+                <a href="#game-links">{{ __('game_share.links') }}</a>
+                <a href="#game-share">{{ __('game_share.title') }}</a>
                 <a href="#game-comments">{{ __('app.comments') }}</a>
             </nav>
             <div class="row">
@@ -153,17 +155,8 @@
                     <x-games.compatibility :game="$game" />
                     <x-games.related :games="$relatedGames" />
                     <x-games.history-preview :game="$game" :entries="$historyPreview" />
-                    <div class="row mt-4">
-                        <div class="col-md-12">
-                            <div class="card">
-                                <div class="card-header">{{ trans('app.popularity_helper') }}</div>
-                                <div class="card-body">
-                                    <p>{{ trans('app.use_the_popularity_helper') }}</p>
-                                    <input class="form-control" type="text" aria-label="{{ __('app.popularity_helper') }}" value="{{ Request::fullUrl() }}" readonly>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <x-games.historical-links :links="$historicalLinks" />
+                    <x-games.share :share="$gameShare" />
                     <section id="game-comments" class="rm-detail-section" aria-label="{{ __('app.comments') }}" tabindex="-1">
                     @if($visibleComments->isNotEmpty())
                         <div class="row mt-4">

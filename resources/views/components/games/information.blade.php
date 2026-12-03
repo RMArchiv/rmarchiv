@@ -60,49 +60,6 @@
             </div>
         @endif
 
-        {{-- website --}}
-        @if ($game->website_url)
-            <div class="d-flex align-items-stretch">
-                <div class=" px-1 px-lg-3 py-2 bg-rm-back align-self-stretch d-flex align-items-center position-relative">
-                    <i class="fa fa-globe"></i><i style="font-size: 0.5rem; bottom:4px; right:9px;"
-                        class="position-absolute fa fa-arrow-pointer"></i>
-                </div>
-                <div class="d-flex px-2 border-bottom border-rm-base w-100 align-items-center">
-                    <a href="{{ $game->website_url }}" target="_blank">{{ trans('app.website') }}</a>
-                </div>
-            </div>
-        @endif
-
-        {{-- atelier --}}
-        @if ($game->atelier_id)
-            <div class="d-flex align-items-stretch">
-                <div class="px-1 px-lg-3 py-2 bg-rm-back align-self-stretch d-flex align-items-center">
-                    <i class="fa-brands fa-fort-awesome"></i>
-                </div>
-                <div class="d-flex px-2 border-bottom border-rm-base w-100 align-items-center">
-                    <a class=""
-                        href="http://www.rpg-atelier.net/index.php?site=showgame&gid={{ $game->atelier_id }}"
-                        target="_blank">
-                        {{ trans('RPG-Atelier') }}
-                        {{ trans('app.link') }}
-                    </a>
-                </div>
-            </div>
-        @endif
-
-        {{-- pendium --}}
-        @if ($game->makerpendium_article)
-            <div class="d-flex align-items-stretch">
-                <div class="px-1 px-lg-3 py-2 bg-rm-back align-self-stretch d-flex align-items-center">
-                    <i class="fa fa-book"></i>
-                </div>
-                <div class="d-flex px-2 border-bottom border-rm-base w-100 align-items-center">
-                    <a class="" href="{{ $game->makerpendium_article }}"
-                        target="_blank">Makerpendium {{ trans('app.link') }}</a>
-                </div>
-            </div>
-        @endif
-
         {{-- license --}}
         @if ($game->license)
             <div class="d-flex align-items-stretch">

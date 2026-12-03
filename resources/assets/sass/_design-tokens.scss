@@ -885,3 +885,8 @@ body { font-size: var(--rm-body-size); }
 .rm-compatibility-meta dt { font-weight: 500; font-size: .85rem; }
 .rm-compatibility-meta dd { margin: .25rem 0 0; font-weight: 650; }
 #game-history .btn { min-height:44px; display:inline-flex; align-items:center; }
+
+.rm-historical-link { min-height:44px; overflow-wrap:anywhere; }
+[data-game-share] [data-share-url] { flex:1 1 16rem; width:auto; min-width:0; }
+[data-game-share] [data-share-copy] { min-height:44px; }
+[data-game-share] [data-share-copy][hidden] { display:none !important; }

@@ -262,7 +262,9 @@ class GameController extends Controller
             event(new GameView($id));
         }
 
-        return view('games.show', [
+        $gameShare = \App\Support\GameShareMetadata::forVisibleGame($game, $screenshots);
+        $historicalLinks = \App\Support\HistoricalGameLinks::forGame($game);
+        $response = response()->view('games.show', [
             'game' => $game,
             'screenshots' => $screenshots,
             'visibleComments' => $visibleComments,
@@ -272,8 +274,14 @@ class GameController extends Controller
             'releaseOverview' => $releaseOverview,
             'relatedGames' => $relatedGames,
             'historyPreview' => $historyPreview,
+            'gameShare' => $gameShare,
+            'historicalLinks' => $historicalLinks,
             'maxScreenshotCount' => $this->maxScreenshotCount,
         ]);
+        if ($gameShare['restricted']) {
+            $response->header('X-Robots-Tag','noindex, nofollow')->header('Cache-Control','private, no-store');
+        }
+        return $response;
     }
 
     /**
