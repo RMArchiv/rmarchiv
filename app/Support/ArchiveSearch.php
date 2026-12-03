@@ -83,8 +83,15 @@ final class ArchiveSearch
                     ->whereExists(DB::table('games_developer as gd')
                         ->whereColumn('gd.developer_id','developer.id')->whereNull('gd.deleted_at')
                         ->whereIn('gd.game_id',Game::visibleTo($viewer)->select('games.id')->toBase())->selectRaw('1'))
-                    ->whereRaw('LOCATE(?, developer.name) > 0',[$term]);
-                $query = self::rank($query,'developer.name',$term,'developer.id');
+                    ->where(fn ($q) => $q->whereRaw('LOCATE(?, developer.name) > 0', [$term])
+                        ->orWhereExists(SearchAliases::developers($term)));
+                $exactAlias = SearchAliases::developers($term, 'developer.id', true);
+                $query = $query->orderByRaw('CASE WHEN developer.name = ? THEN 0
+                    WHEN EXISTS ('.$exactAlias->toSql().') THEN 1
+                    WHEN LOCATE(?, developer.name) = 1 THEN 2
+                    WHEN LOCATE(?, developer.name) > 0 THEN 3 ELSE 4 END',
+                    array_merge([$term], $exactAlias->getBindings(), [$term,$term]))
+                    ->orderBy('developer.name')->orderBy('developer.id');
                 break;
             case 'resources':
                 $tags = DB::table('tag_relations as tr')->join('tags as tag','tag.id','=','tr.tag_id')

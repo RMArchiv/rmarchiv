@@ -28,7 +28,8 @@ final class GameSearch
             ->join('developer as dev', 'dev.id', '=', 'gd.developer_id')
             ->whereColumn('gd.game_id', 'games.id')
             ->whereNull('gd.deleted_at')->whereNull('dev.deleted_at')
-            ->whereRaw('LOCATE(?, dev.name) > 0', [$term])->selectRaw('1');
+            ->where(fn ($query) => $query->whereRaw('LOCATE(?, dev.name) > 0', [$term])
+                ->orWhereExists(SearchAliases::developers($term, 'dev.id')))->selectRaw('1');
     }
 
     private static function tags(string $term): SqlBuilder
@@ -47,6 +48,7 @@ final class GameSearch
         return $games->where(fn (Builder $q) => $q
             ->whereRaw('LOCATE(?, games.title) > 0', [$term])
             ->orWhereRaw('LOCATE(?, games.subtitle) > 0', [$term])
+            ->orWhereExists(SearchAliases::games($term))
             ->orWhereExists(self::developers($term))
             ->orWhereExists(self::tags($term))
             ->orWhereRaw('LOCATE(?, games.desc_md) > 0', [$term]));
@@ -55,18 +57,22 @@ final class GameSearch
     public static function order(Builder $games, string $term, string $column, string $direction): Builder
     {
         if ($column !== 'relevance') return GameListOrder::apply($games, $column, $direction);
-        // Match tiers: exact title, title prefix, title substring, subtitle,
-        // developer, tag, then description. Stable ties and no duplicate rows.
+        // Canonical exact title, exact alias, canonical prefix/substring,
+        // other alias, subtitle, developer, tag, description. Stable ties.
+        $exactAlias = SearchAliases::games($term, true);
+        $alias = SearchAliases::games($term);
         $developers = self::developers($term);
         $tags = self::tags($term);
         return $games->orderByRaw('CASE
             WHEN games.title = ? THEN 0
-            WHEN LOCATE(?, games.title) = 1 THEN 1
-            WHEN LOCATE(?, games.title) > 0 THEN 2
-            WHEN LOCATE(?, games.subtitle) > 0 THEN 3
-            WHEN EXISTS ('.$developers->toSql().') THEN 4
-            WHEN EXISTS ('.$tags->toSql().') THEN 5
-            ELSE 6 END', array_merge([$term,$term,$term,$term],$developers->getBindings(),$tags->getBindings()))
+            WHEN EXISTS ('.$exactAlias->toSql().') THEN 1
+            WHEN LOCATE(?, games.title) = 1 THEN 2
+            WHEN LOCATE(?, games.title) > 0 THEN 3
+            WHEN EXISTS ('.$alias->toSql().') THEN 4
+            WHEN LOCATE(?, games.subtitle) > 0 THEN 5
+            WHEN EXISTS ('.$developers->toSql().') THEN 6
+            WHEN EXISTS ('.$tags->toSql().') THEN 7
+            ELSE 8 END', array_merge([$term], $exactAlias->getBindings(), [$term,$term], $alias->getBindings(), [$term], $developers->getBindings(), $tags->getBindings()))
             ->orderBy('games.title')->orderBy('games.subtitle')->orderBy('games.id');
     }
 

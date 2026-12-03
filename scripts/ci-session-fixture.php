@@ -72,6 +72,8 @@ foreach (['shoutbox', 'resource-add', 'logo-add', 'logo-vote'] as $reason) {
 ]);
 \DB::table('user_credit_types')->insert(['title'=>'CI contributor']);
 $publicGame = \Tests\Support\ArchiveFixtures::game($account);
+\DB::table('game_aliases')->insert(['game_id'=>$publicGame['game'],'name'=>'CI historical alternate title','published_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
+\DB::table('game_aliases')->insert(['game_id'=>$publicGame['game'],'name'=>'CI unpublished alternate title','published_at'=>null,'created_at'=>now(),'updated_at'=>now()]);
 $genreRoot = \DB::table('tags')->insertGetId(['title'=>'genre']);
 $genreBranch = \DB::table('tags')->insertGetId(['title'=>'CI genre fixture','parent_id'=>$genreRoot]);
 $publicTag = \DB::table('tags')->insertGetId(['title'=>'CI discovery tag','parent_id'=>$genreBranch]);
