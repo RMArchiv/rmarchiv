@@ -25,12 +25,12 @@ let stage='setup';
    const total=async()=>Number(await page.locator('[data-catalog-total]').getAttribute('data-catalog-total'));
    const before=await total();
    assert.ok(before>0);
-   await form.locator('summary').focus();await page.keyboard.press('Enter');
+   await form.locator('[data-catalog-advanced] summary').focus();await page.keyboard.press('Enter');
    await form.locator('[name=year_from]').fill('1900');
    await form.locator('[name=year_to]').fill('2026');
    await form.locator('[name=file_available]').selectOption('1');
    await form.locator('[name=min_rating]').fill('0');
-   await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),form.locator('button[type=submit]').click()]);
+   await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),form.locator('[data-catalog-apply]').click()]);
    const filtered=await total();
    assert.ok(filtered>0&&filtered<=before);
    assert.equal(await form.locator('[name=file_available]').inputValue(),'1');
@@ -70,9 +70,9 @@ let stage='setup';
  const ctx=await newContext({javaScriptEnabled:false,viewport:{width:320,height:900}});
  try{
   const page=await ctx.newPage();await page.goto(origin+'/games');
-  await page.locator('.rm-catalog-filter summary').click();
+  await page.locator('.rm-catalog-filter [data-catalog-advanced] summary').click();
   await page.locator('[name=year_from]').fill('2000');
-  await Promise.all([page.waitForNavigation(),page.locator('.rm-catalog-filter button[type=submit]').click()]);
+  await Promise.all([page.waitForNavigation(),page.locator('.rm-catalog-filter [data-catalog-apply]').click()]);
   assert.equal(new URL(page.url()).searchParams.get('year_from'),'2000');
  }finally{await ctx.close();}
  console.log(JSON.stringify({layouts,audits,journeys,noJs:true}));

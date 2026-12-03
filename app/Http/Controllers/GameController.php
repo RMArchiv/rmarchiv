@@ -49,16 +49,27 @@ class GameController extends Controller
 
         $makers = Maker::all()->sortBy('title');
         $languages = Language::all();
-        $tags = Tag::distinct()->select(['title','tags.id'])
-            ->join('tag_relations', 'tag_relations.tag_id', '=', 'tags.id')
-            ->where('tag_relations.content_type', 'game')
-            ->whereIn('tag_relations.content_id', Game::visibleTo(\Auth::user())->select('games.id'))
-            ->orderBy('title')->get();
+        $visibleTags = Tag::where('title', '!=', '')->whereHas('tag_relations', fn ($relations) =>
+            $relations->where('content_type', 'game')
+                ->whereIn('content_id', Game::visibleTo(\Auth::user())->select('games.id')));
+        $tagChoices = clone $visibleTags;
+        if (isset($filters['tag_q'])) {
+            $tagChoices->whereRaw('LOCATE(?, tags.title) > 0', [$filters['tag_q']]);
+        }
+        $tags = $tagChoices->orderBy('title')->orderBy('id')->limit(61)->get(['id','title']);
+        $moreTags = $tags->count() > 60;
+        $tags = $tags->take(60);
+        $selectedTags = array_values(array_unique(array_merge(isset($filters['tag']) ? [$filters['tag']] : [], $filters['tags'] ?? [])));
+        if ($selectedTags) {
+            $tags = $tags->merge((clone $visibleTags)->whereIn('id',$selectedTags)->get(['id','title']))
+                ->unique('id')->sortBy('title')->values();
+        }
         $fileTypes = \App\Models\GamesFilesType::orderBy('title')->get(['id','title']);
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate($rows)->appends($filters);
 
         return view('games.index', [
             'tags'      => $tags,
+            'moreTags' => $moreTags,
             'games'     => $games,
             'languages' => $languages,
             'makers'    => $makers,

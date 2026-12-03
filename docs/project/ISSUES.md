@@ -175,8 +175,9 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P07-07.01 | [#458](https://github.com/RMArchiv/rmarchiv/issues/458) | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) | Externe Webhook-Integration abnehmen |
 | P07-05.01 | [#463](https://github.com/RMArchiv/rmarchiv/issues/463) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Forenkategorie-Löschworkflow vervollständigen |
 
+| P03-01.01 | [#556](https://github.com/RMArchiv/rmarchiv/issues/556) | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) | Validierte kombinierbare Katalogfilter |
+| P03-01.02 | [#557](https://github.com/RMArchiv/rmarchiv/issues/557) | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) | Mehrfach-Tags und alphabetische Katalogfilter |
+
 ## Pflege
 
 Siehe [WORKFLOW.md](WORKFLOW.md). Bei neuer Aufgabe vor Implementierung ein Issue anlegen bzw. vorhandenes verwenden, hier zuordnen und Parent referenzieren. Nach geprüftem Commit und erfolgreicher erforderlicher Abnahme das konkrete Issue mit Evidenz schließen; Parent offen lassen, solange Teilaufgaben oder Abnahmekriterien offen sind. Bei Regressionsbefund wieder öffnen oder neues verknüpftes Issue erstellen. Keine Geheimnisse, personenbezogenen Daten oder ausnutzbaren Details in öffentliche Issues schreiben. Keine alten, nicht zugeordneten Issues automatisch schließen.
-
-| P03-01.01 | [#556](https://github.com/RMArchiv/rmarchiv/issues/556) | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) | Validierte kombinierbare Katalogfilter |

@@ -188,3 +188,7 @@ Offcanvas-Schließen und globaler Suchshortcut Strg/Cmd+K setzen offene Untermen
 ### Kombinierbare Katalogfilter (#556)
 
 Native GET-Form im gemeinsamen Katalograhmen; bisherige Maker/Sprache/Tag-IDs erhalten, zusätzliche Filter in nativer Details-Gruppe (bei aktiven Filtern geöffnet). Echte Trefferzahl, Reset und wiederverwendbare validierte Filterparameter für Sortierung und Pagination. Dateieintrag bezeichnet vorhandene freigegebene Metadaten, nicht geprüfte physische Verfügbarkeit oder Browser-Spielbarkeit. Bewertungsfilter verwendet Netto-Stimmbilanz und schließt unbewertete Spiele aus. DE/EN/ES, keine neue Abhängigkeit oder Migration.
+
+### Mehrfach-Tags, bedarfsgesteuerte Auswahl und A–Z (#557)
+
+Kompatibler erster Tag-Filter und zusätzliche native Checkbox-Auswahl, insgesamt bis zehn unterschiedliche Tags, explizite UND-/ODER-Semantik. Native GET-Suche begrenzt die angebotenen sichtbaren Tags (60 Treffer plus gewählte sichtbare Tags), verändert nicht die Spielemenge; Auswahl bleibt über Suche und Seitenwechsel erhalten. A–Z und # für andere Anfangszeichen unter der vorhandenen Titelkollation, Links behalten validierte Parameter und verwerfen die alte Seitennummer. Keine neue Route oder JS-Abhängigkeit, DE/EN/ES. Hierarchische Untertags/Genre bleiben gesonderte fachliche Arbeit; keine neue Taxonomie oder Player-Freigabe.

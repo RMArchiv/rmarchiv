@@ -181,6 +181,61 @@ final class CatalogNavigationTest extends TestCase
         }
     }
 
+    public function test_multiple_tags_and_alphabet_preserve_visibility_and_deduplicate(): void
+    {
+        [$first,$second,$maker,$language,$tag] = $this->fixture();
+        $owner = DB::table('games')->where('id',$first)->value('user_id');
+        $restricted = DB::table('games')->where('nsfw',1)->value('id');
+        $otherTag = DB::table('tags')->insertGetId(['title'=>'Other tag fixture']);
+        $hiddenTag = DB::table('tags')->insertGetId(['title'=>'Private-only tag fixture']);
+        foreach ([[$otherTag,$first],[$otherTag,$first],[$hiddenTag,$restricted]] as [$id,$game]) {
+            DB::table('tag_relations')->insert(['tag_id'=>$id,'content_id'=>$game,'content_type'=>'game','user_id'=>$owner]);
+        }
+        DB::table('games')->where('id',$first)->update(['title'=>'Alpha fixture']);
+        DB::table('games')->where('id',$second)->update(['title'=>'123 fixture']);
+        $query = http_build_query(['tag'=>$tag,'tags'=>[$otherTag,$otherTag],'maker'=>$maker]);
+        $this->get('/games?'.$query)->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->total()===1&&(int)$g->first()->id===$first)
+            ->assertViewHas('filters',fn($f)=>$f['tags']===[$otherTag]);
+        $this->get('/games?'.$query.'&tag_mode=any')->assertOk()->assertViewHas('games',fn($g)=>$g->total()===2);
+        $this->get('/games?'.$query.'&tag_mode=any&letter=a')->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->total()===1&&(int)$g->first()->id===$first);
+        $this->get('/games?'.$query.'&tag_mode=any&letter=%23')->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->total()===1&&(int)$g->first()->id===$second);
+        $this->get('/games?tags%5B%5D='.$hiddenTag.'&tag_q=Private-only')->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->total()===0)->assertDontSee('Private-only tag fixture')
+            ->assertViewHas('tags',fn($tags)=>$tags->isEmpty());
+        $this->get('/games?'.$query.'&tag_q=Nonexistent')->assertOk()
+            ->assertViewHas('tags',fn($tags)=>$tags->pluck('id')->sort()->values()->all()===collect([$tag,$otherTag])->sort()->values()->all())
+            ->assertViewHas('games',fn($g)=>$g->total()===1);
+        $this->actingAs(\App\Models\User::findOrFail($owner))->post('/user_settings/nsfw',['show_nsfw'=>1])->assertRedirect();
+        $this->get('/games?tags%5B%5D='.$hiddenTag.'&tag_q=Private-only')->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->total()===1)->assertSee('Private-only tag fixture');
+    }
+
+    public function test_tag_choices_are_bounded_and_search_does_not_filter_games(): void
+    {
+        [$first,$second] = $this->fixture();
+        $owner = DB::table('games')->where('id',$first)->value('user_id');
+        $last = null;
+        for($i=0;$i<65;$i++){
+            $last=DB::table('tags')->insertGetId(['title'=>sprintf('ZZ fixture tag %02d',$i)]);
+            DB::table('tag_relations')->insert(['tag_id'=>$last,'content_id'=>$first,'content_type'=>'game','user_id'=>$owner]);
+        }
+        $this->get('/games')->assertOk()->assertViewHas('tags',fn($tags)=>$tags->count()===60)
+            ->assertViewHas('moreTags',true)
+            ->assertViewHas('tags',fn($tags)=>!$tags->contains('id',$last));
+        $this->get('/games?tag_q=ZZ%20fixture%20tag%2064')->assertOk()
+            ->assertViewHas('tags',fn($tags)=>$tags->count()===1&&(int)$tags->first()->id===$last)
+            ->assertViewHas('games',fn($g)=>$g->total()===2);
+        $this->get('/games?tag='.$last.'&tag_q=%25')->assertOk()
+            ->assertViewHas('tags',fn($tags)=>$tags->count()===1&&(int)$tags->first()->id===$last);
+        foreach (['tags=1','tags[bad]=1','tags[][]=1','tags[]=0','tags[]=4294967296','tag_mode=bad',
+            'letter=AB','letter[]=A','tag_q[]=abc',http_build_query(['tags'=>range(1,11)])] as $query) {
+            $this->getJson('/games?'.$query)->assertUnprocessable();
+        }
+    }
+
     public function test_pagination_uses_configured_https_origin_and_filters(): void
     {
         config(['app.url' => 'https://dev.rmarchiv.de', 'app.rows_per_page_games' => 1]);

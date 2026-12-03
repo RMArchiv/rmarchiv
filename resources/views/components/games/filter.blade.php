@@ -1,6 +1,7 @@
-@props(['makers','languages','tags','filters','fileTypes'])
+@props(['makers','languages','tags','filters','fileTypes','moreTags'])
 <div class="rm-catalog-filter">
     <form method="GET" action="{{ \App\Support\SiteEnvironment::canonical(request()) ?? url()->current() }}" aria-label="{{ __('catalog_ui.filters') }}">
+        @if(isset($filters['letter']))<input type="hidden" name="letter" value="{{ $filters['letter'] }}">@endif
         <div class="rm-catalog-filter-fields">
             @foreach ([
                 'maker'=>[__('app.maker'),$makers,'title'],
@@ -21,7 +22,41 @@
                 </div>
             @endforeach
         </div>
-        <details class="mt-3" @if(array_intersect_key($filters,array_flip(['year_from','year_to','file_type','file_available','min_rating']))) open @endif>
+        <details class="mt-3" @if(isset($filters['tags']) || isset($filters['tag_q'])) open @endif data-catalog-tags>
+            <summary class="fw-semibold">{{ __('catalog_ui.more_tags') }}</summary>
+            <p class="form-text">{{ __('catalog_ui.tag_help') }}</p>
+            <div class="rm-catalog-filter-fields mb-3">
+                <div>
+                    <label class="form-label" for="catalog-tag-query">{{ __('catalog_ui.tag_search') }}</label>
+                    <input class="form-control" id="catalog-tag-query" name="tag_q" maxlength="80" value="{{ $filters['tag_q'] ?? '' }}">
+                </div>
+                <div>
+                    <label class="form-label" for="catalog-tag-mode">{{ __('catalog_ui.tag_mode') }}</label>
+                    <select class="form-select" id="catalog-tag-mode" name="tag_mode">
+                        <option value="all" @selected(($filters['tag_mode'] ?? 'all')==='all')>{{ __('catalog_ui.tag_all') }}</option>
+                        <option value="any" @selected(($filters['tag_mode'] ?? 'all')==='any')>{{ __('catalog_ui.tag_any') }}</option>
+                    </select>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-secondary mb-2" data-catalog-find-tags>{{ __('catalog_ui.find_tags') }}</button>
+            @if($moreTags)<p class="form-text">{{ __('catalog_ui.tag_limit') }}</p>@endif
+            @if($tags->isEmpty())<p>{{ __('catalog_ui.no_tags') }}</p>@endif
+            <fieldset>
+                <legend class="fs-6">{{ __('catalog_ui.additional_tags') }}</legend>
+                <div class="rm-catalog-filter-fields">
+                    @foreach($tags as $tag)
+                        <label class="form-check mb-1">
+                            <input class="form-check-input" type="checkbox" name="tags[]" value="{{ $tag->id }}" @checked(in_array((int)$tag->id,$filters['tags'] ?? [],true))>
+                            <span class="form-check-label">{{ $tag->title }}</span>
+                        </label>
+                    @endforeach
+                    @foreach(array_diff($filters['tags'] ?? [],$tags->pluck('id')->all()) as $id)
+                        <label class="form-check"><input class="form-check-input" type="checkbox" name="tags[]" value="{{ $id }}" checked> <span class="form-check-label">{{ __('catalog_ui.unavailable_option') }} ({{ $id }})</span></label>
+                    @endforeach
+                </div>
+            </fieldset>
+        </details>
+        <details class="mt-3" @if(array_intersect_key($filters,array_flip(['year_from','year_to','file_type','file_available','min_rating']))) open @endif data-catalog-advanced>
             <summary class="fw-semibold">{{ __('catalog_ui.more_filters') }}</summary>
             <div class="rm-catalog-filter-fields mt-3">
                 @foreach(['year_from','year_to'] as $key)
@@ -59,7 +94,7 @@
             <p class="form-text mt-2">{{ __('catalog_ui.metadata_help') }}</p>
         </details>
         <div class="d-flex flex-wrap gap-2 mt-3">
-            <button class="btn btn-primary" type="submit"><i class="fa fa-filter" aria-hidden="true"></i> {{ __('design.apply_filters') }}</button>
+            <button class="btn btn-primary" type="submit" data-catalog-apply><i class="fa fa-filter" aria-hidden="true"></i> {{ __('design.apply_filters') }}</button>
             <a class="btn btn-secondary" href="{{ route('games.index') }}">{{ __('catalog_ui.reset') }}</a>
         </div>
     </form>

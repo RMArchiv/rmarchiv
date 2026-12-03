@@ -32,6 +32,27 @@ final class CatalogFilters
             $values[$name] = $number;
         }
         abort_if(isset($values['year_from'], $values['year_to']) && $values['year_from'] > $values['year_to'], 422);
+        $tags = $request->query('tags', []);
+        abort_unless(is_array($tags) && array_is_list($tags) && count($tags) <= 10, 422);
+        foreach ($tags as $tag) {
+            abort_unless(is_string($tag) && preg_match('/\A[1-9][0-9]{0,9}\z/D', $tag) && (int) $tag <= 4294967295, 422);
+        }
+        $tags = array_values(array_unique(array_map('intval', $tags)));
+        if (isset($values['tag'])) {
+            $tags = array_values(array_diff($tags, [$values['tag']]));
+        }
+        abort_if(count($tags) + (int) isset($values['tag']) > 10, 422);
+        if ($tags) $values['tags'] = $tags;
+        $mode = $request->query('tag_mode', 'all');
+        abort_unless(is_string($mode) && in_array($mode, ['all','any'], true), 422);
+        if ($tags && $mode === 'any') $values['tag_mode'] = $mode;
+        $letter = $request->query('letter') ?? '';
+        abort_unless(is_string($letter) && ($letter === '' || preg_match('/\A[A-Za-z#]\z/D', $letter)), 422);
+        if ($letter !== '') $values['letter'] = strtoupper($letter);
+        $tagQuery = $request->query('tag_q') ?? '';
+        abort_unless(is_string($tagQuery) && mb_check_encoding($tagQuery,'UTF-8')
+            && mb_strlen($tagQuery) <= 80 && !preg_match('/[\x00-\x1F\x7F]/', $tagQuery), 422);
+        if (trim($tagQuery) !== '') $values['tag_q'] = trim($tagQuery);
         return new self($values);
     }
 
@@ -43,8 +64,21 @@ final class CatalogFilters
                 $games->where('games.'.$column, $v[$filter]);
             }
         }
-        if (isset($v['tag'])) {
-            $games->whereHas('tags', fn (Builder $tags) => $tags->where('tag_id', $v['tag']));
+        $tagIds = array_values(array_unique(array_merge(isset($v['tag']) ? [$v['tag']] : [], $v['tags'] ?? [])));
+        if ($tagIds && ($v['tag_mode'] ?? 'all') === 'any') {
+            $games->whereHas('tags', fn (Builder $tags) => $tags->whereIn('tag_id', $tagIds));
+        } else {
+            foreach ($tagIds as $id) {
+                $games->whereHas('tags', fn (Builder $tags) => $tags->where('tag_id', $id));
+            }
+        }
+        if (isset($v['letter'])) {
+            // Use the database title collation, including its accent handling.
+            if ($v['letter'] === '#') {
+                $games->whereRaw('UPPER(LEFT(games.title, 1)) NOT IN ('.implode(',',array_fill(0,26,'?')).')', range('A','Z'));
+            } else {
+                $games->whereRaw('UPPER(LEFT(games.title, 1)) = ?', [$v['letter']]);
+            }
         }
         if (isset($v['year_from']) || isset($v['year_to'])) {
             // Recorded game release date, not an inferred date from file metadata.
