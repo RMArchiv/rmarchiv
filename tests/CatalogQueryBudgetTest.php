@@ -76,6 +76,11 @@ final class CatalogQueryBudgetTest extends TestCase
             ->assertDontSee('Synthetic Restricted Game');
         $this->assertSame(1, $this->countTable($queries, 'games_developer'));
         $this->assertLessThanOrEqual(24, count($queries));
+        [$grid, $gridQueries] = $this->queries('/games?view=grid');
+        $grid->assertSee('data-catalog-layout="grid"',false)->assertDontSee('Synthetic Restricted Game');
+        $this->assertSame($response->viewData('games')->pluck('id')->all(),$grid->viewData('games')->pluck('id')->all());
+        $this->assertSame(1,$this->countTable($gridQueries,'games_developer'));
+        $this->assertLessThanOrEqual(24,count($gridQueries));
         [$response, $queries] = $this->queries('/search/title/asc/Query');
         $response->assertSee('Query fixture 12')->assertSee('Query developer fixture');
         $this->assertSame(1, $this->countTable($queries, 'games_developer'));

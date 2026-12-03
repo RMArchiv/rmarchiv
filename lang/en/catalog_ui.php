@@ -33,5 +33,12 @@ return [
     'genre_limit' => 'Up to 60 visible genres; selected genre is retained.',
     'no_genres' => 'No genres available',
     'no_genres_help' => 'No genres in the tag hierarchy have been assigned to visible games yet.',
+    'view_mode' => 'Display mode',
+    'view_list' => 'List',
+    'view_grid' => 'Grid',
+    'file_recorded' => 'Unrestricted file record',
+    'no_file_recorded' => 'No unrestricted file record',
+    'details' => 'Details',
+    'versions' => 'Versions',
     'unavailable_option' => 'Selection unavailable',
 ];

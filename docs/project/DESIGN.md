@@ -196,3 +196,7 @@ Kompatibler erster Tag-Filter und zusätzliche native Checkbox-Auswahl, insgesam
 ### Hierarchische Tags und Genre (#558/#559)
 
 Optionaler nativer Untertag-Schalter: bei UND jede gewählte Kategorie inklusive Nachfahren, bei ODER Vereinigung. Bei aktiver Untertag-Suche werden sichtbare Vorfahren angeboten; direkter Tag-Modus bleibt kompatibel. Genre verwendet ausschließlich vorhandene direkte Kinder einer obersten Tag-Wurzel mit Titel genre, jeweils inklusive Nachfahren; Sichtbarkeitsfilter gelten vor Ausgabe der Genre-Namen. Ohne gepflegte Hierarchie wird kein fiktives Genre angeboten, sondern ein lokalisierter deaktivierter Leerzustand angezeigt. Keine automatische Klassifikation oder Datenmutation. Bestehende Hierarchie-/Genre-Pflege und echte Datenabnahme separat #559.
+
+### Listen- und Kachelansicht des Katalogs (#561)
+
+Standard bleibt die Liste in beiden Themes. Native Links mit view=list/grid behalten validierte Filter, Sortierung und Seite; explizite Auswahl persistiert in einem lokalen, verschlüsselten Darstellungs-Cookie (kein Konto-/Trackingmerkmal), No-JS funktioniert. Kacheln verwenden dieselbe serverseitige Ergebnismenge, niedrigsten erfassten gültigen Screenshot-Slot mit lazy Preview in 240/480 und stabilem 4:3-Rahmen. Neutraler Platzhalter bei fehlendem Slot; Maker, Sprache, Datum, Entwickler, Bewertung, jüngster freigegebener Dateieintrag nach ID und Link zum Detail/Versionsabschnitt. Keine unbestätigte physische Datei- oder Player-Kompatibilität. DE/EN/ES. Kein Schemawechsel.

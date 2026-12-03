@@ -53,6 +53,9 @@ final class CatalogFilters
         abort_unless(is_string($tagQuery) && mb_check_encoding($tagQuery,'UTF-8')
             && mb_strlen($tagQuery) <= 80 && !preg_match('/[\x00-\x1F\x7F]/', $tagQuery), 422);
         if (trim($tagQuery) !== '') $values['tag_q'] = trim($tagQuery);
+        $view = $request->query('view');
+        abort_unless($view === null || (is_string($view) && in_array($view, ['list','grid'], true)), 422);
+        if ($view !== null) $values['view'] = $view;
         return new self($values);
     }
 

@@ -111,11 +111,11 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `faq/create` | `FaqController@create` | web, permission:create-faq | create-faq; non-banned |
 | POST | `faq/{id}` | `FaqController@update` | web, permission:create-faq | create-faq; validated payload; existing FAQ |
 | GET\|HEAD | `faq/{id}/edit` | `FaqController@edit` | web, permission:create-faq | create-faq; existing FAQ |
-| GET\|HEAD | `games` | `GameController@index` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
+| GET\|HEAD | `games` | `GameController@index` | web | public catalog visibility and validated filters; list/grid preference cookie on explicit GET only; private/no-store; no account or archive mutation |
 | POST | `games` | `GameController@store` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/create` | `GameController@create` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/download/{id}/{ts?}` | `GameFileController@download` | web | public download policy; active file and non-banned game; canonical archive path; valid timestamp; GET-only counters; NSFW/signatures P01-05/P01-04 |
-| GET\|HEAD | `games/index/{orderby?}/{direction?}` | `GameController@index` | web | GamePolicy (create/update/delete/changeVisibility); public index/show |
+| GET\|HEAD | `games/index/{orderby?}/{direction?}` | `GameController@index` | web | same public catalog scope, filters, validated ordering and presentation preference as /games |
 | POST | `games/restoregamefile/{gamefileid}` | `GameFileController@restore` | web | GamesFilePolicy moderate; admin/owner; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `games/success/{id}` | `MsgBoxController@game_add` | web | public static success view/redirect; no mutation; target validation P01-06 |
 | GET\|HEAD | `games/{gameid}/screenshot/create/{screenid}` | `ScreenshotController@create` | web, permission:create-game-screenshots | create-game-screenshots; existing game; slot 1–16 |

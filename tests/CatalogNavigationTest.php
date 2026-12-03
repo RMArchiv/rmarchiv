@@ -279,6 +279,37 @@ final class CatalogNavigationTest extends TestCase
         }
     }
 
+    public function test_catalog_view_modes_share_the_same_paginated_visible_results(): void
+    {
+        [$first,$second,$maker,$language,$tag] = $this->fixture();
+        $owner = DB::table('games')->where('id',$first)->value('user_id');
+        DB::table('screenshots')->insert(['game_id'=>$first,'user_id'=>$owner,'screenshot_id'=>3,'filename'=>'screenshots/fixture-grid.png']);
+        DB::table('games_files')->where('game_id',$second)->update(['forbidden'=>1,'release_version'=>'Forbidden fixture version']);
+        config(['app.rows_per_page_games'=>1]);
+        $path = '/games/index/developer.name/asc?maker='.$maker.'&tag='.$tag;
+        $list = $this->get($path)->assertOk()->assertSee('data-catalog-layout="list"',false);
+        $grid = $this->get($path.'&view=grid')->assertOk()->assertSee('data-catalog-layout="grid"',false)
+            ->assertHeader('Cache-Control','no-store, private')->assertCookie('rm_catalog_view','grid')
+            ->assertSee(route('screenshot.preview',[$first,3,240]),false)
+            ->assertSee(route('screenshot.preview',[$first,3,480]),false)
+            ->assertSee('data-catalog-file-state="recorded"',false)
+            ->assertSee(route('games.show',$first).'#game-downloads',false);
+        $this->assertSame($list->viewData('games')->pluck('id')->all(),$grid->viewData('games')->pluck('id')->all());
+        $this->assertSame(2,$grid->viewData('games')->total());
+        $this->assertStringContainsString('view=grid',$grid->viewData('games')->nextPageUrl());
+        $this->get($path.'&view=grid&page=2')->assertOk()->assertSee('data-catalog-game="'.$second.'"',false)
+            ->assertSee('data-catalog-file-state="missing"',false)->assertDontSee('Forbidden fixture version')
+            ->assertSee('rm-catalog-tile-placeholder',false)->assertSee('view=list&amp;page=2',false);
+        $this->withCookie('rm_catalog_view','grid')->get($path)->assertOk()->assertSee('data-catalog-layout="grid"',false);
+        $this->get($path.'&view=list')->assertOk()->assertSee('data-catalog-layout="list"',false)->assertCookie('rm_catalog_view','list');
+        $this->get('/games?view=grid&maker=4294967295')->assertOk()->assertSee('data-state="empty"',false);
+        $this->head('/games?view=list')->assertOk()->assertCookieMissing('rm_catalog_view');
+        $this->get('/games?view=bad')->assertUnprocessable();
+        $this->get('/games?view[]=grid')->assertUnprocessable();
+        $this->actingAs(\App\Models\User::findOrFail($owner))->post('/user_settings/nsfw',['show_nsfw'=>1])->assertRedirect();
+        $this->get('/games?view=grid')->assertOk()->assertViewHas('games',fn($games)=>$games->total()===3);
+    }
+
     public function test_pagination_uses_configured_https_origin_and_filters(): void
     {
         config(['app.url' => 'https://dev.rmarchiv.de', 'app.rows_per_page_games' => 1]);

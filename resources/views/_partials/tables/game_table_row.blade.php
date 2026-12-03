@@ -1,4 +1,4 @@
-<li class="list-group-item rm-catalog-row">
+<li class="list-group-item rm-catalog-row" data-catalog-game="{{ $game->id }}">
     <a class="rm-catalog-cover" href="{{ url('games', $game->id) }}" aria-label="{{ $game->title }}">
         <img width="100" height="75" loading="lazy" decoding="async" class="rm-list-preview" src="{{ route('screenshot.preview', [$game->id, 1, 240]) }}" alt="">
     </a>

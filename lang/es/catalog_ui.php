@@ -33,5 +33,12 @@ return [
     'genre_limit' => 'Hasta 60 géneros visibles; se conserva el género seleccionado.',
     'no_genres' => 'No hay géneros disponibles',
     'no_genres_help' => 'Todavía no se han asignado géneros de la jerarquía a juegos visibles.',
+    'view_mode' => 'Modo de vista',
+    'view_list' => 'Lista',
+    'view_grid' => 'Cuadrícula',
+    'file_recorded' => 'Registro de archivo sin restricciones',
+    'no_file_recorded' => 'Sin registro de archivo sin restricciones',
+    'details' => 'Detalles',
+    'versions' => 'Versiones',
     'unavailable_option' => 'Selección no disponible',
 ];

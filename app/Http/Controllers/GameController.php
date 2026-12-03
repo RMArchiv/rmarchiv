@@ -46,6 +46,12 @@ class GameController extends Controller
         $catalogFilters = \App\Support\CatalogFilters::fromRequest($request);
         $catalogFilters->apply($games);
         $filters = $catalogFilters->values;
+        $catalogView = $filters['view'] ?? ($request->cookie('rm_catalog_view') === 'grid' ? 'grid' : 'list');
+        if ($catalogView === 'grid') {
+            $filters['view'] = 'grid';
+            $games->withMin(['screenshots as catalog_preview_slot' => fn ($screenshots) =>
+                $screenshots->whereBetween('screenshot_id', [1,16])], 'screenshot_id');
+        }
 
         $makers = Maker::all()->sortBy('title');
         $languages = Language::all();
@@ -77,7 +83,8 @@ class GameController extends Controller
         $fileTypes = \App\Models\GamesFilesType::orderBy('title')->get(['id','title']);
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate($rows)->appends($filters);
 
-        return view('games.index', [
+        $response = response()->view('games.index', [
+            'catalogView' => $catalogView,
             'tags'      => $tags,
             'moreTags' => $moreTags,
             'genres' => $genres,
@@ -89,7 +96,13 @@ class GameController extends Controller
             'direction' => $direction,
             'filters' => $filters,
             'fileTypes' => $fileTypes
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
+
+        // A presentation-only browser preference, not an account or archive mutation.
+        if ($request->isMethod('GET') && isset($catalogFilters->values['view']) && $request->cookie('rm_catalog_view') !== $catalogView) {
+            $response->cookie('rm_catalog_view', $catalogView, 525600, '/games', null, true, true, false, 'lax');
+        }
+        return $response;
     }
 
     /**

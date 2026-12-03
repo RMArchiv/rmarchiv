@@ -180,6 +180,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P03-01.03 | [#558](https://github.com/RMArchiv/rmarchiv/issues/558) | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) | Hierarchische Tags und Genre-Filter |
 | P03-01.04 | [#559](https://github.com/RMArchiv/rmarchiv/issues/559) | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) | Genre-Taxonomie fachlich pflegen und abnehmen |
 | P03-01.05 | [#560](https://github.com/RMArchiv/rmarchiv/issues/560) | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) | Katalog-Performance und HTML-Budgets |
+| P03-02.01 | [#561](https://github.com/RMArchiv/rmarchiv/issues/561) | [#405](https://github.com/RMArchiv/rmarchiv/issues/405) | Umschaltbare Listen- und Kachelansicht |
 
 ## Pflege
 

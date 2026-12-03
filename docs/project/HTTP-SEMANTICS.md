@@ -14,6 +14,7 @@ GET/HEAD dürfen keine fachlichen Schreibaktionen für Konten, Rechte, Listen, M
 | Bereich | Erlaubte Nebenwirkung / Grenze |
 |---|---|
 | Spielansicht | GET zählt Ansichten vorhandener Spiele; HEAD zählt nicht. Unbekannte ID 404 vor Telemetrie. |
+| Katalogdarstellung | Expliziter GET mit view=list/grid darf ausschließlich den lokalen Darstellungs-Cookie setzen (Secure, HttpOnly, SameSite=Lax, Pfad /games), HEAD nicht. Keine Konto-/Katalog-/Archivänderung, Response private/no-store. |
 | Öffentliche Downloads | GET einer gültigen, berechtigten Datei zählt Download und ggf. eigenen Downloadlog. HEAD zählt nicht. Hash-/Player- und Backup-Auslieferung ohne Downloadzählung. |
 | Forum | Bestehende eigene Lesemarkierung nur bei GET einer angezeigten nichtleeren Seite; kein Schreiben durch HEAD, Pagination-Redirect oder leere Seite. POST-Erstellung setzt eigene Markierung wie bisher. |
 | Private Nachrichten | Eigene Lesemarkierung nur bei GET einer angezeigten nichtleeren Seite für berechtigte aktive Teilnehmer. HEAD, Pagination-Redirect und API-Leseendpunkte markieren nicht gelesen. Antworten können eigene Markierung setzen. |

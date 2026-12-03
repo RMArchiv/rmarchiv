@@ -185,7 +185,7 @@ class Game extends Model
         return $query->with([
             'maker:id,title,short', 'language:id,name,short',
             'gamefiles' => fn ($files) => $files->select('id', 'game_id', 'release_type',
-                'release_year', 'release_month', 'release_day', 'deleted_at')
+                'release_year', 'release_month', 'release_day', 'deleted_at', 'forbidden', 'release_version')
                 ->with('gamefiletype:id,title,short'),
             'tags.tag:id,title', 'cdcs:id,game_id', 'catalogDevelopers',
         ]);

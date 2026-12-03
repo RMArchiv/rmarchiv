@@ -817,3 +817,15 @@ body { font-size: var(--rm-body-size); }
   color: var(--rm-fg); background: var(--rm-bg);
 }
 .ck.ck-editor__main > .ck-editor__editable a { color: var(--rm-accent); text-decoration: underline; }
+
+// Catalog grid uses the same server-side paginator as the classic list.
+.rm-catalog-view-switch .btn { min-height: 44px; display:inline-flex; align-items:center; gap:.45rem; }
+.rm-catalog-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr)); gap:1rem; }
+.rm-catalog-tile { min-width:0; overflow-wrap:anywhere; overflow:hidden; }
+.rm-catalog-tile-media { display:block; aspect-ratio:4/3; background:var(--rm-bg); }
+.rm-catalog-tile-media img,.rm-catalog-tile-placeholder { width:100%; height:100%; object-fit:contain; display:block; }
+.rm-catalog-tile-placeholder { display:grid; place-items:center; color:var(--rm-muted); font-size:2rem; }
+.rm-catalog-tile .card-body { min-width:0; }
+.rm-catalog-tile h2 a,.rm-catalog-tile .rm-catalog-meta a { text-decoration:underline; text-underline-offset:.15em; }
+.rm-catalog-tile .btn { min-height:44px; display:inline-flex; align-items:center; }
+.rm-catalog-tile-media:focus-visible { outline-offset:-3px; }

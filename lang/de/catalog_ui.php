@@ -33,5 +33,12 @@ return [
     'genre_limit' => 'Bis zu 60 sichtbare Genres; gewähltes Genre bleibt erhalten.',
     'no_genres' => 'Keine Genres verfügbar',
     'no_genres_help' => 'Im sichtbaren Bestand sind noch keine Genres in der Tag-Hierarchie zugeordnet.',
+    'view_mode' => 'Darstellung',
+    'view_list' => 'Liste',
+    'view_grid' => 'Kacheln',
+    'file_recorded' => 'Freigegebener Dateieintrag',
+    'no_file_recorded' => 'Kein freigegebener Dateieintrag',
+    'details' => 'Details',
+    'versions' => 'Versionen',
     'unavailable_option' => 'Auswahl nicht verfügbar',
 ];

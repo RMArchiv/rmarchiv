@@ -111,8 +111,24 @@ const sessionName = '__Host-rmarchiv-dev-session';
             await filters.locator('#tag-select').selectOption(genreId);
             await Promise.all([discovery.waitForNavigation({waitUntil:'domcontentloaded'}),filters.locator('[data-catalog-apply]').click()]);
             assert.equal(await discovery.locator('[data-catalog-total]').getAttribute('data-catalog-total'),'1');
+            await discovery.goto(origin+'/games?year_from=2000&year_to=2000');
+            const catalogIds=()=>discovery.locator('[data-catalog-game]').evaluateAll(es=>es.map(e=>e.getAttribute('data-catalog-game')));
+            const listIds=await catalogIds();
+            assert.equal(listIds.length,1);
+            await discovery.locator('[data-catalog-view=grid]').click();
+            await discovery.waitForURL(u=>u.searchParams.get('view')==='grid');
+            assert.equal(await discovery.locator('[data-catalog-layout]').getAttribute('data-catalog-layout'),'grid');
+            assert.deepEqual(await catalogIds(),listIds);
+            assert.equal(await discovery.locator('[data-catalog-file-state]').getAttribute('data-catalog-file-state'),'recorded');
+            assert.ok(await discovery.locator('.rm-catalog-tile a[href$="#game-downloads"]').isVisible());
+            await discovery.goto(origin+'/games?year_from=2000&year_to=2000');
+            assert.equal(await discovery.locator('[data-catalog-layout]').getAttribute('data-catalog-layout'),'grid');
+            assert.deepEqual(await catalogIds(),listIds);
+            await discovery.locator('[data-catalog-view=list]').click();
+            await discovery.waitForURL(u=>u.searchParams.get('view')==='list');
+            assert.equal(await discovery.locator('[data-catalog-layout]').getAttribute('data-catalog-layout'),'list');
         } finally {await discoveryContext.close();}
-        console.log('Isolated guest random discovery and visibility passed.');
+        console.log('Isolated guest random discovery, catalog view parity and visibility passed.');
 
         // Real CSRF rejection before the legitimate form submission.
         const denied = await page.evaluate(async () => (await fetch('/login', {

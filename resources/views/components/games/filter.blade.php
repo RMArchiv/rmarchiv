@@ -1,7 +1,8 @@
-@props(['makers','languages','tags','filters','fileTypes','moreTags','genres','moreGenres'])
+@props(['makers','languages','tags','filters','fileTypes','moreTags','genres','moreGenres','catalogView'])
 <div class="rm-catalog-filter">
     <form method="GET" action="{{ \App\Support\SiteEnvironment::canonical(request()) ?? url()->current() }}" aria-label="{{ __('catalog_ui.filters') }}">
         @if(isset($filters['letter']))<input type="hidden" name="letter" value="{{ $filters['letter'] }}">@endif
+        @if(isset($filters['view']))<input type="hidden" name="view" value="{{ $catalogView }}">@endif
         <div class="rm-catalog-filter-fields">
             @foreach ([
                 'maker'=>[__('app.maker'),$makers,'title'],
@@ -111,7 +112,7 @@
         </details>
         <div class="d-flex flex-wrap gap-2 mt-3">
             <button class="btn btn-primary" type="submit" data-catalog-apply><i class="fa fa-filter" aria-hidden="true"></i> {{ __('design.apply_filters') }}</button>
-            <a class="btn btn-secondary" href="{{ route('games.index') }}">{{ __('catalog_ui.reset') }}</a>
+            <a class="btn btn-secondary" href="{{ route('games.index', $catalogView === 'grid' ? ['view'=>'grid'] : []) }}">{{ __('catalog_ui.reset') }}</a>
         </div>
     </form>
 </div>
