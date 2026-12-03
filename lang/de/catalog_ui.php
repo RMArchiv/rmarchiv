@@ -57,5 +57,7 @@ return [
     'preset_error' => 'Der Browserspeicher ist nicht verfügbar. Verwende ein Lesezeichen.',
     'preset_remove' => 'Entfernen',
     'preset_confirm' => 'Entfernen bestätigen',
+    'active_filters' => '{0} Keine aktiven Filter|{1} :count aktiver Filter|[2,*] :count aktive Filter',
+    'jump_results' => 'Zu den Treffern',
     'unavailable_option' => 'Auswahl nicht verfügbar',
 ];

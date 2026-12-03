@@ -56,6 +56,8 @@ const widths = [320, 390, 768, 1024, 1440];
                 assert.equal(Math.round(image.boxWidth), width<576?76:100);
                 assert.equal(Math.round(image.boxHeight), width<576?57:75);
                 // Open native dropdown and select a valid maker via keyboard; no form mutation.
+                const drawer = page.locator('[data-catalog-filter-drawer]');
+                if (await drawer.getAttribute('open') === null) await drawer.locator(':scope > summary').click();
                 await page.locator('#maker-select').focus();
                 await page.keyboard.press('ArrowDown');
                 await page.keyboard.press('Enter');
@@ -64,7 +66,7 @@ const widths = [320, 390, 768, 1024, 1440];
                 assert.equal(await page.locator('#maker-select').inputValue(), options[0]);
                 await Promise.all([
                     page.waitForURL(url => url.searchParams.get('maker') === options[0]),
-                    page.locator('form[name=maker] button[type=submit], form[name=maker] button:not([type])').click(),
+                    drawer.locator('[data-catalog-apply]').click(),
                 ]);
                 assert.equal(await page.locator('#maker-select').inputValue(), options[0]);
                 await visit('/tags');

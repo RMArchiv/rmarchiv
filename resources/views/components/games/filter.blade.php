@@ -1,6 +1,15 @@
 @props(['makers','languages','tags','filters','fileTypes','moreTags','genres','moreGenres','catalogView'])
-<div class="rm-catalog-filter">
-    <form method="GET" action="{{ \App\Support\SiteEnvironment::canonical(request()) ?? url()->current() }}" aria-label="{{ __('catalog_ui.filters') }}">
+@php
+    $activeCount = count(array_intersect_key($filters, array_flip(['maker','language','genre','file_type','file_available','min_rating','year_from','year_to','letter','tag'])))
+        + count($filters['tags'] ?? []);
+@endphp
+<details class="rm-catalog-filter rm-catalog-filter-shell" data-catalog-filter-drawer
+    @if(isset($filters['tag_q'])) data-catalog-keep-open @endif open>
+    <summary class="rm-catalog-filter-summary">
+        <span class="fw-semibold"><i class="fa fa-filter" aria-hidden="true"></i> {{ __('catalog_ui.filters') }}</span>
+        <span class="rm-catalog-filter-count" data-catalog-active-count="{{ $activeCount }}">{{ trans_choice('catalog_ui.active_filters',$activeCount,['count'=>$activeCount]) }}</span>
+    </summary>
+    <form method="GET" class="mt-3" action="{{ \App\Support\SiteEnvironment::canonical(request()) ?? url()->current() }}" aria-label="{{ __('catalog_ui.filters') }}">
         @if(isset($filters['letter']))<input type="hidden" name="letter" value="{{ $filters['letter'] }}">@endif
         @if(isset($filters['view']))<input type="hidden" name="view" value="{{ $catalogView }}">@endif
         <div class="rm-catalog-filter-fields">
@@ -115,4 +124,10 @@
             <a class="btn btn-secondary" href="{{ route('games.index', $catalogView === 'grid' ? ['view'=>'grid'] : []) }}">{{ __('catalog_ui.reset') }}</a>
         </div>
     </form>
+</details>
+<div class="rm-catalog-mobile-actions mb-3">
+    @if($activeCount > 0 || isset($filters['tag_q']))
+        <a class="btn btn-secondary" href="{{ route('games.index', $catalogView === 'grid' ? ['view'=>'grid'] : []) }}" data-catalog-mobile-reset>{{ __('catalog_ui.reset') }}</a>
+    @endif
+    <a class="btn btn-secondary" href="#catalog-results" data-catalog-results-jump>{{ __('catalog_ui.jump_results') }}</a>
 </div>

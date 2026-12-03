@@ -208,3 +208,7 @@ Native sekundäre Aktion neben Trefferzahl und Darstellungswahl, nur bei vorhand
 ### Benannte gespeicherte Katalogfilter (#563)
 
 Native Details-Gruppe, lokal im Browser bis zwölf benannte Filter, max. 60 Zeichen je Name. Speichert ausschließlich angewendete validierte Filter, Sortierung und Darstellung; keine ungeprüften Eingaben, Tag-Auswahlsuche, Seitennummer, Ergebnisse oder Berechtigungen. Keine Kontosynchronisierung; gleiche Browserprofile teilen diese Präferenzen, Hinweis sichtbar. Nur erlaubte relative Katalogpfade, Texte über DOM textContent, explizite Bestätigung pro Entfernung, Statusmeldung und Fokuswiederherstellung. Kanonischer Bookmark-Link als Fallback ohne JS oder bei nicht verfügbarem/ungültigem Speicher. DE/EN/ES, keine neue DB, Route oder Netzwerkoperation für die Speicherung.
+
+### Kompakte mobile Katalogfilter (#564)
+
+Native Inline-Disclosure statt modalem Overlay, ein bestehendes GET-Formular. Unter 768px initial mit JS eingeklappt (Tag-Suche ausgenommen), Desktop standardmäßig offen, No-JS offen und nativ einklappbar. Größenwechsel nach Desktop öffnet, nach Mobil bleibt Zustand erhalten, um fokussierte Eingaben nicht zu verstecken. Anzahl aktiver Einschränkungen aus normalisierten Filtern, direkte Reset-/Trefferlinks auf Mobil, einspaltige Eingaben und 44px Bedienflächen. Keine doppelten IDs/Formulare, kein Fokus-Trap oder neuer Query-/Sichtbarkeitsvertrag. DE/EN/ES, Classic/Modern.

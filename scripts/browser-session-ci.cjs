@@ -163,6 +163,26 @@ const sessionName = '__Host-rmarchiv-dev-session';
             await discovery.reload();
             await presets.locator(':scope > summary').click();
             assert.equal(await presetLink.count(),0);
+            await discovery.setViewportSize({width:390,height:900});
+            await discovery.goto(origin+'/games?year_from=2000&year_to=2000&view=grid');
+            const drawer=discovery.locator('[data-catalog-filter-drawer]');
+            const filterForm=drawer.locator('form');
+            const filterSummary=drawer.locator(':scope > summary');
+            await discovery.waitForFunction(()=>!document.querySelector('[data-catalog-filter-drawer]').open);
+            assert.ok(await filterForm.isHidden());
+            assert.equal(await drawer.locator('[data-catalog-active-count]').getAttribute('data-catalog-active-count'),'2');
+            await filterSummary.focus();
+            await discovery.keyboard.press('Enter');
+            assert.ok(await filterForm.isVisible());
+            await filterForm.locator('[data-catalog-tags] summary').click();
+            await filterForm.locator('#catalog-tag-query').fill('CI discovery');
+            await Promise.all([discovery.waitForNavigation({waitUntil:'domcontentloaded'}),filterForm.locator('[data-catalog-find-tags]').click()]);
+            assert.ok(await filterForm.locator('#catalog-tag-query').isVisible());
+            assert.equal(await drawer.locator('[data-catalog-active-count]').getAttribute('data-catalog-active-count'),'2');
+            await discovery.locator('[data-catalog-mobile-reset]').click();
+            await discovery.waitForURL(u=>u.pathname==='/games'&&u.searchParams.get('view')==='grid');
+            await discovery.waitForFunction(()=>!document.querySelector('[data-catalog-filter-drawer]').open);
+            assert.equal(await drawer.locator('[data-catalog-active-count]').getAttribute('data-catalog-active-count'),'0');
         } finally {await discoveryContext.close();}
         console.log('Isolated guest random discovery, catalog view parity and visibility passed.');
 

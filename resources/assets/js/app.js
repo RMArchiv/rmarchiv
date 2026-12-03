@@ -16,3 +16,4 @@ import "./externalEmbed";
 import "./siteNavigation";
 
 import "./catalogPresets";
+import "./catalogFilterDrawer";

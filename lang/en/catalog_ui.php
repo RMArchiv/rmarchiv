@@ -57,5 +57,7 @@ return [
     'preset_error' => 'Browser storage is unavailable. Use a bookmark.',
     'preset_remove' => 'Remove',
     'preset_confirm' => 'Confirm removal',
+    'active_filters' => '{0} No active filters|{1} :count active filter|[2,*] :count active filters',
+    'jump_results' => 'Jump to results',
     'unavailable_option' => 'Selection unavailable',
 ];

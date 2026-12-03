@@ -183,6 +183,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P03-02.01 | [#561](https://github.com/RMArchiv/rmarchiv/issues/561) | [#405](https://github.com/RMArchiv/rmarchiv/issues/405) | Umschaltbare Listen- und Kachelansicht |
 | P03-02.02 | [#562](https://github.com/RMArchiv/rmarchiv/issues/562) | [#405](https://github.com/RMArchiv/rmarchiv/issues/405) | Zufallsspiel aus gefiltertem Katalog |
 | P03-02.03 | [#563](https://github.com/RMArchiv/rmarchiv/issues/563) | [#405](https://github.com/RMArchiv/rmarchiv/issues/405) | Benannte lokale Katalogfilter speichern |
+| P03-02.04 | [#564](https://github.com/RMArchiv/rmarchiv/issues/564) | [#405](https://github.com/RMArchiv/rmarchiv/issues/405) | Kompakte mobile Katalogfilter |
 
 ## Pflege
 

@@ -57,5 +57,7 @@ return [
     'preset_error' => 'El almacenamiento del navegador no está disponible. Usa un marcador.',
     'preset_remove' => 'Eliminar',
     'preset_confirm' => 'Confirmar eliminación',
+    'active_filters' => '{0} Sin filtros activos|{1} :count filtro activo|[2,*] :count filtros activos',
+    'jump_results' => 'Ir a los resultados',
     'unavailable_option' => 'Selección no disponible',
 ];

@@ -1,0 +1,13 @@
+# Übergabe P03-02 — Kompakte mobile Filter (#564)
+
+Ausgang 0981c9c5, dev sauber und synchron. AGENTS, STATUS, WORKFLOW, ARCHITECTURE, QUALITY, Phase 03, ADR-0007, vorheriger Handoff, Filterkomponente, Katalogseite und JS-/CSS-Muster geprüft. CI 47113121925 vollständig success: 262 Tests/15430 Assertions, isolierte gespeicherte Filter, Browser/Worker/Audits; #563 geschlossen.
+
+## Umsetzung
+
+#564 vor Umsetzung angelegt. Native einklappbare Inline-Disclosure statt modalem Drawer/Overlay, damit das bestehende GET-Formular nur einmal existiert und keine Fokusfalle entsteht. Unter 768px bei initialer JS-Navigation eingeklappt, mit tag_q geöffnet, damit die Tag-Auswahl unmittelbar verwendbar bleibt. Desktop standardmäßig offen; beim Größenwechsel nach Desktop öffnen, beim Verkleinern Zustand erhalten, keine fokussierte Eingabe verstecken. Ohne JS offen und nativ einklappbar. Anzahl aus normalisierten aktiven Einschränkungen (einzelne Tags und Jahresgrenzen einzeln, tag_q/view/Tag-Modus/Untertag-Option nicht als eigene Einschränkung). Direkter Reset mit erhaltener Darstellung und Sprung zur fokussierbaren Trefferzahl mobil, einspaltige Eingaben und 44px Bedienflächen. DE/EN/ES, Classic/Modern. Keine Query-, Routen-, Policy-, Schema- oder Kontodatenänderung.
+
+## Nachweise / Rest
+
+DEV-Gastbrowser scripts/dev-catalog-mobile-browser.cjs: 30 Layoutkombinationen (320/390/768/1024/1440 Classic/Modern DE/EN/ES), 12 axe-core-Audits geöffneten Formulars ohne automatisierte Verstöße, drei echte mobile Filter-/Tag-Suche-/Reset-Journeys, native Tastatursteuerung, Trefferanker-Fokus, Fokus bei Resize, korrekte Filteranzahl und No-JS. Keine Inhaltsmutation, externe Requests und POSTs blockiert, temporärer Browsercontainer entfernt. Vite-Build erfolgreich (bekannte Bestandswarnungen Sass/Chunkgröße/FineUploader eval), PHP-/JS-Syntax, 243 kompilierte Views, view:clear, diff --check. Featuretest für normalisierte Filteranzahl und isolierter Browser-Mobilablauf ergänzt. Zwei ältere DEV-Browserskripte an Disclosure/aktuellen Apply-Selektor angepasst, nur Syntax geprüft, nicht vollständig erneut ausgeführt. Neue CI noch nicht ausgeführt; #564 offen bis vollständig grün. Keine neue authentifizierte Live-Prüfung, native Zoom-/Screenreader- oder vollständige WCAG-/Performance-Abnahme behauptet.
+
+P03-02 IN_PROGRESS. Nächster Fokus CI, anschließend unabhängiger P03-03-Umfang nach ADR-0007 (bestehende Suche/Autocomplete, Suchservice-Vertrag, TNTSearch/Meilisearch-Spike ohne externen Dienst). #559 fachliche Genre-Daten, tatsächliche Download-/Player-Kompatibilität, P03-01-/P02-05-Gates bleiben offen. Keine vollständige Paket-/Produktionsfreigabe. Rollback gezielter Revert, npm run build und view:clear.

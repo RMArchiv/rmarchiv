@@ -360,6 +360,23 @@ final class CatalogNavigationTest extends TestCase
         $this->get($saved)->assertOk()->assertViewHas('games',fn($g)=>$g->total()===1&&(int)$g->first()->id===$second);
     }
 
+    public function test_mobile_filter_summary_counts_applied_constraints_not_presentation_parameters(): void
+    {
+        [$first,$second,$maker,$language,$tag] = $this->fixture();
+        $params = http_build_query(['maker'=>$maker,'language'=>$language,'tag'=>$tag,'tags'=>[$tag],
+            'year_from'=>2000,'year_to'=>2026,'min_rating'=>0,'letter'=>'N','tag_q'=>'fixture','view'=>'grid','include_subtags'=>1]);
+        $this->get('/games?'.$params)->assertOk()
+            ->assertSee('data-catalog-filter-drawer',false)
+            ->assertSee('data-catalog-keep-open',false)
+            ->assertSee('data-catalog-active-count="7"',false)
+            ->assertSee('data-catalog-mobile-reset',false)
+            ->assertSee('href="#catalog-results"',false)
+            ->assertSee('id="catalog-results" tabindex="-1"',false);
+        $this->get('/games?view=grid')->assertOk()
+            ->assertSee('data-catalog-active-count="0"',false)
+            ->assertDontSee('data-catalog-mobile-reset',false);
+    }
+
     public function test_pagination_uses_configured_https_origin_and_filters(): void
     {
         config(['app.url' => 'https://dev.rmarchiv.de', 'app.rows_per_page_games' => 1]);

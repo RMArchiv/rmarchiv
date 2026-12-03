@@ -26,6 +26,8 @@ const origin='https://dev.rmarchiv.de';
       if(path==='/games'){
        assert.ok(await page.locator('.rm-catalog-row').count()>0);
        assert.equal(await page.locator('.rm-catalog-sorting a[aria-current=true]').count(),1);
+       const drawer=page.locator('[data-catalog-filter-drawer]');
+       if(await drawer.getAttribute('open')===null)await drawer.locator(':scope > summary').click();
        await page.locator('#maker-select').focus();
        assert.ok(await page.locator('#maker-select').evaluate(e=>e===document.activeElement));
       }

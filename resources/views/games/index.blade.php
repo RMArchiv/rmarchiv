@@ -21,7 +21,7 @@
             @endforeach
         </nav>
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <p class="rm-catalog-result-count m-0" data-catalog-total="{{ $games->total() }}">{{ trans_choice('catalog_ui.results', $games->total(), ['count'=>$games->total()]) }}</p>
+            <p class="rm-catalog-result-count m-0" id="catalog-results" tabindex="-1" data-catalog-total="{{ $games->total() }}">{{ trans_choice('catalog_ui.results', $games->total(), ['count'=>$games->total()]) }}</p>
             @if($games->total() > 0)
                 <a class="btn btn-secondary" data-catalog-random href="{{ route('games.random', array_merge([$orderby,$direction],$filters)) }}">
                     <i class="fa fa-random" aria-hidden="true"></i> {{ __('catalog_ui.random_filtered') }}

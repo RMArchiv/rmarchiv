@@ -829,3 +829,19 @@ body { font-size: var(--rm-body-size); }
 .rm-catalog-tile h2 a,.rm-catalog-tile .rm-catalog-meta a { text-decoration:underline; text-underline-offset:.15em; }
 .rm-catalog-tile .btn { min-height:44px; display:inline-flex; align-items:center; }
 .rm-catalog-tile-media:focus-visible { outline-offset:-3px; }
+
+// Native inline filter drawer: no modal overlay, duplicated fields or focus trap.
+.rm-catalog-filter-summary { min-height:44px; cursor:pointer; padding:.45rem 0; overflow-wrap:anywhere; }
+.rm-catalog-filter-summary > span { display:inline; }
+.rm-catalog-filter-count { margin-inline-start:.55rem; color:var(--rm-muted); font-size:.875rem; }
+.rm-catalog-filter-shell[open] > summary { border-bottom:1px solid var(--rm-page-edge); }
+.rm-catalog-mobile-actions { display:none; }
+#catalog-results { scroll-margin-top: 6rem; }
+@media (max-width:767.98px) {
+    .rm-catalog-filter-shell { padding:.65rem .85rem; margin-bottom:.5rem; }
+    .rm-catalog-filter-shell .rm-catalog-filter-fields { grid-template-columns: minmax(0,1fr); }
+    .rm-catalog-filter-shell .btn, .rm-catalog-mobile-actions .btn { min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
+    .rm-catalog-filter-shell summary { min-height:44px; padding-block:.55rem; }
+    .rm-catalog-filter-shell .form-check { min-height:44px; padding-block:.45rem; overflow-wrap:anywhere; }
+    .rm-catalog-mobile-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+}
