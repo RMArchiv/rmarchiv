@@ -1,5 +1,5 @@
 @props(['games'])
-<section class="mt-4" id="game-related" aria-labelledby="rm-related-heading">
+<section class="mt-4 rm-detail-section" id="game-related" aria-labelledby="rm-related-heading" tabindex="-1">
     <div class="card">
         <h2 class="card-header h5 mb-0" id="rm-related-heading">{{ __('related_games.title') }}</h2>
         <div class="card-body">

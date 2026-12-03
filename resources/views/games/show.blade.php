@@ -28,7 +28,6 @@
                             <x-common.iconbutton icon="fa fa-tag" :href="route('archive-aliases.index', ['game', $game->id])">{{ __('aliases.manage') }}</x-common.iconbutton>
                         @endcan
                         @permission(('create-games'))
-                            <x-common.iconbutton icon="fa fa-history" :href="route('history.game.index', ['id' => $game->id])">{{ __('design.game_history') }}</x-common.iconbutton>
                             <x-common.iconbutton icon="fa fa-edit" :href="route('games.edit', ['game' => $game->id])">{{ __('app.edit') }}</x-common.iconbutton>
                         @endpermission
                     @endauth
@@ -37,14 +36,17 @@
             </x-common.page-heading>
             <nav class="rm-game-section-nav" aria-label="{{ __('design.game_sections') }}">
                 <a href="#game-overview">{{ __('app.information') }}</a>
-                <a href="#game-description">{{ __('app.description') }}</a>
                 <a href="#game-downloads">{{ __('app.downloads') }}</a>
+                <a href="#game-description">{{ __('app.description') }}</a>
+                <a href="#game-contributions">{{ __('game_context.contributions') }}</a>
+                <a href="#game-compatibility">{{ __('game_context.compatibility') }}</a>
                 <a href="#game-related">{{ __('related_games.title') }}</a>
+                <a href="#game-history">{{ __('history_ui.eyebrow') }}</a>
                 <a href="#game-comments">{{ __('app.comments') }}</a>
             </nav>
             <div class="row">
                 <div class="col-md-12">
-                    <div class="row g-3 rm-game-overview" id="game-overview">
+                    <div class="row g-3 rm-game-overview rm-detail-section" id="game-overview" tabindex="-1">
                         <div class="col-lg-7">
                             <x-games.gallery :game="$game" :screenshots="$screenshots" :video-url="$videoUrl" :max-screenshot-count="$maxScreenshotCount" />
 
@@ -61,19 +63,19 @@
                                         <x-games.information :game="$game" :votes="$gameVotes" :release-date="$releaseDate" :popularity="$popularity" />
                                     </div>
                                 </div>
-                                <div class="col-12" id="game-downloads">
+                                <div class="col-12 rm-detail-section" id="game-downloads" tabindex="-1">
                                     <x-games.releases :game="$game" :overview="$releaseOverview" />
                                 </div>
                             </div>
                         </div>
                     </div>
                     <div class="row g-3 mt-2">
-                        <div class="col-lg-7" id="game-description">
+                        <div class="col-lg-7 rm-detail-section" id="game-description" tabindex="-1">
                             {{-- spielbeschreibung --}}
                             <div class="row">
                                 <div class="col-md-12">
                                     <div class="card">
-                                        <div class="card-header">{{ trans('app.description') }}</div>
+                                        <h2 class="card-header h5 mb-0">{{ trans('app.description') }}</h2>
                                         <div class="card-body rm-game-description">
                                             {!! Markdown::convertToHtml($game->desc_md) !!}
                                         </div>
@@ -81,12 +83,12 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-lg-5">
+                        <div class="col-lg-5 rm-detail-section" id="game-contributions" tabindex="-1">
                             {{-- awards --}}
                             <div class="row g-3">
                                 <div class="col-12">
                                     <div class="card">
-                                        <div class="card-header">{{ trans('app.awards') }}</div>
+                                        <h2 class="card-header h5 mb-0">{{ trans('app.awards') }}</h2>
                                         <ul class="list-group">
                                             @if(count($game?->awards ?? []) > 0)
                                                 @foreach($game->awards as $aw)
@@ -120,7 +122,7 @@
                                         {{-- credits --}}
                                         <div class="col-md-12">
                                             <div class="card">
-                                                <div class="card-header">{{ trans('app.user_credits') }}</div>
+                                                <h2 class="card-header h5 mb-0">{{ trans('app.user_credits') }}</h2>
                                                 <ul class="list-group">
                                                     @if ($game->credits->count() != 0)
                                                         @foreach ($game->credits as $cr)
@@ -148,7 +150,9 @@
                             </div>
                         </div>
                     </div>
+                    <x-games.compatibility :game="$game" />
                     <x-games.related :games="$relatedGames" />
+                    <x-games.history-preview :game="$game" :entries="$historyPreview" />
                     <div class="row mt-4">
                         <div class="col-md-12">
                             <div class="card">
@@ -160,12 +164,12 @@
                             </div>
                         </div>
                     </div>
-                    <div id="game-comments"></div>
+                    <section id="game-comments" class="rm-detail-section" aria-label="{{ __('app.comments') }}" tabindex="-1">
                     @if($visibleComments->isNotEmpty())
                         <div class="row mt-4">
                             <div class="col-md-12">
                                 <div class="card">
-                                    <div class="card-header">{{ trans('app.comments') }}</div>
+                                    <h2 class="card-header h5 mb-0">{{ trans('app.comments') }}</h2>
                                     <div class="card-body">
                                         @foreach($visibleComments as $comment)
                                             <div class="media">
@@ -209,7 +213,7 @@
                         <div class="row mt-4">
                             <div class="col-md-12">
                                 <div class="card">
-                                    <div class="card-header">{{ trans('app.comments') }}</div>
+                                    <h2 class="card-header h5 mb-0">{{ trans('app.comments') }}</h2>
                                     <div class="card-body">
                                         {{ trans('app.no_comments_available') }}
                                     </div>
@@ -220,7 +224,7 @@
                     <div class="row mt-4">
                         <div class="col-md-12">
                             <div class="card">
-                                <div class="card-header">{{ trans('app.comment_rules') }}</div>
+                                <h2 class="card-header h5 mb-0">{{ trans('app.comment_rules') }}</h2>
                                 <div class="card-body">
                                     <ul class="mb-0">
                                         <li>{{ trans('app.comment_rule_1') }}</li>
@@ -235,7 +239,7 @@
                     <div class="row mt-4">
                         <div class="col-md-12">
                             <div class="card">
-                                <div class="card-header">{{ trans('app.add_comment') }}</div>
+                                <h2 class="card-header h5 mb-0">{{ trans('app.add_comment') }}</h2>
                                 <div class="card-body">
                                     @can('create', [\App\Models\Comment::class, 'game'])
                                     <form method="POST" action="{{action('CommentController@add')}}">
@@ -280,6 +284,7 @@
                             </div>
                         </div>
                     </div>
+                    </section>
                 </div>
             </div>
 

@@ -248,3 +248,7 @@ Versionspanel mit klarer Empfehlung (Vollversion nach Sprache und Datum, Regel s
 ### Ähnliche Spiele (#576)
 
 Abschnitt #game-related mit Navigationsanker, maximal sechs responsive Karten, Titel/Untertitel, echte lazy 240px Titelbilder oder neutraler lokaler Platzhalter, ein fokussierbarer Titel-Link pro Karte, konkrete gemeinsame Merkmale und sichtbare Rankingregel; expliziter Leerzustand statt beliebiger Empfehlungen. NSFW-Markierung bei opt-in, keine Download-/Player-Aktionen. Gemeinsame Tokens für Classic/Modern, DE/EN/ES.
+
+### Detailabschnitte und Archivhistorie (#578)
+
+Native Navigationsanker für Übersicht, Downloads, Beschreibung, Auszeichnungen/Mitwirkende, Kompatibilität, ähnliche Spiele, Archivhistorie und Kommentare; vorhandene IDs erhalten. Fokusfähige Ziele mit tabindex=-1 und Scrollabstand, keine JS-Pflicht oder versteckte Tabs. Kompakte Historienvorschau bis 3 Einträge mit Zeit/Änderungslabels, expliziter Leerzustand, Link zur vollständigen vorhandenen History für sichtbare Spiele. Kompatibilitätsangaben in übersichtlicher Metadatengruppe; unbekannt ist kein Fehler und kein Kompatibilitätsversprechen. DE/EN/ES, beide Themes.

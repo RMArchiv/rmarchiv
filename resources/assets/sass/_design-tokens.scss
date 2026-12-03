@@ -874,3 +874,14 @@ body { font-size: var(--rm-body-size); }
 .rm-related-tile h3 a { text-decoration:underline; text-underline-offset:.15em; display:inline-flex; align-items:center; min-height:44px; overflow-wrap:anywhere; }
 .rm-related-tile .rm-catalog-tile-media img { image-rendering:pixelated; }
 @media (min-width:1200px) { .rm-related-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } }
+
+// Native detail-section navigation, including direct hash links and no-JS use.
+.rm-detail-section { scroll-margin-top: 5rem; min-width: 0; }
+.rm-detail-section:focus-visible { outline: 2px solid var(--rm-accent); outline-offset: 3px; }
+.rm-history-preview-item { padding: .8rem 0; border-bottom: 1px solid var(--rm-page-edge); overflow-wrap: anywhere; }
+.rm-history-preview-item:first-child { padding-top: 0; }
+.rm-compatibility-meta { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap: .75rem; }
+.rm-compatibility-meta > div { background: var(--rm-raised); padding: .75rem; border-radius: .55rem; overflow-wrap: anywhere; }
+.rm-compatibility-meta dt { font-weight: 500; font-size: .85rem; }
+.rm-compatibility-meta dd { margin: .25rem 0 0; font-weight: 650; }
+#game-history .btn { min-height:44px; display:inline-flex; align-items:center; }

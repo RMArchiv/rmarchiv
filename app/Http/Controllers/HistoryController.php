@@ -9,16 +9,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Game;
 use App\Models\User;
-use Spatie\Activitylog\Models\Activity;
+use App\Support\GameHistory;
 
 class HistoryController extends Controller
 {
     public function index($id)
     {
         $game = Game::visibleTo(\Auth::user())->findOrFail($id);
-        $a = Activity::where('subject_type', '=', Game::class)
-            ->where('subject_id', '=', $game->id)
-            ->orderByDesc('created_at')->orderByDesc('id')->paginate(25);
+        $a = GameHistory::query($game)->paginate(25);
 
         // Resolve only actual user actors; legacy polymorphic types may no longer exist.
         $userTypes = [User::class, (new User())->getMorphClass()];
