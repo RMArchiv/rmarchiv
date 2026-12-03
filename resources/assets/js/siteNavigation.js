@@ -9,9 +9,12 @@ function initialize() {
     header.classList.add('rm-nav-ready');
     toggle.setAttribute('aria-expanded', 'false');
     drawer.addEventListener('shown.bs.offcanvas', () => toggle.setAttribute('aria-expanded', 'true'));
-    drawer.addEventListener('hidden.bs.offcanvas', () => toggle.setAttribute('aria-expanded', 'false'));
     const groups = [...header.querySelectorAll('.rm-nav-group')];
     const closeGroups = except => groups.forEach(group => { if (group !== except) group.open = false; });
+    drawer.addEventListener('hidden.bs.offcanvas', () => {
+        toggle.setAttribute('aria-expanded', 'false');
+        closeGroups();
+    });
     const positionPanel = group => {
         const panel = group.querySelector('.rm-nav-panel');
         panel.style.removeProperty('--rm-nav-offset');
@@ -20,12 +23,20 @@ function initialize() {
         const offset = Math.min(0, document.documentElement.clientWidth - 8 - rect.right) + Math.max(0, 8 - rect.left);
         panel.style.setProperty('--rm-nav-offset', offset + 'px');
     };
-    groups.forEach(group => group.addEventListener('toggle', () => {
-        if (group.open) {
-            closeGroups(group);
-            positionPanel(group);
-        }
-    }));
+    groups.forEach(group => {
+        group.addEventListener('toggle', () => {
+            if (group.open) {
+                closeGroups(group);
+                positionPanel(group);
+            }
+        });
+        group.addEventListener('focusout', event => {
+            if (group.open && event.relatedTarget && !group.contains(event.relatedTarget)
+                && window.matchMedia('(min-width: 992px)').matches) {
+                group.open = false;
+            }
+        });
+    });
     window.addEventListener('resize', () => groups.filter(group => group.open).forEach(positionPanel));
     document.addEventListener('click', event => { if (!event.target.closest('.rm-nav-group')) closeGroups(); });
     drawer.addEventListener('keydown', event => {
@@ -44,6 +55,7 @@ function initialize() {
     document.addEventListener('keydown',event=>{
         if((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase()==='k'){
             event.preventDefault();
+            closeGroups();
             if(drawer.classList.contains('show')){
                 drawer.addEventListener('hidden.bs.offcanvas',()=>input.focus(),{once:true});
                 Offcanvas.getOrCreateInstance(drawer).hide();

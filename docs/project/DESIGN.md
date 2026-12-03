@@ -180,3 +180,7 @@ Standard-Bild-CAPTCHA bleibt erhalten. Separater nativer Formularmodus mit einde
 ### Zufallsspiel und wenig bewertete Archivfunde (#554)
 
 Native Zufallsaktion im vorhandenen Hero, auch bei aktivem CDC-Spotlight. Sichtbare, nicht von der Startseite ausgeschlossene Spiele werden gleichmäßig nach Anzahl/Offset ausgewählt; bei leerem Bestand Katalogfallback, keine shared Cache-/Indexierung des Redirects. Kompaktes Panel mit höchstens vier realen Archivfunden: maximal fünf erfasste Stimmen und positive Bilanz, keine Duplikate zu Spotlight/Topliste, älteste Aufnahme zuerst. Bestehende Ranking-Präferenz steuert beide Panels; Label DE/EN/ES aktualisiert. Keine fiktive Empfehlung, keine behauptete Spielbarkeit. Kein neues Layoutsystem oder Schema.
+
+### Navigation und Fokuswechsel (#555)
+
+Offcanvas-Schließen und globaler Suchshortcut Strg/Cmd+K setzen offene Untermenüs zurück. Desktop-Untermenüs schließen bei Fokuswechsel zu einem Element außerhalb der Gruppe, ohne Fokus innerhalb eines geöffneten Panels zu verlieren. Bestehende native Details-/No-JS-Navigation, Rollenregeln und Suche unverändert. DEV Gast/QA-Owner in beiden Themes bei fünf Breiten; manuelle native Zoom-/Screenreader-Abnahme weiterhin offen.

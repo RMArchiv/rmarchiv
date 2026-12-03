@@ -1,6 +1,6 @@
 # P01-02 — Routeninventar und Zugriffsmatrix (2026-12-01)
 
-Status: IN_PROGRESS. Download-/Staging-Grenzen, Registrierung, Legacy-Authentifizierung und öffentliche Profil-Kommentare aktualisiert; die Lesewege sind nach ihrem beabsichtigten Zugriff klassifiziert. Isolierte echte Browser-/Rollenabnahme bestanden; Sichtbarkeit/Datei-/Validierungsprüfungen der Folgepakete bleiben offen. Runtime-Inventar aus dev.rmarchiv.de-Container (artisan route:list --json; artisan api:routes --json): 245 Web-/Framework-Routen und 70 Dingo-API-Routen (neun nicht implementierte Developer-/CDC- sowie zwölf leere Event-Routen entfernt). Die Middleware-Spalte gibt registrierte Routen-Middleware wieder, nicht sämtliche Controller-/Gate-Prüfungen; Dingo zeigt Controller-Middleware nicht zuverlässig an. Die Klassifizierung öffentlicher Lesewege ist keine Sicherheitsfreigabe; die zugeordneten Folgeschritte bleiben verbindlich. Keine Produktionsdaten.
+Status: IN_PROGRESS. Download-/Staging-Grenzen, Registrierung, Legacy-Authentifizierung und öffentliche Profil-Kommentare aktualisiert; die Lesewege sind nach ihrem beabsichtigten Zugriff klassifiziert. Isolierte echte Browser-/Rollenabnahme bestanden; Sichtbarkeit/Datei-/Validierungsprüfungen der Folgepakete bleiben offen. Runtime-Inventar aus dev.rmarchiv.de-Container (artisan route:list --json; artisan api:routes --json): 258 Web-/Framework-Routen und 70 Dingo-API-Routen (neun nicht implementierte Developer-/CDC- sowie zwölf leere Event-Routen entfernt). Die Middleware-Spalte gibt registrierte Routen-Middleware wieder, nicht sämtliche Controller-/Gate-Prüfungen; Dingo zeigt Controller-Middleware nicht zuverlässig an. Die Klassifizierung öffentlicher Lesewege ist keine Sicherheitsfreigabe; die zugeordneten Folgeschritte bleiben verbindlich. Keine Produktionsdaten.
 
 ## Zielregeln für die ersten umgesetzten Bereiche
 
@@ -95,6 +95,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `developer/index/{orderby?}/{direction?}` | `DeveloperController@index` | web | public read; sorting/legacy scope pending P01-05/06 |
 | GET\|HEAD | `developer/{developer}` | `DeveloperController@show` | web | public; existing non-deleted developer; sorting/visibility P01-05/06 |
 | GET\|HEAD | `developer/{id}/{orderby?}/{direction?}` | `DeveloperController@show` | web | public; existing non-deleted developer; sorting/visibility P01-05/06 |
+| GET\|HEAD | `discover/random` | `IndexController@random` | web | public read-only redirect to a currently visible game not excluded from home; NSFW opt-in; catalog fallback; private/no-store/noindex; no new content mutation |
 | GET\|HEAD | `easyrpg/download/{hash}` | `GameFileController@downloadHash` | web | public SHA-1 hash only with at least one active non-forbidden file of non-banned game; canonical hash path; NSFW P01-05 |
 | POST | `easyticket/storeconsole` | `EasyTicketController@store_consolelog` | web, auth | auth; previously empty/missing argument; explicit 501 |
 | GET\|HEAD | `events` | `EventController@index` | web, permission:admin-user | admin-user; EventPolicy viewAny |
@@ -199,8 +200,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `playtime/game/{game_id}/add` | `PlaytimeController@add` | web, auth | auth; previously empty; explicit 501 |
 | POST | `playtime/game/{game_id}/store` | `PlaytimeController@store` | web, auth | auth; POST + CSRF; explicit 501, no mutation; GET/HEAD 405; implementation P04-04 |
 | GET\|HEAD | `reference` | `Closure` | web, permission:admin-user | admin-user middleware; static reference; authenticated live check pending |
-| GET\|HEAD | `register` | `Auth\RegisterController@showRegistrationForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; validated CAPTCHA/honeypot and typed fields; atomic account/settings/ordinary user role by name; unsafe/missing role 503; new password 8–72 bytes |
-| POST | `register` | `Auth\RegisterController@register` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; validated CAPTCHA/honeypot and typed fields; atomic account/settings/ordinary user role by name; unsafe/missing role 503; new password 8–72 bytes |
+| GET\|HEAD | `register` | `Auth\RegisterController@showRegistrationForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; native form with image CAPTCHA or operator-reviewed assisted registration mode; no public invitation issuance |
+| POST | `register` | `Auth\RegisterController@register` | web, App\Http\Middleware\RedirectIfAuthenticated, throttle:10,1,local-registration (controller) | guest; validated CAPTCHA or private one-use email-bound invitation, honeypot and typed fields; atomic account/settings/ordinary user role by name; unsafe/missing role 503; new password 8–72 bytes |
 | GET\|HEAD | `reported/comments` | `ReportController@reported_comments` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
 | POST | `reported/comments/{id}/note` | `ReportController@update_report_note` | web, auth | auth; moderation types via UserReportPolicy; own report creation |
 | POST | `reported/comments/{id}/status` | `ReportController@update_report_status` | web, auth | auth; moderation types via UserReportPolicy; own report creation |

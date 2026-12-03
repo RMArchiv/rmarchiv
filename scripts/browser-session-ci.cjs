@@ -122,8 +122,22 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await page.keyboard.press('Escape');
         await page.keyboard.press('Escape');
         await page.waitForFunction(()=>document.querySelector('.rm-nav-toggle').getAttribute('aria-expanded')==='false');
+        await page.locator('.rm-nav-toggle').focus();
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(()=>document.querySelector('.rm-nav-toggle').getAttribute('aria-expanded')==='true');
+        await mobileNav.locator('#rm-account-menu > summary').focus();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Control+k');
+        await page.waitForFunction(()=>document.querySelector('.rm-nav-toggle').getAttribute('aria-expanded')==='false'
+            && document.activeElement===document.querySelector('#rm-global-term'));
+        assert.equal(await mobileNav.locator('#rm-account-menu').getAttribute('open'),null);
         await page.setViewportSize({width:1440,height:900});
-        console.log('Isolated member mobile navigation and role menu passed.');
+        await mobileNav.locator('#rm-account-menu > summary').focus();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Control+k');
+        assert.equal(await mobileNav.locator('#rm-account-menu').getAttribute('open'),null);
+        assert.ok(await page.locator('#rm-global-term').evaluate(e=>e===document.activeElement));
+        console.log('Isolated member mobile navigation, role menu and search focus passed.');
 
         // Real settings form: default off, explicit opt-in, then revoke.
         const checkbox = page.locator('#show_nsfw');
