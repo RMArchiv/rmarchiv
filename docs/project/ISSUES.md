@@ -185,6 +185,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P03-02.03 | [#563](https://github.com/RMArchiv/rmarchiv/issues/563) | [#405](https://github.com/RMArchiv/rmarchiv/issues/405) | Benannte lokale Katalogfilter speichern |
 | P03-02.04 | [#564](https://github.com/RMArchiv/rmarchiv/issues/564) | [#405](https://github.com/RMArchiv/rmarchiv/issues/405) | Kompakte mobile Katalogfilter |
 | P03-03.01 | [#565](https://github.com/RMArchiv/rmarchiv/issues/565) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Gemeinsame sichtbare Spielsuche und Suchvorschläge |
+| P03-03.02 | [#566](https://github.com/RMArchiv/rmarchiv/issues/566) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Suchkategorien Entwickler, Ressourcen, Forum |
 
 ## Pflege
 

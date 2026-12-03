@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\ArchiveFixtures;
+
+final class ArchiveSearchTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_developers_require_current_visible_games_and_are_paginated(): void
+    {
+        $owner = ArchiveFixtures::account('archive-search-owner');
+        $public = ArchiveFixtures::game($owner);
+        $restricted = ArchiveFixtures::game($owner,true);
+        $make = fn ($name,$extra=[]) => DB::table('developer')->insertGetId(array_replace([
+            'name'=>$name,'short'=>'','website_url'=>'','user_id'=>$owner->id,
+        ],$extra));
+        $exact = $make('FixtureTeam');
+        $private = $make('FixtureTeam restricted');
+        $deleted = $make('FixtureTeam deleted',['deleted_at'=>now()]);
+        $unlinked = $make('FixtureTeam unlinked');
+        foreach ([[$exact,$public['game']],[$exact,$public['game']],[$private,$restricted['game']],[$deleted,$public['game']]] as [$dev,$game]) {
+            DB::table('games_developer')->insert(['developer_id'=>$dev,'game_id'=>$game,'user_id'=>$owner->id]);
+        }
+        for($i=0;$i<26;$i++){
+            $id=$make(sprintf('FixtureTeam %02d',$i));
+            DB::table('games_developer')->insert(['developer_id'=>$id,'game_id'=>$public['game'],'user_id'=>$owner->id]);
+        }
+        $url='/search/relevance/asc/FixtureTeam?category=developers';
+        $first=$this->get($url)->assertOk()->assertHeader('Cache-Control','no-store, private')
+            ->assertDontSee('FixtureTeam restricted')->assertDontSee('FixtureTeam deleted')->assertDontSee('FixtureTeam unlinked')
+            ->viewData('results');
+        $this->assertSame(27,$first->total());
+        $this->assertSame($exact,(int)$first->first()->id);
+        $this->assertStringContainsString('category=developers',$first->nextPageUrl());
+        $second=$this->get($first->nextPageUrl())->assertOk()->viewData('results');
+        $this->assertCount(2,$second);
+        $this->assertEmpty(array_intersect($first->pluck('id')->all(),$second->pluck('id')->all()));
+        $this->actingAs($owner)->post('/user_settings/nsfw',['show_nsfw'=>1])->assertRedirect();
+        $this->get($url)->assertOk()->assertViewHas('results',fn($r)=>$r->total()===28);
+        DB::table('games')->where('id',$restricted['game'])->update(['is_banned'=>1]);
+        $this->get($url)->assertOk()->assertViewHas('results',fn($r)=>$r->total()===27);
+    }
+
+    public function test_resources_match_title_description_and_only_resource_tags(): void
+    {
+        $owner=ArchiveFixtures::account('search-resource-owner');
+        $make=fn($title,$desc='')=>DB::table('resources')->insertGetId([
+            'type'=>'gfx','cat'=>'tiles','user_id'=>$owner->id,'title'=>$title,'desc_md'=>$desc,
+            'desc_html'=>'','content_type'=>'url','content_path'=>'https://example.invalid/',
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $exact=$make('TileFixture');
+        $desc=$make('A description fixture','TileFixture <script>escaped</script>');
+        $tagged=$make('B tag fixture');
+        $wrong=$make('Wrong relation');
+        $tag=DB::table('tags')->insertGetId(['title'=>'TileFixture']);
+        foreach ([[$tagged,'resource'],[$tagged,'resource'],[$wrong,'game']] as [$id,$type]) {
+            DB::table('tag_relations')->insert(['tag_id'=>$tag,'content_id'=>$id,'content_type'=>$type,'user_id'=>$owner->id]);
+        }
+        $response=$this->get('/search/relevance/asc/TileFixture?category=resources')->assertOk()
+            ->assertDontSee('Wrong relation')->assertDontSee('<script>escaped</script>',false)
+            ->assertSee(route('resources.show',['gfx','tiles',$exact]),false);
+        $this->assertSame([$exact,$desc,$tagged],array_map('intval',$response->viewData('results')->pluck('id')->all()));
+        DB::table('resources')->where('id',$exact)->delete();
+        $this->get('/search/relevance/asc/TileFixture?category=resources')->assertOk()->assertViewHas('results',fn($r)=>$r->total()===2);
+    }
+
+    public function test_forum_returns_only_existing_public_threads_and_matching_posts(): void
+    {
+        $owner=ArchiveFixtures::account('search-forum-owner');
+        $cat=DB::table('board_cats')->insertGetId(['order'=>1,'title'=>'Forum fixture','desc'=>'Fixture','last_user_id'=>$owner->id,'last_created_at'=>now(),'created_at'=>now()]);
+        $make=fn($title,$category)=>DB::table('board_threads')->insertGetId([
+            'cat_id'=>$category,'user_id'=>$owner->id,'title'=>$title,'closed'=>0,'pinned'=>0,
+            'last_user_id'=>$owner->id,'last_created_at'=>now(),'created_at'=>now(),
+        ]);
+        $exact=$make('ForumNeedle',$cat);
+        $body=$make('Public discussion',$cat);
+        $empty=$make('ForumNeedle empty',$cat);
+        $orphan=$make('ForumNeedle orphan',999999);
+        foreach ([[$exact,$cat,'Initial'],[$body,$cat,'ForumNeedle reply'],[$body,$cat,'ForumNeedle duplicate'],[$orphan,999999,'ForumNeedle orphan post']] as [$thread,$category,$message]){
+            DB::table('board_posts')->insert(['cat_id'=>$category,'thread_id'=>$thread,'user_id'=>$owner->id,
+                'content_md'=>$message,'content_html'=>'<p>Fixture</p>','created_at'=>now()]);
+        }
+        $url='/search/relevance/asc/ForumNeedle?category=forum';
+        $r=$this->get($url)->assertOk()->assertDontSee('ForumNeedle empty')->assertDontSee('ForumNeedle orphan')
+            ->assertSee(route('board.thread.show',[$exact]),false)->viewData('results');
+        $this->assertSame([$exact,$body],array_map('intval',$r->pluck('id')->all()));
+        DB::table('board_posts')->where('thread_id',$body)->delete();
+        $this->get($url)->assertOk()->assertViewHas('results',fn($r)=>$r->total()===1);
+        $this->post('/search',['term'=>'ForumNeedle','category'=>'forum'])->assertRedirect(route('search.index.sorted',['relevance','asc','ForumNeedle','category'=>'forum']));
+        $this->get('/search?category[]=forum')->assertUnprocessable();
+        $this->get('/search/relevance/asc/ForumNeedle?category=messages')->assertUnprocessable();
+        $this->postJson('/search',['term'=>'ForumNeedle','category'=>'messages'])->assertUnprocessable();
+    }
+}

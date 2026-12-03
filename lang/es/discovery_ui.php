@@ -1,6 +1,15 @@
 <?php
 
 return [
+    'category_search_hint' => 'Introduce un término y elige una categoría.',
+    'categories' => 'Categorías de búsqueda',
+    'category_games' => 'Juegos',
+    'category_developers' => 'Desarrolladores / equipos',
+    'category_resources' => 'Recursos',
+    'category_forum' => 'Foro',
+    'matches' => '{0} Sin resultados|{1} :count resultado|[2,*] :count resultados',
+    'archive_search_label' => 'Buscar en el archivo',
+    'archive_search_intro' => 'Busca juegos, desarrolladores, recursos y temas públicos del foro. Elige una categoría.',
     'relevance' => 'Relevancia',
     'search_intro' => 'Busca juegos por título, subtítulo, desarrollador, etiquetas o descripción y abre sugerencias directamente.',
     'search_label' => 'Buscar juegos',

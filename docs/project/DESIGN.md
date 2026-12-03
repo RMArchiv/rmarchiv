@@ -216,3 +216,7 @@ Native Inline-Disclosure statt modalem Overlay, ein bestehendes GET-Formular. Un
 ### Gemeinsame Spielsuche (#565)
 
 Suchseite und beide globalen Vorschlags-Endpunkte verwenden dieselbe sichtbarkeitsgeprüfte Spiel-Query. Relevanz standardmäßig exakter Titel, Titelpräfix/-teil, Untertitel, Entwickler, Tags, Beschreibung; stabile Ties, explizite Altsortierungen bleiben erreichbar. Vorschläge begrenzt auf 12 ab zwei Zeichen (Header weiterhin max. 8), Tastatur/Debounce/Abort und No-JS-Form erhalten. Reale Datenbank-Metadaten, keine Freigabe privater Spiele durch Suchindex oder Snippet. DE/EN/ES. Kein neuer externer Indexdienst; weitere Kategorien, Tippfehlertoleranz und Indexentscheidung separat.
+
+### Suchkategorien (#566)
+
+Native Kategorie-Links Spiele, Entwickler/Teams, Ressourcen, Forum, erhalten angewendeten Term, setzen Seitenzahl zurück und markieren aktuelle Kategorie. Suchformular behält gewählte Kategorie; Ergebnisanzahl und paginierte Karten mit bestehenden Detailzielen, begrenzter sicherer Ressourcenbeschreibung, Forum-Kategorie statt privater Snippets. Entwickler nur mit sichtbaren Spielen; Forum nur vorhandene Kategorie und aktuelle Beiträge. DE/EN/ES, JS-frei, keine zusätzlichen Konten-/Indexdaten. Globale Vorschläge bleiben bis zum nächsten Teilpaket Spielvorschläge; keine vorgetäuschten Kategorie-Vorschläge.
