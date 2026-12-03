@@ -177,6 +177,8 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 
 | P03-01.01 | [#556](https://github.com/RMArchiv/rmarchiv/issues/556) | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) | Validierte kombinierbare Katalogfilter |
 | P03-01.02 | [#557](https://github.com/RMArchiv/rmarchiv/issues/557) | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) | Mehrfach-Tags und alphabetische Katalogfilter |
+| P03-01.03 | [#558](https://github.com/RMArchiv/rmarchiv/issues/558) | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) | Hierarchische Tags und Genre-Filter |
+| P03-01.04 | [#559](https://github.com/RMArchiv/rmarchiv/issues/559) | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) | Genre-Taxonomie fachlich pflegen und abnehmen |
 
 ## Pflege
 

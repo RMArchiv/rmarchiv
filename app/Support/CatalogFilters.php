@@ -15,7 +15,7 @@ final class CatalogFilters
     public static function fromRequest(Request $request): self
     {
         $values = [];
-        foreach (['maker', 'language', 'tag', 'file_type', 'year_from', 'year_to', 'min_rating', 'file_available'] as $name) {
+        foreach (['maker', 'language', 'tag', 'file_type', 'year_from', 'year_to', 'min_rating', 'file_available', 'genre', 'include_subtags'] as $name) {
             $value = $request->query($name);
             if ($value === null || $value === '') {
                 continue;
@@ -25,7 +25,7 @@ final class CatalogFilters
             $valid = match ($name) {
                 'year_from', 'year_to' => $number >= 1900 && $number <= 9999,
                 'min_rating' => $number <= 100,
-                'file_available' => in_array($number, [0, 1], true),
+                'file_available', 'include_subtags' => in_array($number, [0, 1], true),
                 default => $number >= 1 && $number <= 4294967295,
             };
             abort_unless($valid, 422);
@@ -65,12 +65,20 @@ final class CatalogFilters
             }
         }
         $tagIds = array_values(array_unique(array_merge(isset($v['tag']) ? [$v['tag']] : [], $v['tags'] ?? [])));
+        $subtags = ($v['include_subtags'] ?? 0) === 1;
         if ($tagIds && ($v['tag_mode'] ?? 'all') === 'any') {
-            $games->whereHas('tags', fn (Builder $tags) => $tags->whereIn('tag_id', $tagIds));
+            $games->whereHas('tags', fn (Builder $tags) => $subtags
+                ? TagHierarchy::match($tags, $tagIds)
+                : $tags->whereIn('tag_id', $tagIds));
         } else {
             foreach ($tagIds as $id) {
-                $games->whereHas('tags', fn (Builder $tags) => $tags->where('tag_id', $id));
+                $games->whereHas('tags', fn (Builder $tags) => $subtags
+                    ? TagHierarchy::match($tags, [$id])
+                    : $tags->where('tag_id', $id));
             }
+        }
+        if (isset($v['genre'])) {
+            $games->whereHas('tags', fn (Builder $tags) => TagHierarchy::match($tags, [$v['genre']], true));
         }
         if (isset($v['letter'])) {
             // Use the database title collation, including its accent handling.

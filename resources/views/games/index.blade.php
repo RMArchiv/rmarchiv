@@ -6,7 +6,7 @@
             {!! Breadcrumbs::render('games') !!}
         </x-common.page-heading>
         {{-- filter --}}
-        <x-games.filter :makers="$makers" :languages="$languages" :tags="$tags" :filters="$filters" :file-types="$fileTypes" :more-tags="$moreTags" />
+        <x-games.filter :makers="$makers" :languages="$languages" :tags="$tags" :filters="$filters" :file-types="$fileTypes" :more-tags="$moreTags" :genres="$genres" :more-genres="$moreGenres" />
         <nav class="d-flex flex-wrap gap-1 mb-3" aria-label="{{ __('catalog_ui.alphabet') }}">
             @foreach(array_merge([''],range('A','Z'),['#']) as $letter)
                 @php

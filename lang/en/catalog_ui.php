@@ -26,5 +26,12 @@ return [
     'tag_limit' => 'The first 60 matches and selected tags are shown. Search for more tags.',
     'no_tags' => 'No matching tags',
     'additional_tags' => 'Additional tags',
+    'include_subtags' => 'Include subtags',
+    'subtags_help' => 'Each selected tag also includes its existing descendants. If no hierarchy has been recorded, the selection is unchanged.',
+    'genre' => 'Genre',
+    'genre_help' => 'Genre including its descendants.',
+    'genre_limit' => 'Up to 60 visible genres; selected genre is retained.',
+    'no_genres' => 'No genres available',
+    'no_genres_help' => 'No genres in the tag hierarchy have been assigned to visible games yet.',
     'unavailable_option' => 'Selection unavailable',
 ];

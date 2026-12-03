@@ -26,5 +26,12 @@ return [
     'tag_limit' => 'Se muestran las primeras 60 coincidencias y las etiquetas seleccionadas. Busca más etiquetas.',
     'no_tags' => 'No hay etiquetas coincidentes',
     'additional_tags' => 'Etiquetas adicionales',
+    'include_subtags' => 'Incluir subetiquetas',
+    'subtags_help' => 'Cada etiqueta seleccionada incluye sus descendientes existentes. Sin una jerarquía registrada, la selección no cambia.',
+    'genre' => 'Género',
+    'genre_help' => 'Género y sus descendientes.',
+    'genre_limit' => 'Hasta 60 géneros visibles; se conserva el género seleccionado.',
+    'no_genres' => 'No hay géneros disponibles',
+    'no_genres_help' => 'Todavía no se han asignado géneros de la jerarquía a juegos visibles.',
     'unavailable_option' => 'Selección no disponible',
 ];

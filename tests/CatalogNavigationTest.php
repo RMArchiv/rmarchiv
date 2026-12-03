@@ -236,6 +236,49 @@ final class CatalogNavigationTest extends TestCase
         }
     }
 
+    public function test_hierarchy_uses_real_descendants_and_visible_genres(): void
+    {
+        [$first,$second,$maker,$language,$tag] = $this->fixture();
+        $owner = DB::table('games')->where('id',$first)->value('user_id');
+        $restricted = DB::table('games')->where('nsfw',1)->value('id');
+        $root = DB::table('tags')->insertGetId(['title'=>'genre']);
+        $genre = DB::table('tags')->insertGetId(['title'=>'Genre fixture','parent_id'=>$root]);
+        $child = DB::table('tags')->insertGetId(['title'=>'Child fixture','parent_id'=>$genre]);
+        $grandchild = DB::table('tags')->insertGetId(['title'=>'Grandchild fixture','parent_id'=>$child]);
+        $private = DB::table('tags')->insertGetId(['title'=>'Private genre fixture','parent_id'=>$root]);
+        $unrelated = DB::table('tags')->insertGetId(['title'=>'Non-genre fixture']);
+        $cycleA = DB::table('tags')->insertGetId(['title'=>'Cycle A fixture']);
+        $cycleB = DB::table('tags')->insertGetId(['title'=>'Cycle B fixture','parent_id'=>$cycleA]);
+        DB::table('tags')->where('id',$cycleA)->update(['parent_id'=>$cycleB]);
+        foreach ([[$grandchild,$first],[$grandchild,$first],[$private,$restricted],[$unrelated,$second],[$cycleB,$second]] as [$id,$game]) {
+            DB::table('tag_relations')->insert(['tag_id'=>$id,'content_id'=>$game,'content_type'=>'game','user_id'=>$owner]);
+        }
+        $this->get('/games?tag='.$genre)->assertOk()->assertViewHas('games',fn($g)=>$g->total()===0);
+        $this->get('/games?tag='.$genre.'&include_subtags=1')->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->total()===1&&(int)$g->first()->id===$first)
+            ->assertViewHas('tags',fn($t)=>$t->contains('id',$genre)&&!$t->contains('id',$private));
+        $this->get('/games?'.http_build_query(['tag'=>$genre,'tags'=>[$unrelated],'include_subtags'=>1]))
+            ->assertOk()->assertViewHas('games',fn($g)=>$g->total()===0);
+        $this->get('/games?'.http_build_query(['tag'=>$genre,'tags'=>[$unrelated],'include_subtags'=>1,'tag_mode'=>'any']))
+            ->assertOk()->assertViewHas('games',fn($g)=>$g->total()===2);
+        $this->get('/games?tag='.$cycleA.'&include_subtags=1')->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->total()===1&&(int)$g->first()->id===$second);
+        $this->get('/games?genre='.$genre.'&maker='.$maker)->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->total()===1&&(int)$g->first()->id===$first)
+            ->assertViewHas('genres',fn($g)=>$g->pluck('id')->all()===[$genre])
+            ->assertDontSee('Private genre fixture');
+        foreach ([$root,$child,$unrelated,$private,4294967295] as $id) {
+            $this->get('/games?genre='.$id)->assertOk()->assertViewHas('games',fn($g)=>$g->total()===0);
+        }
+        $this->actingAs(\App\Models\User::findOrFail($owner))->post('/user_settings/nsfw',['show_nsfw'=>1])->assertRedirect();
+        $this->get('/games?genre='.$private)->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->total()===1&&(int)$g->first()->id===$restricted)
+            ->assertSee('Private genre fixture');
+        foreach (['genre[]=1','genre=0','include_subtags=2','include_subtags[]=1'] as $query) {
+            $this->getJson('/games?'.$query)->assertUnprocessable();
+        }
+    }
+
     public function test_pagination_uses_configured_https_origin_and_filters(): void
     {
         config(['app.url' => 'https://dev.rmarchiv.de', 'app.rows_per_page_games' => 1]);

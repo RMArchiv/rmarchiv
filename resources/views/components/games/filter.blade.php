@@ -1,4 +1,4 @@
-@props(['makers','languages','tags','filters','fileTypes','moreTags'])
+@props(['makers','languages','tags','filters','fileTypes','moreTags','genres','moreGenres'])
 <div class="rm-catalog-filter">
     <form method="GET" action="{{ \App\Support\SiteEnvironment::canonical(request()) ?? url()->current() }}" aria-label="{{ __('catalog_ui.filters') }}">
         @if(isset($filters['letter']))<input type="hidden" name="letter" value="{{ $filters['letter'] }}">@endif
@@ -22,7 +22,7 @@
                 </div>
             @endforeach
         </div>
-        <details class="mt-3" @if(isset($filters['tags']) || isset($filters['tag_q'])) open @endif data-catalog-tags>
+        <details class="mt-3" @if(isset($filters['tags']) || isset($filters['tag_q']) || isset($filters['include_subtags'])) open @endif data-catalog-tags>
             <summary class="fw-semibold">{{ __('catalog_ui.more_tags') }}</summary>
             <p class="form-text">{{ __('catalog_ui.tag_help') }}</p>
             <div class="rm-catalog-filter-fields mb-3">
@@ -38,6 +38,11 @@
                     </select>
                 </div>
             </div>
+            <label class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="include_subtags" value="1" @checked(($filters['include_subtags'] ?? 0)===1) aria-describedby="catalog-subtags-help">
+                <span class="form-check-label">{{ __('catalog_ui.include_subtags') }}</span>
+            </label>
+            <p class="form-text" id="catalog-subtags-help">{{ __('catalog_ui.subtags_help') }}</p>
             <button type="submit" class="btn btn-secondary mb-2" data-catalog-find-tags>{{ __('catalog_ui.find_tags') }}</button>
             @if($moreTags)<p class="form-text">{{ __('catalog_ui.tag_limit') }}</p>@endif
             @if($tags->isEmpty())<p>{{ __('catalog_ui.no_tags') }}</p>@endif
@@ -56,9 +61,27 @@
                 </div>
             </fieldset>
         </details>
-        <details class="mt-3" @if(array_intersect_key($filters,array_flip(['year_from','year_to','file_type','file_available','min_rating']))) open @endif data-catalog-advanced>
+        <details class="mt-3" @if(array_intersect_key($filters,array_flip(['year_from','year_to','file_type','file_available','min_rating','genre']))) open @endif data-catalog-advanced>
             <summary class="fw-semibold">{{ __('catalog_ui.more_filters') }}</summary>
             <div class="rm-catalog-filter-fields mt-3">
+                <div>
+                    <label class="form-label" for="catalog-genre">{{ __('catalog_ui.genre') }}</label>
+                    @if($genres->isNotEmpty() || isset($filters['genre']))
+                        <select id="catalog-genre" name="genre" class="form-select" aria-describedby="catalog-genre-help">
+                            <option value="">{{ __('app.filter.all') }}</option>
+                            @if(isset($filters['genre']) && !$genres->contains('id',$filters['genre']))
+                                <option value="{{ $filters['genre'] }}" selected>{{ __('catalog_ui.unavailable_option') }}</option>
+                            @endif
+                            @foreach($genres as $genre)
+                                <option value="{{ $genre->id }}" @selected(($filters['genre'] ?? null)==(int)$genre->id)>{{ $genre->title }}</option>
+                            @endforeach
+                        </select>
+                        <p class="form-text" id="catalog-genre-help">{{ __('catalog_ui.genre_help') }} @if($moreGenres){{ __('catalog_ui.genre_limit') }}@endif</p>
+                    @else
+                        <select id="catalog-genre" class="form-select" disabled aria-describedby="catalog-genre-help"><option>{{ __('catalog_ui.no_genres') }}</option></select>
+                        <p class="form-text" id="catalog-genre-help">{{ __('catalog_ui.no_genres_help') }}</p>
+                    @endif
+                </div>
                 @foreach(['year_from','year_to'] as $key)
                     <div>
                         <label class="form-label" for="catalog-{{ $key }}">{{ __('catalog_ui.'.$key) }}</label>

@@ -99,6 +99,18 @@ const sessionName = '__Host-rmarchiv-dev-session';
             assert.equal(await discovery.locator('[data-catalog-letter="S"]').getAttribute('aria-current'),'true');
             await Promise.all([discovery.waitForNavigation({waitUntil:'domcontentloaded'}),discovery.locator('[data-catalog-letter="A"]').click()]);
             assert.equal(await discovery.locator('[data-catalog-total]').getAttribute('data-catalog-total'),'0');
+            await discovery.goto(origin+'/games');
+            await filters.locator('[data-catalog-advanced] summary').click();
+            const genreId=await filters.locator('#catalog-genre option').filter({hasText:'CI genre fixture'}).getAttribute('value');
+            assert.ok(genreId);
+            await filters.locator('#catalog-genre').selectOption(genreId);
+            await Promise.all([discovery.waitForNavigation({waitUntil:'domcontentloaded'}),filters.locator('[data-catalog-apply]').click()]);
+            assert.equal(await discovery.locator('[data-catalog-total]').getAttribute('data-catalog-total'),'1');
+            await discovery.goto(origin+'/games?include_subtags=1&tag_q=CI%20genre%20fixture');
+            assert.ok(await filters.locator('#tag-select option').filter({hasText:'CI genre fixture'}).count());
+            await filters.locator('#tag-select').selectOption(genreId);
+            await Promise.all([discovery.waitForNavigation({waitUntil:'domcontentloaded'}),filters.locator('[data-catalog-apply]').click()]);
+            assert.equal(await discovery.locator('[data-catalog-total]').getAttribute('data-catalog-total'),'1');
         } finally {await discoveryContext.close();}
         console.log('Isolated guest random discovery and visibility passed.');
 

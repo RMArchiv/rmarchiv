@@ -26,5 +26,12 @@ return [
     'tag_limit' => 'Die ersten 60 Treffer und gewählte Tags werden angezeigt. Suche nach weiteren Tags.',
     'no_tags' => 'Keine passenden Tags',
     'additional_tags' => 'Zusätzliche Tags',
+    'include_subtags' => 'Untertags einbeziehen',
+    'subtags_help' => 'Jedes ausgewählte Tag umfasst auch seine vorhandenen Untertags. Ohne gepflegte Hierarchie ändert sich die Auswahl nicht.',
+    'genre' => 'Genre',
+    'genre_help' => 'Genre einschließlich seiner Untertags.',
+    'genre_limit' => 'Bis zu 60 sichtbare Genres; gewähltes Genre bleibt erhalten.',
+    'no_genres' => 'Keine Genres verfügbar',
+    'no_genres_help' => 'Im sichtbaren Bestand sind noch keine Genres in der Tag-Hierarchie zugeordnet.',
     'unavailable_option' => 'Auswahl nicht verfügbar',
 ];

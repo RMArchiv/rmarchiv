@@ -49,9 +49,14 @@ class GameController extends Controller
 
         $makers = Maker::all()->sortBy('title');
         $languages = Language::all();
-        $visibleTags = Tag::where('title', '!=', '')->whereHas('tag_relations', fn ($relations) =>
-            $relations->where('content_type', 'game')
-                ->whereIn('content_id', Game::visibleTo(\Auth::user())->select('games.id')));
+        $visibleTags = Tag::where('title', '!=', '');
+        if (($filters['include_subtags'] ?? 0) === 1) {
+            \App\Support\TagHierarchy::withVisibleAncestors($visibleTags, \Auth::user());
+        } else {
+            $visibleTags->whereHas('tag_relations', fn ($relations) =>
+                $relations->where('content_type', 'game')
+                    ->whereIn('content_id', Game::visibleTo(\Auth::user())->select('games.id')));
+        }
         $tagChoices = clone $visibleTags;
         if (isset($filters['tag_q'])) {
             $tagChoices->whereRaw('LOCATE(?, tags.title) > 0', [$filters['tag_q']]);
@@ -64,12 +69,17 @@ class GameController extends Controller
             $tags = $tags->merge((clone $visibleTags)->whereIn('id',$selectedTags)->get(['id','title']))
                 ->unique('id')->sortBy('title')->values();
         }
+        $genres = \App\Support\TagHierarchy::visibleGenres(\Auth::user(), $filters['genre'] ?? null);
+        $moreGenres = $genres->count() > 60;
+        $genres = $genres->take(60);
         $fileTypes = \App\Models\GamesFilesType::orderBy('title')->get(['id','title']);
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate($rows)->appends($filters);
 
         return view('games.index', [
             'tags'      => $tags,
             'moreTags' => $moreTags,
+            'genres' => $genres,
+            'moreGenres' => $moreGenres,
             'games'     => $games,
             'languages' => $languages,
             'makers'    => $makers,

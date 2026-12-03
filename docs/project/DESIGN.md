@@ -192,3 +192,7 @@ Native GET-Form im gemeinsamen Katalograhmen; bisherige Maker/Sprache/Tag-IDs er
 ### Mehrfach-Tags, bedarfsgesteuerte Auswahl und A–Z (#557)
 
 Kompatibler erster Tag-Filter und zusätzliche native Checkbox-Auswahl, insgesamt bis zehn unterschiedliche Tags, explizite UND-/ODER-Semantik. Native GET-Suche begrenzt die angebotenen sichtbaren Tags (60 Treffer plus gewählte sichtbare Tags), verändert nicht die Spielemenge; Auswahl bleibt über Suche und Seitenwechsel erhalten. A–Z und # für andere Anfangszeichen unter der vorhandenen Titelkollation, Links behalten validierte Parameter und verwerfen die alte Seitennummer. Keine neue Route oder JS-Abhängigkeit, DE/EN/ES. Hierarchische Untertags/Genre bleiben gesonderte fachliche Arbeit; keine neue Taxonomie oder Player-Freigabe.
+
+### Hierarchische Tags und Genre (#558/#559)
+
+Optionaler nativer Untertag-Schalter: bei UND jede gewählte Kategorie inklusive Nachfahren, bei ODER Vereinigung. Bei aktiver Untertag-Suche werden sichtbare Vorfahren angeboten; direkter Tag-Modus bleibt kompatibel. Genre verwendet ausschließlich vorhandene direkte Kinder einer obersten Tag-Wurzel mit Titel genre, jeweils inklusive Nachfahren; Sichtbarkeitsfilter gelten vor Ausgabe der Genre-Namen. Ohne gepflegte Hierarchie wird kein fiktives Genre angeboten, sondern ein lokalisierter deaktivierter Leerzustand angezeigt. Keine automatische Klassifikation oder Datenmutation. Bestehende Hierarchie-/Genre-Pflege und echte Datenabnahme separat #559.

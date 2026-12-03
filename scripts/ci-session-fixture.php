@@ -72,7 +72,9 @@ foreach (['shoutbox', 'resource-add', 'logo-add', 'logo-vote'] as $reason) {
 ]);
 \DB::table('user_credit_types')->insert(['title'=>'CI contributor']);
 $publicGame = \Tests\Support\ArchiveFixtures::game($account);
-$publicTag = \DB::table('tags')->insertGetId(['title'=>'CI discovery tag']);
+$genreRoot = \DB::table('tags')->insertGetId(['title'=>'genre']);
+$genreBranch = \DB::table('tags')->insertGetId(['title'=>'CI genre fixture','parent_id'=>$genreRoot]);
+$publicTag = \DB::table('tags')->insertGetId(['title'=>'CI discovery tag','parent_id'=>$genreBranch]);
 \DB::table('tag_relations')->insert(['tag_id'=>$publicTag,'content_type'=>'game','content_id'=>$publicGame['game']]);
 \DB::table('activity_log')->insert([
     'subject_type'=>\App\Models\Game::class,'subject_id'=>$publicGame['game'],
