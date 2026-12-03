@@ -12,6 +12,8 @@ final class UserGameState extends Model
     public const STATUSES = ['planned','playing','completed','abandoned','played'];
 
     protected $table = 'user_game_states';
+    // All reads/writes of private notes go through PersonalLibrary, which handles
+    // lossless UTF-8 transport over the historical database connection.
     protected $fillable = ['status','favorite','note'];
     protected $casts = ['favorite'=>'boolean'];
     // Never implicitly serialize the owner's private fields into a public response.

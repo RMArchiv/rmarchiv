@@ -46,19 +46,19 @@ final class PersonalLibraryTest extends TestCase
         $before=DB::table('user_list_items')->get()->toJson();
         $library=app(PersonalLibrary::class);
         $this->assertNull($library->find($owner,$game));
-        $state=$library->save($owner,$game,$this->input(null,true,'  Private fixture äé 日本語  '));
+        $state=$library->save($owner,$game,$this->input(null,true,'  Private fixture äé 日本語 🎮 🧑‍💻 𐐷  '));
         $this->assertNull($state->status);
         $this->assertTrue($state->favorite);
-        $this->assertSame('Private fixture äé 日本語',$state->note);
+        $this->assertSame('Private fixture äé 日本語 🎮 🧑‍💻 𐐷',$state->note);
         $this->assertSame([],$state->toArray());
         $created=$state->created_at;
         $updated=$state->updated_at;
         $this->travel(2)->seconds();
-        $same=$library->save($owner,$game,$this->input(null,true,'Private fixture äé 日本語'));
+        $same=$library->save($owner,$game,$this->input(null,true,'Private fixture äé 日本語 🎮 🧑‍💻 𐐷'));
         $this->assertSame($state->id,$same->id);
         $this->assertTrue($updated->equalTo($same->updated_at));
         foreach(UserGameState::STATUSES as $status){
-            $state=$library->save($owner,$game,$this->input($status,true,'Private fixture äé 日本語'));
+            $state=$library->save($owner,$game,$this->input($status,true,'Private fixture äé 日本語 🎮 🧑‍💻 𐐷'));
             $this->assertSame($status,$state->status);
             $this->assertTrue($created->equalTo($state->created_at));
             $this->assertTrue($state->favorite);
@@ -70,7 +70,7 @@ final class PersonalLibraryTest extends TestCase
         $this->assertCount(1,$export);
         $this->assertSame($game,$export[0]['game_id']);
         $this->assertSame('played',$export[0]['status']);
-        $this->assertSame('Private fixture äé 日本語',$export[0]['note']);
+        $this->assertSame('Private fixture äé 日本語 🎮 🧑‍💻 𐐷',$export[0]['note']);
         $this->assertSame(['game_id','status','favorite','note','created_at','updated_at'],array_keys($export[0]));
         $this->assertNull(iterator_to_array($library->export($other),false)[0]['note']);
         $this->assertDatabaseCount('user_game_states',2);
@@ -116,7 +116,8 @@ final class PersonalLibraryTest extends TestCase
             ['status'=>'planned','favorite'=>'yes','note'=>null],
             ['status'=>'planned','favorite'=>true,'note'=>str_repeat('a',2001)],
             ['status'=>'planned','favorite'=>true,'note'=>['invalid']],
-            ['status'=>'planned','favorite'=>true,'note'=>'Unsupported 🎮'],
+            ['status'=>'planned','favorite'=>true,'note'=>"Invalid \xFF"],
+            ['status'=>'planned','favorite'=>true,'note'=>"Invalid\x00control"],
             ['status'=>'planned','favorite'=>true,'note'=>null,'user_id'=>$admin->id],
             ['status'=>'planned','favorite'=>true,'note'=>null,'game_id'=>$restricted],
         ] as $invalid)$this->reject(ValidationException::class,fn()=>$library->save($owner,$game,$invalid));
@@ -127,6 +128,29 @@ final class PersonalLibraryTest extends TestCase
         $this->reject(ModelNotFoundException::class,fn()=>$library->save($owner,$game,$this->input()));
         $library->remove($owner,$game);
         $this->assertDatabaseCount('user_game_states',0);
+    }
+
+    public function test_unicode_note_transport_preserves_exact_bytes_without_changing_connection(): void
+    {
+        config(['library.enabled'=>true]);
+        $owner=ArchiveFixtures::account('library-unicode');
+        $game=ArchiveFixtures::game($owner)['game'];
+        $library=app(PersonalLibrary::class);
+        $session=fn()=> (array)DB::selectOne('SELECT @@character_set_client AS client, @@character_set_connection AS connection_charset, @@character_set_results AS results_charset, @@sql_mode AS sql_mode');
+        $before=$session();
+        $note="ä 日本語 العربية 🎮 🧑‍💻 𐐷 e\u{0301}\nLiteral <script> & ' \" \t?";
+        $state=$library->save($owner,$game,$this->input('planned',true,$note));
+        $this->assertSame($note,$state->note);
+        $this->assertSame($note,$library->find($owner,$game)->note);
+        $this->assertSame(strtoupper(bin2hex($note)),DB::table('user_game_states')->where('id',$state->id)->selectRaw('HEX(note) AS bytes')->value('bytes'));
+        $this->assertSame($note,iterator_to_array($library->export($owner),false)[0]['note']);
+        $boundary=str_repeat('🎮',2000);
+        $this->assertSame($boundary,$library->save($owner,$game,$this->input('playing',false,$boundary))->note);
+        $this->reject(ValidationException::class,fn()=>$library->save($owner,$game,$this->input('playing',false,$boundary.'🎮')));
+        $this->assertSame($boundary,$library->find($owner,$game)->note);
+        $this->assertNull($library->save($owner,$game,$this->input('completed',false,null))->note);
+        $this->assertNull(DB::table('user_game_states')->where('id',$state->id)->value('note'));
+        $this->assertSame($before,$session());
     }
 
     public function test_database_constraints_and_account_cascade(): void

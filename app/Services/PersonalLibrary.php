@@ -19,7 +19,12 @@ final class PersonalLibrary
 {
     private function owned(User $actor): Builder
     {
-        return UserGameState::query()->where('user_id',$actor->id);
+        // Binary result transport bypasses the legacy connection's utf8mb3
+        // result conversion; the column itself remains normal utf8mb4 TEXT.
+        return UserGameState::query()
+            ->select(['id','user_id','game_id','status','favorite','created_at','updated_at'])
+            ->selectRaw('CAST(note AS BINARY) AS note')
+            ->where('user_id',$actor->id);
     }
 
     private function freshActor(User $actor, bool $lock = false): User
@@ -50,9 +55,8 @@ final class PersonalLibrary
         $data = Validator::make($input, [
             'status'=>['present','nullable','string',Rule::in(UserGameState::STATUSES)],
             'favorite'=>['required','boolean'],
-            // The legacy mysql connection uses utf8mb3 with non-strict writes.
-            // Reject unsupported code points rather than silently corrupt private notes.
-            'note'=>['present','nullable','string','max:2000','regex:/\A[\x{0009}\x{000A}\x{000D}\x{0020}-\x{D7FF}\x{E000}-\x{FFFD}]*\z/u'],
+            // Valid UTF-8 scalar values, allowing tab and line breaks but not C0 controls.
+            'note'=>['present','nullable','string','max:2000','regex:/\A[\x{0009}\x{000A}\x{000D}\x{0020}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]*\z/u'],
         ])->validate();
         $data['favorite'] = (bool)$data['favorite'];
         $data['note'] = $data['note'] === null ? null : trim($data['note']);
@@ -68,19 +72,31 @@ final class PersonalLibrary
             $state = $this->owned($actor)->where('game_id',$gameId)->lockForUpdate()->first();
             if ($state) {
                 Gate::forUser($actor)->authorize('update',$state);
+                $state->fill($data);
+                if (!$state->isDirty()) return $state;
             } else {
                 Gate::forUser($actor)->authorize('create',UserGameState::class);
-                $state = new UserGameState();
-                $state->user_id = $actor->id;
-                $state->game_id = $gameId;
             }
-            $state->fill($data);
-            if (!$state->exists || $state->isDirty()) {
-                $state->save();
-                // Return persisted timestamp precision, not the in-memory microseconds.
-                $state->refresh();
+
+            // Bound ASCII hex preserves all UTF-8 bytes over the utf8mb3 client
+            // connection. Decode on the server into the existing utf8mb4 column.
+            // Keep the write and all ownership/visibility locks on this connection.
+            $encoded = $data['note'] === null ? null : bin2hex($data['note']);
+            $now = now()->format('Y-m-d H:i:s');
+            if ($state) {
+                DB::update('UPDATE user_game_states SET status=?, favorite=?, note=CONVERT(UNHEX(?) USING utf8mb4), updated_at=? WHERE user_id=? AND game_id=?',
+                    [$data['status'],(int)$data['favorite'],$encoded,$now,$actor->id,$gameId]);
+            } else {
+                DB::insert('INSERT INTO user_game_states (status,favorite,note,created_at,updated_at,user_id,game_id) VALUES (?,?,CONVERT(UNHEX(?) USING utf8mb4),?,?,?,?)',
+                    [$data['status'],(int)$data['favorite'],$encoded,$now,$now,$actor->id,$gameId]);
             }
-            return $state;
+
+            $saved = $this->owned($actor)->where('game_id',$gameId)->firstOrFail();
+            // Fail closed inside the transaction rather than accepting a lossy write.
+            if ($saved->note !== $data['note']) {
+                throw new \RuntimeException('Library note did not round-trip losslessly.');
+            }
+            return $saved;
         },3);
     }
 
