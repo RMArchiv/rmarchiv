@@ -25,6 +25,12 @@ class AutocompleteController extends Controller
 
     public function searchNew($term)
     {
+        if (request()->query->has('category')) {
+            $mode = request()->query('category');
+            abort_unless(is_string($mode), 422);
+            return response()->json(\App\Support\ArchiveSearch::suggestions($mode, $term, \Auth::user()))
+                ->header('Cache-Control', 'private, no-store');
+        }
         $games = \App\Support\GameSearch::suggestions($term, \Auth::user());
         $result = $games->map(function ($g) {
             $file = $g->gamefiles->first(fn ($file) => !$file->trashed() && (int) $file->forbidden === 0);

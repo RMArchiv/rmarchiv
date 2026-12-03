@@ -46,6 +46,13 @@ final class GameSearchTest extends TestCase
             $result = $this->getJson($url)->assertOk()->assertHeader('Cache-Control','no-store, private')->assertDontSee('Private snippet fixture');
             $this->assertSame($expected,array_column($result->json(),'id'));
         }
+        $category=$this->getJson('/ac_search_new/Mond?category=games')->assertOk()->assertJsonCount(7)
+            ->assertJsonPath('0.url',route('games.show',[$base['game']],false))->assertDontSee('Private snippet fixture')->json();
+        $this->assertSame($expected,array_column($category,'id'));
+        $mixed=$this->getJson('/ac_search_new/Mond?category=all')->assertOk()->assertJsonCount(8)
+            ->assertJsonPath('0.category','games')->assertJsonPath('1.category','developers')
+            ->assertJsonPath('1.id',$dev)->assertDontSee('Mond Deleted')->assertDontSee('Mond geheim')->json();
+        $this->assertSame($expected,array_column(array_values(array_filter($mixed,fn($row)=>$row['category']==='games')),'id'));
         $this->get('/search/title/asc/Mond')->assertOk()->assertViewHas('games',fn($g)=>$g->total()===7);
         $literal = $make('100%_Spiel');
         $make('100XXSpiel');
@@ -55,8 +62,10 @@ final class GameSearchTest extends TestCase
         $this->getJson('/ac_search_new/M')->assertOk()->assertExactJson([]);
         $this->actingAs($owner)->post('/user_settings/nsfw',['show_nsfw'=>1])->assertRedirect();
         $this->getJson('/ac_search_new/Mond')->assertOk()->assertSee('Private snippet fixture');
+        $this->getJson('/ac_search_new/Mond?category=games')->assertOk()->assertSee('Mond geheim')->assertDontSee('Private snippet fixture');
         DB::table('games')->where('id',$restricted)->update(['is_banned'=>1]);
         $this->getJson('/ac_search_new/Mond')->assertOk()->assertDontSee('Private snippet fixture');
+        $this->getJson('/ac_search_new/Mond?category=all')->assertOk()->assertDontSee('Mond geheim');
         $this->getJson('/ac_search_new/'.str_repeat('a',256))->assertUnprocessable();
     }
 }

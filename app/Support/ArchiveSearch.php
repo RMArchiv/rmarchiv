@@ -20,6 +20,52 @@ final class ArchiveSearch
         return $value;
     }
 
+    public const SUGGESTION_LIMIT = 8;
+
+    /** Keep suggestion destinations and ordering aligned with the result queries. */
+    public static function suggestions(string $mode, string $term, ?User $viewer): array
+    {
+        $term = GameSearch::term($term);
+        if ($mode !== 'all') self::category($mode);
+        if (mb_strlen($term) < 2) return [];
+
+        $groups = [];
+        foreach ($mode === 'all' ? self::CATEGORIES : [$mode] as $category) {
+            if ($category === 'games') {
+                $groups[] = GameSearch::suggestions($term, $viewer)->take(self::SUGGESTION_LIMIT)->map(fn ($game) => [
+                    'category' => $category, 'id' => $game->id, 'title' => $game->title,
+                    'subtitle' => $game->subtitle,
+                    'detail' => implode(' · ', array_filter([$game->maker?->title, $game->catalogDevelopers->pluck('name')->unique()->implode(', ')])),
+                    'url' => route('games.show', [$game->id], false),
+                ])->values()->all();
+                continue;
+            }
+            $groups[] = self::categoryQuery($category, $term, $viewer)->limit(self::SUGGESTION_LIMIT)->get()->map(fn ($row) => [
+                'category' => $category, 'id' => $row->id, 'title' => $row->title,
+                'detail' => match ($category) {
+                    'resources' => $row->type.' · '.$row->cat,
+                    'forum' => $row->category_title,
+                    default => '',
+                },
+                'url' => match ($category) {
+                    'developers' => route('developer.show.sorted', [$row->id], false),
+                    'resources' => route('resources.show', [$row->type,$row->cat,$row->id], false),
+                    'forum' => route('board.thread.show', [$row->id], false),
+                },
+            ])->all();
+        }
+
+        // Round-robin across categories; keep the rank within every category.
+        $result = [];
+        for ($i = 0; $i < self::SUGGESTION_LIMIT; $i++) {
+            foreach ($groups as $group) {
+                if (isset($group[$i])) $result[] = $group[$i];
+                if (count($result) === self::SUGGESTION_LIMIT) return $result;
+            }
+        }
+        return $result;
+    }
+
     private static function rank(Builder $query, string $column, string $term, string $id): Builder
     {
         return $query->orderByRaw("CASE WHEN $column = ? THEN 0 WHEN LOCATE(?, $column) = 1 THEN 1 WHEN LOCATE(?, $column) > 0 THEN 2 ELSE 3 END", [$term,$term,$term])

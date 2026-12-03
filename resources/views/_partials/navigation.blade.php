@@ -14,7 +14,7 @@
     <div class="rm-header-inner">
     <div class="rm-header-row">
         @include('_partials.header')
-        <form method="POST" action="{{ url('/search') }}" class="rm-global-search" role="search" aria-label="{{ __('app.search') }}" data-rm-global-search data-suggest-url="{{ url('/ac_search_new') }}" data-no-results="{{ __('app.search_nothing_found') }}" data-unavailable="{{ __('navigation.suggestions_unavailable') }}">
+        <form method="POST" action="{{ url('/search') }}" class="rm-global-search" role="search" aria-label="{{ __('app.search') }}" data-rm-global-search data-suggest-category="all" data-labelgames="{{ __('discovery_ui.category_games') }}" data-labeldevelopers="{{ __('discovery_ui.category_developers') }}" data-labelresources="{{ __('discovery_ui.category_resources') }}" data-labelforum="{{ __('discovery_ui.category_forum') }}" data-suggest-url="{{ url('/ac_search_new') }}" data-no-results="{{ __('app.search_nothing_found') }}" data-unavailable="{{ __('navigation.suggestions_unavailable') }}">
             @csrf
             <label class="visually-hidden" for="rm-global-term">{{ __('app.search') }}</label>
             <div class="rm-search-line">

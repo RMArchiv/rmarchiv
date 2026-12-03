@@ -8,7 +8,7 @@
     <div class="card card-body mb-3">
         <x-common.form-errors />
         <form method="POST" action="{{ action('SearchController@search') }}" class="position-relative" role="search" aria-label="{{ __('discovery_ui.archive_search_label') }}"
-            @if($category === 'games') data-rm-page-search @endif data-suggest-url="{{ url('/ac_search_new') }}" data-no-results="{{ __('app.search_nothing_found') }}" data-unavailable="{{ __('navigation.suggestions_unavailable') }}">
+            data-rm-page-search data-suggest-category="{{ $category }}" data-labelgames="{{ __('discovery_ui.category_games') }}" data-labeldevelopers="{{ __('discovery_ui.category_developers') }}" data-labelresources="{{ __('discovery_ui.category_resources') }}" data-labelforum="{{ __('discovery_ui.category_forum') }}" data-suggest-url="{{ url('/ac_search_new') }}" data-no-results="{{ __('app.search_nothing_found') }}" data-unavailable="{{ __('navigation.suggestions_unavailable') }}">
             @csrf
             <input type="hidden" name="category" value="{{ $category }}">
             <label class="form-label" for="rm-page-term">{{ __('discovery_ui.archive_search_label') }}</label>

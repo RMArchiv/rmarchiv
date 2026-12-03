@@ -36,6 +36,15 @@ final class ArchiveSearchTest extends TestCase
             ->assertDontSee('FixtureTeam restricted')->assertDontSee('FixtureTeam deleted')->assertDontSee('FixtureTeam unlinked')
             ->viewData('results');
         $this->assertSame(27,$first->total());
+        $suggestions=$this->getJson('/ac_search_new/FixtureTeam?category=developers')->assertOk()
+            ->assertHeader('Cache-Control','no-store, private')->assertJsonCount(8)->json();
+        $this->assertSame($first->pluck('id')->take(8)->map(fn($id)=>(int)$id)->all(),array_column($suggestions,'id'));
+        $this->assertSame('developers',$suggestions[0]['category']);
+        $this->assertSame(route('developer.show.sorted',[$exact],false),$suggestions[0]['url']);
+        $this->getJson('/ac_search_new/FixtureTeam?category=all')->assertOk()->assertDontSee('FixtureTeam restricted')->assertDontSee('FixtureTeam deleted')->assertDontSee('FixtureTeam unlinked');
+        $this->getJson('/ac_search_new/F?category=all')->assertExactJson([]);
+        $this->getJson('/ac_search_new/FixtureTeam?category=messages')->assertUnprocessable();
+        $this->getJson('/ac_search_new/FixtureTeam?category[]=games')->assertUnprocessable();
         $this->assertSame($exact,(int)$first->first()->id);
         $this->assertStringContainsString('category=developers',$first->nextPageUrl());
         $second=$this->get($first->nextPageUrl())->assertOk()->viewData('results');
@@ -67,6 +76,10 @@ final class ArchiveSearchTest extends TestCase
             ->assertDontSee('Wrong relation')->assertDontSee('<script>escaped</script>',false)
             ->assertSee(route('resources.show',['gfx','tiles',$exact]),false);
         $this->assertSame([$exact,$desc,$tagged],array_map('intval',$response->viewData('results')->pluck('id')->all()));
+        $this->getJson('/ac_search_new/TileFixture?category=resources')->assertOk()->assertJsonCount(3)
+            ->assertJsonPath('0.id',$exact)->assertJsonPath('1.id',$desc)->assertJsonPath('2.id',$tagged)
+            ->assertJsonPath('0.url',route('resources.show',['gfx','tiles',$exact],false))
+            ->assertDontSee('escaped')->assertDontSee('Wrong relation');
         DB::table('resources')->where('id',$exact)->delete();
         $this->get('/search/relevance/asc/TileFixture?category=resources')->assertOk()->assertViewHas('results',fn($r)=>$r->total()===2);
     }
@@ -91,6 +104,10 @@ final class ArchiveSearchTest extends TestCase
         $r=$this->get($url)->assertOk()->assertDontSee('ForumNeedle empty')->assertDontSee('ForumNeedle orphan')
             ->assertSee(route('board.thread.show',[$exact]),false)->viewData('results');
         $this->assertSame([$exact,$body],array_map('intval',$r->pluck('id')->all()));
+        $this->getJson('/ac_search_new/ForumNeedle?category=forum')->assertOk()->assertJsonCount(2)
+            ->assertJsonPath('0.id',$exact)->assertJsonPath('1.id',$body)
+            ->assertJsonPath('0.url',route('board.thread.show',[$exact],false))
+            ->assertDontSee('ForumNeedle reply')->assertDontSee('ForumNeedle orphan');
         DB::table('board_posts')->where('thread_id',$body)->delete();
         $this->get($url)->assertOk()->assertViewHas('results',fn($r)=>$r->total()===1);
         $this->post('/search',['term'=>'ForumNeedle','category'=>'forum'])->assertRedirect(route('search.index.sorted',['relevance','asc','ForumNeedle','category'=>'forum']));

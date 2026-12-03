@@ -102,7 +102,9 @@ function initializeSearch(form) {
         timer = setTimeout(async () => {
             controller = new AbortController();
             try {
-                const response = await fetch(form.dataset.suggestUrl + '/' + encodeURIComponent(query), {
+                const endpoint = new URL(form.dataset.suggestUrl + '/' + encodeURIComponent(query), location.origin);
+                endpoint.searchParams.set('category', form.dataset.suggestCategory);
+                const response = await fetch(endpoint, {
                     signal:controller.signal, headers:{Accept:'application/json'}, credentials:'same-origin', cache:'no-store',
                 });
                 if (!response.ok) throw Error('unavailable');
@@ -111,15 +113,22 @@ function initializeSearch(form) {
                 const seen = new Set();
                 options = (Array.isArray(data) ? data : []).flatMap(item => {
                     const id = Number(item.id);
-                    if (!Number.isSafeInteger(id) || id < 1 || seen.has(id) || typeof item.title !== 'string') return [];
-                    seen.add(id);
-                    return [{title:item.title + (item.subtitle ? ' – '+item.subtitle : ''), detail:[item.maker,item.developers].filter(Boolean).join(' · '),url:new URL('/games/'+id,location.origin).href}];
+                    const prefixes = {games:'/games/',developers:'/developer/',resources:'/resources/',forum:'/board/thread/'};
+                    if (!Number.isSafeInteger(id) || id < 1 || typeof item.title !== 'string' || typeof item.url !== 'string' ||
+                        !Object.hasOwn(prefixes,item.category) || (form.dataset.suggestCategory !== 'all' && item.category !== form.dataset.suggestCategory)) return [];
+                    const key = item.category + ':' + id;
+                    if (seen.has(key) || !item.url.startsWith('/') || item.url.startsWith('//')) return [];
+                    const url = new URL(item.url,location.origin);
+                    if (url.origin !== location.origin || !url.pathname.startsWith(prefixes[item.category])) return [];
+                    seen.add(key);
+                    return [{title:item.title + (item.subtitle ? ' – '+item.subtitle : ''), detail:[form.dataset['label'+item.category],item.detail].filter(Boolean).join(' · '),url:url.href,category:item.category}];
                 }).slice(0,8);
                 if (!options.length) { status.textContent=form.dataset.noResults; return; }
                 options.forEach((option,i) => {
                     const element = document.createElement('li');
                     element.id=(form.hasAttribute('data-rm-global-search') ? 'rm-global-option-' : list.id+'-option-')+i;
                     element.setAttribute('role','option');
+                    element.dataset.suggestionCategory=option.category;
                     element.setAttribute('aria-selected','false');
                     const title=document.createElement('span'); title.textContent=option.title;
                     element.append(title);
