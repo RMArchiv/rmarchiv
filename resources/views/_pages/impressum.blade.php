@@ -1,18 +1,12 @@
 @extends('layouts.app')
-@section('pagetitle', trans('app.imprint'))
+@section('pagetitle', __('app.imprint'))
 @section('content')
-    <div class="container">
-        <div class="row">
-            <div class="page-header">
-                <h1>{{ trans('app.imprint') }}</h1>
-            </div>
-        </div>
-        <div class='row'>
-            <div class="card">
-                <div class="card-header">
-                    <h1>Impressum</h1>
-                </div>
-                <div class="card-body">
+<div class="container">
+    <x-common.page-heading :title="__('app.imprint')" :eyebrow="__('info_ui.information')" icon="fa-circle-info" />
+    @if(app()->getLocale() !== 'de')
+        <p class="text-muted">{{ __('info_ui.german_original') }}</p>
+    @endif
+    <article lang="de" class="card card-body rm-editorial-prose text-break" data-legal-text>
                     <p>Angaben gemäß § 5 TMG</p>
                     <p>
                         Marcel Hering <br>
@@ -42,10 +36,6 @@
                     </p>
                     <br>
                     Website Impressum von <a href="http://www.impressum-generator.de">impressum-generator.de</a>
-                </div>
-            </div>
-        </div>
-    </div>
-
-
+    </article>
+</div>
 @endsection

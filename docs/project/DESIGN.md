@@ -156,3 +156,7 @@ Redaktionelle Suchseite mit nativem POST-Formular (ohne JS nutzbar), beschriftet
 ### Statistik und verbleibende Forenformulare (#545)
 
 Statistik mit gemeinsamem Seitenkopf, echten Kennzahlen, semantischer Dateistatistik und vier bestehenden Diagrammserien, öffentliche Filter unverändert. Serverseitige zugängliche Datentabellen standardmäßig offen, bei erfolgreicher Chart-Initialisierung einklappbar; keine JS-Pflicht für Daten, fehlende Reihen als Leerzustand. Theme-Tokens für Diagrammbeschriftung und Gitter, tatsächlicher Entwicklername falls vorhanden. Kategorieverwaltung mit Karten und vorhandenen POST-Sortieraktionen; nicht funktionsfähiger Löschlink entfällt. Umfrageanlage mit 2 Pflichtantworten, 8 optionalen Antworten, gemeinsamen Feldern und Fehler-/Werteerhalt. DE/EN/ES, bestehende Autorisierung verbindlich.
+
+### Informationsseiten und Ressourcendetails (#546)
+
+Redaktionelle Informationsseiten mit gemeinsamen Seitenköpfen und als Deutsch gekennzeichnetem unverändertem Original-Rechtstext. Historische Jubiläumsseite erhält eine lokale freiwillige, zeitlich begrenzte Animation mit Start/Stopp und Reduced-Motion-Unterstützung. Ressourcendetail: Beschreibung, Metadaten, echte Bewertungszahlen nach Katalogformel, kanonischer Link, bestehende Download- und Kommentarverträge, sichere externe Links, Kommentaranker und Meldung, beschrifteter Editor und native Bewertungsfelder. DE/EN/ES. Rechtstextprüfung separat #547, keine fachliche Freigabe.

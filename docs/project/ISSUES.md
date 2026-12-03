@@ -161,6 +161,8 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P02-04.24 | [#543](https://github.com/RMArchiv/rmarchiv/issues/543) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Benutzersperren und öffentliche Kommentarhistorie |
 | P02-04.25 | [#544](https://github.com/RMArchiv/rmarchiv/issues/544) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Suche und Schlagwortnavigation |
 | P02-04.26 | [#545](https://github.com/RMArchiv/rmarchiv/issues/545) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Statistik und verbleibende Forenformulare |
+| P02-04.27 | [#546](https://github.com/RMArchiv/rmarchiv/issues/546) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Informationsseiten und Ressourcendetails |
+| P02-04.28 | [#547](https://github.com/RMArchiv/rmarchiv/issues/547) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Fachliche Prüfung historischer Rechtstexte, Betreiberentscheidung erforderlich |
 | P06-02.01 | [#461](https://github.com/RMArchiv/rmarchiv/issues/461) | [#424](https://github.com/RMArchiv/rmarchiv/issues/424) | Notizfunktion für Spielmeldungen vervollständigen |
 | P07-07.01 | [#458](https://github.com/RMArchiv/rmarchiv/issues/458) | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) | Externe Webhook-Integration abnehmen |
 | P07-05.01 | [#463](https://github.com/RMArchiv/rmarchiv/issues/463) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Forenkategorie-Löschworkflow vervollständigen |

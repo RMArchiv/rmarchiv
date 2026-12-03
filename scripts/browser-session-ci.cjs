@@ -1047,6 +1047,50 @@ const sessionName = '__Host-rmarchiv-dev-session';
         ]);
         assert.ok(await editorPage.getByRole('link',{name:'CI resource image fixture',exact:true}).isVisible());
         console.log('Isolated resource wizard file upload and publication passed.');
+        await editorPage.getByRole('link',{name:'CI resource image fixture',exact:true}).click();
+        await editorPage.waitForFunction(()=>document.querySelector('#msg')?.dataset.editorInitialized==='ready');
+        assert.equal(await editorPage.locator('#resource-reply').count(),1);
+        assert.equal(await editorPage.locator('[data-resource-average]').innerText(),'0.00');
+        assert.ok(await editorPage.locator('.rm-resource-main a[download]').isVisible());
+        const resourceDetailUrl = editorPage.url();
+        for (const width of [320,390,768,1024,1440]) {
+            await editorPage.setViewportSize({width,height:900});
+            for(const theme of ['classic','modern']){
+                await editorPage.locator('#rm-theme-footer').selectOption(theme);
+                await editorPage.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+                assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'resource detail overflow');
+            }
+        }
+        await editorPage.locator('#rating-up').check();
+        await editorPage.evaluate(()=>window.rmarchivEditors.msg.setData('<p>CI resource rating fixture</p>'));
+        await Promise.all([editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),editorPage.locator('#resource-reply button[type=submit]').click()]);
+        await editorPage.goto(resourceDetailUrl);
+        assert.equal(await editorPage.locator('[data-resource-average]').innerText(),'1.00');
+        assert.equal(await editorPage.locator('[data-resource-comment]').count(),1);
+        assert.equal(await editorPage.locator('#rating-up').count(),0);
+        const infoGuestContext=await newContext();
+        const infoGuest=await infoGuestContext.newPage();
+        for(const path of ['/impressum','/datenschutz','/gratz']){
+            assert.equal((await infoGuest.goto(origin+path)).status(),200);
+            if(path!='/gratz') assert.equal(await infoGuest.locator('[data-legal-text][lang=de]').count(),1);
+            for(const width of [320,390,768,1024,1440]){
+                await infoGuest.setViewportSize({width,height:900});
+                for(const theme of ['classic','modern']){
+                    await infoGuest.locator('#rm-theme-footer').selectOption(theme);
+                    assert.ok(await infoGuest.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1));
+                }
+            }
+        }
+        await infoGuest.locator('#rm-celebration-toggle').click();
+        assert.ok(await infoGuest.locator('#rm-celebration-canvas').isVisible());
+        await infoGuest.emulateMedia({reducedMotion:'reduce'});
+        await infoGuest.locator('#rm-celebration-reduced').waitFor();
+        assert.ok(!(await infoGuest.locator('#rm-celebration-canvas').isVisible()));
+        await infoGuest.goto(resourceDetailUrl);
+        assert.equal(await infoGuest.locator('#resource-reply').count(),0);
+        assert.equal(await infoGuest.locator('[data-resource-average]').innerText(),'1.00');
+        await infoGuestContext.close();
+        console.log('Isolated information pages, reduced motion and resource comment/rating passed.');
         const catalog = await editorPage.evaluate(async () => (await fetch('/api/v3/games')).json());
         const game = catalog.data.find(game => game.title === 'Synthetic Public Game');
         assert.ok(game);

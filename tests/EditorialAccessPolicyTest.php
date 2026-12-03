@@ -336,5 +336,19 @@ final class EditorialAccessPolicyTest extends TestCase
         $id = DB::table('resources')->where('title', 'Fixture resource')->value('id');
         $this->assertDatabaseHas('resources', ['id' => $id, 'user_id' => $editor->id, 'desc_md' => 'Fixture description']);
         $this->getJson('/resources/sfx/charset/'.$id)->assertNotFound();
+        $path = '/resources/gfx/charset/'.$id;
+        $this->get($path)->assertOk()->assertSee('https://example.invalid/resource')
+            ->assertSee(__('app.no_comments_available'))->assertDontSee('data-rmarchiv-editor', false);
+        $this->grant('editor', 'create-game-comments');
+        $this->actingAs($editor->fresh())->get($path)->assertOk()->assertSee('data-rmarchiv-editor', false)
+            ->assertSee('for="msg"', false)->assertSee('id="rating-up"', false);
+        $this->post('/comment', ['content_id'=>$id,'content_type'=>'resource','msg'=>'Fixture resource review','rating'=>'up'])->assertRedirect();
+        $this->assertDatabaseHas('comments', ['content_id'=>$id,'content_type'=>'resource','vote_up'=>1,'comment_md'=>'Fixture resource review']);
+        $this->get($path)->assertOk()->assertSee('Fixture resource review')->assertSee('data-resource-average>1.00', false)
+            ->assertDontSee('id="rating-up"', false);
+        DB::table('comments')->where('content_type','resource')->where('content_id',$id)->update(['deleted'=>1]);
+        $this->get($path)->assertOk()->assertDontSee('Fixture resource review')->assertSee('data-resource-average>0.00', false);
+        DB::table('resources')->where('id',$id)->update(['content_path'=>'javascript:alert(1)']);
+        $this->get($path)->assertOk()->assertSee(__('info_ui.unsafe_url'))->assertDontSee('href="javascript:',false);
     }
 }

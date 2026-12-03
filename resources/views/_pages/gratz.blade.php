@@ -1,281 +1,75 @@
 @extends('layouts.app')
+@section('pagetitle', __('info_ui.milestone'))
 @section('content')
-    <style>
-        canvas {
-            background-color: #00001a !important;
-            margin-top: -400px !important;
-            overflow: hidden !important;
-            z-index: -1;
-            position: relative;
+<div class="container">
+    <x-common.page-heading :title="__('info_ui.milestone')" :eyebrow="__('info_ui.archive_history')" icon="fa-star" />
+    <article class="card card-body text-center mx-auto" style="max-width: 48rem" lang="de">
+        <p class="display-5 fw-bold">1.000</p>
+        <h2>Herzlichen Glückwunsch, Peperoni!</h2>
+        <p>Du hast es geschafft, das 1.000. Spiel anzulegen!</p>
+        <p>Es gibt nicht viele, die mit einem solchen Elan bei der Sache sind wie du.</p>
+        <p>Um das zu feiern, brennen wir einfach mal ein kleines Feuerwerk ab!</p>
+        <p>Speicher diese Seite einfach in deinen Favoriten. Dann kannst du dir die jederzeit wieder anschauen =)</p>
+    </article>
+    <section class="card card-body mt-3 text-center mx-auto" style="max-width:48rem" aria-label="{{ __('info_ui.celebration') }}">
+        <canvas id="rm-celebration-canvas" width="640" height="240" class="w-100 rounded" style="max-width:640px; background:#101a30" aria-hidden="true" hidden></canvas>
+        <p class="text-muted mb-2">{{ __('info_ui.animation_hint') }}</p>
+        <div><button id="rm-celebration-toggle" type="button" class="btn btn-primary" aria-pressed="false" data-start="{{ __('info_ui.start') }}" data-stop="{{ __('info_ui.stop') }}" hidden>{{ __('info_ui.start') }}</button></div>
+        <p id="rm-celebration-reduced" class="text-muted mb-0" hidden>{{ __('info_ui.reduced') }}</p>
+    </section>
+</div>
+<script type="module">
+const canvas = document.getElementById('rm-celebration-canvas');
+const button = document.getElementById('rm-celebration-toggle');
+const reduced = document.getElementById('rm-celebration-reduced');
+const preference = matchMedia('(prefers-reduced-motion: reduce)');
+const ctx = canvas.getContext('2d');
+let frame = null;
+let started = 0;
+const colors = ['#e9bd73', '#9ec5ff', '#d2abec', '#83d4b4'];
+function stop() {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    canvas.hidden = true;
+    button.textContent = button.dataset.start;
+    button.setAttribute('aria-pressed', 'false');
+}
+function updatePreference() {
+    stop();
+    button.hidden = preference.matches || !ctx;
+    reduced.hidden = !preference.matches;
+}
+function draw(now) {
+    const elapsed = (now - started) / 1000;
+    if (elapsed >= 8 || document.hidden || preference.matches) { stop(); return; }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let burst = 0; burst < 4; burst++) {
+        const age = elapsed - burst * 1.5;
+        if (age < 0 || age > 2.8) continue;
+        ctx.globalAlpha = Math.max(0, Math.min(1, age * 3, (2.8 - age) / 1.2));
+        ctx.fillStyle = colors[burst];
+        for (let dot = 0; dot < 24; dot++) {
+            const angle = dot * Math.PI / 12;
+            const distance = age * (24 + dot % 4 * 7);
+            ctx.beginPath();
+            ctx.arc(100 + burst * 145 + Math.cos(angle) * distance, 100 + Math.sin(angle) * distance + age * age * 5, 2.5, 0, Math.PI * 2);
+            ctx.fill();
         }
-    </style>
-    <div class="container mb-4" id="content" style="opacity: 1;">
-        <div class='rmarchivtbl'>
-            <h1>Herlichen Glückwunsch, Peperoni!</h1>
-            <h1>Du hast es geschafft das 1.000 Spiel anzulegen!</h1>
-            Es gibt nicht viele, die mit einem solchen Elan bei der Sache sind wie du.<br>
-            Um das zu feiern, brennen wir einfach mal ein kleines Feuerwerk ab!<br>
-            <br>
-            Speicher diese Seite einfach in deinen Favoriten. Dann kannst du dir die jederzeit wieder anschauen =)
-        </div>
-    </div>
-    <script type="module">
-        var SCREEN_WIDTH = window.innerWidth,
-            SCREEN_HEIGHT = window.innerHeight,
-            mousePos = {
-                x: 400,
-                y: 300
-            },
-
-            // create canvas
-            canvas = document.createElement('canvas'),
-            context = canvas.getContext('2d'),
-            particles = [],
-            rockets = [],
-            MAX_PARTICLES = 400,
-            colorCode = 0;
-
-        // init
-        document.addEventListener('DOMContentLoaded', function() {
-            document.body.appendChild(canvas);
-            canvas.width = SCREEN_WIDTH;
-            canvas.height = SCREEN_HEIGHT;
-            setInterval(launch, 800);
-            setInterval(loop, 1000 / 50);
-
-            // update mouse position
-            document.addEventListener("mousemove",function(e) {
-                e.preventDefault();
-                mousePos = {
-                    x: e.clientX,
-                    y: e.clientY
-                };
-            });
-
-            // launch more rockets!!!
-            document.addEventListener("mousedown",function(e) {
-                for (var i = 0; i < 5; i++) {
-                    launchFrom(Math.random() * SCREEN_WIDTH * 2 / 3 + SCREEN_WIDTH / 6);
-                }
-            });
-        });
-
-
-        function launch() {
-            launchFrom(mousePos.x);
-        }
-
-        function launchFrom(x) {
-            if (rockets.length < 10) {
-                var rocket = new Rocket(x);
-                rocket.explosionColor = Math.floor(Math.random() * 360 / 10) * 10;
-                rocket.vel.y = Math.random() * -3 - 4;
-                rocket.vel.x = Math.random() * 6 - 3;
-                rocket.size = 8;
-                rocket.shrink = 0.999;
-                rocket.gravity = 0.01;
-                rockets.push(rocket);
-            }
-        }
-
-        function loop() {
-            // update screen size
-            if (SCREEN_WIDTH != window.innerWidth) {
-                canvas.width = SCREEN_WIDTH = window.innerWidth;
-            }
-            if (SCREEN_HEIGHT != window.innerHeight) {
-                canvas.height = SCREEN_HEIGHT = window.innerHeight;
-            }
-
-            // clear canvas
-            context.fillStyle = "rgba(0, 0, 26, 0.05)";
-            context.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-
-            var existingRockets = [];
-
-            for (var i = 0; i < rockets.length; i++) {
-                // update and render
-                rockets[i].update();
-                rockets[i].render(context);
-
-                // calculate distance with Pythagoras
-                var distance = Math.sqrt(Math.pow(mousePos.x - rockets[i].pos.x, 2) + Math.pow(mousePos.y - rockets[i].pos.y, 2));
-
-                // random chance of 1% if rockets is above the middle
-                var randomChance = rockets[i].pos.y < (SCREEN_HEIGHT * 2 / 3) ? (Math.random() * 100 <= 1) : false;
-
-                /* Explosion rules
-                 - 80% of screen
-                 - going down
-                 - close to the mouse
-                 - 1% chance of random explosion
-                 */
-                if (rockets[i].pos.y < SCREEN_HEIGHT / 5 || rockets[i].vel.y >= 0 || distance < 50 || randomChance) {
-                    rockets[i].explode();
-                } else {
-                    existingRockets.push(rockets[i]);
-                }
-            }
-
-            rockets = existingRockets;
-
-            var existingParticles = [];
-
-            for (var i = 0; i < particles.length; i++) {
-                particles[i].update();
-
-                // render and save particles that can be rendered
-                if (particles[i].exists()) {
-                    particles[i].render(context);
-                    existingParticles.push(particles[i]);
-                }
-            }
-
-            // update array with existing particles - old particles should be garbage collected
-            particles = existingParticles;
-
-            while (particles.length > MAX_PARTICLES) {
-                particles.shift();
-            }
-        }
-
-        function Particle(pos) {
-            this.pos = {
-                x: pos ? pos.x : 0,
-                y: pos ? pos.y : 0
-            };
-            this.vel = {
-                x: 0,
-                y: 0
-            };
-            this.shrink = .97;
-            this.size = 2;
-
-            this.resistance = 1;
-            this.gravity = 0;
-
-            this.flick = false;
-
-            this.alpha = 1;
-            this.fade = 0;
-            this.color = 0;
-        }
-
-        Particle.prototype.update = function() {
-            // apply resistance
-            this.vel.x *= this.resistance;
-            this.vel.y *= this.resistance;
-
-            // gravity down
-            this.vel.y += this.gravity;
-
-            // update position based on speed
-            this.pos.x += this.vel.x;
-            this.pos.y += this.vel.y;
-
-            // shrink
-            this.size *= this.shrink;
-
-            // fade out
-            this.alpha -= this.fade;
-        };
-
-        Particle.prototype.render = function(c) {
-            if (!this.exists()) {
-                return;
-            }
-
-            c.save();
-
-            c.globalCompositeOperation = 'lighter';
-
-            var x = this.pos.x,
-                y = this.pos.y,
-                r = this.size / 2;
-
-            var gradient = c.createRadialGradient(x, y, 0.1, x, y, r);
-            gradient.addColorStop(0.1, "rgba(255,255,255," + this.alpha + ")");
-            gradient.addColorStop(0.8, "hsla(" + this.color + ", 100%, 50%, " + this.alpha + ")");
-            gradient.addColorStop(1, "hsla(" + this.color + ", 100%, 50%, 0.1)");
-
-            c.fillStyle = gradient;
-
-            c.beginPath();
-            c.arc(this.pos.x, this.pos.y, this.flick ? Math.random() * this.size : this.size, 0, Math.PI * 2, true);
-            c.closePath();
-            c.fill();
-
-            c.restore();
-        };
-
-        Particle.prototype.exists = function() {
-            return this.alpha >= 0.1 && this.size >= 1;
-        };
-
-        function Rocket(x) {
-            Particle.apply(this, [{
-                x: x,
-                y: SCREEN_HEIGHT}]);
-
-            this.explosionColor = 0;
-        }
-
-        Rocket.prototype = new Particle();
-        Rocket.prototype.constructor = Rocket;
-
-        Rocket.prototype.explode = function() {
-            var count = Math.random() * 10 + 80;
-
-            for (var i = 0; i < count; i++) {
-                var particle = new Particle(this.pos);
-                var angle = Math.random() * Math.PI * 2;
-
-                // emulate 3D effect by using cosine and put more particles in the middle
-                var speed = Math.cos(Math.random() * Math.PI / 2) * 15;
-
-                particle.vel.x = Math.cos(angle) * speed;
-                particle.vel.y = Math.sin(angle) * speed;
-
-                particle.size = 10;
-
-                particle.gravity = 0.2;
-                particle.resistance = 0.92;
-                particle.shrink = Math.random() * 0.05 + 0.93;
-
-                particle.flick = true;
-                particle.color = this.explosionColor;
-
-                particles.push(particle);
-            }
-        };
-
-        Rocket.prototype.render = function(c) {
-            if (!this.exists()) {
-                return;
-            }
-
-            c.save();
-
-            c.globalCompositeOperation = 'lighter';
-
-            var x = this.pos.x,
-                y = this.pos.y,
-                r = this.size / 2;
-
-            var gradient = c.createRadialGradient(x, y, 0.1, x, y, r);
-            gradient.addColorStop(0.1, "rgba(255, 255, 255 ," + this.alpha + ")");
-            gradient.addColorStop(1, "rgba(0, 0, 26, " + this.alpha + ")");
-
-            c.fillStyle = gradient;
-
-            c.beginPath();
-            c.arc(this.pos.x, this.pos.y, this.flick ? Math.random() * this.size / 2 + this.size / 2 : this.size, 0, Math.PI * 2, true);
-            c.closePath();
-            c.fill();
-
-            c.restore();
-        };
-    </script>
-
-
+    }
+    ctx.globalAlpha = 1;
+    frame = requestAnimationFrame(draw);
+}
+button.addEventListener('click', () => {
+    if (frame !== null) { stop(); return; }
+    if (preference.matches || !ctx) return;
+    canvas.hidden = false;
+    button.textContent = button.dataset.stop;
+    button.setAttribute('aria-pressed', 'true');
+    started = performance.now();
+    frame = requestAnimationFrame(draw);
+});
+preference.addEventListener('change', updatePreference);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+updatePreference();
+</script>
 @endsection
