@@ -19,13 +19,16 @@ class UserPermissionController extends Controller
         $this->middleware('can:managePermissions,App\\Models\\User');
     }
 
+    private function canEditRole(UserRole $role): bool
+    {
+        return \Auth::user()->hasRole('owner')
+            || (!in_array($role->name, ['owner', 'admin'], true) && !\Auth::user()->hasRole($role->name)
+                && !$role->permissions()->where('name', 'admin-user')->exists());
+    }
+
     private function authorizeRole(UserRole $role): void
     {
-        if (\Auth::user()->hasRole('owner')) {
-            return;
-        }
-        abort_if(in_array($role->name, ['owner', 'admin'], true) || \Auth::user()->hasRole($role->name)
-            || $role->permissions()->where('name', 'admin-user')->exists(), 403);
+        abort_unless($this->canEditRole($role), 403);
     }
 
     private function authorizePermission(UserPermission $permission): void
@@ -35,7 +38,7 @@ class UserPermissionController extends Controller
 
     public function createRole()
     {
-        $roles = UserRole::all();
+        $roles = UserRole::orderBy('name')->get();
 
         return view('users.entrust.addrole', [
             'roles' => $roles,
@@ -57,7 +60,7 @@ class UserPermissionController extends Controller
 
     public function createPermission()
     {
-        $perms = UserPermission::all();
+        $perms = UserPermission::orderBy('name')->get();
 
         return view('users.entrust.addperm', [
             'perms' => $perms,
@@ -85,13 +88,19 @@ class UserPermissionController extends Controller
             ->where('pr.role_id', '=', $id)
             ->get();
 
-        $ptoadd = UserPermission::all();
+        $canEditRole = $this->canEditRole($role);
+        $isOwner = \Auth::user()->hasRole('owner');
+        $ptoadd = UserPermission::whereNotIn('id', $p->pluck('id')->filter()->all())
+            ->when(!$isOwner, fn ($query) => $query->where('name', '!=', 'admin-user'))
+            ->orderBy('name')->get();
 
         return view('users.entrust.showrole', [
             'perms'      => $p,
             'roleid'     => $id,
             'permstoadd' => $ptoadd,
-            'role' => $role
+            'role' => $role,
+            'canEditRole' => $canEditRole,
+            'isOwner' => $isOwner,
         ]);
     }
 
@@ -156,6 +165,11 @@ class UserPermissionController extends Controller
             'user' => $user,
             'roles' => UserRole::orderBy('name')->get(),
             'permissions' => UserPermission::orderBy('name')->get(),
+            'protectedRoleIds' => \Auth::user()->hasRole('owner') ? [] : UserRole::query()
+                ->where(fn ($query) => $query->whereIn('name', ['admin', 'owner'])
+                    ->orWhereHas('permissions', fn ($permissions) => $permissions->where('name', 'admin-user')))
+                ->pluck('id')->all(),
+            'isOwner' => \Auth::user()->hasRole('owner'),
             'assignedRoleIds' => $user->roles->pluck('id')->all(),
             'assignedPermissionIds' => $user->permissions->pluck('id')->all(),
         ]);
@@ -189,6 +203,6 @@ class UserPermissionController extends Controller
 
         return redirect()
             ->route('user.perm.user.edit', $user)
-            ->with('status', 'Benutzerberechtigungen wurden gespeichert.');
+            ->with('status', __('permissions_ui.saved'));
     }
 }

@@ -285,6 +285,59 @@ const sessionName = '__Host-rmarchiv-dev-session';
         }
         await page.setViewportSize({width:1440,height:900});
         console.log('Isolated community directory, activity, online and keyboard disclosure passed.');
+        const permissionContext = await newContext();
+        const permissionPage = await permissionContext.newPage();
+        await permissionPage.goto(origin+'/login',{waitUntil:'domcontentloaded'});
+        await permissionPage.locator('#email').fill('ci-permissions-owner@example.invalid');
+        await permissionPage.locator('#password').fill('fixture-password-not-for-deployment');
+        await Promise.all([permissionPage.waitForNavigation({waitUntil:'domcontentloaded'}),permissionPage.locator('form[action$="/login"] button[type=submit]').click()]);
+        const permissionLayout=async()=>{
+            for(const width of [320,390,768,1024,1440]){
+                await permissionPage.setViewportSize({width,height:900});
+                for(const theme of ['classic','modern']){
+                    await permissionPage.locator('#rm-theme-footer').selectOption(theme);
+                    await permissionPage.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+                    assert.ok(await permissionPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'permissions layout overflow');
+                }
+            }
+        };
+        assert.equal((await permissionPage.goto(origin+'/users/perm/role')).status(),200);
+        await permissionLayout();
+        const roleForm=permissionPage.locator('main form[action$="/users/perm/role"]');
+        await roleForm.locator('#name').fill('ci-new-role');
+        await roleForm.locator('#dname').fill('CI new role');
+        await Promise.all([permissionPage.waitForNavigation({waitUntil:'domcontentloaded'}),roleForm.locator('button[type=submit]').click()]);
+        const roleLink=permissionPage.locator('[data-permission-item] a').filter({hasText:'CI new role'});
+        const roleUrl=await roleLink.getAttribute('href');
+        assert.equal((await permissionPage.goto(origin+'/users/perm/permissions')).status(),200);
+        await permissionLayout();
+        const permForm=permissionPage.locator('main form[action$="/users/perm/permission"]');
+        await permForm.locator('#name').fill('ci-new-permission');
+        await permForm.locator('#dname').fill('CI new permission');
+        await Promise.all([permissionPage.waitForNavigation({waitUntil:'domcontentloaded'}),permForm.locator('button[type=submit]').click()]);
+        await permissionPage.goto(roleUrl,{waitUntil:'domcontentloaded'});
+        await permissionLayout();
+        const permSelect=permissionPage.locator('#perm');
+        const permValue=await permSelect.locator('option').filter({hasText:'ci-new-permission'}).getAttribute('value');
+        await permSelect.selectOption(permValue);
+        await Promise.all([permissionPage.waitForNavigation({waitUntil:'domcontentloaded'}),permissionPage.locator('main form button[type=submit]').click()]);
+        const assigned=permissionPage.locator('[data-assigned-permission]').filter({hasText:'ci-new-permission'});
+        assert.equal(await assigned.count(),1);
+        await assigned.locator('summary').click();
+        await Promise.all([permissionPage.waitForNavigation({waitUntil:'domcontentloaded'}),assigned.locator('button[type=submit]').click()]);
+        assert.equal(await assigned.count(),0);
+        await permissionPage.goto(origin+'/users/perm/user?q=ci-browser-recipient',{waitUntil:'domcontentloaded'});
+        await permissionLayout();
+        const assignmentLink=permissionPage.locator('[data-assignment-user] a');
+        assert.equal(await assignmentLink.count(),1);
+        await assignmentLink.click();
+        await permissionPage.waitForURL(/\/users\/perm\/user\/\d+$/);
+        await permissionLayout();
+        await permissionPage.locator('#permissions_'+permValue).check();
+        await Promise.all([permissionPage.waitForNavigation({waitUntil:'domcontentloaded'}),permissionPage.locator('main form button[type=submit]').click()]);
+        assert.ok(await permissionPage.locator('#permissions_'+permValue).isChecked());
+        await permissionContext.close();
+        console.log('Isolated role and permission creation, assignment, confirmed removal and responsive management passed.');
         // Real CKEditor upload in an isolated private message.
         const recipients = await page.evaluate(async () => (await fetch('/ac_user/ci-browser-recipient')).json());
         assert.equal(recipients.length, 1);

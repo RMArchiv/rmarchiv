@@ -1,91 +1,42 @@
 @extends('layouts.app')
-@section('pagetitle', 'benutzerberechtigungen')
+@section('pagetitle', __('permissions_ui.user_permissions'))
 @section('content')
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>Benutzerberechtigungen</h1>
-                </div>
+<div class="container">
+    <x-common.page-heading :title="__('permissions_ui.user_permissions')" :eyebrow="__('navigation.administration')" :description="__('permissions_ui.search_help')" icon="fa-users" />
+    @include('users.entrust.partials.nav')
+    <div class="card card-body mb-3">
+        <form method="GET" action="{{ route('user.perm.user.index') }}" class="d-grid gap-2">
+            <x-common.field name="q" type="search" :label="__('permissions_ui.search_help')" :value="$search" :restore="false" maxlength="255" />
+            <div class="rm-form-actions"><button class="btn btn-primary" type="submit">{{ __('permissions_ui.search') }}</button>
+                @if($search !== '')<a class="btn btn-secondary" href="{{ route('user.perm.user.index') }}">{{ __('permissions_ui.reset') }}</a>@endif
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-4">
-                @include('users.entrust.partials.nav')
-            </div>
-            <div class="col-md-8">
-                <div class="card mb-3">
-                    <div class="card-header">
-                        Benutzer suchen
-                    </div>
-                    <div class="card-body">
-                        <form method="GET" action="{{ route('user.perm.user.index') }}">
-                            <div class="input-group">
-                                <input class="form-control" type="search" name="q" value="{{ $search }}" placeholder="Name oder E-Mail">
-                                <button class="btn btn-primary" type="submit">Suchen</button>
-                                @if($search !== '')
-                                    <a class="btn btn-outline-secondary" href="{{ route('user.perm.user.index') }}">Zurücksetzen</a>
-                                @endif
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="card-header">
-                        Benutzer
-                    </div>
-                    @if($users->count() <> 0)
-                        <div class="table-responsive">
-                            <table class="table table-striped mb-0">
-                                <thead>
-                                <tr>
-                                    <th>Name</th>
-                                    <th>E-Mail</th>
-                                    <th>Gruppen</th>
-                                    <th>Direkte Berechtigungen</th>
-                                    <th>Aktionen</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                @foreach($users as $user)
-                                    <tr>
-                                        <td>{{ $user->name }}</td>
-                                        <td>{{ $user->email }}</td>
-                                        <td>
-                                            @forelse($user->roles as $role)
-                                                <span class="badge text-bg-secondary">{{ $role->name }}</span>
-                                            @empty
-                                                -
-                                            @endforelse
-                                        </td>
-                                        <td>
-                                            @forelse($user->permissions as $permission)
-                                                <span class="badge text-bg-secondary">{{ $permission->name }}</span>
-                                            @empty
-                                                -
-                                            @endforelse
-                                        </td>
-                                        <td>
-                                            @can('assign', $user)
-                                                <a class="btn btn-sm btn-primary" href="{{ route('user.perm.user.edit', $user) }}">Bearbeiten</a>
-                                            @endcan
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="card-footer">
-                            {{ $users->links('vendor.pagination.bootstrap-4') }}
-                        </div>
-                    @else
-                        <div class="card-body">
-                            Keine Benutzer gefunden.
-                        </div>
-                    @endif
-                </div>
-            </div>
-        </div>
+        </form>
     </div>
+    <div class="row g-3">
+        @forelse($users as $user)
+            <div class="col-12 col-md-6 col-xl-4">
+                <article class="card h-100" data-assignment-user="{{ $user->id }}">
+                    <div class="card-body text-break">
+                        <h2 class="h5">{{ $user->name }}</h2>
+                        <p class="text-muted">{{ $user->email }}</p>
+                        <dl class="mb-0">
+                            <dt>{{ __('permissions_ui.roles') }}</dt><dd>{{ $user->roles->pluck('name')->implode(', ') ?: '—' }}</dd>
+                            <dt>{{ __('permissions_ui.direct') }}</dt><dd>{{ $user->permissions->pluck('name')->implode(', ') ?: '—' }}</dd>
+                        </dl>
+                    </div>
+                    <div class="card-footer">
+                        @can('assign', $user)
+                            <a class="btn btn-primary btn-sm" href="{{ route('user.perm.user.edit', $user) }}">{{ __('app.edit') }}</a>
+                        @else
+                            <span class="text-muted">{{ __('permissions_ui.protected') }}</span>
+                        @endcan
+                    </div>
+                </article>
+            </div>
+        @empty
+            <div class="col-12"><div class="card card-body"><x-common.state state="empty" :title="__('permissions_ui.no_users')" /></div></div>
+        @endforelse
+    </div>
+    <div class="mt-3">{{ $users->onEachSide(1)->links('vendor.pagination.bootstrap-4') }}</div>
+</div>
 @endsection

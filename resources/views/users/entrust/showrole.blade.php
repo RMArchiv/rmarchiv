@@ -1,95 +1,56 @@
 @extends('layouts.app')
-@section('pagetitle', 'gruppe verwalten')
+@section('pagetitle', __('permissions_ui.manage_role'))
 @section('content')
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>Gruppe verwalten</h1>
+<div class="container">
+    <x-common.page-heading :title="__('permissions_ui.manage_role').' – '.($role->display_name ?: $role->name)" :eyebrow="__('navigation.administration')" :description="$role->description" icon="fa-shield-alt" />
+    @include('users.entrust.partials.nav')
+    <x-common.form-errors />
+    @unless($canEditRole)
+        <x-common.state state="forbidden" :title="__('permissions_ui.protected_role')" class="mb-3" />
+    @endunless
+    <div class="row g-3">
+        <section class="col-lg-7">
+            <div class="card card-body">
+                <h2 class="h5">{{ __('permissions_ui.assigned') }} ({{ $perms->count() }})</h2>
+                <div class="d-grid gap-2">
+                    @forelse($perms as $item)
+                        <article class="border rounded p-3 text-break" data-assigned-permission>
+                            <h3 class="h6">{{ $item->display_name ?: $item->name }}</h3>
+                            <p class="text-muted mb-1">{{ $item->name }}</p>
+                            @if($item->description)<p>{{ $item->description }}</p>@endif
+                            @if($canEditRole && $item->id && ($isOwner || $item->name !== 'admin-user'))
+                                <x-common.confirm-delete :action="route('user.perm.removefromrole', [$roleid, $item->id])" />
+                            @endif
+                        </article>
+                    @empty
+                        <x-common.state state="empty" :title="__('permissions_ui.empty')" />
+                    @endforelse
                 </div>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-4">
-                @include('users.entrust.partials.nav')
-            </div>
-            <div class="col-md-8">
-                @if (count($errors) > 0)
-                    <div class="alert alert-warning">
-                        <h4 class="alert-heading">{{ trans('app.permission_show_roles') }}</h4>
-                        <ul class="mb-0">
-                            @foreach ($errors->all() as $error)
-                                <li><strong>{{ $error }}</strong></li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
-                <div class="card mb-3">
-                    <div class="card-header">
-                        Zugewiesene Berechtigungen
-                    </div>
-                    @if($perms->count() <> 0)
-                        <div class="table-responsive">
-                            <table class="table table-striped mb-0">
-                                <thead>
-                                <tr>
-                                    <th>Name</th>
-                                    <th>Anzeigename</th>
-                                    <th>Beschreibung</th>
-                                    <th>Aktionen</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                @foreach($perms as $r)
-                                    <tr>
-                                        <td>{{ $r->name }}</td>
-                                        <td>{{ $r->display_name }}</td>
-                                        <td>{{ $r->description }}</td>
-                                        <td>
-                                            <form method="POST" action="{{ route('user.perm.removefromrole', [$roleid, $r->id]) }}" class="m-0">
-                                                @csrf
-                                                <button type="submit" class="btn btn-sm btn-outline-danger">{{ trans('app.delete') }}</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
+        </section>
+        @if($canEditRole)
+            <section class="col-lg-5">
+                <div class="card">
+                    @if($permstoadd->isNotEmpty())
+                        <form method="POST" action="{{ route('user.perm.permtorole', $roleid) }}">
+                            @csrf
+                            <div class="card-body">
+                                <h2 class="h5">{{ __('permissions_ui.add_permission') }}</h2>
+                                <x-common.select-field name="perm" :label="__('permissions_ui.permissions')" required>
+                                    <option value="">{{ __('permissions_ui.choose') }}</option>
+                                    @foreach($permstoadd as $perm)
+                                        <option value="{{ $perm->id }}" @selected(old('perm') == $perm->id)>{{ $perm->name }} – {{ $perm->display_name }}</option>
+                                    @endforeach
+                                </x-common.select-field>
+                            </div>
+                            <div class="card-footer rm-form-actions"><button class="btn btn-primary" type="submit">{{ __('permissions_ui.add_permission') }}</button></div>
+                        </form>
                     @else
-                        <div class="card-body">
-                            Dieser Gruppe wurden keine Berechtigungen zugewiesen.
-                        </div>
+                        <div class="card-body"><x-common.state state="empty" :title="__('permissions_ui.no_available')" /></div>
                     @endif
                 </div>
-
-                <form method="POST" action="{{ route('user.perm.permtorole', $roleid) }}">
-                    @csrf
-                    <div class="card">
-                        <div class="card-header">
-                            Berechtigung hinzufügen
-                        </div>
-                        <div class="card-body">
-                            <div class="form-group">
-                                <label for='perm'>Berechtigung verknüpfen</label>
-                                <select class="form-control" name='perm' id='perm'>
-                                    <option value="0">Bitte Berechtigung wählen</option>
-                                    @foreach($permstoadd as $perm)
-                                        <option value="{{ $perm->id }}">{{ $perm->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="card-footer">
-                            <div class="float-end">
-                                <input class="btn btn-primary" type="submit" value="Senden">
-                            </div>
-                            <div class="clearfix"></div>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
+            </section>
+        @endif
     </div>
+</div>
 @endsection

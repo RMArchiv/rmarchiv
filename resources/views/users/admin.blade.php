@@ -1,47 +1,22 @@
 @extends('layouts.app')
-@section('pagetitle', trans('app.user_administration'))
+@section('pagetitle', __('app.user_administration'))
 @section('content')
-    <div id="content">
-        <form action="{{ url('users/admin', $user->id) }}" method="post" enctype="multipart/form-data">
-            {{ csrf_field() }}
-            <div class="rmarchivtbl" id="rmarchivbox_useradmin">
-                <h2>{{ trans('app.administration_of') }}: {{ $user->name }}</h2>
-
-                @if (count($errors) > 0)
-                <div class="rmarchivtbl errorbox">
-                    <h2>{{ trans('app.user_administration_error') }}</h2>
-                    <div class="content">
-                        @foreach ($errors->all() as $error)
-                            <strong>{{ $error }}</strong>
-                        @endforeach
-                    </div>
-                </div>
-                @endif
-
-                <div class="content">
-                    <div class="formifier">
-                        <div class='row' id='row_maker'>
-                            <label for='perm'>{{ trans('app.link_permission_to_user') }}</label>
-                            <select class="form-select" name='perm' id='perm'>
-                                <option value="0">{{ trans('app.choose_permission') }}</option>
-                                @foreach($perms as $perm)
-                                    @if($user->hasRole($perm->name))
-                                        <option selected="selected" value="{{ $perm->id }}">{{ $perm->name }}</option>
-                                    @else
-                                        <option value="{{ $perm->id }}">{{ $perm->name }}</option>
-                                    @endif
-                                @endforeach
-                            </select>
-                            <span> [<span class="req">req</span>]</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="foot">
-                    <input type="submit" value="{{ trans('app.submit') }}">
-                </div>
-            </div>
-
-
-        </form>
-    </div>
+<div class="container">
+    <x-common.page-heading :title="__('app.administration_of').': '.$user->name" :eyebrow="__('navigation.administration')" :description="__('permissions_ui.replace_role_help')" icon="fa-user-shield">
+        <x-slot:actions><a class="btn btn-secondary" href="{{ route('user.perm.user.edit', $user) }}">{{ __('permissions_ui.edit_user') }}</a></x-slot:actions>
+    </x-common.page-heading>
+    <x-common.form-errors />
+    <form class="card rm-logo-submit" method="POST" action="{{ url('users/admin', $user->id) }}">
+        @csrf
+        <div class="card-body">
+            <x-common.select-field name="perm" :label="__('permissions_ui.replace_role')" required>
+                <option value="">{{ __('permissions_ui.choose') }}</option>
+                @foreach($perms as $perm)
+                    <option value="{{ $perm->id }}" @selected(old('perm', $user->roles->first()?->id) == $perm->id)>{{ $perm->name }} – {{ $perm->display_name }}</option>
+                @endforeach
+            </x-common.select-field>
+        </div>
+        <div class="card-footer rm-form-actions"><a class="btn btn-secondary" href="{{ route('users.show', $user->id) }}">{{ __('app.cancel') }}</a><button class="btn btn-primary" type="submit">{{ __('permissions_ui.save') }}</button></div>
+    </form>
+</div>
 @endsection

@@ -69,7 +69,11 @@ class UserController extends Controller
     {
         $user = User::findOrFail($userid);
         $this->authorize('assign', $user);
-        return view('users.admin', ['user' => $user, 'perms' => UserRole::all()]);
+        return view('users.admin', ['user' => $user, 'perms' => UserRole::query()
+            ->when(!\Auth::user()->hasRole('owner'), fn ($query) => $query
+                ->whereNotIn('name', ['admin', 'owner'])
+                ->whereDoesntHave('permissions', fn ($permissions) => $permissions->where('name', 'admin-user')))
+            ->orderBy('name')->get()]);
     }
 
     public function admin_store(Request $request, $userid)

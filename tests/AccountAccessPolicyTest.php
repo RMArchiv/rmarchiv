@@ -79,6 +79,16 @@ final class AccountAccessPolicyTest extends TestCase
         $memberRole = DB::table('user_roles')->where('name', 'member')->value('id');
         $adminPerm = DB::table('user_permissions')->where('name', 'admin-user')->value('id');
         $url = '/users/perm/user/';
+        $this->actingAs($mod)->get('/users/perm/role')->assertForbidden();
+        $this->actingAs($admin)->get('/users/perm/role/'.$adminRole)->assertOk()
+            ->assertSee(__('permissions_ui.protected_role'))->assertDontSee('action="'.url('/users/perm/role/'.$adminRole).'"',false);
+        $this->get($url.$member->id)->assertOk()->assertSee(__('permissions_ui.replace_help'))
+            ->assertSee('id="roles_'.$adminRole.'"',false)->assertSee('id="permissions_'.$adminPerm.'"',false);
+        $this->get('/users/admin/'.$member->id)->assertOk()->assertDontSee('value="'.$adminRole.'"', false);
+        $this->get('/users/perm/user?q=assign-member')->assertOk()->assertSee('assign-member')->assertDontSee('assign-owner');
+        $this->get('/users/perm/permissions')->assertOk();
+        $this->from('/users/perm/role')->post('/users/perm/role',['name'=>'new-fixture-role','dname'=>'','desc'=>'Preserved fixture'])->assertRedirect('/users/perm/role')->assertSessionHasErrors('dname');
+        $this->get('/users/perm/role')->assertOk()->assertSee('value="new-fixture-role"',false)->assertSee('value="Preserved fixture"',false);
         $this->actingAs($mod)->postJson($url.$member->id, ['roles' => [$adminRole]])->assertForbidden();
         $this->actingAs($admin)->postJson($url.$admin->id, ['roles' => [$memberRole]])->assertForbidden();
         $this->postJson($url.$owner->id, ['roles' => [$memberRole]])->assertForbidden();

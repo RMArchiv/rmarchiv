@@ -1,91 +1,41 @@
 @extends('layouts.app')
-@section('pagetitle', 'benutzergruppen')
+@section('pagetitle', __('permissions_ui.roles'))
 @section('content')
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>Benutzergruppen</h1>
+<div class="container">
+    <x-common.page-heading :title="__('permissions_ui.roles')" :eyebrow="__('navigation.administration')" :description="__('permissions_ui.roles_intro')" icon="fa-shield-alt" />
+    @include('users.entrust.partials.nav')
+    <x-common.form-errors />
+    <div class="row g-3">
+        <section class="col-lg-7" aria-labelledby="rm-existing">
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5" id="rm-existing">{{ __('permissions_ui.existing') }} ({{ $roles->count() }})</h2>
+                    <div class="d-grid gap-2">
+                        @forelse($roles as $item)
+                            <article class="border rounded p-3 text-break" data-permission-item>
+                                <h3 class="h6 mb-1"><a href="{{ action('UserPermissionController@showRole', $item->id) }}">{{ $item->display_name ?: $item->name }}</a></h3>
+                                <p class="text-muted mb-1">{{ $item->name }}</p>
+                                @if($item->description)<p class="mb-0">{{ $item->description }}</p>@endif
+                            </article>
+                        @empty
+                            <x-common.state state="empty" :title="__('permissions_ui.empty')" />
+                        @endforelse
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-4">
-                @include('users.entrust.partials.nav')
-            </div>
-            <div class="col-md-8">
-                @if (count($errors) > 0)
-                    <div class="alert alert-warning">
-                        <h4 class="alert-heading">{{ trans('app.add_permission_role') }}</h4>
-                        <ul class="mb-0">
-                            @foreach ($errors->all() as $error)
-                                <li><strong>{{ $error }}</strong></li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
-                <div class="card mb-3">
-                    <div class="card-header">
-                        Vorhandene Gruppen
-                    </div>
-                    @if($roles->count() <> 0)
-                        <div class="table-responsive">
-                            <table class="table table-striped mb-0">
-                                <thead>
-                                <tr>
-                                    <th>Name</th>
-                                    <th>Anzeigename</th>
-                                    <th>Beschreibung</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                @foreach($roles as $r)
-                                    <tr>
-                                        <td><a href="{{ action('UserPermissionController@showRole', $r->id) }}">{{ $r->name }}</a></td>
-                                        <td>{{ $r->display_name }}</td>
-                                        <td>{{ $r->description }}</td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    @else
-                        <div class="card-body">
-                            Keine Benutzergruppen vorhanden bisher.
-                        </div>
-                    @endif
+        </section>
+        <section class="col-lg-5" aria-labelledby="rm-create">
+            <form method="POST" action="{{ route('user.perm.role.store') }}" class="card">
+                @csrf
+                <div class="card-body d-grid gap-3">
+                    <h2 class="h5 mb-0" id="rm-create">{{ __('permissions_ui.roles_create') }}</h2>
+                    @include('users.entrust.partials.definition-fields')
                 </div>
-
-                <form method="POST" action="{{ route('user.perm.role.store') }}">
-                    @csrf
-                    <div class="card">
-                        <div class="card-header">
-                            Gruppe hinzufügen
-                        </div>
-                        <div class="card-body">
-                            <div class="form-group mb-3">
-                                <label for="name">Name</label>
-                                <input class="form-control" name="name" id="name" value="" placeholder="admin"/>
-                            </div>
-                            <div class="form-group mb-3">
-                                <label for="dname">Angezeigter Name</label>
-                                <input class="form-control" name="dname" id="dname" value="" placeholder="Administrator"/>
-                            </div>
-                            <div class="form-group">
-                                <label for="desc">Beschreibung</label>
-                                <input class="form-control" name="desc" id="desc" value="" placeholder="Megaadmin in da house"/>
-                            </div>
-                        </div>
-                        <div class="card-footer">
-                            <div class="float-end">
-                                <input class="btn btn-primary" type="submit" value="Senden">
-                            </div>
-                            <div class="clearfix"></div>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
+                <div class="card-footer rm-form-actions">
+                    <button class="btn btn-primary" type="submit">{{ __('app.submit') }}</button>
+                </div>
+            </form>
+        </section>
     </div>
+</div>
 @endsection

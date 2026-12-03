@@ -140,3 +140,7 @@ Gemeinsamer Seitenkopf mit Spieletitel und Rücklink, chronologische Karten mit 
 ### Community-Benutzerliste, Online- und Aktivitätsansichten (#541)
 
 Redaktionelle Seitenköpfe, gemeinsame Quernavigation, responsive Mitgliedskarten mit nativen Details und Beitragszahl, bestehende Rollenanzeige und zulässige PN-Aktion, Online- und Aktivitätskarten mit lokalisierten Zeiten und Fallbacks. 25 Einträge pro Seite, gemeinsame Leerzustände, de/en/es. Online-Ziele weiterhin ausschließlich über UserOnline::publicPlace; keine E-Mail-Adressen oder privaten Pfade. Alte funktionslose Edit-/Delete-Buttons entfallen; tatsächliche Rollenverwaltung separat.
+
+### Rollen- und Berechtigungsverwaltung (#542)
+
+Sechs vorhandene Verwaltungsansichten im gemeinsamen redaktionellen Muster, Quernavigation, Rollen-/Rechtekarten mit technischen und sichtbaren Namen, native Erstellungsformulare mit Feldfehlern/Alteingabe, Suchfeld, Benutzerkarten, geschützte Zuweisungen und bestätigte Rechteentfernung. Bestehende serverseitige Grenzen bleiben verbindlich; unzulässige Aktionen in der UI nicht anbieten. Bei Speicherung explizit auf vollständigen Ersatz der Zuweisungen bzw. der bisherigen Rollen im Legacy-Formular hinweisen. de/en/es; keine neue Berechtigungslogik, kein vorgezogenes Admin-Dashboard.

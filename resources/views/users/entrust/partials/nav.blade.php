@@ -1,16 +1,6 @@
-<div class="card mb-3">
-    <div class="card-header">
-        Benutzerberechtigungen
-    </div>
-    <div class="list-group list-group-flush">
-        <a href="{{ url('/users/perm/role') }}" class="list-group-item list-group-item-action{{ request()->is('users/perm/role') || request()->is('users/perm/role/*') ? ' active' : '' }}">
-            Gruppen
-        </a>
-        <a href="{{ url('/users/perm/permissions') }}" class="list-group-item list-group-item-action{{ request()->is('users/perm/permissions') || request()->is('users/perm/permissions/*') ? ' active' : '' }}">
-            Berechtigungen
-        </a>
-        <a href="{{ route('user.perm.user.index') }}" class="list-group-item list-group-item-action{{ request()->is('users/perm/user') || request()->is('users/perm/user/*') ? ' active' : '' }}">
-            Benutzer zuweisen
-        </a>
-    </div>
-</div>
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="{{ __('permissions_ui.title') }}">
+    @foreach(['users/perm/role'=>'roles','users/perm/permissions'=>'permissions','users/perm/user'=>'assignments'] as $path=>$label)
+        @php($active = request()->is($path, $path.'/*'))
+        <a class="btn {{ $active ? 'btn-primary' : 'btn-secondary' }}" href="{{ url($path) }}" @if($active) aria-current="page" @endif>{{ __('permissions_ui.'.$label) }}</a>
+    @endforeach
+</nav>

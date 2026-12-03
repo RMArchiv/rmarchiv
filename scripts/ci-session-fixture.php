@@ -46,6 +46,9 @@ foreach (['create-games', 'admin-user', 'create-game-comments', 'create-faq', 'c
         ?: \DB::table('user_permissions')->insertGetId(['name' => $permission]);
     \DB::table('user_permission_role')->insertOrIgnore(['role_id' => $role, 'permission_id' => $id]);
 }
+$permissionsOwner = \Tests\Support\ArchiveFixtures::account('ci-permissions-owner', 'owner');
+$ownerRole = \DB::table('user_roles')->where('name','owner')->value('id');
+\DB::table('user_permission_role')->insertOrIgnore(['role_id'=>$ownerRole,'permission_id'=>\DB::table('user_permissions')->where('name','admin-user')->value('id')]);
 $logoAdmin = \Tests\Support\ArchiveFixtures::account('ci-logo-admin', 'ci-logo-admin');
 $logoRole = \DB::table('user_roles')->where('name', 'ci-logo-admin')->value('id');
 $logoPermission = \DB::table('user_permissions')->where('name','admin-games')->value('id')

@@ -1,0 +1,13 @@
+# Übergabe P02-04 — Rollen- und Berechtigungsverwaltung (#542)
+
+Ausgang e271e2a6, dev sauber und synchron. AGENTS, STATUS, vorheriger Handoff, bestehende Controller, UserPolicy, Formkomponenten und Tests geprüft. Unabhängige UI-Arbeit nach ADR-0007. CI 47003009822 für e271e2a6 vollständig success, 244 Tests/4953 Assertions und vollständiger isolierter Browser inkl. Community-Verzeichnis, Online-/Aktivitätsansicht, Tastatur; #541 geschlossen.
+
+## Umsetzung
+
+Issue vor Umsetzung angelegt. Sechs bestehende Ansichten modernisiert: Rollenliste/-anlage, Berechtigungsliste/-anlage, Rollendetail, Benutzerzuweisungsliste mit Suche, Mehrfachzuweisung, Legacy-Einzelrollenzuweisung. Gemeinsame Seitenköpfe, Quernavigation, native Eingabefelder und Validierungsfeedback, Alteingaben, Leerzustände, lokalisierte Beschriftungen und Erfolgsstatus de/en/es. Bestehende Daten, URLs, POST-Feldnamen und Middleware erhalten. Bestehende authorizeRole-Logik in canEditRole gemeinsam mit Anzeige genutzt; kein neues Autorisierungskriterium. Geschützte Rollen/Rechte entsprechend bisherigen POST-Bedingungen deaktiviert oder nicht angeboten, bereits zugewiesene Rechte nicht erneut als Auswahl. Entfernungsaktion mit nativer Bestätigung; Formulare erklären Ersatz der bisherigen Zuweisungen. Keine Schema-, Asset- oder Rechteänderung.
+
+## Nachweise / Rest
+
+PHP-Lint Controller, Test, CI-Fixture und drei Sprachdateien, 239 kompilierte Views, JS-Syntaxprüfungen, view:clear erfolgreich. Autorisierter DEV-Chromium-Smoke mit QA-Owner: sechs Ansichten (Rollenliste/-detail, Berechtigungsliste, Benutzerliste/-detail, Legacy-Formular), jeweils 320/390/768/1024/1440 Classic/Modern (60 Kombinationen), ohne horizontalen Überlauf. Gastschutz, Feldlabels, native Bestätigung und vorhandene Auswahlfelder geprüft; keine administrativen Mutationen auf DEV. Reproduzierbar mit scripts/dev-permissions-browser.cjs und ausschließlich lokal bereitgestellter schreibgeschützt gemounteter Credential-Datei. Browsercontainer entfernt, keine personenbezogenen Daten/Zugangsdaten ausgegeben.
+
+Featuretests für Admin-/Moderatorgrenzen und Fehler-/Werteerhalt ergänzt; isolierte Browser-Fixture mit separatem Owner und synthetischer Rollen-/Berechtigungsanlage, Verknüpfung/Entfernung, Benutzerzuweisung und 50 Layoutkombinationen vorbereitet. Neue isolierte CI noch nicht ausgeführt. #542 offen bis grün. Keine destruktive Suite gegen DEV. Rückrollpfad gezielter Revert und view:clear. Nächster Schritt: CI auswerten, #542 bei belegtem Erfolg schließen, Benutzersperren, Benutzerkommentaransicht und Übersetzungsverwaltung modernisieren; P02-04 und Gate-Abhängigkeiten unverändert. Keine Produktion.
