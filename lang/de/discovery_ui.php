@@ -1,9 +1,10 @@
 <?php
 
 return [
-    'search_intro' => 'Durchsuche das Spielearchiv nach Titel oder Untertitel und öffne passende Vorschläge direkt.',
+    'relevance' => 'Relevanz',
+    'search_intro' => 'Durchsuche Spiele nach Titel, Untertitel, Entwickler, Tags oder Beschreibung und öffne passende Vorschläge direkt.',
     'search_label' => 'Spiele suchen',
-    'search_hint' => 'Gib einen Spieltitel oder einen Teil davon ein.',
+    'search_hint' => 'Gib einen Spieltitel, Entwickler oder ein Stichwort ein.',
     'results_for' => 'Ergebnisse für „:term“',
     'games' => '{0} Keine Spiele|{1} :count Spiel|[2,*] :count Spiele',
     'tags' => 'Schlagworte',

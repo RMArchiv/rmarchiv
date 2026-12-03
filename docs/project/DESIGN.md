@@ -212,3 +212,7 @@ Native Details-Gruppe, lokal im Browser bis zwölf benannte Filter, max. 60 Zeic
 ### Kompakte mobile Katalogfilter (#564)
 
 Native Inline-Disclosure statt modalem Overlay, ein bestehendes GET-Formular. Unter 768px initial mit JS eingeklappt (Tag-Suche ausgenommen), Desktop standardmäßig offen, No-JS offen und nativ einklappbar. Größenwechsel nach Desktop öffnet, nach Mobil bleibt Zustand erhalten, um fokussierte Eingaben nicht zu verstecken. Anzahl aktiver Einschränkungen aus normalisierten Filtern, direkte Reset-/Trefferlinks auf Mobil, einspaltige Eingaben und 44px Bedienflächen. Keine doppelten IDs/Formulare, kein Fokus-Trap oder neuer Query-/Sichtbarkeitsvertrag. DE/EN/ES, Classic/Modern.
+
+### Gemeinsame Spielsuche (#565)
+
+Suchseite und beide globalen Vorschlags-Endpunkte verwenden dieselbe sichtbarkeitsgeprüfte Spiel-Query. Relevanz standardmäßig exakter Titel, Titelpräfix/-teil, Untertitel, Entwickler, Tags, Beschreibung; stabile Ties, explizite Altsortierungen bleiben erreichbar. Vorschläge begrenzt auf 12 ab zwei Zeichen (Header weiterhin max. 8), Tastatur/Debounce/Abort und No-JS-Form erhalten. Reale Datenbank-Metadaten, keine Freigabe privater Spiele durch Suchindex oder Snippet. DE/EN/ES. Kein neuer externer Indexdienst; weitere Kategorien, Tippfehlertoleranz und Indexentscheidung separat.

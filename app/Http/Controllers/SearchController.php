@@ -1,48 +1,30 @@
 <?php
 
-/*
- * rmarchiv.de
- * (c) 2016-2017 by Marcel 'ryg' Hering
- */
-
 namespace App\Http\Controllers;
 
-use App\Models\Game;
+use App\Support\GameSearch;
+use App\Support\GameListOrder;
 use Illuminate\Http\Request;
-use App\Helpers\DatabaseHelper;
 
 class SearchController extends Controller
 {
-    public function index($orderby = 'title', $direction = 'asc', $query = '')
+    public function index($orderby = 'relevance', $direction = 'asc', $query = '')
     {
-        if ($query == '') {
-            return view('search.index');
-        } else {
-            abort_if(mb_strlen($query) > 255, 422);
-            [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
-            $rows = \App\Support\GameListOrder::pageSize(\Auth::user()?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
-            $games = Game::withCatalogRows()
-                ->visibleTo(\Auth::user())
-                ->where(fn ($games) => $games->where('title', 'LIKE', '%'.$query.'%')
-                    ->orWhere('subtitle', 'LIKE', '%'.$query.'%'));
-            $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate($rows);
-
-            return view('search.index', [
-                'games'     => $games,
-                'term'      => $query,
-                'orderby'   => $orderby,
-                'direction' => $direction,
-            ]);
-        }
+        $term = GameSearch::term($query);
+        if ($term === '') return view('search.index');
+        [$orderby, $direction] = GameSearch::normalizeOrder($orderby, $direction);
+        $viewer = \Auth::user();
+        $rows = GameListOrder::pageSize($viewer?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
+        $games = GameSearch::order(GameSearch::query($term,$viewer)->withCatalogRows(),$term,$orderby,$direction)->paginate($rows);
+        return response()->view('search.index', compact('games','term','orderby','direction'))
+            ->header('Cache-Control','private, no-store');
     }
 
-    public function search(Request $request, $orderby = 'title', $direction = 'asc')
+    public function search(Request $request, $orderby = 'relevance', $direction = 'asc')
     {
         $data = $request->validate(['term' => 'nullable|string|max:255']);
-        [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
-
-        return redirect()->route('search.index.sorted', [
-            $orderby, $direction, $data['term'] ?? '',
-        ]);
+        $term = GameSearch::term($data['term'] ?? '');
+        [$orderby, $direction] = GameSearch::normalizeOrder($orderby,$direction);
+        return redirect()->route('search.index.sorted', [$orderby,$direction,$term]);
     }
 }

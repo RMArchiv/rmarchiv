@@ -11,13 +11,14 @@
         'views' => 'app.popularity',
         'comments' => 'app.comments',
     ];
+    if ($action === 'SearchController@index') $sortOptions = ['relevance'=>'discovery_ui.relevance'] + $sortOptions;
 @endphp
 <li class="list-group-item rm-catalog-sorting action">
     <span class="text-capitalize">{{ trans('app.sort.order_by') }}:</span>
     @foreach($sortOptions as $column => $label)
         @php
             $selected = $orderby === $column;
-            $nextDirection = $selected && $direction === 'asc' ? 'desc' : 'asc';
+            $nextDirection = $column !== 'relevance' && $selected && $direction === 'asc' ? 'desc' : 'asc';
             $params = isset($id) ? [$id, $column, $nextDirection] : [$column, $nextDirection];
             if (isset($term)) {
                 $params[] = $term;

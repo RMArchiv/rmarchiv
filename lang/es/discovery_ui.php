@@ -1,9 +1,10 @@
 <?php
 
 return [
-    'search_intro' => 'Busca en el archivo por título o subtítulo, o abre una sugerencia directamente.',
+    'relevance' => 'Relevancia',
+    'search_intro' => 'Busca juegos por título, subtítulo, desarrollador, etiquetas o descripción y abre sugerencias directamente.',
     'search_label' => 'Buscar juegos',
-    'search_hint' => 'Introduce un título de juego o una parte.',
+    'search_hint' => 'Introduce un título, desarrollador o palabra clave.',
     'results_for' => 'Resultados para «:term»',
     'games' => '{0} Sin juegos|{1} :count juego|[2,*] :count juegos',
     'tags' => 'Etiquetas',

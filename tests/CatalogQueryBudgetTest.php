@@ -83,8 +83,14 @@ final class CatalogQueryBudgetTest extends TestCase
         $this->assertLessThanOrEqual(24,count($gridQueries));
         [$response, $queries] = $this->queries('/search/title/asc/Query');
         $response->assertSee('Query fixture 12')->assertSee('Query developer fixture');
-        $this->assertSame(1, $this->countTable($queries, 'games_developer'));
+        // EXISTS matching in count/results is not per-row eager loading.
+        $this->assertCount(1, array_filter($queries, fn ($q) => str_contains($q['query'], 'laravel_through_key')));
         $this->assertLessThanOrEqual(20, count($queries));
+        [$suggestions, $suggestionQueries] = $this->queries('/ac_search_new/Query');
+        $this->assertCount(12, $suggestions->json());
+        $this->assertCount(12, array_unique(array_column($suggestions->json(), 'id')));
+        $this->assertCount(1, array_filter($suggestionQueries, fn ($q) => str_contains($q['query'], 'laravel_through_key')));
+        $this->assertLessThanOrEqual(20, count($suggestionQueries));
         $this->actingAs($owner)->post('/user_settings/nsfw', ['show_nsfw' => 1])->assertRedirect();
         $this->get('/games')->assertOk()->assertSee('Synthetic Restricted Game');
         $this->get('/users/'.$owner->id)->assertOk();

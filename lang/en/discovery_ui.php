@@ -1,9 +1,10 @@
 <?php
 
 return [
-    'search_intro' => 'Search the game archive by title or subtitle, or open a matching suggestion directly.',
+    'relevance' => 'Relevance',
+    'search_intro' => 'Search games by title, subtitle, developer, tags or description and open matching suggestions directly.',
     'search_label' => 'Search games',
-    'search_hint' => 'Enter a game title or part of it.',
+    'search_hint' => 'Enter a game title, developer or keyword.',
     'results_for' => 'Results for “:term”',
     'games' => '{0} No games|{1} :count game|[2,*] :count games',
     'tags' => 'Tags',

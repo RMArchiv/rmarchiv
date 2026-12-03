@@ -58,7 +58,7 @@ const sizes=process.argv.slice(2).map(Number);
      assert.equal(await search.inputValue(),'Mond');
      const searchResponse=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST' && new URL(r.url()).pathname==='/search'),page.locator('.rm-global-search button[type=submit]').click()]);
      assert.equal(searchResponse[0].status(),302);
-     await page.waitForURL(url=>url.pathname.startsWith('/search/title/asc/Mond'));
+     await page.waitForURL(url=>url.pathname.startsWith('/search/relevance/asc/Mond'));
      await check();
      await visit('/games');
      if(width===390){
@@ -77,6 +77,6 @@ const sizes=process.argv.slice(2).map(Number);
   }
   const context=await browser.newContext({javaScriptEnabled:false,viewport:{width:320,height:900},serviceWorkers:'block'});
   await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
-  try{const page=await context.newPage();await page.goto(origin+'/games');if(await page.locator('#cookies .cookies-close').isVisible()) await page.locator('#cookies .cookies-close').click();assert.ok(await page.locator('#rm-navigation a[href$="/games"]').isVisible());await page.locator('#rm-navigation details').first().locator('summary').click();assert.ok(await page.locator('#rm-navigation a[href$="/tags"]').isVisible());await page.locator('#rm-global-term').fill('Mond');await Promise.all([page.waitForURL(url=>url.pathname.startsWith('/search/title/asc/Mond')),page.locator('#rm-global-term').press('Enter')]);console.log('no-JS navigation and search passed');}finally{await context.close();}
+  try{const page=await context.newPage();await page.goto(origin+'/games');if(await page.locator('#cookies .cookies-close').isVisible()) await page.locator('#cookies .cookies-close').click();assert.ok(await page.locator('#rm-navigation a[href$="/games"]').isVisible());await page.locator('#rm-navigation details').first().locator('summary').click();assert.ok(await page.locator('#rm-navigation a[href$="/tags"]').isVisible());await page.locator('#rm-global-term').fill('Mond');await Promise.all([page.waitForURL(url=>url.pathname.startsWith('/search/relevance/asc/Mond')),page.locator('#rm-global-term').press('Enter')]);console.log('no-JS navigation and search passed');}finally{await context.close();}
  }finally{await browser.close();}
 })().catch(error=>{console.error(error.message);process.exitCode=1;});
