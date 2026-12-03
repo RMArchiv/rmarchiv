@@ -121,7 +121,7 @@
                 @error('msg')<p class="text-danger" id="msg-error">{{ $message }}</p>@enderror
                 <p class="form-text">{{ __('content_media.comment_help') }}</p>
                 <p><a href="{{ url('/faq') }}#markdown">{{ __('app.markdown_is_usable_here') }}</a></p>
-                <button class="btn btn-primary" id="submit">{{ __('app.submit') }}</button>
+                <button type="submit" class="btn btn-primary" id="submit">{{ __('app.submit') }}</button>
             </form>
         </section>
     @endif

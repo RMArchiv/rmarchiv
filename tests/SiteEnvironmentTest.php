@@ -57,6 +57,22 @@ final class SiteEnvironmentTest extends TestCase
             ->assertSee('403', false);
     }
 
+    public function test_error_templates_are_localized_and_do_not_disclose_exceptions(): void
+    {
+        config(['app.debug' => false]);
+        foreach ([400,401,403,404,405,408,419,429,500,501,503] as $status) {
+            Route::middleware('web')->get('/_test-error-'.$status, function () use ($status) {
+                abort($status, '<b>internal-error-fixture</b>', $status === 503 ? ['Retry-After'=>'2'] : []);
+            });
+            $response = $this->get('/_test-error-'.$status)
+                ->assertStatus($status)->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertSee('name="robots" content="noindex, nofollow"',false)
+                ->assertSee('id="rm-theme-footer"',false)->assertSee((string)$status)
+                ->assertDontSee('internal-error-fixture',false)->assertDontSee('fonts.googleapis.com',false);
+            if ($status === 503) $response->assertHeader('Retry-After','2');
+        }
+    }
+
     public function test_public_indexing_requires_production_configuration_and_host(): void
     {
         $environment = app()->environment();

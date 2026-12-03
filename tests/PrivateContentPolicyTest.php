@@ -31,7 +31,9 @@ final class PrivateContentPolicyTest extends TestCase
     {
         $user = ArchiveFixtures::account('blocked-session', 'member', true);
         $game = ArchiveFixtures::game($user);
-        $this->actingAs($user)->get('/')->assertForbidden()->assertSee(__('app.account_suspended'));
+        $this->actingAs($user)->get('/')->assertForbidden()->assertSee(__('app.account_suspended'))
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('action="'.url('/logout').'"',false);
         $this->postJson('/savegames/'.$game['file'].'/1', ['data' => 'fixture'])->assertForbidden();
         $this->postJson('/reports/add/game/'.$game['game'], ['msg' => 'Fixture report'])->assertForbidden();
         $this->assertDatabaseMissing('games_savegames', ['user_id' => $user->id]);

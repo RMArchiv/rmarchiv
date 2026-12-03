@@ -1062,7 +1062,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
             }
         }
         await editorPage.locator('#rating-up').check();
-        await editorPage.evaluate(()=>window.rmarchivEditors.msg.setData('<p>CI resource rating fixture</p>'));
+        await editorPage.evaluate(()=>window.rmarchivEditors.msg.setData('CI resource rating fixture'));
         await Promise.all([editorPage.waitForNavigation({waitUntil:'domcontentloaded'}),editorPage.locator('#resource-reply button[type=submit]').click()]);
         await editorPage.goto(resourceDetailUrl);
         assert.equal(await editorPage.locator('[data-resource-average]').innerText(),'1.00');
@@ -1094,6 +1094,49 @@ const sessionName = '__Host-rmarchiv-dev-session';
         const catalog = await editorPage.evaluate(async () => (await fetch('/api/v3/games')).json());
         const game = catalog.data.find(game => game.title === 'Synthetic Public Game');
         assert.ok(game);
+        // The player UI shell is not a runtime/gameplay release test.
+        await editorPage.goto(origin+'/games/'+game.id);
+        const fileLabel=await editorPage.locator('.rm-gamefile-card').first().getAttribute('aria-labelledby');
+        const playerFileId=fileLabel.match(/^rm-gamefile-(\d+)$/)[1];
+        const playerBlock=route=>route.abort();
+        await editorPage.route('**/index.js',playerBlock);
+        try {
+            assert.equal((await editorPage.goto(origin+'/player/'+playerFileId+'/play')).status(),200);
+            assert.equal(await editorPage.locator('#canvas').getAttribute('tabindex'),'0');
+            assert.ok(await editorPage.locator('#controls-fullscreen').getAttribute('aria-label'));
+            for(const width of [320,390,768,1024,1440]){
+                await editorPage.setViewportSize({width,height:900});
+                for(const theme of ['classic','modern']){
+                    await editorPage.locator('#rm-theme-footer').selectOption(theme);
+                    assert.ok(await editorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1));
+                }
+            }
+            const capture=await editorPage.evaluate(()=>{
+                const test=el=>{el.focus();const event=new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true});el.dispatchEvent(event);return event.defaultPrevented};
+                return {outside:test(document.getElementById('controls-fullscreen')),inside:test(document.getElementById('canvas'))};
+            });
+            assert.deepEqual(capture,{outside:false,inside:true});
+        } finally {await editorPage.unroute('**/index.js',playerBlock);}
+        assert.equal((await editorPage.goto(origin+'/playermv/'+playerFileId+'/play')).status(),503);
+        assert.equal(await editorPage.locator('#mv-frame').count(),0);
+        assert.ok(await editorPage.locator('main [data-state=disabled]').isVisible());
+        const errorContext=await newContext();
+        const errorPage=await errorContext.newPage();
+        for(const [path,status] of [['/games/2147483647',404],['/logo/admin',403],['/logout',405]]){
+            const result=await errorPage.goto(origin+path);
+            assert.equal(result.status(),status);
+            assert.equal(result.headers()['x-robots-tag'],'noindex, nofollow');
+            assert.equal(await errorPage.locator('meta[name=robots]').getAttribute('content'),'noindex, nofollow');
+            for(const width of [320,390,768,1024,1440]){
+                await errorPage.setViewportSize({width,height:900});
+                for(const theme of ['classic','modern']){
+                    await errorPage.locator('#rm-theme-footer').selectOption(theme);
+                    assert.ok(await errorPage.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1));
+                }
+            }
+        }
+        await errorContext.close();
+        console.log('Isolated Player UI shell, disabled MV and error layouts passed.');
         // Verify the real editor layout in the isolated authenticated environment.
         for (const width of [320,390,768,1024,1440]) {
             await editorPage.setViewportSize({width,height:900});

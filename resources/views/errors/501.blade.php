@@ -1,12 +1,7 @@
-@extends('layouts.app')
-@section('pagetitle', trans('app.501_error'))
-@section('content')
-    <div id="content">
-        <h1>fünf null eins</h1>
-        <br>
-        <h2>Herzlichen Glückwunsch!</h2>
-        <br>
-        <h3>Du hast eine Seite gefunden, dessen Features noch nicht implementiert wurden.</h3>
-        <h3>Sei stolz, aber versuche es noch mal <a href="{{ url('/') }}">hiermit</a>.</h3>
-    </div>
+@extends('errors.layout')
+@section('title', __('error_ui.title_501'))
+@section('kicker', '501')
+@section('description', __('error_ui.description_501'))
+@section('actions')
+    <a class="rm-error-action" href="{{ url('/') }}">{{ __('app.return_home') }}</a>
 @endsection

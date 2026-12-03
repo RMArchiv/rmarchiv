@@ -2,147 +2,43 @@
 @section('pagetitle', trans('app.webplayer').': '.$game->title)
 @section('content')
     <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ $game->title }} <small>{{ $game->subtitle }}</small></h1>
-                    {!! Breadcrumbs::render('webplayer', $game, $gamefileid) !!}
-                </div>
-            </div>
-        </div>
+        <x-common.page-heading :title="$game->title" :description="$game->subtitle" :eyebrow="__('app.webplayer')" icon="fa-gamepad">
+            {!! Breadcrumbs::render('webplayer', $game, $gamefileid) !!}
+            <x-slot:actions><a class="btn btn-secondary" href="{{ route('games.show', $game) }}">{{ __('error_ui.back_game') }}</a></x-slot:actions>
+        </x-common.page-heading>
         <div class="row">
             <style>
-                :root {
-                    --color-gray: hsl(0, 0%, 55%);
-                    --controls-size: 10vh;
-                }
-
-                @media (orientation: landscape) {
-                    :root {
-                        --controls-size: 20vh;
-                    }
-                }
-
-                html {
-                    touch-action: none;
-                }
-
-                body {
-                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-                    margin: 0;
-                    color: white;
-                    background: black;
-                }
-
-                .unselectable {
-                    -webkit-touch-callout: none;
-                    -webkit-user-select: none;
-                    user-select: none;
-                }
-
-                #status {
-                    font-size: 1.5rem;
-                    color: var(--color-gray);
-                    text-align: center;
-                }
-
-                #controls {
-                    position: relative;
-                    text-align: right;
-                    z-index: 10;
-                }
-
-                #controls button {
-                    -webkit-appearance: button;
-                    display: inline-flex;
-                    background: transparent;
-                    border: 0;
-                    color: white;
-                    font-family: inherit;
-                    font-size: 1em;
-                    line-height: inherit;
-                    cursor: pointer;
-                    padding: 0.5rem;
-                }
-
-                #controls svg {
-                    pointer-events: none;
-                }
-
-                #canvas {
-                    position: inherit;
-                    /*top: 50%;*/
-                    /*left: 50%;*/
-                    width: 100%;
-                    height: 100%;
-                    border: 0;
-                    image-rendering: pixelated;
-                    image-rendering: crisp-edges;
-                    /*transform: translate(-50%, -50%);*/
-                }
-
-                img#canvas {
-                    object-fit: contain;
-                }
-
-                #dpad,
-                #apad {
-                    position: fixed;
-                    bottom: 1rem;
-                }
-
-                #dpad {
-                    left: 1rem;
-                }
-
-                #apad {
-                    right: 1rem;
-                }
-
-                #dpad svg {
-                    width: calc(2 * var(--controls-size));
-                    height: calc(2 * var(--controls-size));
-                    fill: var(--color-gray);
-                }
-
-                #dpad svg rect {
-                    opacity: 0.4;
-                }
-
-                #apad > * {
-                    width: var(--controls-size);
-                    height: var(--controls-size);
-                    background-color: var(--color-gray);
-                    border-radius: 50%;
-                }
-
-                #apad > :last-child {
-                    position: relative;
-                    right: var(--controls-size);
-                }
-
-                #dpad path:not(.active),
-                #apad > *:not(.active) {
-                    opacity: 0.4;
-                }
+                .rm-easyrpg { --control-color: #b6c4d6; --controls-size: clamp(2.5rem, 9vw, 4.5rem); min-width:0; }
+                .rm-easyrpg #viewport { position:relative; background:#000; touch-action:none; min-width:0; overflow:hidden; }
+                .rm-easyrpg #viewport:fullscreen { display:grid; place-items:center; width:100%; height:100%; }
+                .rm-easyrpg .unselectable { -webkit-touch-callout:none; user-select:none; }
+                .rm-easyrpg #status { overflow-wrap:anywhere; }
+                .rm-easyrpg #canvas { display:block; width:100%; max-width:100%; height:auto; border:0; image-rendering:pixelated; image-rendering:crisp-edges; }
+                .rm-easyrpg #viewport:fullscreen #canvas { width:100%; height:100%; object-fit:contain; }
+                .rm-easyrpg #dpad,.rm-easyrpg #apad { position:absolute; bottom:.5rem; touch-action:none; }
+                .rm-easyrpg #dpad { left:.5rem; }
+                .rm-easyrpg #apad { right:.5rem; }
+                .rm-easyrpg #dpad svg { width:calc(2 * var(--controls-size));height:calc(2 * var(--controls-size));fill:var(--control-color); }
+                .rm-easyrpg #apad > * { width:var(--controls-size); height:var(--controls-size);background:var(--control-color);border-radius:50%; }
+                .rm-easyrpg #apad > :last-child { position:relative;right:var(--controls-size); }
+                .rm-easyrpg #dpad rect,.rm-easyrpg #dpad path:not(.active),.rm-easyrpg #apad > *:not(.active) { opacity:.4; }
             </style>
             <div class="col-md-12">
-                <div class="card">
-                    <div class="card-header">
-                        <div class="float-end" id="controls">
-                            <button id="controls-fullscreen" class="unselectable">
+                <div class="card rm-easyrpg">
+                    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div id="controls">
+                            <button id="controls-fullscreen" type="button" class="btn btn-secondary unselectable" aria-label="{{ __('error_ui.fullscreen') }}">
                                 <svg viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg" width="25" height="25"><path d="M13.5 13.5H10m3.5 0V10m0 3.5l-4-4m.5-8h3.5m0 0V5m0-3.5l-4 4M5 1.5H1.5m0 0V5m0-3.5l4 4m-4 4.5v3.5m0 0H5m-3.5 0l4-4" stroke="currentColor"></path></svg>
                             </button>
                         </div>
 
-                        EasyRPG Player Status:
-                        <div id="status"></div>
+                        <div>{{ __('error_ui.player_status') }}: <span id="status" role="status" aria-live="polite">{{ __('app.player_loading') }}</span></div>
                     </div>
                     <div class="card-body text-center">
-                        <div id="viewport">
-                            <canvas id="canvas" tabindex="-1" class="unselectable"></canvas>
+                        <div id="viewport" role="group" aria-label="{{ __('error_ui.player_controls') }}">
+                            <canvas id="canvas" tabindex="0" class="unselectable" aria-label="{{ __('error_ui.canvas') }}"></canvas>
 
-                            <div id="dpad" class="unselectable">
+                            <div id="dpad" class="unselectable" aria-hidden="true">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
                                     <path id="dpad-up" data-key="ArrowUp" data-key-code="38" d="M48,5.8C48,2.5,45.4,0,42,0H29.9C26.6,0,24,2.4,24,5.8V24h24V5.8z" />
                                     <path id="dpad-right" data-key="ArrowRight" data-key-code="39" d="M66.2,24H48v24h18.2c3.3,0,5.8-2.7,5.8-6V29.9C72,26.5,69.5,24,66.2,24z" />
@@ -152,15 +48,15 @@
                                 </svg>
                             </div>
 
-                            <div id="apad" class="unselectable">
+                            <div id="apad" class="unselectable" aria-hidden="true">
                                 <div id="apad-escape" data-key="Escape" data-key-code="27"></div>
                                 <div id="apad-enter" data-key="Enter" data-key-code="13"></div>
                             </div>
                         </div>
                     </div>
                     <div class="card-footer">
-                        This awesome and outstanding WebPlayer is created, actively maintained and provided by
-                        <a href="https://easyrpg.org" target="_blank"><img src="/assets/easyrpg-logo.png"></a>
+                        {{ __('error_ui.player_credit') }}
+                        <a href="https://easyrpg.org" target="_blank" rel="noopener noreferrer"><img src="/assets/easyrpg-logo.png" alt="EasyRPG" class="img-fluid"></a>
                     </div>
                 </div>
 
@@ -168,15 +64,14 @@
 
                 <script>
                     const hasTouchscreen = window.matchMedia('(hover: none), (pointer: coarse)').matches;
-                    const preventNativeKeys = ['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', ' ', 'F12'];
+                    const preventNativeKeys = ['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', ' '];
                     const keys = new Map();
                     const keysDown = new Map();
                     const canvas = document.getElementById('canvas');
                     let lastTouchedId;
 
                     // Make EasyRPG player embeddable
-                    canvas.addEventListener('mouseenter', () => window.focus());
-                    canvas.addEventListener('click', () => window.focus());
+                    canvas.addEventListener('click', () => canvas.focus());
 
                     // Handle clicking on the fullscreen button
                     document.querySelector('#controls-fullscreen').addEventListener('click', () => {
@@ -255,7 +150,7 @@
                         node.addEventListener('touchmove', event => {
                             const { target, clientX, clientY } = event.changedTouches[0];
                             const origTargetId = keysDown.get(target.id);
-                            const nextTargetId = document.elementFromPoint(clientX, clientY).id;
+                            const nextTargetId = document.elementFromPoint(clientX, clientY)?.id;
                             if (origTargetId === nextTargetId) return;
 
                             if (origTargetId) {
@@ -277,7 +172,7 @@
 
 
                     let gamepads = {};
-                    const haveEvents = 'ongamepadonnected' in window;
+                    const haveEvents = 'ongamepadconnected' in window;
 
                     function addGamepad(gamepad) {
                         gamepads[gamepad.index] = gamepad;
@@ -343,7 +238,7 @@
                     } else {
                         // Prevent scrolling when pressing specific keys
                         window.addEventListener('keydown', event => {
-                            if (preventNativeKeys.includes(event.key)) {
+                            if (document.activeElement === canvas && preventNativeKeys.includes(event.key)) {
                                 event.preventDefault();
                             }
                         });

@@ -1,9 +1,5 @@
-@section('pagetitle', trans('app.accessdenied'))
-<div class="rmarchivtbl errorbox">
-    <h2>{{ trans('app.accessdenied') }}</h2>
-    <div class="content">
-        <p>{{ trans('app.your_permissions_are_too_low') }}</p>
-        <br>
-        <a href="/">{!! trans('app.back_to_home') !!}</a>
-    </div>
-</div>
+@section('pagetitle', __('app.accessdenied'))
+<x-common.page-heading :title="__('app.accessdenied')" :eyebrow="__('app.403_error')" icon="fa-lock" />
+<x-common.state state="forbidden" :title="__('app.your_permissions_are_too_low')">
+    <a class="btn btn-secondary" href="{{ url('/') }}">{{ __('app.return_home') }}</a>
+</x-common.state>

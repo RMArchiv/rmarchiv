@@ -2,14 +2,16 @@
 @section('pagetitle', trans('app.webplayer').': '.$game->title)
 @section('content')
 <div class="container">
-    <div class="page-header">
-        <h1>{{ $game->title }} <small>{{ $game->subtitle }}</small></h1>
+    <x-common.page-heading :title="$game->title" :description="$game->subtitle" :eyebrow="__('app.webplayer')" icon="fa-gamepad">
         {!! Breadcrumbs::render('webplayer', $game, $gamefileid) !!}
-    </div>
+        <x-slot:actions><a class="btn btn-secondary" href="{{ route('games.show', $game) }}">{{ __('error_ui.back_game') }}</a></x-slot:actions>
+    </x-common.page-heading>
+    <section class="card card-body" aria-label="{{ __('app.webplayer') }}">
     <p id="mv-status" role="status" aria-live="polite">{{ trans('app.player_loading') }}</p>
     <iframe id="mv-frame" title="{{ trans('app.webplayer') }}" sandbox="allow-scripts"
         referrerpolicy="no-referrer" allow="fullscreen; gamepad" allowfullscreen
         style="display:block;width:100%;height:min(75vh,720px);border:0;background:#000"></iframe>
+    </section>
 </div>
 <script>
 (() => {

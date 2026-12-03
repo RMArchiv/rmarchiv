@@ -160,3 +160,7 @@ Statistik mit gemeinsamem Seitenkopf, echten Kennzahlen, semantischer Dateistati
 ### Informationsseiten und Ressourcendetails (#546)
 
 Redaktionelle Informationsseiten mit gemeinsamen Seitenköpfen und als Deutsch gekennzeichnetem unverändertem Original-Rechtstext. Historische Jubiläumsseite erhält eine lokale freiwillige, zeitlich begrenzte Animation mit Start/Stopp und Reduced-Motion-Unterstützung. Ressourcendetail: Beschreibung, Metadaten, echte Bewertungszahlen nach Katalogformel, kanonischer Link, bestehende Download- und Kommentarverträge, sichere externe Links, Kommentaranker und Meldung, beschrifteter Editor und native Bewertungsfelder. DE/EN/ES. Rechtstextprüfung separat #547, keine fachliche Freigabe.
+
+### Player-Oberflächen und Fehlerseiten (#548)
+
+Gemeinsame redaktionelle Player-Hülle, Rücknavigation, beschrifteter Status/Vollbildbutton und fokussierbare Spielfläche. EasyRPG-Stile und Touch-Aktion auf den Spielbereich begrenzt, Seitentasten nicht global blockieren. MV-Sandbox/Bridge und Laufzeitfreigabe unverändert. MV-Nichtverfügbarkeit als gemeinsamer Statuszustand mit HTTP 503. Eigenständiges robustes Fehlerlayout ohne externe Assets, Datenbank-/Navigationsabhängigkeiten und interne Ausnahmetexte; lokalisierte Texte DE/EN/ES, Theme-Präferenz, echte HTTP-Codes, noindex, Startseitenlink beziehungsweise POST-Logout für gesperrte Konten. Keine Spielbarkeitsfreigabe durch UI-Smoke.

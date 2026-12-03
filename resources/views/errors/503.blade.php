@@ -1,13 +1,7 @@
-@extends('layouts.app')
-@section('content')
-  <div id="content">
-      <?php
-      $default_error_message = 'Der Server ist entweder überlastet oder befindet sich im Wartungsmodus. Bitte versuche es später erneut.';
-      ?>
-    {!! isset($exception)? ($exception->getMessage()?$exception->getMessage():$default_error_message): $default_error_message !!}
-  </div>
-
+@extends('errors.layout')
+@section('title', __('error_ui.title_503'))
+@section('kicker', '503')
+@section('description', __('error_ui.description_503'))
+@section('actions')
+    <a class="rm-error-action" href="{{ url('/') }}">{{ __('app.return_home') }}</a>
 @endsection
-
-
-

@@ -49,7 +49,8 @@ final class MvPlayerIsolationTest extends TestCase
     {
         [$user, , $game] = $this->fixture();
         $this->actingAs($user)->get('/playermv/'.$game['file'].'/play')
-            ->assertStatus(503)->assertDontSee('untrusted-fixture')->assertDontSee('mv-frame');
+            ->assertStatus(503)->assertDontSee('untrusted-fixture')->assertDontSee('mv-frame')
+            ->assertSee(__('app.player_mv_unavailable'))->assertSee(__('error_ui.back_game'));
         $this->get('/playermv/'.$game['file'].'/index.html')->assertOk()
             ->assertHeader('Content-Type', 'application/octet-stream')
             ->assertHeader('Content-Disposition', 'attachment');

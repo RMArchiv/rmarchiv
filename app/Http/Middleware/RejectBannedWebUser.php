@@ -12,9 +12,11 @@ class RejectBannedWebUser
         // Allow logout so a suspended account never traps the browser session.
         if ($request->user()?->isBanned() && !$request->is('logout')) {
             if ($request->expectsJson()) {
-                return response()->json(['message' => 'Account is suspended.'], 403);
+                $response = response()->json(['message' => 'Account is suspended.'], 403);
+            } else {
+                $response = response()->view('errors.suspended', [], 403);
             }
-            return response()->view('errors.suspended', [], 403);
+            return $response->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow');
         }
         $response = $next($request);
         if ($request->user()) {

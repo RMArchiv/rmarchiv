@@ -188,6 +188,9 @@ final class RemainingAccessPolicyTest extends TestCase
         ] as $path) {
             $this->getJson($path)->assertForbidden();
         }
+        $this->get('/player/'.$allowed['file'].'/play')->assertOk()->assertSee('class="card rm-easyrpg"',false)
+            ->assertSee('id="canvas" tabindex="0"',false)->assertSee(__('error_ui.fullscreen'))
+            ->assertSee(__('error_ui.back_game'));
         $this->getJson('/player/'.$allowed['file'].'/games/default/index.json')->assertOk();
         $this->getJson('/playtime')->assertStatus(501);
         $this->postJson('/easyticket/storeconsole', [])->assertStatus(501);
