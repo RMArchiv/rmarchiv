@@ -36,10 +36,19 @@ final class GameReviews
             ->sortBy([['created_at','desc'],['id','desc']])->unique('user_id');
     }
 
+    /** Text belongs to discussion, regardless of the recorded vote. Preserve legacy HTML-only comments. */
+    public static function hasComment($comment): bool
+    {
+        return trim((string)$comment->comment_md) !== '' || trim((string)$comment->comment_html) !== '';
+    }
+
     public static function partition(Collection $comments, ?int $viewer): array
     {
-        $current = self::current($comments);
-        [$reviews,$discussion] = $comments->partition(fn ($row) => self::isReview($row));
+        $visible = $comments->filter(fn ($row) => (int)$row->deleted === 0 && !$row->trashed());
+        $current = self::current($visible);
+        // A historical combined row contributes independently to both projections.
+        $reviews = $visible->filter(fn ($row) => self::isReview($row));
+        $discussion = $visible->filter(fn ($row) => self::hasComment($row));
         return [
             'reviews'=>$reviews->sortBy([['created_at','desc'],['id','desc']])->values(),
             'discussion'=>$discussion->values(),

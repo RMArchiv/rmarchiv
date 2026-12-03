@@ -8,7 +8,7 @@
             <div><i class="fa fa-thumbs-down" aria-hidden="true"></i> <strong>{{ $votes['down'] }}</strong> {{ __('game_reviews.negative') }}</div>
         </div>
         @forelse($reviewData['reviews'] as $review)
-            <x-games.discussion-entry :game="$game" :comment="$review" :review="true" :current="in_array((int)$review->id,$reviewData['currentIds'],true)" />
+            <x-games.vote-entry :game="$game" :vote="$review" :current="in_array((int)$review->id,$reviewData['currentIds'],true)" />
         @empty
             <p class="text-muted mt-3 mb-0" data-reviews-empty>{{ __('game_reviews.empty') }}</p>
         @endforelse
@@ -23,17 +23,14 @@
                         <input type="hidden" name="content_id" value="{{ $game->id }}">
                         <input type="hidden" name="content_type" value="game">
                         <input type="hidden" name="entry_kind" value="review">
-                        <fieldset class="mb-3">
+                        <fieldset>
                             <legend class="h6">{{ __('game_reviews.choose') }}</legend>
                             <div class="d-flex flex-wrap gap-3">
-                                <label class="rm-review-choice"><input class="form-check-input" type="radio" name="rating" value="up" required> {{ __('game_reviews.positive') }}</label>
-                                <label class="rm-review-choice"><input class="form-check-input" type="radio" name="rating" value="down" required> {{ __('game_reviews.negative') }}</label>
+                                <button class="btn btn-primary" type="submit" name="rating" value="up"><i class="fa fa-thumbs-up" aria-hidden="true"></i> {{ __('game_reviews.positive') }}</button>
+                                <button class="btn btn-secondary" type="submit" name="rating" value="down"><i class="fa fa-thumbs-down" aria-hidden="true"></i> {{ __('game_reviews.negative') }}</button>
                             </div>
                         </fieldset>
-                        <label class="form-label" for="rm-review-text">{{ __('game_reviews.optional_text') }}</label>
-                        <textarea class="form-control mb-2" id="rm-review-text" name="msg" rows="3" maxlength="5000"></textarea>
-                        <p class="small text-muted">{{ __('game_reviews.rules') }}</p>
-                        <button class="btn btn-primary" type="submit">{{ __('game_reviews.submit') }}</button>
+                        <p class="small text-muted mt-2 mb-0">{{ __('game_reviews.vote_only') }} <a href="#game-comments">{{ __('app.comments') }}</a></p>
                     </form>
                 @endif
             @else

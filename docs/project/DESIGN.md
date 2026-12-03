@@ -260,3 +260,7 @@ Zwei native Detailabschnitte #game-links/#game-share, zehn Navigationsanker, his
 ### Bewertungen und Kommentare (#580)
 
 Eigenständiger Abschnitt #game-reviews mit positiver/negativer Stimmenzahl, sichtbarer Regel zur jüngsten gültigen Stimme, älteren Texten mit historischer Kennzeichnung und separater Review-Form (Radio-Auswahl, optionaler Markdown-Text). Bereits bewertete Nutzer erhalten Status statt zweitem Formular; Gast Login-Hinweis. Normale Kommentare im bisherigen #game-comments mit bestehendem Markdown-Editor, ohne Bewertungsradio. Gemeinsame Beitragskomponente mit c-ID-Ankern, Profil-/Report-Zugang, Zeitangaben und leerem Reviewtext-Fallback. Anzeige der Prozentwerte aus derselben aktuellen Stimmauswertung, keine 50 Prozent ohne Stimmen. DE/EN/ES und Classic/Modern.
+
+### Nutzerkorrektur Daumenbewertungen (#581)
+
+Ersetzt optionalen Review-Text aus #580: zwei direkt absendende Daumen-hoch-/Daumen-runter-Buttons, kein Bewertungs-Textfeld. Bewertungsbereich nur Stimmen und deren Status, Kommentarbereich enthält sämtliche historischen Texte (auch ursprünglich mit Vote), keine leeren Kommentare bei reinen Stimmen. Keine doppelte Textdarstellung oder doppelte HTML-ID. Bestehende Kommentar- und Reportlinks bleiben erhalten.

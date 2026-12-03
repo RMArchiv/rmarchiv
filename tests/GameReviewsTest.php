@@ -45,6 +45,7 @@ final class GameReviewsTest extends TestCase
         $plain=$this->row($game,$owner,'Ordinary fixture discussion',0,0);
         $ambiguous=$this->row($game,$owner,'Ambiguous fixture vote',1,1);
         $pure=$this->row($game,$other,'',1,0);
+        $htmlOnly=$this->row($game,$other,'',0,0,['comment_html'=>'<p>Legacy HTML-only fixture</p>']);
         $moderated=$this->row($game,$other,'Moderated fixture',0,1,['deleted'=>1]);
         $soft=$this->row($game,$other,'Soft deleted fixture',0,1,['deleted_at'=>now()]);
         $before=DB::table('comments')->where('content_id',$game)->orderBy('id')->get()->toJson();
@@ -52,19 +53,30 @@ final class GameReviewsTest extends TestCase
         $response->assertSee('Old positive fixture')->assertSee('Latest negative fixture')
             ->assertSee('Ordinary fixture discussion')->assertSee('Ambiguous fixture vote')
             ->assertSee(__('game_reviews.historical'))->assertSee(__('game_reviews.ambiguous'))
-            ->assertSee(__('game_reviews.no_text'))->assertDontSee('Moderated fixture')->assertDontSee('Soft deleted fixture');
+            ->assertSee('Legacy HTML-only fixture')->assertDontSee('Moderated fixture')->assertDontSee('Soft deleted fixture');
         $dom=new \DOMDocument();
         @$dom->loadHTML($response->getContent());
         $xp=new \DOMXPath($dom);
-        foreach([$old,$new,$ambiguous,$pure] as $id){
-            $this->assertSame(1,$xp->query('//*[@id="game-reviews"]//*[@id="c'.$id.'" and @data-game-review]')->length);
+        foreach([$old,$new,$ambiguous] as $id){
+            $this->assertSame(1,$xp->query('//*[@id="game-reviews"]//*[@id="v'.$id.'" and @data-game-review]')->length);
+            $this->assertSame(1,$xp->query('//*[@id="game-comments"]//*[@id="c'.$id.'" and @data-game-comment]')->length);
             $this->assertSame(1,$xp->query('//*[@id="c'.$id.'"]')->length);
         }
-        $this->assertSame(1,$xp->query('//*[@id="game-comments"]//*[@id="c'.$plain.'" and @data-game-comment]')->length);
+        foreach([$plain,$htmlOnly] as $id){
+            $this->assertSame(1,$xp->query('//*[@id="game-comments"]//*[@id="c'.$id.'" and @data-game-comment]')->length);
+            $this->assertSame(0,$xp->query('//*[@id="game-reviews"]//*[@data-vote-id="'.$id.'"]')->length);
+        }
+        $this->assertSame(1,$xp->query('//*[@id="game-reviews"]//*[@id="c'.$pure.'" and @data-game-review]')->length);
+        $this->assertSame(0,$xp->query('//*[@id="game-comments"]//*[@id="c'.$pure.'"]')->length);
         $this->assertSame(0,$xp->query('//*[@id="game-comments"]//*[@data-game-review]')->length);
+        $reviewText=$xp->query('//*[@id="game-reviews"]')->item(0)->textContent;
+        foreach(['Old positive fixture','Latest negative fixture','Ambiguous fixture vote','Ordinary fixture discussion','Legacy HTML-only fixture'] as $body){
+            $this->assertStringNotContainsString($body,$reviewText);
+            $this->assertSame(1,substr_count($xp->query('//*[@id="game-comments"]')->item(0)->textContent,$body));
+        }
         $this->assertSame($before,DB::table('comments')->where('content_id',$game)->orderBy('id')->get()->toJson());
         DatabaseHelper::setVotesAndComments($game);
-        $this->assertDatabaseHas('games',['id'=>$game,'voteup'=>1,'votedown'=>1,'comments'=>5]);
+        $this->assertDatabaseHas('games',['id'=>$game,'voteup'=>1,'votedown'=>1,'comments'=>6]);
         $this->assertSame(1,Game::findOrFail($game)->votes['up']);
     }
 
@@ -83,10 +95,13 @@ final class GameReviewsTest extends TestCase
         $this->actingAs($other)->postJson('/comment',$review)->assertForbidden();
         $this->actingAs($writer)->get($path)->assertOk()->assertSee('data-review-form',false);
         $this->postJson('/comment',array_replace($review,['rating'=>'neut']))->assertUnprocessable();
+        $this->postJson('/comment',array_replace($review,['msg'=>'Text must be a comment']))->assertUnprocessable();
+        $this->assertDatabaseMissing('comments',['content_id'=>$game]);
         $this->postJson('/comment',array_replace($review,['content_type'=>'news']))->assertStatus(404);
         $this->post('/comment',$review)->assertRedirect(route('games.show',$game).'#game-reviews');
         $id=DB::table('comments')->where('content_id',$game)->where('vote_up',1)->value('id');
-        $this->assertDatabaseHas('comments',['id'=>$id,'comment_md'=>'','vote_up'=>1,'vote_down'=>0]);
+        $this->assertDatabaseHas('comments',['id'=>$id,'comment_md'=>'','comment_html'=>'','vote_up'=>1,'vote_down'=>0]);
+        $this->get($path)->assertOk()->assertSee('data-discussion-empty',false);
         $this->postJson('/comment',array_replace($review,['rating'=>'down']))->assertConflict();
         $token='review-fixture-token';
         DB::table('users')->where('id',$writer->id)->update(['api_token'=>hash('sha256',$token)]);

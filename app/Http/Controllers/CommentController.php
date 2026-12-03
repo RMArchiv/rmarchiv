@@ -63,9 +63,10 @@ class CommentController extends Controller
         $target = \App\Services\CommentTarget::find($type, $id);
         abort_unless($target, 404);
         $kind = $data['entry_kind'] ?? null;
-        abort_if($kind === 'review' && ($type !== 'game' || !in_array($data['rating'] ?? null,['up','down'],true)),422);
+        abort_if($kind === 'review' && ($type !== 'game' || !in_array($data['rating'] ?? null,['up','down'],true)
+            || trim($data['msg'] ?? '') !== ''),422);
         abort_if($kind === 'comment' && !in_array($data['rating'] ?? 'neut',['neut'],true),422);
-        $body = $data['msg'] ?? '';
+        $body = $kind === 'review' ? '' : ($data['msg'] ?? '');
         $html = $body === '' ? '' : (string) Markdown::convert($body);
         abort_if(mb_strlen($html) > 6000, 422);
         $rated = \DB::transaction(function () use ($type, $id, $target, $data, $html, $kind, $body) {
