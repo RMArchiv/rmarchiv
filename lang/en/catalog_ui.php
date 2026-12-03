@@ -40,5 +40,6 @@ return [
     'no_file_recorded' => 'No unrestricted file record',
     'details' => 'Details',
     'versions' => 'Versions',
+    'random_filtered' => 'Random game from results',
     'unavailable_option' => 'Selection unavailable',
 ];

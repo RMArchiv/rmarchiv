@@ -310,6 +310,41 @@ final class CatalogNavigationTest extends TestCase
         $this->get('/games?view=grid')->assertOk()->assertViewHas('games',fn($games)=>$games->total()===3);
     }
 
+    public function test_random_catalog_selection_reuses_all_filters_and_current_visibility(): void
+    {
+        [$first,$second,$maker,$language,$tag,$developer,$deleted] = $this->fixture();
+        $owner = DB::table('games')->where('id',$first)->value('user_id');
+        $restricted = DB::table('games')->where('nsfw',1)->value('id');
+        DB::table('games')->where('id',$first)->update(['title'=>'Alpha fixture','release_type'=>1]);
+        DB::table('games')->where('id',$second)->update(['title'=>'Beta fixture','release_type'=>1]);
+        DB::table('games')->where('id',$restricted)->update(['title'=>'Alpha restricted fixture','release_type'=>1]);
+        DB::table('games')->where('id',$deleted)->update(['title'=>'Alpha deleted fixture','release_type'=>1]);
+        config(['app.rows_per_page_games'=>1]);
+        $params = ['maker'=>$maker,'language'=>$language,'tag'=>$tag,
+            'year_from'=>2000,'year_to'=>2000,'file_available'=>1,'letter'=>'A','view'=>'grid'];
+        $query = http_build_query($params);
+        $random = '/games/random/title/desc?'.$query;
+        $catalog = '/games/index/title/desc?'.$query;
+        $this->get($catalog)->assertOk()->assertViewHas('games',fn($g)=>$g->total()===1)
+            ->assertSee('data-catalog-random',false);
+        // Page and unknown parameters cannot affect the chosen game.
+        $this->get($random.'&page=9999&unrelated=ignored')->assertRedirect(route('games.show',$first))
+            ->assertHeader('Cache-Control','no-store, private')->assertHeader('X-Robots-Tag','noindex, nofollow')
+            ->assertCookieMissing('rm_catalog_view');
+        DB::table('games')->where('id',$first)->update(['invisible_on_start_page'=>1]);
+        $this->get($random)->assertRedirect(route('games.show',$first));
+        DB::table('games')->where('id',$first)->update(['is_banned'=>1]);
+        $this->get($random)->assertRedirect(route('games.index.sorted',array_merge(['title','desc'],$params)));
+        $this->get($catalog)->assertOk()->assertDontSee('data-catalog-random',false);
+        $this->actingAs(\App\Models\User::findOrFail($owner))->post('/user_settings/nsfw',['show_nsfw'=>1])->assertRedirect();
+        $this->get($random)->assertRedirect(route('games.show',$restricted));
+        DB::table('games_files')->where('game_id',$restricted)->update(['forbidden'=>1]);
+        $this->get($random)->assertRedirect(route('games.index.sorted',array_merge(['title','desc'],$params)));
+        foreach (['view=bad','tags[]=0','year_from=2026&year_to=2000','letter[]=A'] as $invalid) {
+            $this->get('/games/random?'.$invalid)->assertUnprocessable();
+        }
+    }
+
     public function test_pagination_uses_configured_https_origin_and_filters(): void
     {
         config(['app.url' => 'https://dev.rmarchiv.de', 'app.rows_per_page_games' => 1]);

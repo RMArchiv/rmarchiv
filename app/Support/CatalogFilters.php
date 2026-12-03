@@ -59,6 +59,11 @@ final class CatalogFilters
         return new self($values);
     }
 
+    public function visibleGames(?\App\Models\User $viewer): Builder
+    {
+        return $this->apply(\App\Models\Game::visibleTo($viewer));
+    }
+
     public function apply(Builder $games): Builder
     {
         $v = $this->values;

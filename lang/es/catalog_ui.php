@@ -40,5 +40,6 @@ return [
     'no_file_recorded' => 'Sin registro de archivo sin restricciones',
     'details' => 'Detalles',
     'versions' => 'Versiones',
+    'random_filtered' => 'Juego al azar de los resultados',
     'unavailable_option' => 'Selección no disponible',
 ];

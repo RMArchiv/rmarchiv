@@ -39,12 +39,10 @@ class GameController extends Controller
         [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
         $rows = \App\Support\GameListOrder::pageSize(\Auth::user()?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
 
-        $games = Game::select(['games.id','comments','title','subtitle','release_date','created_at','voteup','votedown','avg','maker_id','lang_id','views'])
-            ->withCatalogRows()
-            ->visibleTo(\Auth::user());
-
         $catalogFilters = \App\Support\CatalogFilters::fromRequest($request);
-        $catalogFilters->apply($games);
+        $games = $catalogFilters->visibleGames($request->user())
+            ->select(['games.id','comments','title','subtitle','release_date','created_at','voteup','votedown','avg','maker_id','lang_id','views'])
+            ->withCatalogRows();
         $filters = $catalogFilters->values;
         $catalogView = $filters['view'] ?? ($request->cookie('rm_catalog_view') === 'grid' ? 'grid' : 'list');
         if ($catalogView === 'grid') {
@@ -103,6 +101,27 @@ class GameController extends Controller
             $response->cookie('rm_catalog_view', $catalogView, 525600, '/games', null, true, true, false, 'lax');
         }
         return $response;
+    }
+
+    /**
+     * Draw from the entire currently visible filtered catalog, not the current page.
+     */
+    public function random(Request $request, $orderby = 'title', $direction = 'asc')
+    {
+        [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
+        $filters = \App\Support\CatalogFilters::fromRequest($request);
+        $query = $filters->visibleGames($request->user());
+        $count = (clone $query)->count();
+        $game = $count > 0
+            ? ((clone $query)->orderBy('games.id')->offset(random_int(0, $count - 1))->first(['games.id'])
+                ?? $query->orderBy('games.id')->first(['games.id']))
+            : null;
+
+        return redirect()->to($game
+            ? route('games.show', $game->id)
+            : route('games.index.sorted', array_merge([$orderby, $direction], $filters->values)))
+            ->header('Cache-Control', 'private, no-store')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
     /**

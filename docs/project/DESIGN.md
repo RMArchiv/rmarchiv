@@ -200,3 +200,7 @@ Optionaler nativer Untertag-Schalter: bei UND jede gewählte Kategorie inklusive
 ### Listen- und Kachelansicht des Katalogs (#561)
 
 Standard bleibt die Liste in beiden Themes. Native Links mit view=list/grid behalten validierte Filter, Sortierung und Seite; explizite Auswahl persistiert in einem lokalen, verschlüsselten Darstellungs-Cookie (kein Konto-/Trackingmerkmal), No-JS funktioniert. Kacheln verwenden dieselbe serverseitige Ergebnismenge, niedrigsten erfassten gültigen Screenshot-Slot mit lazy Preview in 240/480 und stabilem 4:3-Rahmen. Neutraler Platzhalter bei fehlendem Slot; Maker, Sprache, Datum, Entwickler, Bewertung, jüngster freigegebener Dateieintrag nach ID und Link zum Detail/Versionsabschnitt. Keine unbestätigte physische Datei- oder Player-Kompatibilität. DE/EN/ES. Kein Schemawechsel.
+
+### Gefiltertes Zufallsspiel (#562)
+
+Native sekundäre Aktion neben Trefferzahl und Darstellungswahl, nur bei vorhandener Treffermenge. Dieselbe validierte, sichtbarkeitsgeprüfte Query wie Liste/Grid; Auswahl aus allen Treffern unabhängig von Seite und Sortierung, bei leerem Ergebnis zurück zu denselben Filtern und Sortierung ohne alte Seitennummer. Keine Startseiten-Sonderausschlüsse oder behauptete Spielbarkeit. DE/EN/ES, JS-frei, private/no-store/noindex. Keine Konto-/Archivänderung.

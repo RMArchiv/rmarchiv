@@ -127,6 +127,20 @@ const sessionName = '__Host-rmarchiv-dev-session';
             await discovery.locator('[data-catalog-view=list]').click();
             await discovery.waitForURL(u=>u.searchParams.get('view')==='list');
             assert.equal(await discovery.locator('[data-catalog-layout]').getAttribute('data-catalog-layout'),'list');
+            const catalogRandom=discovery.locator('[data-catalog-random]');
+            assert.ok(await catalogRandom.isVisible());
+            await catalogRandom.focus();
+            const [filteredRedirect]=await Promise.all([
+                discovery.waitForResponse(r=>new URL(r.url()).pathname.startsWith('/games/random/')),
+                discovery.keyboard.press('Enter'),
+            ]);
+            assert.equal(filteredRedirect.status(),302);
+            assert.ok(filteredRedirect.headers()['cache-control'].includes('no-store'));
+            await discovery.waitForURL(origin+'/games/'+listIds[0]);
+            await discovery.goto(origin+'/games/random/title/desc?maker=4294967295&view=grid');
+            await discovery.waitForURL(u=>u.pathname==='/games/index/title/desc');
+            assert.equal(await discovery.locator('[data-catalog-total]').getAttribute('data-catalog-total'),'0');
+            assert.equal(await discovery.locator('[data-catalog-random]').count(),0);
         } finally {await discoveryContext.close();}
         console.log('Isolated guest random discovery, catalog view parity and visibility passed.');
 

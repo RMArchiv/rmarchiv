@@ -40,5 +40,6 @@ return [
     'no_file_recorded' => 'Kein freigegebener Dateieintrag',
     'details' => 'Details',
     'versions' => 'Versionen',
+    'random_filtered' => 'Zufallsspiel aus Treffern',
     'unavailable_option' => 'Auswahl nicht verfügbar',
 ];
