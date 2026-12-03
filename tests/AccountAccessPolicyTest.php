@@ -115,12 +115,26 @@ final class AccountAccessPolicyTest extends TestCase
         $this->postJson($url.$moderator->id.'/ban', $data)->assertForbidden();
         $this->postJson($url.$member->id.'/ban', ['banreason' => 'No duration'])->assertUnprocessable();
         $this->postJson($url.$member->id.'/ban', [...$data, 'aweek' => '1'])->assertUnprocessable();
+        $this->postJson($url.$member->id.'/ban', [...$data, 'duration'=>'aday'])->assertUnprocessable();
+        $this->postJson($url.$member->id.'/ban', ['banreason'=>'Fixture', 'duration'=>['aday']])->assertUnprocessable();
+        $this->get($url.$member->id)->assertOk()->assertSee('data-ban-form',false);
+        $this->from($url.$member->id)->post($url.$member->id.'/ban',['duration'=>'aweek','banreason'=>''])
+            ->assertRedirect($url.$member->id)->assertSessionHasErrors('banreason');
+        $this->get($url.$member->id)->assertOk()->assertSee('value="aweek" selected',false);
         $this->post($url.$member->id.'/ban', $data)->assertRedirect();
         $this->assertTrue($member->fresh()->isBanned());
         $this->assertNotNull(DB::table('bans')->where('bannable_id', $member->id)->value('expired_at'));
         $this->postJson($url.$member->id.'/ban', $data)->assertConflict();
         $this->post($url.$member->id.'/unban')->assertRedirect();
         $this->assertFalse($member->fresh()->isBanned());
+        $this->post($url.$member->id.'/ban', ['banreason'=>'New form fixture','duration'=>'forever'])->assertRedirect();
+        $this->get($url.$member->id)->assertOk()->assertSee('New form fixture')->assertSee(__('user_pages_ui.forever'));
+        $this->assertNull(DB::table('bans')->where('bannable_id', $member->id)->whereNull('deleted_at')->value('expired_at'));
+        $this->post($url.$member->id.'/unban')->assertRedirect();
+        $legacy = ArchiveFixtures::account('legacy-ban-fixture', 'member', true);
+        $this->get($url.$legacy->id)->assertOk()->assertSee(__('user_pages_ui.unknown'));
+        $this->post($url.$legacy->id.'/unban')->assertRedirect();
+        $this->assertFalse($legacy->fresh()->isBanned());
     }
 
     public function test_private_messages_require_active_participation_and_validate_recipients(): void

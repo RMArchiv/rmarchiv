@@ -58,7 +58,7 @@ Route::post('user_settings/change_language', 'UserSettingsController@change_lang
 Route::post('user_settings/nsfw', 'UserSettingsController@change_nsfw')->middleware('auth')->name('user-settings.nsfw');
 Route::post('user_Settings/change_download_template', 'UserSettingsController@change_download_template')->middleware('auth');
 //Benutzerseiten
-Route::get('users/{user_id}/comments', 'UserPagesController@show_comments');
+Route::get('users/{user_id}/comments', 'UserPagesController@show_comments')->name('users.comments');
 
 //News Routen
 Route::resource('news', 'NewsController');

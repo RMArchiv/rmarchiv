@@ -1,0 +1,15 @@
+# Übergabe P02-04 — Benutzersperren und öffentliche Kommentarhistorie (#543)
+
+Ausgang 83cdf85a, dev sauber und synchron. AGENTS, STATUS, vorheriger Handoff, Controller, Models, Policies und Tests geprüft. Unabhängige UI-Arbeit nach ADR-0007. CI 47004176685 für 83cdf85a vollständig success: 244 Tests/4974 Assertions und vollständiger Browser inkl. Rollen-/Rechteanlage, Zuweisung, bestätigte Entfernung und responsive Verwaltung; #542 geschlossen.
+
+## Umsetzung
+
+Issue vor Umsetzung angelegt. Sperr-/Entsperransicht mit gemeinsamem Seitenkopf, Profil-Rücklink, Sperrstatus, Grund, Dauerwahl und nativer Bestätigung, Validierungsfeedback und Alteingabe, DE/EN/ES. Bestehende Berechtigungsprüfung, Moderationspolicy und Transaktionssperre unverändert. Neuer POST-Parameter duration akzeptiert genau einen der vier bisherigen Werte; bisherige Buttonparameter bleiben kompatibel, Misch-/Mehrfachwahl oder falsche Typen abgelehnt. Alte Sperrflags ohne zugehörigen Ban-Datensatz erhalten Fallback, autorisierte Entsperrung entfernt verwaistes Flag nur wenn kein Ban-Datensatz besteht. Keine Migration.
+
+Die bisher leere Route /users/{user_id}/comments rendert nun die öffentliche Kommentarhistorie, mit Link im Profil, 25 Einträgen je Seite, stabiler Sortierung, Ziel-/Kommentarlink, Datum und begrenztem escaped Textauszug. Fehlende Benutzer 404, Leerzustand. Sichtbarkeitsfilter aus Profil in gemeinsame Comment::publicProfileVisible-Abfrage verschoben; nur öffentliche Spiele, freigegebene News und vorhandene Ressourcen, keine moderierten, privaten Event- oder NSFW-Kommentare. Keine neuen privaten Daten. Übersetzungsverwaltung nicht umgesetzt: Waavi wurde bereits deinstalliert, Routen auskommentiert und Übersetzungen dateibasiert. Keine funktionslose Route reaktivieren.
+
+## Nachweise / Rest
+
+PHP-Lint aller geänderten PHP-Dateien, 239 kompilierte Views, JS-Syntaxprüfungen, route:clear und view:clear erfolgreich. DEV-Chromium-Smoke mit autorisiertem QA-Konto und separatem Gastkontext: befüllte/leere Kommentarhistorie als Gast und ungesperrtes Moderationsformular als Owner, 320/390/768/1024/1440 Classic/Modern (30 Kombinationen), kein Overflow, Tastaturbestätigung, Profil-Rücklink, fehlendes Profil 404 und Gastschutz erfolgreich. Keine bereits gesperrte Zielperson unter geprüften Kandidaten gefunden; auf DEV keine Sperren oder Entsperrungen ausgeführt. Reproduzierbar mit scripts/dev-userpages-browser.cjs und separater schreibgeschützter QA-Credential-Datei. Eigener Browsercontainer entfernt, keine personenbezogenen Daten/Zugangsdaten ausgegeben.
+
+Featuretests für Legacy-Flag, neue und alte Dauer, Fehler-/Werteerhalt, Sperr-/Entsperrablauf und private Kommentare, Pagination/Leerzustand ergänzt; isolierter Browserfall für synthetische Sperre und Entsperrung, befüllte Historie und 30 Layoutkombinationen. Neue CI noch nicht ausgeführt, #543 offen bis grün. Keine destruktiven Tests auf DEV. Rückrollpfad gezielter Revert und route:clear/view:clear. Nächster Schritt: CI auswerten, #543 bei belegtem Erfolg schließen, Bestandsaufnahme noch aktiver Altansichten und P02-03-Restumfang, keine Gate-Freigabe. Keine Produktion.

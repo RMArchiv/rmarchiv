@@ -216,7 +216,10 @@
             <div class="col-md-6 mb-3">
                 <div class="card">
                     <div class="card-header">
-                        {{ trans('app.last_comments') }}
+                        <div class="d-flex flex-wrap justify-content-between gap-2">
+                            <span>{{ __('app.last_comments') }}</span>
+                            <a href="{{ route('users.comments', $user->id) }}">{{ __('user_pages_ui.all_comments') }}</a>
+                        </div>
                     </div>
                     <div class="card-body">
                         @foreach($profileComments as $comment)

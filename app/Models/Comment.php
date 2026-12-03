@@ -119,6 +119,20 @@ class Comment extends Model
         return $this->hasOne('App\Models\Event', 'id', 'content_id');
     }
 
+    /** Public profile and history use the same conservative visibility boundary. */
+    public function scopePublicProfileVisible($query)
+    {
+        return $query->where('deleted', 0)->where(function ($query) {
+            $query->where(function ($query) {
+                $query->where('content_type', 'game')->whereHas('game', fn ($game) => $game->catalogVisible());
+            })->orWhere(function ($query) {
+                $query->where('content_type', 'news')->whereHas('news', fn ($news) => $news->where('approved', 1));
+            })->orWhere(function ($query) {
+                $query->where('content_type', 'resource')->whereHas('resource');
+            });
+        });
+    }
+
     public function reportContextLabel()
     {
         return match ($this->content_type) {

@@ -87,6 +87,23 @@ final class EditorialAccessPolicyTest extends TestCase
         $this->getJson('/comment/success/event/1')->assertNotFound();
         $this->get($url)->assertOk()->assertSee('Public fixture comment')->assertDontSee('Private draft comment')
             ->assertDontSee('Private fixture draft')->assertDontSee('Private event comment')->assertDontSee('Moderated hidden comment');
+        $this->get($url.'/comments')->assertOk()->assertSee('Public fixture comment')->assertDontSee('Private draft comment')
+            ->assertDontSee('Private fixture draft')->assertDontSee('Private event comment')->assertDontSee('Moderated hidden comment');
+        $this->get('/users/'.$viewer->id.'/comments')->assertOk()->assertSee(__('user_pages_ui.no_comments'));
+        $this->get('/users/999999999/comments')->assertNotFound();
+        $restricted = ArchiveFixtures::game($author, true);
+        DB::table('comments')->insert(['user_id'=>$author->id,'content_id'=>$restricted['game'],'content_type'=>'game',
+            'comment_md'=>'Restricted history fixture','comment_html'=>'<p>Restricted history fixture</p>',
+            'vote_up'=>0,'vote_down'=>0,'deleted'=>0,'delete_reason'=>'','created_at'=>now()]);
+        for($i=0;$i<26;$i++){
+            DB::table('comments')->insert(['user_id'=>$author->id,'content_id'=>$game['game'],'content_type'=>'game',
+                'comment_md'=>'Public history fixture '.$i,'comment_html'=>'<p>Fixture</p>',
+                'vote_up'=>0,'vote_down'=>0,'deleted'=>0,'delete_reason'=>'','created_at'=>now()]);
+        }
+        $history=$this->actingAs($author)->get($url.'/comments')->assertOk()->assertDontSee('Restricted history fixture')
+            ->assertDontSee('Private draft comment')->assertDontSee('Private event comment')->assertDontSee('Moderated hidden comment');
+        $this->assertSame(27,$history->viewData('comments')->total());
+        $this->get($url.'/comments?page=2')->assertOk()->assertSee('Public fixture comment');
         $tag = ['title' => 'Private fixture tag', 'content_type' => 'news', 'content_id' => $draft];
         $this->actingAs($viewer)->postJson('/tags/create', $tag)->assertNotFound();
         $this->actingAs($author)->postJson('/tags/create', $tag)->assertNotFound();

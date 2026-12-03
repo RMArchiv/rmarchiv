@@ -144,3 +144,7 @@ Redaktionelle Seitenköpfe, gemeinsame Quernavigation, responsive Mitgliedskarte
 ### Rollen- und Berechtigungsverwaltung (#542)
 
 Sechs vorhandene Verwaltungsansichten im gemeinsamen redaktionellen Muster, Quernavigation, Rollen-/Rechtekarten mit technischen und sichtbaren Namen, native Erstellungsformulare mit Feldfehlern/Alteingabe, Suchfeld, Benutzerkarten, geschützte Zuweisungen und bestätigte Rechteentfernung. Bestehende serverseitige Grenzen bleiben verbindlich; unzulässige Aktionen in der UI nicht anbieten. Bei Speicherung explizit auf vollständigen Ersatz der Zuweisungen bzw. der bisherigen Rollen im Legacy-Formular hinweisen. de/en/es; keine neue Berechtigungslogik, kein vorgezogenes Admin-Dashboard.
+
+### Benutzersperren und öffentliche Kommentarhistorie (#543)
+
+Redaktionelle Moderationsansicht mit expliziter Dauerwahl, Grund, Status, Bestätigung und Rücknavigation, bestehende Autorisierung verbindlich. Alte Sperrdatensätze ohne zugehörige Ban-Details nicht als unbefristet ausgeben. Öffentliche Kommentarhistorie mit 25 Einträgen je Seite, Titel/Link zum öffentlichen Ziel, lokalisierter Zeit, sicherem begrenztem Textauszug und Leerzustand; dieselbe konservative Sichtbarkeit wie Profil, keine privaten Kommentare oder zusätzlichen Auditdaten. DE/EN/ES. Keine Reaktivierung der auskommentierten Waavi-Übersetzungsverwaltung.

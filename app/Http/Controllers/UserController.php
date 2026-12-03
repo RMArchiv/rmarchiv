@@ -42,16 +42,8 @@ class UserController extends Controller
 
         // A public profile must never reveal comments on private events,
         // unpublished news or moderated/deleted targets.
-        $comments = $user->comments()->where('deleted', 0)
-            ->where(function ($query) {
-                $query->where(function ($query) {
-                    $query->where('content_type', 'game')->whereHas('game', fn ($game) => $game->catalogVisible());
-                })->orWhere(function ($query) {
-                    $query->where('content_type', 'news')->whereHas('news', fn ($news) => $news->where('approved', 1));
-                })->orWhere(function ($query) {
-                    $query->where('content_type', 'resource')->whereHas('resource');
-                });
-            })->with(['user', 'game', 'news'])->latest()->limit(5)->get();
+        $comments = $user->comments()->publicProfileVisible()
+            ->with(['user', 'game', 'news'])->latest()->orderByDesc('id')->limit(5)->get();
 
         return view('users.show', [
             'user' => $user,
