@@ -22,6 +22,10 @@ return [
 
     'driver' => env('SCOUT_DRIVER', 'tntsearch'),
 
+    // SQL search does not need the legacy index. Explicit imports remain available.
+    // Opt in only after checking/rebuilding the index and restarting long-lived workers.
+    'legacy_catalog_sync' => env('SCOUT_LEGACY_CATALOG_SYNC', false),
+
     /*
     |--------------------------------------------------------------------------
     | Index Prefix

@@ -8,7 +8,7 @@
 namespace App\Models;
 
 use GeneaLabs\LaravelModelCaching\Traits\Cachable;
-use Laravel\Scout\Searchable;
+use App\Support\LegacyCatalogSearchable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -40,7 +40,7 @@ use Illuminate\Database\Eloquent\Model;
 class Developer extends Model
 {
     use \Venturecraft\Revisionable\RevisionableTrait;
-    use Searchable;
+    use LegacyCatalogSearchable;
 
     protected $table = 'developer';
 

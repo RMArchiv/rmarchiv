@@ -9,7 +9,7 @@ namespace App\Models;
 
 use GeneaLabs\LaravelModelCaching\Traits\Cachable;
 use Illuminate\Contracts\Database\Query\Builder;
-use Laravel\Scout\Searchable;
+use App\Support\LegacyCatalogSearchable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\LogOptions;
@@ -101,7 +101,7 @@ class Game extends Model
     use \Venturecraft\Revisionable\RevisionableTrait;
     //use Translatable;
     use LogsActivity;
-    use Searchable;
+    use LegacyCatalogSearchable;
 
     protected static $logAttributes = [
         'title',

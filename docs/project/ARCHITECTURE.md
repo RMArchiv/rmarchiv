@@ -36,3 +36,7 @@ Reguläre sichtbare Treffer haben absoluten Vorrang je Kategorie, geprüft durch
 ### Suchengine-Entscheidung (ADR-0009 / #572)
 
 [Realer isolierter Spike](SEARCH-ENGINE-SPIKE.md) TNTSearch 4.4.0 vs Meilisearch 1.59.0, [ADR-0009](decisions/0009-search-index.md): aktive globale Suche bleibt SQL und braucht keinen verpflichtenden Sekundärindex. Keine zusätzliche externe Infrastruktur, keine Datenexporte. Beide Index-Kandidaten nachgewiesen regenerierbar; keine direkte Index-Autorisierung, keine produktive Engine-Integration. Historische Scout-Modelle/Dateien zunächst erhalten; automatische Schreibkopplung #573 separat regressionsgeprüft entkoppeln. Keine Produktionsfreigabe.
+
+### Legacy-Scout-Schreibentkopplung (#573)
+
+Game/Developer: LegacyCatalogSearchable registriert Scout-Scope/Makros immer, den nativen Scout-ModelObserver nur bei `SCOUT_LEGACY_CATALOG_SYNC=true` (Default false, beim Model-Boot ausgewertet). Reguläre DB-Mutationen unabhängig von Legacy-Engine, kein automatisches Rebuild, keine Indexlöschung. Manuelle Scout-Methoden bleiben verfügbar, ausdrücklich nur in geprüftem isoliertem Betriebs-/Rebuildkontext. Historische Indizes bei deaktivierter Pflege stale; nicht für öffentliche Autorisierung verwenden. Konfigurationswechsel erfordert config cache aktualisieren und langlebige Prozesse neu starten. Rückrolle gezielter Revert oder bewusstes Opt-in nach geprüfter Legacy-DB-/Indexkonfiguration, vollständigem Rebuild und Sichtbarkeitsprüfung; kein automatisches Wiederanschalten.
