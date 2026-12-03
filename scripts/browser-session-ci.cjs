@@ -961,7 +961,16 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await Promise.all([editorPage.waitForURL(versionsUrl),versionSave.click()]);
         assert.equal(await editorPage.locator('.rm-gamefile-card').filter({hasText:'CI version 1.2'}).count(),1);
         assert.equal(await editorPage.locator('.rm-gamefile-card').count(),1);
-        console.log('Isolated archive version upload, reset, publish, metadata edit, replacement and responsive views passed.');
+        assert.equal((await editorPage.goto(origin+'/games/'+createdGame)).status(),200);
+        const publicRelease=editorPage.locator('#game-downloads [data-release-id]').filter({hasText:'CI version 1.2'});
+        assert.equal(await publicRelease.count(),1);
+        assert.equal(await publicRelease.getAttribute('data-release-state'),'available');
+        const releaseLink=publicRelease.locator('[data-release-download]');
+        assert.equal(await releaseLink.count(),1);
+        const releaseHead=await editorPage.request.head(await releaseLink.getAttribute('href'));
+        assert.equal(releaseHead.status(),200);
+        await versionsLayout('public release overview');
+        console.log('Isolated archive version upload, reset, publish, metadata edit, replacement, public release overview and responsive views passed.');
         // Native relation fields and separate autocomplete forms on the edit page.
         const editGameUrl=origin+'/games/'+createdGame+'/edit';
         assert.equal((await editorPage.goto(editGameUrl)).status(),200);

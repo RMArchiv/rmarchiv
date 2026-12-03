@@ -8,7 +8,7 @@
         <div class="container">
             <x-common.page-heading :title="$game->title" :description="$game->subtitle" :eyebrow="__('home.archive')" icon="fa-gamepad" class="rm-game-heading">
                 <x-slot:actions>
-                    <a class="btn btn-primary" href="#game-downloads"><i class="fa fa-download" aria-hidden="true"></i> {{ __('app.downloads') }}</a>
+                    <a class="btn {{ $releaseOverview['hasAvailable'] ? 'btn-primary' : 'btn-secondary' }}" href="#game-downloads"><i class="fa fa-download" aria-hidden="true"></i> {{ $releaseOverview['hasAvailable'] ? __('app.downloads') : __('release_overview.versions') }}</a>
                     @auth
                         <div class="dropdown">
                             <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
@@ -45,27 +45,6 @@
                 <div class="col-md-12">
                     <div class="row g-3 rm-game-overview" id="game-overview">
                         <div class="col-lg-7">
-                            {{-- screenshots --}}
-                            @if($hasForbiddenFiles)
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <div class="card text-white bg-danger">
-                                        <div class="card-header">{{ __('design.download_unavailable') }}</div>
-                                        <div class="card-body">
-                                            <h2 class="h5 card-title">{{ __('design.withdrawn_files') }}</h2>
-                                            <p class="card-text">{{ __('design.withdrawn_files_help') }}</p>
-                                            <ul class="mb-0">
-                                                @foreach($game->gamefiles as $f)
-                                                    @if($f->forbidden == 1)
-                                                        <li>{{ $f->gamefiletype->title }} - {{ $f->release_version }}: {{ $f->reason }}</li>
-                                                    @endif
-                                                @endforeach
-                                            </ul>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            @endif
                             <x-games.gallery :game="$game" :screenshots="$screenshots" :video-url="$videoUrl" :max-screenshot-count="$maxScreenshotCount" />
 
                         </div>
@@ -77,53 +56,12 @@
                                         <div class="card-header rm-game-panel-heading">
                                             {{ trans('app.information') }}
 
-                                            {{-- Preserve the existing player entry condition; server policy remains authoritative. --}}
-                                            @if(Auth::check() && $game->maker_id == 2 && $game->gamefiles->isNotEmpty() && (int) $game->gamefiles->first()->forbidden === 0)
-                                                @can('play', $game->gamefiles->first())
-                                                <x-common.iconbutton class="btn-primary" icon="fa fa-gamepad" :href="$game->maker_id == 6 ? action('PlayerMvController@index', $game->gamefiles->first()->id) : action('Player2kController@index', $game->gamefiles->first()->id)">{{ __('app.play_in_browser') }}</x-common.iconbutton>
-                                                @endcan
-                                            @endif
-
                                         </div>
                                         <x-games.information :game="$game" :votes="$gameVotes" :release-date="$releaseDate" :popularity="$popularity" />
                                     </div>
                                 </div>
                                 <div class="col-12" id="game-downloads">
-                                    <div class="card rm-game-downloads">
-                                        <div class="card-header">
-                                            {{ trans('app.downloads') }}
-                                        </div>
-                                        <ul class="list-group">
-                                            @forelse($game->gamefiles as $f)
-                                                    <li class="list-group-item small">
-                                                        @if($f->language)
-                                                            <small class="me-4 position-relative">
-                                                                <img class="pe-1 position-absolute top-0" src="/assets/lng/16/{{ strtoupper($f->language->short) }}.png" title="{{ $f->language->name }}">
-                                                            </small>
-                                                        @endif
-                                                        {{-- mobile/medium/fullwidth --}}
-                                                        <small class="me-1 d-inline-block d-lg-none fw-normal py-1" title="{{date("Y-m-d", mktime(0, 0, 0, $f->release_month, $f->release_day, $f->release_year))}}">{{date("Y-m-d", mktime(0, 0, 0, $f->release_month, $f->release_day, $f->release_year))}}</small>
-                                                        <small class="me-1 d-none d-xxl-inline-block fw-normal py-1" title="{{date("Y-m-d", mktime(0, 0, 0, $f->release_month, $f->release_day, $f->release_year))}}">{{date("Y-m-d", mktime(0, 0, 0, $f->release_month, $f->release_day, $f->release_year))}}</small>
-                                                        <small class="me-1 d-none d-xxl-none d-lg-inline-block fw-normal py-1" title="{{date("Y-m-d", mktime(0, 0, 0, $f->release_month, $f->release_day, $f->release_year))}}">{{date("Y-m", mktime(0, 0, 0, $f->release_month, $f->release_day, $f->release_year))}}</small>
-                                                        <span class="badge float-end">{{ $f->downloadcount }}</span>
-
-                                                        @if($f->forbidden == 0)
-                                                            <a href="{{ url('games/download', [$f->id, time()]) }}" class="down_l rm-game-download-link"><i class="fa fa-download" aria-hidden="true"></i>
-                                                                {{ $f->gamefiletype->title }} - {{ $f->release_version }}
-                                                            </a>
-                                                        @else
-                                                            {{ $f->gamefiletype->title }} - {{ $f->release_version }} <x-common.status-badge state="forbidden" :label="__('design.download_unavailable')" />
-                                                        @endif
-                                                </li>
-                                            @empty
-                                                <li class="list-group-item">{{ __('app.no_gamefile_available') }}</li>
-                                            @endforelse
-                                        </ul>
-                                        <div style="height: 1px" class="bg-secondary"></div>
-                                        <div class="px-3 py-2">
-                                            <a href="{{ action('GameFileController@create', $game->id) }}">{{ trans('app.gamefile_list_and_add') }}</a>
-                                        </div>
-                                    </div>
+                                    <x-games.releases :game="$game" :overview="$releaseOverview" />
                                 </div>
                             </div>
                         </div>

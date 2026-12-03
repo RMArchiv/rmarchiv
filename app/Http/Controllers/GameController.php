@@ -250,7 +250,7 @@ class GameController extends Controller
         $gameVotes = Game::votesFromVisibleComments($visibleComments);
         $releaseDate = $game->catalogReleaseDate();
         $popularity = \App\Helpers\MiscHelper::getPopularity($game->views, DatabaseHelper::getGameViewsMax());
-        $hasForbiddenFiles = $game->gamefiles->contains(fn ($file) => !$file->trashed() && (int) $file->forbidden === 1);
+        $releaseOverview = app(\App\Support\GameReleaseOverview::class)->forVisibleGame($game, \Auth::user());
         $screenshots = Screenshot::whereGameId($id)
             ->whereBetween('screenshot_id', [1, $this->maxScreenshotCount])
             ->orderBy('screenshot_id')->orderBy('id')
@@ -267,7 +267,7 @@ class GameController extends Controller
             'gameVotes' => $gameVotes,
             'releaseDate' => $releaseDate,
             'popularity' => $popularity,
-            'hasForbiddenFiles' => $hasForbiddenFiles,
+            'releaseOverview' => $releaseOverview,
             'maxScreenshotCount' => $this->maxScreenshotCount,
         ]);
     }

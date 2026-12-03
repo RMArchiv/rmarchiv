@@ -17,6 +17,8 @@ final class GameEditorialLayoutTest extends TestCase
         $member = ArchiveFixtures::account('editorial-member');
         $game = ArchiveFixtures::game($member);
         $path = '/games/'.$game['game'];
+        DB::table('games_files')->where('id',$game['file'])->update(['filename'=>'games/editorial-fixture.zip']);
+        \Illuminate\Support\Facades\Storage::disk('local')->put('games/editorial-fixture.zip', ArchiveFixtures::zipBytes('synthetic editorial fixture'));
         $this->get($path)->assertOk()
             ->assertSee('rm-game-heading', false)
             ->assertSee('href="#game-downloads"', false)

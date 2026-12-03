@@ -9,8 +9,14 @@ class GamesFilePolicy
 {
     public function download(?User $user, GamesFile $file): bool
     {
+        return $this->allowsVisibleFile($user, $file) && $file->game()->visibleTo($user)->exists();
+    }
+
+    /** File-level part of download authorization, only sufficient after checking parent visibility. */
+    public function allowsVisibleFile(?User $user, GamesFile $file): bool
+    {
         return (!$user || !$user->isBanned()) && !$file->trashed()
-            && (int) $file->forbidden === 0 && $file->game()->visibleTo($user)->exists();
+            && (int) $file->forbidden === 0;
     }
 
     /** Machine backup identity is checked separately by the controller. */
