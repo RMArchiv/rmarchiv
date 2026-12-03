@@ -345,6 +345,21 @@ final class CatalogNavigationTest extends TestCase
         }
     }
 
+    public function test_saved_filter_link_contains_only_applied_catalog_parameters(): void
+    {
+        [$first,$second,$maker,$language,$tag] = $this->fixture();
+        $path = '/games/index/voteup/desc?'.http_build_query(['maker'=>$maker,'language'=>$language,'tag'=>$tag,'view'=>'grid','tag_q'=>'fixture','page'=>1,'unrelated'=>'ignored']);
+        $saved = route('games.index.sorted', ['voteup','desc','maker'=>$maker,'language'=>$language,'tag'=>$tag,'view'=>'grid'], false);
+        $this->get($path)->assertOk()
+            ->assertSee('data-catalog-presets',false)
+            ->assertSee('data-current-path="'.e($saved).'"',false)
+            ->assertSee('data-preset-controls hidden',false)
+            ->assertSee('data-preset-fallback',false);
+        $this->get($saved)->assertOk()->assertViewHas('games',fn($g)=>$g->total()===2);
+        DB::table('games')->where('id',$first)->update(['is_banned'=>1]);
+        $this->get($saved)->assertOk()->assertViewHas('games',fn($g)=>$g->total()===1&&(int)$g->first()->id===$second);
+    }
+
     public function test_pagination_uses_configured_https_origin_and_filters(): void
     {
         config(['app.url' => 'https://dev.rmarchiv.de', 'app.rows_per_page_games' => 1]);

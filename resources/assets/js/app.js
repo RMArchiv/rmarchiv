@@ -14,3 +14,5 @@ import "./externalEmbed";
  */
 
 import "./siteNavigation";
+
+import "./catalogPresets";

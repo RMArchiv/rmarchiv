@@ -204,3 +204,7 @@ Standard bleibt die Liste in beiden Themes. Native Links mit view=list/grid beha
 ### Gefiltertes Zufallsspiel (#562)
 
 Native sekundäre Aktion neben Trefferzahl und Darstellungswahl, nur bei vorhandener Treffermenge. Dieselbe validierte, sichtbarkeitsgeprüfte Query wie Liste/Grid; Auswahl aus allen Treffern unabhängig von Seite und Sortierung, bei leerem Ergebnis zurück zu denselben Filtern und Sortierung ohne alte Seitennummer. Keine Startseiten-Sonderausschlüsse oder behauptete Spielbarkeit. DE/EN/ES, JS-frei, private/no-store/noindex. Keine Konto-/Archivänderung.
+
+### Benannte gespeicherte Katalogfilter (#563)
+
+Native Details-Gruppe, lokal im Browser bis zwölf benannte Filter, max. 60 Zeichen je Name. Speichert ausschließlich angewendete validierte Filter, Sortierung und Darstellung; keine ungeprüften Eingaben, Tag-Auswahlsuche, Seitennummer, Ergebnisse oder Berechtigungen. Keine Kontosynchronisierung; gleiche Browserprofile teilen diese Präferenzen, Hinweis sichtbar. Nur erlaubte relative Katalogpfade, Texte über DOM textContent, explizite Bestätigung pro Entfernung, Statusmeldung und Fokuswiederherstellung. Kanonischer Bookmark-Link als Fallback ohne JS oder bei nicht verfügbarem/ungültigem Speicher. DE/EN/ES, keine neue DB, Route oder Netzwerkoperation für die Speicherung.

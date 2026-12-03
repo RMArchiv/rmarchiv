@@ -141,6 +141,28 @@ const sessionName = '__Host-rmarchiv-dev-session';
             await discovery.waitForURL(u=>u.pathname==='/games/index/title/desc');
             assert.equal(await discovery.locator('[data-catalog-total]').getAttribute('data-catalog-total'),'0');
             assert.equal(await discovery.locator('[data-catalog-random]').count(),0);
+            await discovery.goto(origin+'/games/index/title/desc?year_from=2000&year_to=2000&view=grid&tag_q=fixture');
+            const presets=discovery.locator('[data-catalog-presets]');
+            await presets.locator(':scope > summary').click();
+            await presets.locator('#catalog-preset-name').fill('CI <fixture> saved filter');
+            await presets.locator('form button[type=submit]').click();
+            const presetLink=presets.locator('[data-preset-link]');
+            assert.equal(await presetLink.innerText(),'CI <fixture> saved filter');
+            await discovery.goto(origin+'/games?view=list');
+            await presets.locator(':scope > summary').click();
+            await Promise.all([discovery.waitForNavigation({waitUntil:'domcontentloaded'}),presetLink.click()]);
+            assert.equal(new URL(discovery.url()).pathname,'/games/index/title/desc');
+            assert.equal(new URL(discovery.url()).searchParams.get('tag_q'),null);
+            assert.equal(await discovery.locator('[data-catalog-layout]').getAttribute('data-catalog-layout'),'grid');
+            assert.deepEqual(await catalogIds(),listIds);
+            await presets.locator(':scope > summary').click();
+            await presets.locator('[data-preset-list] summary').click();
+            assert.equal(await presetLink.count(),1);
+            await presets.locator('[data-preset-delete]').click();
+            assert.equal(await presetLink.count(),0);
+            await discovery.reload();
+            await presets.locator(':scope > summary').click();
+            assert.equal(await presetLink.count(),0);
         } finally {await discoveryContext.close();}
         console.log('Isolated guest random discovery, catalog view parity and visibility passed.');
 
