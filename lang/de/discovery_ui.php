@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'fuzzy_results' => 'Keine exakten Suchtreffer. Ähnliche Namen mit einem möglichen Tippfehler werden angezeigt.',
     'history_title' => 'Letzte Suchen',
     'history_enable' => 'Suchhistorie in diesem Browser aktivieren',
     'history_help' => 'Nur ausdrücklich abgesendete Suchbegriffe und Kategorien werden lokal gespeichert (maximal 10). Andere Personen mit demselben Browserprofil können sie sehen. Deaktivieren löscht die Historie. Keine Synchronisierung mit deinem Konto.',

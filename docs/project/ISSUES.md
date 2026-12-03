@@ -190,6 +190,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P03-03.04 | [#568](https://github.com/RMArchiv/rmarchiv/issues/568) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Private lokale Suchhistorie |
 | P03-03.05 | [#569](https://github.com/RMArchiv/rmarchiv/issues/569) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Alias-Datenmodell und sichtbare Aliassuche |
 | P03-03.06 | [#570](https://github.com/RMArchiv/rmarchiv/issues/570) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406), [#425](https://github.com/RMArchiv/rmarchiv/issues/425), [#428](https://github.com/RMArchiv/rmarchiv/issues/428) | Belegte Aliase pflegen und veröffentlichen |
+| P03-03.07 | [#571](https://github.com/RMArchiv/rmarchiv/issues/571) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Begrenzte Tippfehlertoleranz in der globalen Suche |
 
 ## Pflege
 

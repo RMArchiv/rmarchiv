@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'fuzzy_results' => 'No literal matches. Showing similar names with one possible typo.',
     'history_title' => 'Recent searches',
     'history_enable' => 'Enable search history in this browser',
     'history_help' => 'Only explicitly submitted terms and categories are stored locally (up to 10). Other people using the same browser profile can see them. Disabling clears the history. No account synchronization.',

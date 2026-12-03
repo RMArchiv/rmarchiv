@@ -31,6 +31,9 @@
             </a>
         @endforeach
     </nav>
+    @if(($fuzzy ?? false) && (($games ?? $results)->total() > 0))
+        <p class="small text-muted mb-3" data-search-fuzzy>{{ __('discovery_ui.fuzzy_results') }}</p>
+    @endif
     @isset($games)
         <h2 class="h5 text-break" data-search-count>{{ __('discovery_ui.results_for', ['term'=>$term]) }} · {{ trans_choice('discovery_ui.games', $games->total(), ['count'=>$games->total()]) }}</h2>
         <div class="row">

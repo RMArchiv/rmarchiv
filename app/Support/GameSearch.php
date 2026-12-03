@@ -39,19 +39,38 @@ final class GameSearch
             ->whereRaw('LOCATE(?, tag.title) > 0', [$term])->selectRaw('1');
     }
 
-    public static function query(string $term, ?User $viewer): Builder
+    private static function fuzzyDevelopers(string $pattern): SqlBuilder
     {
+        return DB::table('games_developer as gd')
+            ->join('developer as dev', 'dev.id', '=', 'gd.developer_id')
+            ->whereColumn('gd.game_id', 'games.id')->whereNull('gd.deleted_at')->whereNull('dev.deleted_at')
+            ->where(fn ($q) => $q->whereRaw(SearchTypos::sql('dev.name'), [$pattern])
+                ->orWhereExists(SearchAliases::fuzzyDevelopers($pattern, 'dev.id')))->selectRaw('1');
+    }
+
+    public static function query(string $term, ?User $viewer, ?bool &$fuzzy = null): Builder
+    {
+        $fuzzy = false;
         $term = self::term($term);
         $games = Game::visibleTo($viewer);
         if ($term === '') return $games->whereRaw('1 = 0');
 
-        return $games->where(fn (Builder $q) => $q
+        $literal = (clone $games)->where(fn (Builder $q) => $q
             ->whereRaw('LOCATE(?, games.title) > 0', [$term])
             ->orWhereRaw('LOCATE(?, games.subtitle) > 0', [$term])
             ->orWhereExists(SearchAliases::games($term))
             ->orWhereExists(self::developers($term))
             ->orWhereExists(self::tags($term))
             ->orWhereRaw('LOCATE(?, games.desc_md) > 0', [$term]));
+        $pattern = SearchTypos::pattern($term);
+        if ($pattern === null || (clone $literal)->exists()) return $literal;
+
+        $fuzzy = true;
+        return $games->where(fn (Builder $q) => $q
+            ->whereRaw(SearchTypos::sql('games.title'), [$pattern])
+            ->orWhereRaw(SearchTypos::sql('games.subtitle'), [$pattern])
+            ->orWhereExists(SearchAliases::fuzzyGames($pattern))
+            ->orWhereExists(self::fuzzyDevelopers($pattern)));
     }
 
     public static function order(Builder $games, string $term, string $column, string $direction): Builder

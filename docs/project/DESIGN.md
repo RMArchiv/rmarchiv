@@ -232,3 +232,7 @@ Standardmäßig aus; ausdrücklich aktivierbar auf der Suchseite. localStorage `
 ### Alias-Verwaltung (#570)
 
 Berechtigungsgeprüfter Link auf Spiel-/Entwicklerdetail zu gemeinsamer, privater Blade-Verwaltungsseite. Entwürfe mit Name und interner Quellenangabe, explizite Vorschau Name → kanonischer Titel, getrennte Veröffentlichung und Widerruf; Bearbeiten macht unveröffentlicht. Status textlich, keine Löschaktion, zugängliche native Formulare und aufklappbarer paginierter interner Verlauf, eindeutige Labels, DE/EN/ES. Kein öffentlicher Quellen-/Audit-Export. Keine automatische Alias-Erzeugung.
+
+### Tippfehlertoleranz (#571)
+
+Bei ausschließlich unscharfen Treffern erscheint über der Ergebnisliste ein lokalisierter Texthinweis. Eingabe und URL bleiben unverändert, Suchvorschläge führen wie bisher zum kanonischen Eintrag, keine erfundene Korrektur oder automatische Umschreibung der Anfrage. Reguläre Treffer haben Vorrang. Keine neue visuelle Komponente oder Assetänderung.

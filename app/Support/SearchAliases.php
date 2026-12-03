@@ -20,12 +20,28 @@ final class SearchAliases
         return self::match('developer_aliases', 'developer_id', $parent, $term, $exact);
     }
 
-    private static function match(string $table, string $fk, string $parent, string $term, bool $exact): Builder
+    public static function fuzzyGames(string $pattern): Builder
+    {
+        return self::published('game_aliases', 'game_id', 'games.id')
+            ->whereRaw(SearchTypos::sql('sa.name'), [$pattern]);
+    }
+
+    public static function fuzzyDevelopers(string $pattern, string $parent = 'developer.id'): Builder
+    {
+        return self::published('developer_aliases', 'developer_id', $parent)
+            ->whereRaw(SearchTypos::sql('sa.name'), [$pattern]);
+    }
+
+    private static function published(string $table, string $fk, string $parent): Builder
     {
         return DB::table($table.' as sa')->whereColumn('sa.'.$fk, $parent)
             ->whereNotNull('sa.published_at')->where('sa.published_at', '<=', now())
-            ->where('sa.name', '<>', '')
-            ->whereRaw($exact ? 'sa.name = ?' : 'LOCATE(?, sa.name) > 0', [$term])
-            ->selectRaw('1');
+            ->where('sa.name', '<>', '')->selectRaw('1');
+    }
+
+    private static function match(string $table, string $fk, string $parent, string $term, bool $exact): Builder
+    {
+        return self::published($table, $fk, $parent)
+            ->whereRaw($exact ? 'sa.name = ?' : 'LOCATE(?, sa.name) > 0', [$term]);
     }
 }

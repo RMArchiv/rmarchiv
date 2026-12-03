@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'fuzzy_results' => 'No hay coincidencias literales. Se muestran nombres similares con una posible errata.',
     'history_title' => 'Búsquedas recientes',
     'history_enable' => 'Activar el historial en este navegador',
     'history_help' => 'Solo se guardan localmente los términos y categorías enviados explícitamente (hasta 10). Otras personas con el mismo perfil del navegador pueden verlos. Al desactivar se borra el historial. No se sincroniza con tu cuenta.',

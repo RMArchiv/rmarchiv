@@ -72,9 +72,18 @@ final class ArchiveSearch
             ->orderBy($column)->orderBy($id);
     }
 
-    public static function categoryQuery(string $category, string $term, ?User $viewer): Builder
+    private static function fallback(Builder $literal, Builder $candidate, ?string $pattern, callable $match, bool &$fuzzy): Builder
     {
+        if ($pattern === null || (clone $literal)->exists()) return $literal;
+        $fuzzy = true;
+        return $candidate->where(fn ($q) => $match($q, $pattern));
+    }
+
+    public static function categoryQuery(string $category, string $term, ?User $viewer, ?bool &$fuzzy = null): Builder
+    {
+        $fuzzy = false;
         $term = GameSearch::term($term);
+        $pattern = SearchTypos::pattern($term);
         switch ($category) {
             case 'developers':
                 $query = DB::table('developer')
@@ -82,9 +91,14 @@ final class ArchiveSearch
                     ->whereNull('developer.deleted_at')->where('developer.name','<>','')
                     ->whereExists(DB::table('games_developer as gd')
                         ->whereColumn('gd.developer_id','developer.id')->whereNull('gd.deleted_at')
-                        ->whereIn('gd.game_id',Game::visibleTo($viewer)->select('games.id')->toBase())->selectRaw('1'))
-                    ->where(fn ($q) => $q->whereRaw('LOCATE(?, developer.name) > 0', [$term])
-                        ->orWhereExists(SearchAliases::developers($term)));
+                        ->whereIn('gd.game_id',Game::visibleTo($viewer)->select('games.id')->toBase())->selectRaw('1'));
+                $query = self::fallback(
+                    (clone $query)->where(fn ($q) => $q->whereRaw('LOCATE(?, developer.name) > 0', [$term])
+                        ->orWhereExists(SearchAliases::developers($term))),
+                    $query, $pattern,
+                    fn ($q, $p) => $q->whereRaw(SearchTypos::sql('developer.name'), [$p])
+                        ->orWhereExists(SearchAliases::fuzzyDevelopers($p)), $fuzzy
+                );
                 $exactAlias = SearchAliases::developers($term, 'developer.id', true);
                 $query = $query->orderByRaw('CASE WHEN developer.name = ? THEN 0
                     WHEN EXISTS ('.$exactAlias->toSql().') THEN 1
@@ -99,9 +113,12 @@ final class ArchiveSearch
                     ->whereRaw('LOCATE(?, tag.title) > 0',[$term])->selectRaw('1');
                 $query = DB::table('resources')->select('id','title','type','cat','desc_md')
                     ->where('title','<>','')->where('type','<>','')->where('cat','<>','')
-                    ->whereRaw("LOCATE('/', type) = 0 AND LOCATE('/', cat) = 0")
-                    ->where(fn ($q) => $q->whereRaw('LOCATE(?, title) > 0',[$term])
-                        ->orWhereRaw('LOCATE(?, desc_md) > 0',[$term])->orWhereExists($tags));
+                    ->whereRaw("LOCATE('/', type) = 0 AND LOCATE('/', cat) = 0");
+                $query = self::fallback(
+                    (clone $query)->where(fn ($q) => $q->whereRaw('LOCATE(?, title) > 0',[$term])
+                        ->orWhereRaw('LOCATE(?, desc_md) > 0',[$term])->orWhereExists($tags)),
+                    $query, $pattern, fn ($q, $p) => $q->whereRaw(SearchTypos::sql('resources.title'), [$p]), $fuzzy
+                );
                 $query = self::rank($query,'resources.title',$term,'resources.id');
                 break;
             case 'forum':
@@ -111,9 +128,12 @@ final class ArchiveSearch
                     ->whereColumn('bp.cat_id','board_threads.cat_id')->selectRaw('1');
                 $query = DB::table('board_threads')->join('board_cats','board_cats.id','=','board_threads.cat_id')
                     ->select('board_threads.id','board_threads.title','board_cats.title as category_title','board_threads.last_created_at')
-                    ->whereExists(clone $posts)
-                    ->where(fn ($q) => $q->whereRaw('LOCATE(?, board_threads.title) > 0',[$term])
-                        ->orWhereExists((clone $posts)->whereRaw('LOCATE(?, bp.content_md) > 0',[$term])));
+                    ->whereExists(clone $posts);
+                $query = self::fallback(
+                    (clone $query)->where(fn ($q) => $q->whereRaw('LOCATE(?, board_threads.title) > 0',[$term])
+                        ->orWhereExists((clone $posts)->whereRaw('LOCATE(?, bp.content_md) > 0',[$term]))),
+                    $query, $pattern, fn ($q, $p) => $q->whereRaw(SearchTypos::sql('board_threads.title'), [$p]), $fuzzy
+                );
                 $query = self::rank($query,'board_threads.title',$term,'board_threads.id');
                 break;
             default:
