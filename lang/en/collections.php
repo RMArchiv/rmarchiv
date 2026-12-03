@@ -16,4 +16,9 @@ return [
     'invalid_title' => 'Enter a valid title.',
     'description_too_large' => 'The formatted description is too long. Please shorten it.',
     'conflict' => 'The collection changed in the meantime. Reopen the editor before saving.',
+    'move_up' => 'Move up',
+    'move_down' => 'Move down',
+    'order_saved' => 'Order saved.',
+    'order_help' => 'Move games with the arrow buttons. Hidden games and existing entries are retained.',
+    'order_conflict' => 'The order changed in the meantime. Reload the collection.',
 ];

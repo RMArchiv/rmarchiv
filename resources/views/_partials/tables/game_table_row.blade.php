@@ -43,6 +43,20 @@
     <div class="rm-catalog-actions"><a class="rm-catalog-comments" href="{{ url('games', $game->id) }}" aria-label="{{ __('app.comments') }}: {{ $game->comments }}"><i class="fa fa-comment" aria-hidden="true"></i> {{ $game->comments }}</a>
     @isset($editableList)
         @can('update', $editableList)
+            @isset($collectionMove)
+                <div class="d-flex flex-wrap gap-1">
+                    @foreach(['up','down'] as $moveDirection)
+                        @if($collectionMove[$moveDirection])
+                            <form method="POST" action="{{ route('lists.move',[$editableList->id,$game->id]) }}" class="m-0">
+                                @csrf
+                                <input type="hidden" name="revision" value="{{ $orderRevision }}">
+                                <input type="hidden" name="direction" value="{{ $moveDirection }}">
+                                <button type="submit" class="btn btn-secondary" style="min-height:44px" data-collection-move="{{ $moveDirection }}" aria-label="{{ __('collections.move_'.$moveDirection) }}: {{ $game->title }}"><i class="fa fa-arrow-{{ $moveDirection }}" aria-hidden="true"></i> {{ __('collections.move_'.$moveDirection) }}</button>
+                            </form>
+                        @endif
+                    @endforeach
+                </div>
+            @endisset
             <form method="POST" action="{{ route('lists.delete_game', [$editableList->id, $game->id]) }}" class="m-0">
                 @csrf
                 <x-common.iconbutton icon="fa fa-minus" type="submit">{{ __('app.delete_game') }}</x-common.iconbutton>

@@ -16,4 +16,9 @@ return [
     'invalid_title' => 'Introduce un título válido.',
     'description_too_large' => 'La descripción formateada es demasiado larga. Acórtala.',
     'conflict' => 'La colección ha cambiado. Vuelve a abrir el editor antes de guardar.',
+    'move_up' => 'Subir',
+    'move_down' => 'Bajar',
+    'order_saved' => 'Orden guardado.',
+    'order_help' => 'Mueve los juegos con los botones de flecha. Se conservan los juegos ocultos y las entradas existentes.',
+    'order_conflict' => 'El orden ha cambiado. Vuelve a cargar la colección.',
 ];

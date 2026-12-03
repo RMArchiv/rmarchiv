@@ -526,3 +526,5 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 
 | GET\|HEAD | `lists/{listid}/edit` | `UserListController@edit` | web, auth | Owner only, private no-store, private foreign target 404 |
 | POST | `lists/{listid}/edit` | `UserListController@update` | web, auth, throttle | Owner only, CSRF, metadata validation and revision conflict check |
+
+| POST | `lists/{listid}/move/{gameid}` | `UserListController@move` | web, auth, throttle | Owner only, current visible neighboring games, CSRF, order revision |

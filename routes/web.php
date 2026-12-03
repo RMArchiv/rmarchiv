@@ -246,12 +246,13 @@ Route::get('lists/create', 'UserListController@create')->middleware('auth');
 Route::post('lists/create', 'UserListController@store')->middleware('auth');
 Route::get('lists/{listid}/edit', 'UserListController@edit')->whereNumber('listid')->middleware('auth')->name('lists.edit');
 Route::post('lists/{listid}/edit', 'UserListController@update')->whereNumber('listid')->middleware(['auth','throttle:30,1,collection-edit'])->name('lists.update');
+Route::post('lists/{listid}/move/{gameid}', 'UserListController@move')->whereNumber(['listid','gameid'])->middleware(['auth','throttle:60,1,collection-order'])->name('lists.move');
 Route::post('lists/{listid}/visibility', 'UserListController@visibility')->whereNumber('listid')->middleware(['auth','throttle:30,1,list-visibility'])->name('lists.visibility');
 Route::get('lists/{userid}', 'UserListController@index');
-Route::post('lists/{listid}/add_game/{gameid}', 'UserListController@add_game')->name('lists.add_game')->middleware('auth');
+Route::post('lists/{listid}/add_game/{gameid}', 'UserListController@add_game')->whereNumber(['listid','gameid'])->name('lists.add_game')->middleware('auth');
 Route::get('lists/{userid}/show/{listid}', 'UserListController@show')->name('userlist.show');
-Route::post('lists/{listid}/delete/game/{itemid}', 'UserListController@delete_game')->name('lists.delete_game')->middleware('auth');
-Route::post('lists/delete/{listid}', 'UserListController@delete')->middleware('auth');
+Route::post('lists/{listid}/delete/game/{itemid}', 'UserListController@delete_game')->whereNumber(['listid','itemid'])->name('lists.delete_game')->middleware('auth');
+Route::post('lists/delete/{listid}', 'UserListController@delete')->whereNumber('listid')->middleware('auth');
 
 //Autocomplete Routen
 Route::get('ac_developer/{term}', 'AutocompleteController@developer');

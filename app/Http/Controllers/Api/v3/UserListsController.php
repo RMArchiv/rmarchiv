@@ -44,7 +44,7 @@ class UserListsController extends Controller
     {
         \Debugbar::disable();
 
-        $list = UserList::with(['listitems' => fn ($query) => $query->where('content_type', 'game')->whereHas('game', fn ($game) => $game->catalogVisible())->with('game')])
+        $list = UserList::with(['listitems' => fn ($query) => \App\Services\CollectionItems::ordered($query->where('content_type', 'game')->whereHas('game', fn ($game) => $game->catalogVisible()))->with('game')])
             ->where('is_public',true)->whereId($listId)
             ->first();
 
@@ -168,8 +168,7 @@ class UserListsController extends Controller
             return response()->json(['status_code' => 403, 'message' => 'Not allowed to modify this list.'], 403);
         }
 
-        UserListItem::whereListId($list->id)->delete();
-        $list->delete();
+        app(\App\Services\CollectionItems::class)->destroy(Auth::user(),(int)$listId,true);
 
         return response()->json([
             'status_code' => 200,
@@ -205,22 +204,10 @@ class UserListsController extends Controller
             ], 422);
         }
 
-        if (!\App\Models\Game::visibleTo(Auth::user())->whereKey($gameId)->exists()) {
-            return response()->json(['status_code' => 404, 'message' => 'Game not found.'], 404);
-        }
-
-        $exists = UserListItem::whereListId($list->id)
-            ->where('content_type', '=', 'game')
-            ->where('content_id', '=', $gameId)
-            ->first();
-
-        if (! $exists) {
-            UserListItem::create([
-                'content_id' => $gameId,
-                'content_type' => 'game',
-                'user_id' => Auth::id(),
-                'list_id' => $list->id,
-            ]);
+        try {
+            app(\App\Services\CollectionItems::class)->add(Auth::user(),(int)$listId,$gameId);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['status_code'=>404,'message'=>'Game or list not found.'],404);
         }
 
         return response()->json([
@@ -245,15 +232,12 @@ class UserListsController extends Controller
             return response()->json(['status_code' => 403, 'message' => 'Not allowed to modify this list.'], 403);
         }
 
-        $item = UserListItem::whereId($itemId)->whereListId($list->id)->first();
-        if (! $item) {
-            return response()->json([
-                'status_code' => 404,
-                'message' => 'List item not found',
-            ], 404);
+        if (!ctype_digit((string)$itemId)) return response()->json(['status_code'=>404,'message'=>'List item not found'],404);
+        try {
+            app(\App\Services\CollectionItems::class)->removeItem(Auth::user(),(int)$listId,(int)$itemId);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['status_code'=>404,'message'=>'List item not found'],404);
         }
-
-        $item->delete();
 
         return response()->json([
             'status_code' => 200,

@@ -284,3 +284,7 @@ Neue Sammlung mit eindeutigem Privat-/Öffentlich-Select (privat vorausgewählt)
 ### Sammlungseditor (#590)
 
 Owner-Aktion Bearbeiten in eigener Sammlungsübersicht und Detail. Separater Titel-/Markdown-Editor mit bestehenden Uploads und Cancel/Rückkehr, Sichtbarkeit ausdrücklich unverändert, Statusmeldung nach Save. Validierungsfehler im privaten Formular mit begrenztem Draft statt Session-Flash; veralteter Zustand 409 mit Hinweis auf erneutes Öffnen. DE/EN/ES, Modern/Classic, native Formularübermittlung. Reihenfolge folgt separat.
+
+### Individuelle Sammlungsreihenfolge (#592)
+
+Native beschriftete Auf-/Ab-Aktionen ausschließlich für Eigentümer und vorhandene sichtbare Nachbarn, Tastatur bedienbar, 44px Mindesthöhe. Statusmeldung nach Save, bei geänderter Reihenfolge 409 mit Hinweis auf erneutes Laden. Verborgene Spiele werden nicht zur Sortierung eingeblendet. Web zeigt historische Duplikate weiterhin einmal, ohne deren Daten zu entfernen. DE/EN/ES, Modern/Classic, keine Drag-and-drop-Pflicht.

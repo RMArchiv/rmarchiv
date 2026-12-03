@@ -16,4 +16,9 @@ return [
     'invalid_title' => 'Bitte gib einen gültigen Titel ein.',
     'description_too_large' => 'Die formatierte Beschreibung ist zu lang. Bitte kürze sie.',
     'conflict' => 'Die Sammlung wurde zwischenzeitlich geändert. Öffne den Editor erneut, bevor du speicherst.',
+    'move_up' => 'Nach oben',
+    'move_down' => 'Nach unten',
+    'order_saved' => 'Reihenfolge gespeichert.',
+    'order_help' => 'Verschiebe Spiele mit den Pfeiltasten-Schaltflächen. Nicht sichtbare Spiele und vorhandene Einträge bleiben erhalten.',
+    'order_conflict' => 'Die Reihenfolge wurde zwischenzeitlich geändert. Lade die Sammlung erneut.',
 ];

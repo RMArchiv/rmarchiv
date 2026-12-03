@@ -36,9 +36,13 @@
                 </form>
             </section>
         @endcan
+        @if(session('collection_order_saved'))<p role="status" class="alert alert-success" data-collection-order-saved>{{ __('collections.order_saved') }}</p>@endif
+        @can('update',$list)
+            @if($games->count()>1)<p class="small text-muted">{{ __('collections.order_help') }}</p>@endif
+        @endcan
         <ul class="list-group rm-user-list-games">
             @forelse($games as $game)
-                @include('_partials.tables.game_table_row', ['game' => $game, 'editableList' => $list])
+                @include('_partials.tables.game_table_row', ['game' => $game, 'editableList' => $list, 'collectionMove'=>['up'=>!$loop->first,'down'=>!$loop->last]])
             @empty
                 <li class="list-group-item">{{ __('design.empty_game_list') }}</li>
             @endforelse

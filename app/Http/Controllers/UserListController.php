@@ -51,35 +51,23 @@ class UserListController extends Controller
 
     public function delete_game($listid, $itemid)
     {
-        $list = UserList::visibleTo(\Auth::user())->findOrFail($listid);
-        $this->authorize('update', $list);
-        $list->listitems()->where('content_id', $itemid)->where('content_type', 'game')->delete();
+        app(\App\Services\CollectionItems::class)->removeGame(\Auth::user(),(int)$listid,(int)$itemid);
 
         return \Redirect::back();
     }
 
     public function delete($listid)
     {
-        \DB::transaction(function () use ($listid) {
-            $list = UserList::visibleTo(\Auth::user())->lockForUpdate()->findOrFail($listid);
-            $this->authorize('delete', $list);
-            $list->listitems()->delete();
-            $list->delete();
-        });
+        app(\App\Services\CollectionItems::class)->destroy(\Auth::user(),(int)$listid);
 
         return \Redirect::back();
     }
 
     public function add_game($listid, $gameid)
     {
-        $list = UserList::visibleTo(\Auth::user())->findOrFail($listid);
-        $this->authorize('update', $list);
-        $game = Game::visibleTo(\Auth::user())->findOrFail($gameid);
-        $list->listitems()->firstOrCreate([
-            'content_id' => $game->id, 'content_type' => 'game',
-        ], ['user_id' => \Auth::id()]);
+        app(\App\Services\CollectionItems::class)->add(\Auth::user(),(int)$listid,(int)$gameid);
 
-        return \Redirect::action('GameController@show', $game->id);
+        return \Redirect::action('GameController@show', $gameid);
     }
 
     public function show($userid, $listid)
@@ -88,12 +76,21 @@ class UserListController extends Controller
         abort_if(\Auth::user()?->isBanned(),403);
         $list = UserList::visibleTo(\Auth::user())->whereUserId($userid)->findOrFail($listid);
         $this->authorize('view', $list);
-        $arr = $list->listitems()->where('content_type', 'game')->pluck('content_id')->toArray();
-        $games = Game::visibleTo(\Auth::user())->whereKey($arr)->withCatalogRows()->get();
+        $arr = \App\Services\CollectionItems::ordered($list->listitems()->where('content_type','game'))->pluck('content_id')->unique()->values();
+        $visible = Game::visibleTo(\Auth::user())->whereKey($arr->all())->withCatalogRows()->get()->keyBy('id');
+        $games = $arr->map(fn ($id)=>$visible->get($id))->filter()->values();
+        $orderRevision = \App\Services\CollectionItems::revision($games->pluck('id')->all());
 
         return view('users.lists.show', [
-            'list' => $list, 'games' => $games, 'orderby' => '', 'direction' => '',
+            'list' => $list, 'games' => $games, 'orderby' => '', 'direction' => '', 'orderRevision'=>$orderRevision,
         ]);
+    }
+
+    public function move(Request $request, $listid, $gameid)
+    {
+        $data = $request->validate(['direction'=>'required|in:up,down','revision'=>'required|string|regex:/\A[a-f0-9]{64}\z/D']);
+        $list = app(\App\Services\CollectionItems::class)->move($request->user(),(int)$listid,(int)$gameid,$data['direction'],$data['revision']);
+        return redirect()->route('userlist.show',[$list->user_id,$list->id])->with('collection_order_saved',true);
     }
 
     public function edit($listid)
