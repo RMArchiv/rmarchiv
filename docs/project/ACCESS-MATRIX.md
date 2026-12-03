@@ -33,6 +33,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `ac_award_cat/{term}` | `AutocompleteController@awardcat` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_award_page/{term}` | `AutocompleteController@awardpage` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_award_subcat/{term}` | `AutocompleteController@awardsubcat` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
+| GET\|HEAD | `archive-aliases/{kind}/{id}` | `AliasController@index` | web, auth | non-banned admin-games; current parent visibility; private source/audit, no-store |
+| POST | `archive-aliases/{kind}/{id}` | `AliasController@store` | web, auth, throttle:30,1,alias-curation | same gate; CSRF; parent-bound alias, revision check, transactional draft/publish/revoke and private audit |
 | GET\|HEAD | `ac_developer/{term}` | `AutocompleteController@developer` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_faqcat/{term}` | `AutocompleteController@faqcat` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_games/{term}` | `AutocompleteController@game` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |

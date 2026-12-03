@@ -24,6 +24,9 @@
                                 @endforeach
                             </div>
                         </div>
+                        @can('manage-aliases')
+                            <x-common.iconbutton icon="fa fa-tag" :href="route('archive-aliases.index', ['game', $game->id])">{{ __('aliases.manage') }}</x-common.iconbutton>
+                        @endcan
                         @permission(('create-games'))
                             <x-common.iconbutton icon="fa fa-history" :href="route('history.game.index', ['id' => $game->id])">{{ __('design.game_history') }}</x-common.iconbutton>
                             <x-common.iconbutton icon="fa fa-edit" :href="route('games.edit', ['game' => $game->id])">{{ __('app.edit') }}</x-common.iconbutton>

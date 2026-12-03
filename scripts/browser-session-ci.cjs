@@ -363,6 +363,37 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await adminLogo.locator('summary').click();
         await Promise.all([logoAdmin.waitForNavigation({waitUntil:'domcontentloaded'}),adminLogo.locator('button[type=submit]').click()]);
         assert.equal(await adminLogo.count(),0);
+        // Reuse the isolated catalog moderator: no create-games grant is required.
+        const aliasFixture=await logoAdmin.evaluate(async()=> (await fetch('/ac_search_new/CI%20historical%20alternate%20title?category=games')).json());
+        assert.equal(aliasFixture.length,1);
+        const aliasManageUrl=origin+'/archive-aliases/game/'+aliasFixture[0].id;
+        assert.equal((await page.goto(aliasManageUrl,{waitUntil:'domcontentloaded'})).status(),403);
+        assert.equal((await logoAdmin.goto(aliasManageUrl,{waitUntil:'domcontentloaded'})).status(),200);
+        const aliasTerm='CI curated alternate title';
+        await logoAdmin.locator('#alias-new-name').fill(aliasTerm);
+        await logoAdmin.locator('#alias-new-source').fill('CI private synthetic source note');
+        const aliasSubmit=locator=>Promise.all([logoAdmin.waitForNavigation({waitUntil:'domcontentloaded'}),locator.click()]);
+        await aliasSubmit(logoAdmin.locator('[data-alias-create] button'));
+        const curatedAlias=logoAdmin.locator('[data-alias-row]').filter({hasText:aliasTerm});
+        await curatedAlias.waitFor();
+        const aliasSearch=()=>logoAdmin.evaluate(async term=> (await fetch('/ac_search_new/'+encodeURIComponent(term)+'?category=games')).json(),aliasTerm);
+        assert.deepEqual(await aliasSearch(),[]);
+        for(const width of [320,390,768,1024,1440]){
+            await logoAdmin.setViewportSize({width,height:900});
+            for(const theme of ['classic','modern']){
+                await logoAdmin.locator('#rm-theme-footer').selectOption(theme);
+                await logoAdmin.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                assert.ok(await logoAdmin.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'Alias management overflow '+width+' '+theme);
+            }
+        }
+        await aliasSubmit(curatedAlias.locator('[data-alias-publish] button'));
+        const publishedAlias=await aliasSearch();
+        assert.equal(publishedAlias[0].id,aliasFixture[0].id);
+        assert.ok(!JSON.stringify(publishedAlias).includes('CI private synthetic source note'));
+        await aliasSubmit(curatedAlias.locator('[data-alias-revoke] button'));
+        assert.deepEqual(await aliasSearch(),[]);
+        assert.equal(await logoAdmin.locator('[data-alias-audit]').count(),3);
+        console.log('Isolated authorized alias curation and public search publication boundary passed.');
         await logoAdminContext.close();
         await page.setViewportSize({width:1440,height:900});
         console.log('Isolated logo vote, counts, role boundary and confirmed removal passed.');

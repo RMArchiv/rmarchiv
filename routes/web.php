@@ -131,6 +131,10 @@ Route::resource('developer', 'DeveloperController')->only(['index', 'show']);
 Route::get('developer/index/{orderby?}/{direction?}', 'DeveloperController@index')->name('developer.index.sorted');
 Route::get('developer/{id}/{orderby?}/{direction?}', 'DeveloperController@show')->name('developer.show.sorted');
 
+// Private curation of historical alternate names, independent of public profile URLs.
+Route::get('archive-aliases/{kind}/{id}', 'AliasController@index')->whereIn('kind', ['game', 'developer'])->whereNumber('id')->middleware('auth')->name('archive-aliases.index');
+Route::post('archive-aliases/{kind}/{id}', 'AliasController@store')->whereIn('kind', ['game', 'developer'])->whereNumber('id')->middleware(['auth', 'throttle:30,1,alias-curation'])->name('archive-aliases.store');
+
 //CDC Routen
 Route::resource('cdc', 'CDCController')->only(['index', 'create', 'store']);
 
