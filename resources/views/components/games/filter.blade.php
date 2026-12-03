@@ -15,9 +15,7 @@
                         @if(isset($filters[$key]) && !$choices->contains('id',$filters[$key]))
                             <option value="{{ $filters[$key] }}" selected>{{ __('catalog_ui.unavailable_option') }}</option>
                         @endif
-                        @foreach($choices as $choice)
-                            <option value="{{ $choice->id }}" @selected(($filters[$key] ?? null)==(int)$choice->id)>{{ $choice->$field }}</option>
-                        @endforeach
+                        @foreach($choices as $choice)<option value="{{ $choice->id }}" @selected(($filters[$key] ?? null)==(int)$choice->id)>{{ $choice->$field }}</option>@endforeach
                     </select>
                 </div>
             @endforeach
@@ -49,12 +47,7 @@
             <fieldset>
                 <legend class="fs-6">{{ __('catalog_ui.additional_tags') }}</legend>
                 <div class="rm-catalog-filter-fields">
-                    @foreach($tags as $tag)
-                        <label class="form-check mb-1">
-                            <input class="form-check-input" type="checkbox" name="tags[]" value="{{ $tag->id }}" @checked(in_array((int)$tag->id,$filters['tags'] ?? [],true))>
-                            <span class="form-check-label">{{ $tag->title }}</span>
-                        </label>
-                    @endforeach
+                    @foreach($tags as $tag)<label class="form-check mb-1"><input class="form-check-input" type="checkbox" name="tags[]" value="{{ $tag->id }}" @checked(in_array((int)$tag->id,$filters['tags'] ?? [],true))> <span class="form-check-label">{{ $tag->title }}</span></label>@endforeach
                     @foreach(array_diff($filters['tags'] ?? [],$tags->pluck('id')->all()) as $id)
                         <label class="form-check"><input class="form-check-input" type="checkbox" name="tags[]" value="{{ $id }}" checked> <span class="form-check-label">{{ __('catalog_ui.unavailable_option') }} ({{ $id }})</span></label>
                     @endforeach

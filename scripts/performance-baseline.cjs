@@ -3,7 +3,7 @@ const https = require('node:https');
 const { performance } = require('node:perf_hooks');
 const assert = require('node:assert/strict');
 const origin = 'https://dev.rmarchiv.de';
-const routes = ['/', '/games', '/search/title/asc/Mond', '/developer', '/makers', '/resources',
+const routes = ['/', '/games', '/games?tag_q=RPG&include_subtags=1', '/games?letter=A&year_from=2000&year_to=2026&file_available=1&min_rating=0', '/search/title/asc/Mond', '/developer', '/makers', '/resources',
     '/awards', '/board', '/board/cat/1', '/stats', '/faq', '/tags', '/login', '/games/2759', '/games/999999999'];
 const expected = path => path === '/games/999999999' ? 404 : 200;
 const quantile = (values, q) => [...values].sort((a, b) => a - b)[Math.ceil(values.length * q) - 1];

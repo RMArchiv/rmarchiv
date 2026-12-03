@@ -85,6 +85,37 @@ final class CatalogQueryBudgetTest extends TestCase
         $this->get('/users/'.$owner->id)->assertOk();
     }
 
+    public function test_catalog_filters_keep_bounded_queries_and_html_with_large_tag_sets(): void
+    {
+        $owner = ArchiveFixtures::account('query-filter-owner');
+        $entry = ArchiveFixtures::game($owner);
+        $root = DB::table('tags')->insertGetId(['title'=>'genre']);
+        $genre = DB::table('tags')->insertGetId(['title'=>'AAA genre fixture','parent_id'=>$root]);
+        $ids = [];
+        for ($i=0; $i<180; $i++) {
+            $id = DB::table('tags')->insertGetId(['title'=>sprintf('Budget tag %03d',$i),'parent_id'=>$genre]);
+            $ids[] = $id;
+            DB::table('tag_relations')->insert(['tag_id'=>$id,'content_id'=>$entry['game'],'content_type'=>'game','user_id'=>$owner->id]);
+        }
+        [$base,$baseQueries] = $this->queries('/games');
+        $base->assertViewHas('tags',fn($tags)=>$tags->count()===60);
+        [$selected,$selectedQueries] = $this->queries('/games?tag='.$ids[0]);
+        $selected->assertViewHas('games',fn($games)=>$games->total()===1);
+        $this->assertCount(count($baseQueries),$selectedQueries);
+        [$missing,$missingQueries] = $this->queries('/games?tag='.$ids[179]);
+        $missing->assertViewHas('tags',fn($tags)=>$tags->count()===61&&$tags->contains('id',$ids[179]));
+        $this->assertLessThanOrEqual(count($baseQueries)+1,count($missingQueries));
+        [$hierarchy,$hierarchyQueries] = $this->queries('/games?genre='.$genre.'&tag='.$genre.'&include_subtags=1&tag_q=Budget');
+        $hierarchy->assertViewHas('games',fn($games)=>$games->total()===1)
+            ->assertViewHas('tags',fn($tags)=>$tags->count()<=61&&$tags->contains('id',$genre));
+        foreach ([[$base,$baseQueries],[$selected,$selectedQueries],[$missing,$missingQueries],[$hierarchy,$hierarchyQueries]] as [$response,$queries]) {
+            $this->assertLessThanOrEqual(24,count($queries));
+            // Bounded fixture: 180 real tag relations, one game, and at most 61 choices.
+            $this->assertLessThanOrEqual(150000,strlen($response->getContent()));
+            $this->assertSame(1,$this->countTable($queries,'games_developer'));
+        }
+    }
+
     public function test_profile_aggregates_visible_games_and_obyx_without_per_row_queries(): void
     {
         $owner = ArchiveFixtures::account('query-profile-owner');

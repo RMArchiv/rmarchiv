@@ -65,8 +65,10 @@ class GameController extends Controller
         $moreTags = $tags->count() > 60;
         $tags = $tags->take(60);
         $selectedTags = array_values(array_unique(array_merge(isset($filters['tag']) ? [$filters['tag']] : [], $filters['tags'] ?? [])));
-        if ($selectedTags) {
-            $tags = $tags->merge((clone $visibleTags)->whereIn('id',$selectedTags)->get(['id','title']))
+        // Selected tags already in the bounded result need no second lookup.
+        $missingTags = array_values(array_diff($selectedTags, $tags->pluck('id')->all()));
+        if ($missingTags) {
+            $tags = $tags->merge((clone $visibleTags)->whereIn('id',$missingTags)->get(['id','title']))
                 ->unique('id')->sortBy('title')->values();
         }
         $genres = \App\Support\TagHierarchy::visibleGenres(\Auth::user(), $filters['genre'] ?? null);
