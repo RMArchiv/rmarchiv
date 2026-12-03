@@ -100,7 +100,13 @@ final class ForumAccessPolicyTest extends TestCase
         $url = '/board/thread/'.$a['thread'].'/vote/store';
         $payload = ['thread_id' => $a['thread'], 'question' => 'Choose', 'answer0' => 'Yes', 'answer1' => 'No'];
         $this->actingAs($other)->postJson($url, $payload)->assertForbidden();
-        $this->actingAs($owner)->postJson($url, [...$payload, 'thread_id' => $b['thread']])->assertNotFound();
+        $this->actingAs($owner)->get('/board/thread/'.$a['thread'].'/vote/create')->assertOk()
+            ->assertSee('data-forum-poll-form', false)->assertSee('for="answer1"',false);
+        $this->from('/board/thread/'.$a['thread'].'/vote/create')->post($url,[...$payload,'answer1'=>''])
+            ->assertRedirect('/board/thread/'.$a['thread'].'/vote/create')->assertSessionHasErrors('answer1');
+        $this->get('/board/thread/'.$a['thread'].'/vote/create')->assertOk()->assertSee('value="Choose"',false)
+            ->assertSee('value="Yes"',false)->assertSee('id="answer1-error"',false);
+        $this->postJson($url, [...$payload, 'thread_id' => $b['thread']])->assertNotFound();
         $this->post($url, $payload)->assertRedirect();
         $this->postJson($url, $payload)->assertConflict();
         $poll = DB::table('board_poll')->where('thread_id', $a['thread'])->first();
@@ -129,7 +135,12 @@ final class ForumAccessPolicyTest extends TestCase
         $url = '/board/cat/'.$a['cat'].'/up';
         $this->postJson($url)->assertForbidden();
         $this->actingAs($owner)->postJson($url)->assertForbidden();
-        $this->actingAs($moderator)->postJson('/board/cat/'.$a['cat'].'/invalid')->assertNotFound();
+        $this->actingAs($moderator)->get('/board/create')->assertOk()
+            ->assertSee('data-forum-category-form',false)->assertSee('data-forum-category="'.$a['cat'].'"',false);
+        $this->from('/board/create')->post('/board/create',['name'=>'Preserved category','desc'=>''])
+            ->assertRedirect('/board/create')->assertSessionHasErrors('desc');
+        $this->get('/board/create')->assertOk()->assertSee('value="Preserved category"',false)->assertSee('id="desc-error"',false);
+        $this->postJson('/board/cat/'.$a['cat'].'/invalid')->assertNotFound();
         $this->post($url)->assertRedirect();
         $this->assertDatabaseHas('board_cats', ['id' => $a['cat'], 'order' => 2]);
         $this->post('/board/create', ['name' => 'New category', 'desc' => 'Description'])->assertRedirect();

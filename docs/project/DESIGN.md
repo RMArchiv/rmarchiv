@@ -152,3 +152,7 @@ Redaktionelle Moderationsansicht mit expliziter Dauerwahl, Grund, Status, Bestä
 ### Suche und Schlagwortnavigation (#544)
 
 Redaktionelle Suchseite mit nativem POST-Formular (ohne JS nutzbar), beschriftetem sichtbarem Suchfeld, Fehler-/Werteerhalt, Trefferzahl und gemeinsamen Katalog-/Leerzustandskomponenten. Progressive Vorschläge verwenden dieselbe Logik und denselben Endpunkt wie der Header, mit separaten IDs und Zuständen, sicherem Textinhalt, Tastatursteuerung und ESC. Schlagwortkarten mit sichtbaren Relationen und stabiler alphabetischer Pagination (60 je Seite), Rücklink und bestehendem sortierbarem Katalogdetail. DE/EN/ES; keine Änderung von Sichtbarkeit oder Suchengine, P03-03 bleibt separat.
+
+### Statistik und verbleibende Forenformulare (#545)
+
+Statistik mit gemeinsamem Seitenkopf, echten Kennzahlen, semantischer Dateistatistik und vier bestehenden Diagrammserien, öffentliche Filter unverändert. Serverseitige zugängliche Datentabellen standardmäßig offen, bei erfolgreicher Chart-Initialisierung einklappbar; keine JS-Pflicht für Daten, fehlende Reihen als Leerzustand. Theme-Tokens für Diagrammbeschriftung und Gitter, tatsächlicher Entwicklername falls vorhanden. Kategorieverwaltung mit Karten und vorhandenen POST-Sortieraktionen; nicht funktionsfähiger Löschlink entfällt. Umfrageanlage mit 2 Pflichtantworten, 8 optionalen Antworten, gemeinsamen Feldern und Fehler-/Werteerhalt. DE/EN/ES, bestehende Autorisierung verbindlich.

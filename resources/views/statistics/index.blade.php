@@ -1,346 +1,111 @@
 @extends('layouts.app')
-@section('pagetitle', trans('app.statistics.title'))
+@section('pagetitle', __('app.statistics.title'))
 @section('content')
 @vite('resources/assets/js/chart.js')
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.statistics.title') }}</h1>
-                    {!! Breadcrumbs::render('statistics') !!}
-                    <p class="small">{{ __('visibility.public_stats') }}</p>
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-sm-6 mb-3">
-                <div class="card">
-                    <div class="card-header">
-                        {{ trans('app.releases_per_year') }}
-                    </div>
-                    <div class="card-body" id="release_per_year">
-                        <div class="rm-chart-frame"><canvas id="releasePerYear"></canvas></div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-sm-6 mb-3">
-                <div class="card">
-                    <div class="card-header">
-                        <a href="/developer/6">Hall of Kelven...</a>
-                    </div>
-                    <div class="card-body" id="relkelven_div">
-                        <div class="rm-chart-frame"><canvas id="releasePerYearKelven"></canvas></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="row d-none">
-            <div class="col-sm-6 mb-3">
-                <div class="card">
-                    <div class="card-header">
-                        {{ trans('app.registrations_per_month') }}
-                    </div>
-                    <div class="card-body" id="reg_div"></div>
-                </div>
-            </div>
-            <div class="col-sm-6 mb-3">
-                <div class="card">
-                    <div class="card-header">
-                        {{ trans('app.releases_per_month') }}
-                    </div>
-                    <div class="card-body" id="relmon_div"></div>
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-sm-6 mb-3">
-                <div class="card">
-                    <div class="card-header">
-                        {{ trans('app.makerchart') }}
-                    </div>
-                    <div class="card-body" id="makerchart_div">
-                        <div class="rm-chart-frame"><canvas id="releasesPerMaker"></canvas></div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-sm-6 mb-3">
-                <div class="card">
-                    <div class="card-header">
-                        {{ trans('app.filestats') }}
-                    </div>
-                    <table class="table table-sm rm-file-stats">
-                        <thead>
-                        <tr>
-                            <th><small>{{ trans('app.filecategory') }}</small></th>
-                            <th><small>{{ trans('app.amount') }}</small></th>
-                            <th><small>{{ trans('app.total_file_size') }}</small></th>
-                            <th><small>{{ trans('app.avg_file_size') }}</small></th>
-                        </tr>
-                        </thead>
-                        <tr>
-                            <td><small>{{ trans('app.gamefiles') }}</small></td>
-                            <td><small>{{ number_format($files['games']['count'], 0, ',', '.') }}</small></td>
-                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['games']['size']) }}</small></td>
-                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['games']['count'] ? $files['games']['size'] / $files['games']['count'] : 0) }}</small></td>
-                        </tr>
-                        <tr>
-                            <td><small>{{ trans('app.screenshots') }}</small></td>
-                            <td><small>{{ number_format($files['screens']['count'], 0, ',', '.') }}</small></td>
-                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['screens']['size']) }}</small></td>
-                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['screens']['count'] ? $files['screens']['size'] / $files['screens']['count'] : 0) }}</small></td>
-                        </tr>
-                        <tr>
-                            <td><small>{{ trans('app.resources') }}</small></td>
-                            <td><small>{{ number_format($files['resources']['count'], 0, ',', '.') }}</small></td>
-                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['resources']['size']) }}</small></td>
-                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['resources']['count'] ? $files['resources']['size'] / $files['resources']['count'] : 0) }}</small></td>
-                        </tr>
-                        <tr>
-                            <td><small>{{ trans('app.attachments') }}</small></td>
-                            <td><small>{{ number_format($files['attach']['count'], 0, ',', '.') }}</small></td>
-                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['attach']['size']) }}</small></td>
-                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['attach']['count'] ? $files['attach']['size'] / $files['attach']['count'] : 0) }}</small></td>
-                        </tr>
-                        <tr>
-                            <td><small>{{ trans('app.logos') }}</small></td>
-                            <td><small>{{ number_format($files['logos']['count'], 0, ',', '.') }}</small></td>
-                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['logos']['size']) }}</small></td>
-                            <td><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['logos']['count'] ? $files['logos']['size'] / $files['logos']['count'] : 0) }}</small></td>
-                        </tr>
-                        <tr>
-                            <td style="background-color: #2b542c"><small>{{ trans('app.total') }}</small></td>
-                            <td style="background-color: #2b542c"><small>{{ number_format($files['sum']['count'], 0, ',', '.') }}</small></td>
-                            <td style="background-color: #2b542c"><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['sum']['size']) }}</small></td>
-                            <td style="background-color: #2b542c"><small>{{ \App\Helpers\MiscHelper::getReadableBytes($files['sum']['count'] ? $files['sum']['size'] / $files['sum']['count'] : 0) }}</small></td>
-                        </tr>
-                    </table>
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-sm-12 mb-3">
-                <div class="card">
-                    <div class="card-header">
-                        <a>Maker Timeline</a>
-                    </div>
-                    <div class="d-flex justify-content-center">
-                        <div class="card-body" id="maker_timeline_div">
-                            <div class="rm-chart-frame rm-chart-wide"><canvas id="makerTimeline"></canvas></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-        </div>
+@php
+    $yearRows = $releasesYear[1];
+    $kelvenRows = collect($releasesYearKelven)->map(fn ($row) => [$row->year, $row->count])->all();
+    $makerRows = collect($makerReleases[0])->map(fn ($name,$i) => [$name,$makerReleases[1][$i]])->all();
+    $timelineRows = collect($makerPerYear)->flatMap(fn ($series) => $series->map(fn ($row) => [$row->year,$row->title,$row->count]))->all();
+    $charts = [
+        ['id'=>'releasePerYear','title'=>__('app.releases_per_year'),'type'=>'line','rows'=>$yearRows,'headers'=>[__('app.release_date'),__('app.amount')]],
+        ['id'=>'releasePerYearKelven','title'=>__('stats_ui.developer_releases',['name'=>$kelvenDeveloper?->name ?? __('stats_ui.historical_developer')]),'type'=>'line','rows'=>$kelvenRows,'headers'=>[__('app.release_date'),__('app.amount')]],
+        ['id'=>'releasesPerMaker','title'=>__('stats_ui.games_by_maker'),'type'=>'pie','rows'=>$makerRows,'headers'=>[__('app.maker'),__('app.amount')]],
+        ['id'=>'makerTimeline','title'=>__('stats_ui.maker_timeline'),'type'=>'line','rows'=>$timelineRows,'headers'=>[__('app.release_date'),__('app.maker'),__('app.amount')]],
+    ];
+@endphp
+<div class="container">
+    <x-common.page-heading :title="__('app.statistics.title')" :eyebrow="__('home.archive')" :description="__('visibility.public_stats')" icon="fa-chart-column">
+        {!! Breadcrumbs::render('statistics') !!}
+    </x-common.page-heading>
+    <div class="row g-3 mb-3">
+        @foreach([['app.amount',\Illuminate\Support\Number::format($files['sum']['count'],locale:app()->getLocale())],['app.total_file_size',\App\Helpers\MiscHelper::getReadableBytes($files['sum']['size'])],['stats_ui.release_count',\Illuminate\Support\Number::format(array_sum(array_column($yearRows,1)),locale:app()->getLocale())]] as [$label,$value])
+            <div class="col-12 col-sm-4"><div class="card card-body h-100">
+                <p class="text-muted mb-1">{{ __($label) }}</p>
+                <p class="h3 mb-0 text-break">{{ $value }}</p>
+            </div></div>
+        @endforeach
     </div>
-    <script type="module">
-    window.addEventListener("load", function (event) {
-        let rmBack = "#00001a";
-        let rmText = "#ffffe0";
-        let rmLink = "#ffbf00";
-        let rmLinkHover = "#ffdf00";
-
-        let rmBaseM1 = "#112942";
-        let rmBase = "#17395c";
-        let rmBaseP1 = "#1a4169";
-        let rmBaseP2 = "#215285";
-        let rmBaseP3 = "#2a6bab";
-
-        Chart.defaults.color = rmText;
-
-        const perYearCtx = document.getElementById("releasePerYear");
-        let releaseChart = new Chart(perYearCtx, {
-            type: 'line',
-            data: {
-                labels: {{ Illuminate\Support\Js::from( array_map(function($year) {return $year[0];}, $releasesYear[1])) }},
-                datasets: [
-                    {
-                        label: {{Illuminate\Support\Js::from($releasesYear[0][1])}},
-                        data: {{ Illuminate\Support\Js::from( array_map(function($year) {return $year[1];}, $releasesYear[1])) }},
-                        backgroundColor: rmBaseP3 + "A0",
-                        borderColor: rmBaseP3,
-                        borderWidth: 2,
-                        fill: true,
-                    },
-                ]
-            },
-            options: {
-                maintainAspectRatio: false,
-                responsive: true,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        stacked: true,
-                        title: {
-                            display: true,
-                            text: "{{trans("app.amount")}}"
-                        }
-                    },
-                    x: {
-                        stacked: true,
-                        title: {
-                            display: true,
-                            text: "{{trans("app.release_date")}}"
-                        }
-                    }
-                },
-                layout: {
-                    padding: {
-                        left: 10,
-                        right: 10,
-                        top: 10,
-                        bottom: 10
-                    }
-                },
-                plugins: {
-                    legend: {
-                        position: 'top',
-                    },
-                }
+    <section class="card card-body mb-3" aria-labelledby="rm-file-stats-heading">
+        <h2 class="h5" id="rm-file-stats-heading">{{ __('app.filestats') }}</h2>
+        <table class="table table-sm rm-file-stats mb-0" style="table-layout:fixed;overflow-wrap:anywhere">
+            <thead><tr>@foreach(['app.filecategory','app.amount','app.total_file_size','app.avg_file_size'] as $label)<th scope="col">{{ __($label) }}</th>@endforeach</tr></thead>
+            <tbody>
+                @foreach(['games'=>'app.gamefiles','screens'=>'app.screenshots','resources'=>'app.resources','attach'=>'app.attachments','logos'=>'app.logos'] as $key=>$label)
+                    <tr><th scope="row">{{ __($label) }}</th><td>{{ \Illuminate\Support\Number::format($files[$key]['count'],locale:app()->getLocale()) }}</td><td>{{ \App\Helpers\MiscHelper::getReadableBytes($files[$key]['size']) }}</td><td>{{ \App\Helpers\MiscHelper::getReadableBytes($files[$key]['count'] ? $files[$key]['size']/$files[$key]['count'] : 0) }}</td></tr>
+                @endforeach
+            </tbody>
+            <tfoot><tr class="fw-bold"><th scope="row">{{ __('app.total') }}</th><td>{{ \Illuminate\Support\Number::format($files['sum']['count'],locale:app()->getLocale()) }}</td><td>{{ \App\Helpers\MiscHelper::getReadableBytes($files['sum']['size']) }}</td><td>{{ \App\Helpers\MiscHelper::getReadableBytes($files['sum']['count'] ? $files['sum']['size']/$files['sum']['count'] : 0) }}</td></tr></tfoot>
+        </table>
+    </section>
+    <div class="row g-3">
+        @foreach($charts as $chart)
+            <div class="{{ $chart['id']==='makerTimeline' ? 'col-12' : 'col-12 col-lg-6' }}">
+                <section class="card card-body h-100" aria-labelledby="{{ $chart['id'] }}-heading" data-stat-section>
+                    <h2 class="h5" id="{{ $chart['id'] }}-heading">{{ $chart['title'] }}</h2>
+                    @if($chart['id']==='releasePerYearKelven' && $kelvenDeveloper)
+                        <p><a href="{{ action('DeveloperController@show',$kelvenDeveloper->id) }}">{{ $kelvenDeveloper->name }}</a></p>
+                    @endif
+                    @if(count($chart['rows']))
+                        <div class="rm-chart-frame {{ $chart['id']==='makerTimeline' ? 'rm-chart-wide' : '' }}" data-stat-chart hidden><canvas id="{{ $chart['id'] }}" aria-hidden="true"></canvas></div>
+                        <details class="mt-2" data-stat-data open>
+                            <summary>{{ __('stats_ui.show_data') }}</summary>
+                            <table class="table table-sm mt-2 mb-0" style="table-layout:fixed;overflow-wrap:anywhere" aria-labelledby="{{ $chart['id'] }}-heading">
+                                <thead><tr>@foreach($chart['headers'] as $label)<th scope="col">{{ $label }}</th>@endforeach</tr></thead>
+                                <tbody>@foreach($chart['rows'] as $row)<tr>@foreach($row as $i=>$value)@if($i===0)<th scope="row">{{ $value }}</th>@else<td>{{ $value }}</td>@endif @endforeach</tr>@endforeach</tbody>
+                            </table>
+                        </details>
+                    @else
+                        <x-common.state state="empty" :title="__('stats_ui.no_data')" />
+                    @endif
+                </section>
+            </div>
+        @endforeach
+    </div>
+</div>
+<script type="module">
+window.addEventListener('load', () => {
+    if (!window.Chart) return;
+    const palette=['#70a6e2','#ffd36b','#81c69b','#bf99e4','#e89d77','#7ac7d3','#cbcb88','#e38cac'];
+    const charts=[];
+    const theme=()=>getComputedStyle(document.documentElement);
+    const color=(name)=>theme().getPropertyValue(name).trim();
+    const updateTheme=()=>{
+        for(const chart of charts){
+            chart.options.color=color('--rm-fg');
+            chart.options.plugins.legend.labels.color=color('--rm-fg');
+            for(const scale of Object.values(chart.options.scales||{})){
+                scale.ticks.color=color('--rm-fg');
+                scale.grid.color=color('--rm-border');
             }
-        });
-
-        const gamesPerYearKelvenCtx = document.getElementById("releasePerYearKelven");
-        let kelvenChart = new Chart(gamesPerYearKelvenCtx, {
-            type: 'line',
-            data: {
-                labels: {{ Illuminate\Support\Js::from( array_map(function($release) {return $release->year;}, $releasesYearKelven) ) }},
-                datasets: [
-                    {
-                        label: {{ Illuminate\Support\Js::from( array_map(function($release) {return $release->year;}, $releasesYearKelven) ) }},
-                        data: {{ Illuminate\Support\Js::from( array_map(function($release) {return $release->count;}, $releasesYearKelven) ) }},
-                        backgroundColor: rmBaseP3 + "A0",
-                        borderColor: rmBaseP3,
-                        borderWidth: 2,
-                        fill: true,
-                    },
-                ]
-            },
-            options: {
-                maintainAspectRatio: false,
-                responsive: true,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        stacked: true,
-                        title: {
-                            display: true,
-                            text: "{{trans("app.amount")}}"
-                        }
-                    },
-                    x: {
-                        stacked: true,
-                        title: {
-                            display: true,
-                            text: "{{trans("app.release_date")}}"
-                        }
-                    }
-                },
-                layout: {
-                    color:"red",
-                    padding: {
-                        left: 10,
-                        right: 10,
-                        top: 10,
-                        bottom: 10
-                    }
-                },
-                plugins: {
-                    legend: {
-                        position: 'none',
-                    },
-                }
-            }
-        });
-        const makerCount = {{count($makerReleases[0])}};
-
-        const gamesPerMakerCtx = document.getElementById("releasesPerMaker");
-        let makerChart = new Chart(gamesPerMakerCtx, {
-            type: 'pie',
-            spacing: 500,
-            data: {
-                labels: {{ Illuminate\Support\Js::from( $makerReleases[0] ) }},
-
-                datasets: [
-                    {
-                        data: {{ Illuminate\Support\Js::from( $makerReleases[1] ) }},
-                        backgroundColor: Array.from(Array(makerCount).keys()).map((_, i) => ["#2a6bab", "#ffbf00", "#568f6e", "#a076b9", "#c87853", "#5699a8"][i % 6] + "A0"),
-                        borderColor: rmBaseP3,
-                        borderWidth: 0,
-                        fill: true,
-                    },
-                ]
-            },
-            options: {
-                maintainAspectRatio: false,
-                responsive: true,
-                plugins: {
-                    legend: {
-                        position: 'bottom',
-                    },
-                }
-            }
-        });
-
-
-        const makerTimeline = document.getElementById("makerTimeline");
-
-        let makerTimelineChart = new Chart(makerTimeline, {
-            type: 'line',
-            data: {
-
-                labels: {{ Illuminate\Support\Js::from($makerPerYear ? reset($makerPerYear)->pluck('year')->all() : []) }},
-                datasets: {{ Illuminate\Support\Js::from(collect($makerPerYear)->filter(fn ($series) => $series->isNotEmpty())->values()->map(function ($series, $index) {
-                    $palette = ['#2a6bab', '#ffbf00', '#568f6e', '#a076b9', '#c87853', '#5699a8', '#9d9d65', '#c26691'];
-                    $color = $palette[$index % count($palette)];
-                    return ['label' => $series->first()->title, 'data' => $series->pluck('count')->all(),
-                        'backgroundColor' => $color.'80', 'borderColor' => $color, 'borderWidth' => 2, 'fill' => true];
-                })->all()) }}
-
-            },
-            options: {
-                maintainAspectRatio: false,
-                responsive: true,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        stacked: true,
-                        title: {
-                            display: true,
-                            text: "{{trans("app.amount")}}"
-                        }
-                    },
-                    x: {
-                        stacked: true,
-                        title: {
-                            display: true,
-                            text: "{{trans("app.release_date")}}"
-                        }
-                    }
-                },
-                layout: {
-                    padding: {
-                        left: 10,
-                        right: 10,
-                        top: 10,
-                        bottom: 10
-                    }
-                },
-                plugins: {
-                    legend: {
-                        position: 'top',
-                        labels: {
-                            font: {
-                                size:9
-                            }
-                        }
-                    },
-                }
-            }
-        });
-    });
-
-
-
-    </script>
+            chart.update('none');
+        }
+    };
+    const makeChart=(id,type,labels,datasets)=>{
+        const canvas=document.getElementById(id);
+        if(!canvas) return;
+        const frame=canvas.closest('[data-stat-chart]');
+        frame.hidden=false;
+        try {
+            const chart=new window.Chart(canvas,{type,data:{labels,datasets},options:{
+                responsive:true,maintainAspectRatio:false,animation:false,color:color('--rm-fg'),
+                plugins:{legend:{display:type==='pie'||datasets.length>1,position:'bottom',labels:{color:color('--rm-fg')}}},
+                ...(type==='line'?{scales:{x:{ticks:{color:color('--rm-fg')},grid:{color:color('--rm-border')}},y:{beginAtZero:true,ticks:{color:color('--rm-fg'),precision:0},grid:{color:color('--rm-border')}}}}:{})
+            }});
+            charts.push(chart);
+            frame.parentElement.querySelector('[data-stat-data]').open=false;
+        }catch(error){frame.hidden=true;}
+    };
+    const series=(rows,label)=>[{label,data:rows.map(r=>r[1]),borderColor:palette[0],backgroundColor:palette[0]+'50',fill:true}];
+    const years={{ \Illuminate\Support\Js::from($yearRows) }};
+    const developer={{ \Illuminate\Support\Js::from($kelvenRows) }};
+    const makers={{ \Illuminate\Support\Js::from($makerRows) }};
+    makeChart('releasePerYear','line',years.map(r=>r[0]),series(years,{{ \Illuminate\Support\Js::from(__('app.releases_per_year')) }}));
+    makeChart('releasePerYearKelven','line',developer.map(r=>r[0]),series(developer,{{ \Illuminate\Support\Js::from(__('stats_ui.release_count')) }}));
+    makeChart('releasesPerMaker','pie',makers.map(r=>r[0]),[{data:makers.map(r=>r[1]),backgroundColor:makers.map((_,i)=>palette[i%palette.length]),borderWidth:0}]);
+    const timeline={{ \Illuminate\Support\Js::from(collect($makerPerYear)->filter(fn ($rows)=>$rows->isNotEmpty())->values()->map(fn ($rows)=>['label'=>$rows->first()->title,'data'=>$rows->pluck('count')->all()])->all()) }};
+    makeChart('makerTimeline','line',years.map(r=>r[0]),timeline.map((row,i)=>({...row,borderColor:palette[i%palette.length],backgroundColor:palette[i%palette.length]+'30',fill:false})));
+    new MutationObserver(updateTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-rm-theme']});
+});
+</script>
 @endsection

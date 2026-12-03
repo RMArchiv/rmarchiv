@@ -1,92 +1,37 @@
 @extends('layouts.app')
+@section('pagetitle', __('app.create_vote').' – '.$thread->title)
 @section('content')
-    @if(Auth::check())
-        @if(\Illuminate\Support\Facades\Gate::allows('managePoll', $thread))
-            <div class="container">
-                <div class="row">
-                    <div class="col-md-12">
-                        <div class="page-header">
-                            <h1>{{ $thread->title }} - {{ trans('app.create_vote') }}</h1>
-                            {!! Breadcrumbs::render('board.vote', $cat, $thread) !!}
-                        </div>
-                    </div>
-                </div>
-                <div class="row">
-                    <div class="col-md-12">
-                        @if (count($errors) > 0)
-                            <div class="row">
-                                <div class="alert alert-dismissible alert-warning">
-                                    <button type="button" class="close" data-bs-dismiss="alert">&times;</button>
-                                    <h4>Fehler!</h4>
-                                    <p>
-                                    <ul>
-                                        @foreach($errors->all() as $error)
-                                            <li><strong>{{ $error }}</strong></li>
-                                        @endforeach
-                                    </ul>
-                                    </p>
-                                </div>
+<div class="container">
+    <x-common.page-heading :title="__('app.create_vote').' – '.$thread->title" :eyebrow="__('app.board')" :description="__('forum_admin.poll_intro')" icon="fa-list-check">
+        {!! Breadcrumbs::render('board.vote', $cat, $thread) !!}
+        <x-slot:actions><a class="btn btn-secondary" href="{{ route('board.thread.show', $thread->id) }}">{{ __('forum_admin.back_thread') }}</a></x-slot:actions>
+    </x-common.page-heading>
+    @can('managePoll', $thread)
+        <x-common.form-errors />
+        <form action="{{ route('board.vote.store', $thread->id) }}" method="POST" class="card" data-forum-poll-form>
+            @csrf
+            <input type="hidden" name="thread_id" value="{{ $thread->id }}">
+            <div class="card-body d-grid gap-3">
+                <x-common.field name="question" :label="__('app.vote_question')" maxlength="1024" required />
+                <fieldset>
+                    <legend class="h5">{{ __('forum_admin.answers') }}</legend>
+                    <p class="text-muted">{{ __('forum_admin.poll_intro') }}</p>
+                    <div class="row g-3">
+                        @for($i=0;$i<10;$i++)
+                            <div class="col-md-6">
+                                <x-common.field :name="'answer'.$i" :label="__('app.vote_answer').' '.($i+1)" maxlength="255" :required="$i<2" />
                             </div>
-                        @endif
+                        @endfor
                     </div>
-                </div>
-                <div class="row">
-                    <div class="col-md-12">
-                        <form action="{{ route('board.vote.store', [$thread->id]) }}" method="post" enctype="multipart/form-data">
-                            {{ csrf_field() }}
-                            <div class="card">
-                                <div class="card-header">
-                                    {{ trans('app.create_vote') }}
-                                </div>
-                                <div class="card-body">
-                                    <input type="hidden" name="thread_id" id="thread_id" value="{{ $thread->id }}">
-                                    <div class="form-group">
-                                        <label for="question">{{ trans('app.vote_question') }} *</label>
-                                        <input class="form-control" name="question" id="question" value=""/>
-                                    </div>
-                                    @for($i = 0; $i < 10; $i++)
-                                        <div class="form-group" id="row_answer{{ $i }}">
-                                            <label for="answer{{ $i }}">{{ trans('app.vote_answer') }}</label>
-                                            <input class="form-control" name="answer{{ $i }}" id="answer{{ $i }}" value=""/>
-                                            @if($i <= 1)
-                                                <span> [<span class="req">req</span>]</span>
-                                            @endif
-                                        </div>
-                                    @endfor
-                                </div>
-                                <div class="card-footer">
-                                    <input type="submit" class="btn btn-primary" value="{{ trans('app.submit') }}">
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+                </fieldset>
             </div>
-        @else
-            <div class="container">
-                <div class="row">
-                    <div class="col-md-12">
-                        <div class="card">
-                            <div class="card-body">
-                                {{ trans('app.login_needed') }}
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            <div class="card-footer rm-form-actions">
+                <a class="btn btn-secondary" href="{{ route('board.thread.show', $thread->id) }}">{{ __('app.cancel') }}</a>
+                <button class="btn btn-primary" type="submit">{{ __('app.create_vote') }}</button>
             </div>
-        @endif
-
+        </form>
     @else
-        <div class="container">
-            <div class="row">
-                <div class="col-md-12">
-                    <div class="card">
-                        <div class="card-body">
-                            {{ trans('app.login_needed') }}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    @endif
+        <x-common.state state="forbidden" :title="__('design.forbidden')" />
+    @endcan
+</div>
 @endsection

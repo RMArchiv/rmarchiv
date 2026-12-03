@@ -63,6 +63,7 @@ class StatisticsController extends Controller
         return view('statistics.index', [
             'releasesYear' => [[trans('app.date'), trans('app.releases_per_year')], $years->map(fn ($row) => [$row->year, $row->count])->all()],
             'releasesYearKelven' => $kelven->all(),
+            'kelvenDeveloper' => \App\Models\Developer::whereNull('deleted_at')->find(6),
             'makerReleases' => [$makers->pluck('title')->all(), $makers->pluck('games_count')->all()],
             'makerPerYear' => $timeline,
             'files' => $files,

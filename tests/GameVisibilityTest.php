@@ -221,6 +221,7 @@ final class GameVisibilityTest extends TestCase
             ->assertViewHas('stats_filecount', 1)->assertViewHas('stats_downloadcount', 3)
             ->assertViewHas('stats_totalsize', 12);
         $this->get('/stats')->assertOk()
+            ->assertSee('data-stat-data open',false)->assertSee('id="releasePerYear"',false)->assertSee(__('stats_ui.show_data'))
             ->assertViewHas('releasesYear', fn ($value) => $value[1] == [[2000, 1]])
             ->assertViewHas('files', fn ($files) => $files['games'] === ['size' => 7, 'count' => 1]);
         foreach (['/tags', '/games'] as $path) {
@@ -237,7 +238,8 @@ final class GameVisibilityTest extends TestCase
 
         DB::table('games')->where('id', $public['game'])->update(['is_banned' => 1]);
         $this->get('/')->assertOk()->assertViewHas('stats_gamecount', 0)->assertViewHas('stats_filecount', 0);
-        $this->get('/stats')->assertOk()->assertViewHas('releasesYear', fn ($value) => $value[1] === [])
+        $this->get('/stats')->assertOk()->assertSee(__('stats_ui.no_data'))->assertDontSee('id="releasePerYear"',false)
+            ->assertViewHas('releasesYear', fn ($value) => $value[1] === [])
             ->assertViewHas('files', fn ($files) => $files['games'] === ['size' => 0, 'count' => 0]);
         $this->get('/tags')->assertOk()->assertDontSee('Visibility Public Tag');
     }

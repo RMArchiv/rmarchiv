@@ -1,84 +1,48 @@
 @extends('layouts.app')
-@section('pagetitle', 'forenkategorie hinzufügen')
+@section('pagetitle', __('forum_admin.categories'))
 @section('content')
-    <div id="content">
-        @if (count($errors) > 0)
-            <div class="rmarchivtbl errorbox">
-                <h2>board kategorie hinzufügen fehlgeschlagen</h2>
-                <div class="content">
-                    <ul>
-                        @foreach ($errors->all() as $error)
-                            <li><strong>{{ $error }}</strong></li>
-                        @endforeach
-                    </ul>
+<div class="container">
+    <x-common.page-heading :title="__('forum_admin.categories')" :eyebrow="__('navigation.administration')" :description="__('forum_admin.category_intro')" icon="fa-folder-open">
+        <x-slot:actions><a class="btn btn-secondary" href="{{ url('/board') }}">{{ __('app.board') }}</a></x-slot:actions>
+    </x-common.page-heading>
+    <x-common.form-errors />
+    <div class="row g-3">
+        <section class="col-lg-7">
+            <div class="card card-body">
+                <h2 class="h5">{{ __('forum_admin.existing') }} ({{ $cats->count() }})</h2>
+                <div class="d-grid gap-2">
+                    @forelse($cats as $cat)
+                        <article class="border rounded p-3 text-break" data-forum-category="{{ $cat->catid }}">
+                            <h3 class="h6"><a href="{{ route('board.cat.show', $cat->catid) }}">{{ $cat->cattitle }}</a></h3>
+                            <p class="text-muted mb-2">{{ __('forum_admin.order') }}: <span data-category-order>{{ $cat->catorder }}</span> · {{ __('forum_admin.threads') }}: {{ $cat->catthreads }} · {{ __('forum_admin.posts') }}: {{ $cat->catposts }}
+                                @if($cat->catdate) · <time datetime="{{ \Carbon\Carbon::parse($cat->catdate)->toAtomString() }}">{{ \Carbon\Carbon::parse($cat->catdate)->locale(app()->getLocale())->isoFormat('LL') }}</time>@endif
+                            </p>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach(['down'=>['fa-arrow-up','app.category_move_up'],'up'=>['fa-arrow-down','app.category_move_down']] as $direction=>[$icon,$label])
+                                    <form method="POST" action="{{ route('board.cat.order', [$cat->catid, $direction]) }}">
+                                        @csrf
+                                        <button class="btn btn-secondary btn-sm" type="submit"><i class="fa {{ $icon }}" aria-hidden="true"></i> {{ __($label) }}</button>
+                                    </form>
+                                @endforeach
+                            </div>
+                        </article>
+                    @empty
+                        <x-common.state state="empty" :title="__('forum_admin.no_categories')" />
+                    @endforelse
                 </div>
             </div>
-        @endif
-
-            @if($cats->count() <> 0)
-                <h2>vorhandene kategorien</h2>
-                <table id='rmarchivbox_prodlist' class='boxtable pagedtable'>
-                    <thead>
-                    <tr class='sortable'>
-                        <th>titel</th>
-                        <th>sortierung</th>
-                        <th>erstellt am</th>
-                        <th>threads</th>
-                        <th>posts</th>
-                        <th>aktionen</th>
-                    </tr>
-                    </thead>
-                    @foreach($cats as $cat)
-                        <tr>
-                            <td>{{ $cat->cattitle }}</td>
-                            <td>{{ $cat->catorder }}</td>
-                            <td>{{ $cat->catdate }}</td>
-                            <td>{{ $cat->catthreads }}</td>
-                            <td>{{ $cat->catposts }}</td>
-                            <td>
-                                <form method="POST" action="{{ route('board.cat.order', [$cat->catid, 'down']) }}" class="d-inline">
-                                    @csrf
-                                    <button type="submit" class="btn btn-sm btn-secondary" aria-label="{{ trans('app.category_move_up') }}" title="{{ trans('app.category_move_up') }}"><img src="/assets/sort_up.png" alt=""></button>
-                                </form>
-                                <form method="POST" action="{{ route('board.cat.order', [$cat->catid, 'up']) }}" class="d-inline">
-                                    @csrf
-                                    <button type="submit" class="btn btn-sm btn-secondary" aria-label="{{ trans('app.category_move_down') }}" title="{{ trans('app.category_move_down') }}"><img src="/assets/sort_down.png" alt=""></button>
-                                </form>
-                                @if($cat->catthreads == 0 and $cat->catposts == 0)
-                                    <a href="#">[löschen]</a>
-                                @endif
-                            </td>
-                        </tr>
-                    @endforeach
-                </table>
-            @else
-                <h2>bisher sind keine kategorien vorhanden.</h2>
-            @endif
-
-            <form method="POST" action="{{ route('board.cat.create') }}">
+        </section>
+        <section class="col-lg-5">
+            <form method="POST" action="{{ route('board.cat.store') }}" class="card" data-forum-category-form>
                 @csrf
-            <div class="rmarchivtbl" id="rmarchivbox_submitprod">
-                <h2>hinzufügen einer forenkategorie</h2>
-
-                <div class="content">
-                    <div class="formifier">
-                        <div class='row' id='row_name'>
-                            <label for="name">kategorie name:</label>
-                            <input name="name" id="name" value="" placeholder="allgemein"/>
-                            <span> [<span class="req">req</span>]</span>
-                        </div>
-                        <div class="row" id="row_desc">
-                            <label for="desc">kategorie beschreibung:</label>
-                            <input name="desc" id="desc" value="" placeholder="alles tolle kommt hier rein"/>
-                            <span> [<span class="req">req</span>]</span>
-                        </div>
-                    </div>
+                <div class="card-body d-grid gap-3">
+                    <h2 class="h5">{{ __('forum_admin.create_category') }}</h2>
+                    <x-common.field name="name" :label="__('forum_admin.name')" maxlength="255" required />
+                    <x-common.field name="desc" :label="__('app.description')" maxlength="1024" required />
                 </div>
-
-                <div class="foot">
-                    <input type="submit" value="senden">
-                </div>
-            </div>
+                <div class="card-footer rm-form-actions"><button class="btn btn-primary" type="submit">{{ __('app.submit') }}</button></div>
             </form>
+        </section>
     </div>
+</div>
 @endsection
