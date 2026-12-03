@@ -32,11 +32,12 @@ class DatabaseHelper
     {
         $game = Game::whereId($gameid)->first();
 
+        $votes = $game->votes;
         Game::whereId($gameid)
             ->update([
-                'voteup'   => $game->votes['up'],
-                'votedown' => $game->votes['down'],
-                'avg'      => $game->votes['avg'],
+                'voteup'   => $votes['up'],
+                'votedown' => $votes['down'],
+                'avg'      => $votes['avg'],
                 'comments' => $game->comments()->where('deleted', 0)->count(),
             ]);
     }

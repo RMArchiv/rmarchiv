@@ -91,35 +91,22 @@
             </div>
         </div>
 
-        {{-- rating --}}
+        {{-- rating: use the same live aggregate as the review section --}}
         <div class="d-flex align-items-center">
-            <div class="px-1 px-lg-3 py-2 bg-rm-back align-self-stretch d-flex align-items-center gap-2">
-                <div class="d-flex gap-2 fa fa-smile"></div>
-            </div>
+            <div class="px-1 px-lg-3 py-2 bg-rm-back align-self-stretch d-flex align-items-center"><i class="fa fa-smile" aria-hidden="true"></i></div>
             <div class="w-100 d-flex flex-column gap-1 border-bottom border-rm-base p-2 py-1">
-                <div class="justify-self-start">
-                    @if ($votes['up'] > $votes['down'])
-                        <img src='/assets/rate_up.gif' width="18px" alt='good' />
-                    @elseif($votes['up'] < $votes['down'])
-                        <img src='/assets/rate_down.gif' width="18px" alt='bad' />
-                    @elseif($votes['up'] == $votes['down'])
-                        <img src='/assets/rate_neut.gif' width="18px" alt='ok' />
-                    @else
-                        <img src='/assets/rate_neut.gif' width="18px" alt='ok' />
-                    @endif
-                    <small>
-                        &nbsp;{{ ((floatval($game->avg) + 1) / 2) * 100 ?? 0 }}%
-                        ({{ $votes['up'] ?? 0 }}|{{ $votes['down'] ?? 0 }})
-                    </small>
-                </div>
-                <div>
-                    <div class="progress border">
-                        <div class="bg-primary progress-bar"
-                            style="width: {{ number_format((($votes['up'] + 0) / 1) * 100 ?? 0, 2) }}%;"></div>
-                        <div class="bg-danger-subtle progress-bar"
-                            style="width: {{ number_format((($votes['down'] + 0) / 1) * 100 ?? 0, 2) }}%;"></div>
+                @php($totalVotes = $votes['up'] + $votes['down'])
+                @if($totalVotes)
+                    @php($positivePercent = round($votes['up'] / $totalVotes * 100))
+                    <span data-review-percent>{{ $positivePercent }}% {{ __('game_reviews.positive') }} ({{ $votes['up'] }} / {{ $votes['down'] }})</span>
+                    <div class="progress border" aria-hidden="true">
+                        <div class="bg-primary progress-bar" style="width: {{ $positivePercent }}%"></div>
+                        <div class="bg-danger-subtle progress-bar" style="width: {{ 100 - $positivePercent }}%"></div>
                     </div>
-                </div>
+                @else
+                    <span data-review-unrated>{{ __('game_reviews.empty') }}</span>
+                @endif
+                <a href="#game-reviews">{{ __('game_reviews.title') }}</a>
             </div>
         </div>
 

@@ -44,6 +44,7 @@
                 <a href="#game-history">{{ __('history_ui.eyebrow') }}</a>
                 <a href="#game-links">{{ __('game_share.links') }}</a>
                 <a href="#game-share">{{ __('game_share.title') }}</a>
+                <a href="#game-reviews">{{ __('game_reviews.title') }}</a>
                 <a href="#game-comments">{{ __('app.comments') }}</a>
             </nav>
             <div class="row">
@@ -157,63 +158,18 @@
                     <x-games.history-preview :game="$game" :entries="$historyPreview" />
                     <x-games.historical-links :links="$historicalLinks" />
                     <x-games.share :share="$gameShare" />
-                    <section id="game-comments" class="rm-detail-section" aria-label="{{ __('app.comments') }}" tabindex="-1">
-                    @if($visibleComments->isNotEmpty())
-                        <div class="row mt-4">
-                            <div class="col-md-12">
-                                <div class="card">
-                                    <h2 class="card-header h5 mb-0">{{ trans('app.comments') }}</h2>
-                                    <div class="card-body">
-                                        @foreach($visibleComments as $comment)
-                                            <div class="media">
-                                                <div class="media-left">
-                                                    <a href='{{ url('users', $comment->user_id) }}'
-                                                       title="{{ $comment->user->name }}">
-                                                        <img
-                                                                width="32px"
-                                                                src='//{{ config('app.avatar_path') }}?gender=male&id={{ $comment->user_id }}'
-                                                                alt="{{ $comment->user->name }}" class='media img-rounded'/>
-                                                    </a>
-                                                </div>
-                                                <div class="media-body">
-                                                    <div class="media-heading d-flex gap-1">
-                                                        <a href='{{ url('users', $comment->user_id) }}' title="{{ $comment->user->name }}">{{ $comment->user->name }}</a> -
-                                                        {{ trans('app.posted_at') }} {{ $comment->created_at }}
-                                                        <span class="float-end">
-                                                            @include('reports._partials.report-button', [
-                                                                'reportType' => 'comment',
-                                                                'reportId' => $comment->id,
-                                                                'reportLabel' => $game->title,
-                                                            ])
-                                                        </span>
-                                                        @if($comment->vote_up == 1 and $comment->vote_down == 0)
-                                                            <span class='d-flex align-items-center vote up'><img src='/assets/rate_up.gif' alt='{{ trans('app.rate_up') }}'/></span>
-                                                        @elseif($comment->vote_up == 0 and $comment->vote_down == 1)
-                                                            <span class='d-flex align-items-center vote down'><img src='/assets/rate_down.gif' alt='{{ trans('app.rate_down') }}'/></span>
-                                                        @endif
-                                                    </div>
-                                                    {!! \App\Helpers\InlineBoxHelper::renderMarkdown($comment->comment_md, $comment->comment_html) !!}
-                                                </div>
-
-
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                </div>
+                    <x-games.reviews :game="$game" :review-data="$gameReviews" :votes="$gameVotes" />
+                    <section id="game-comments" class="rm-detail-section" aria-labelledby="rm-discussion-heading" tabindex="-1">
+                        <div class="card mt-4">
+                            <h2 class="card-header h5 mb-0" id="rm-discussion-heading">{{ __('app.comments') }}</h2>
+                            <div class="card-body">
+                                @forelse($gameReviews['discussion'] as $comment)
+                                    <x-games.discussion-entry :game="$game" :comment="$comment" />
+                                @empty
+                                    <p class="text-muted mb-0" data-discussion-empty>{{ __('app.no_comments_available') }}</p>
+                                @endforelse
                             </div>
                         </div>
-                    @else
-                        <div class="row mt-4">
-                            <div class="col-md-12">
-                                <div class="card">
-                                    <h2 class="card-header h5 mb-0">{{ trans('app.comments') }}</h2>
-                                    <div class="card-body">
-                                        {{ trans('app.no_comments_available') }}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    @endif
                     <div class="row mt-4">
                         <div class="col-md-12">
                             <div class="card">
@@ -239,27 +195,9 @@
                                         @csrf
                                     <input type="hidden" name='content_id' value="{{ $game->id }}">
                                     <input type="hidden" name='content_type' value="{{ 'game' }}">
+                                    <input type="hidden" name="entry_kind" value="comment">
+                                    <input type="hidden" name="rating" value="neut">
                                     <div class='content'>
-                                        @if(\App\Helpers\CheckRateableHelper::checkRateable('game', $game->id, Auth::id()) === true)
-                                            <div id='prodvote' class="d-flex flex-wrap gap-3 p-3 bg-rm-back-alpha">
-                                                <input type="hidden" class="d-none"/>
-                                                <div class="fw-medium">{{ trans('app.rate_this_game') }} </div>
-                                                <div>
-                                                    <input class="form-check-input" type='radio' name='rating' id='ratingrulez' value='up'/>
-                                                    <label for='ratingrulez'><img src='/assets/rate_up.gif' alt='{{ trans('app.rate_up') }}'/></label>
-                                                </div>
-                                                <div>
-                                                    <input class="form-check-input" type='radio' name='rating' id='ratingsucks' value='down'/>
-                                                    <label for='ratingsucks'><img src='/assets/rate_down.gif' alt='{{ trans('app.rate_down') }}'/></label>
-                                                </div>
-                                                <div>
-                                                    <input class="form-check-input" type='radio' name='rating' id='ratingpig' value='neut' checked='checked'/>
-                                                    <label class="w-4" for='ratingpig'>{{ trans('app.rating.dont_rate') }}</label>
-                                                </div>
-
-                                            </div>
-                                        @endif
-
                                         @include('_partials.markdown_editor', ['uploadUrl' => route('attachment.content', ['context' => 'comment'], false)])
                                         <p class="form-text">{{ __('content_media.comment_help') }}</p>
 
@@ -267,7 +205,7 @@
                                         </div>
                                     </div>
                                     <div class='foot mt-1'>
-                                        <button class="btn btn-primary" id='submit'>{{ trans('app.submit') }}</button>
+                                        <button class="btn btn-primary" type="submit" id="rm-comment-submit">{{ trans('app.submit') }}</button>
                                     </div>
                                     </form>
                                     @else

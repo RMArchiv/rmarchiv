@@ -248,6 +248,7 @@ class GameController extends Controller
         ])->visibleTo(\Auth::user())->findOrFail($id);
         $visibleComments = $game->comments()->where('deleted', 0)->get();
         $gameVotes = Game::votesFromVisibleComments($visibleComments);
+        $gameReviews = \App\Support\GameReviews::partition($visibleComments, \Auth::id());
         $releaseDate = $game->catalogReleaseDate();
         $popularity = \App\Helpers\MiscHelper::getPopularity($game->views, DatabaseHelper::getGameViewsMax());
         $releaseOverview = app(\App\Support\GameReleaseOverview::class)->forVisibleGame($game, \Auth::user());
@@ -269,6 +270,7 @@ class GameController extends Controller
             'screenshots' => $screenshots,
             'visibleComments' => $visibleComments,
             'gameVotes' => $gameVotes,
+            'gameReviews' => $gameReviews,
             'releaseDate' => $releaseDate,
             'popularity' => $popularity,
             'releaseOverview' => $releaseOverview,

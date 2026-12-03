@@ -890,3 +890,11 @@ body { font-size: var(--rm-body-size); }
 [data-game-share] [data-share-url] { flex:1 1 16rem; width:auto; min-width:0; }
 [data-game-share] [data-share-copy] { min-height:44px; }
 [data-game-share] [data-share-copy][hidden] { display:none !important; }
+
+.rm-discussion-entry { padding:1rem 0; border-bottom:1px solid var(--rm-page-edge); scroll-margin-top:5rem; min-width:0; }
+.rm-discussion-body img { max-width:100%; height:auto; }
+.rm-discussion-body pre { max-width:100%; overflow:auto; }
+.rm-review-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:.75rem; margin-bottom:1rem; }
+.rm-review-summary > div { background:var(--rm-raised); padding:.75rem; border-radius:.55rem; }
+.rm-review-choice { display:inline-flex; align-items:center; gap:.5rem; min-height:44px; cursor:pointer; }
+[data-review-form] button { min-height:44px; }

@@ -12,9 +12,7 @@ use App\Helpers\CheckRateableHelper;
 use App\Models\Comment;
 use Illuminate\Http\Request;
 use App\Helpers\DatabaseHelper;
-use App\Models\User;
 use GrahamCampbell\Markdown\Facades\Markdown;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 class CommentController extends Controller
@@ -55,7 +53,8 @@ class CommentController extends Controller
         $data = $request->validate([
             'content_id' => 'required|integer|min:1',
             'content_type' => 'required|in:game,news,resource,event',
-            'msg' => 'required|string|max:5000',
+            'entry_kind' => 'nullable|in:review,comment',
+            'msg' => 'required_unless:entry_kind,review|nullable|string|max:5000',
             'rating' => 'nullable|in:up,down,neut',
         ]);
         $type = $data['content_type'];
@@ -63,18 +62,23 @@ class CommentController extends Controller
         $this->authorize('create', [Comment::class, $type]);
         $target = \App\Services\CommentTarget::find($type, $id);
         abort_unless($target, 404);
-        $html = (string) Markdown::convert($data['msg']);
+        $kind = $data['entry_kind'] ?? null;
+        abort_if($kind === 'review' && ($type !== 'game' || !in_array($data['rating'] ?? null,['up','down'],true)),422);
+        abort_if($kind === 'comment' && !in_array($data['rating'] ?? 'neut',['neut'],true),422);
+        $body = $data['msg'] ?? '';
+        $html = $body === '' ? '' : (string) Markdown::convert($body);
         abort_if(mb_strlen($html) > 6000, 422);
-        $rated = \DB::transaction(function () use ($type, $id, $target, $data, $html) {
+        $rated = \DB::transaction(function () use ($type, $id, $target, $data, $html, $kind, $body) {
             $target->newQuery()->lockForUpdate()->findOrFail($id);
             abort_unless(\App\Services\CommentTarget::find($type, $id), 404);
             $rate = $data['rating'] ?? 'neut';
-            $allowed = CheckRateableHelper::checkRateable($type, $id, Auth::id());
+            $allowed = $rate !== 'neut' && CheckRateableHelper::checkRateable($type, $id, Auth::id());
+            abort_if($kind === 'review' && !$allowed,409);
             $up = (int) ($allowed && $rate === 'up');
             $down = (int) ($allowed && $rate === 'down');
             $comment = Comment::create([
                 'user_id' => Auth::id(), 'content_type' => $type, 'content_id' => $id,
-                'comment_md' => $data['msg'], 'comment_html' => $html,
+                'comment_md' => $body, 'comment_html' => $html,
                 'vote_up' => $up, 'vote_down' => $down, 'deleted' => 0, 'delete_reason' => '',
             ]);
             app(\App\Services\ContentAttachments::class)->bind($comment, Auth::user());
@@ -86,31 +90,17 @@ class CommentController extends Controller
         if ($rated) {
             event(new Obyx('rating', Auth::id()));
         }
-        event(new Obyx('comment', Auth::id()));
+        if ($kind !== 'review' || $body !== '') {
+            event(new Obyx('comment', Auth::id()));
+        }
+        if ($type === 'game' && $kind !== null) {
+            return redirect()->to(route('games.show',$id).($kind === 'review' ? '#game-reviews' : '#game-comments'));
+        }
         return redirect()->action('MsgBoxController@comment_add', [$type, $id]);
     }
 
-    // Alternative function to checkRateable
-    public static function hasUserRatedGame($id) {
-        $ratedGame = false;
-        if(Auth::check()) {
-            // logical grouping of where clauses to simulate brackets
-            $comments = User::whereId(Auth::id())->first()->comments()->where(
-                "deleted", "=", 0)
-                ->where(function (Builder $query) {
-                    $query->orWhere("vote_up", "=", 1)->orWhere("vote_down", "=", 1);
-                })
-                ->orderBy('updated_at')->get();
-
-            foreach ($comments as $comment) {
-                if($comment->content_id == $id && $comment->content_type == "game") {
-                    $ratedGame = true;
-                }
-            }
-            return $ratedGame;
-        }
-        else {
-            return false;
-        }
+    public static function hasUserRatedGame($id)
+    {
+        return Auth::check() && !CheckRateableHelper::checkRateable('game', $id, Auth::id());
     }
 }

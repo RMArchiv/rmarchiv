@@ -11,6 +11,10 @@ class CheckRateableHelper
 {
     public static function checkRateable($content_type, $content_id, $user_id)
     {
+        if ($content_type === 'game') {
+            return !\App\Support\GameReviews::validVotes(\App\Models\Comment::query())
+                ->where('content_type','game')->where('content_id',$content_id)->where('user_id',$user_id)->exists();
+        }
         $up = \DB::table('comments')
             ->where('comments.content_id', '=', $content_id)
             ->where('comments.content_type', '=', $content_type)

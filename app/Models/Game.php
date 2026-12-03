@@ -215,27 +215,17 @@ class Game extends Model
 
     public function getVotesAttribute()
     {
-        // Retrieve collection of the newest comment with an vote by each user
-        $newCommentVotesPerUser = $this->comments()
-            ->select(['id', 'user_id', 'vote_up', 'vote_down', 'created_at'])
-            ->where('deleted', 0)
-            ->where('content_id', $this->id)
-            ->where((function (Builder $query) {
-                $query->orWhere("vote_up", "=", 1)->orWhere("vote_down", "=", 1);;
-            }))
-            ->orderByDesc('created_at')->orderByDesc('id')
-            ->get()->unique('user_id');
+        $votes = \App\Support\GameReviews::validVotes($this->comments()->getQuery()->without('user'))
+            ->select(['id','user_id','vote_up','vote_down','created_at','deleted','deleted_at'])
+            ->orderByDesc('created_at')->orderByDesc('id')->get();
 
-        return self::summarizeVotes($newCommentVotesPerUser);
+        return self::votesFromVisibleComments($votes);
     }
 
-    /** Latest non-moderated vote per user, with id as a deterministic tie breaker. */
+    /** Latest valid, non-moderated vote per user, with id as a deterministic tie breaker. */
     public static function votesFromVisibleComments(\Illuminate\Support\Collection $comments): array
     {
-        return self::summarizeVotes($comments
-            ->filter(fn ($comment) => (int) $comment->deleted === 0 && !$comment->trashed()
-                && ((int) $comment->vote_up === 1 || (int) $comment->vote_down === 1))
-            ->sortBy([['created_at', 'desc'], ['id', 'desc']])->unique('user_id'));
+        return self::summarizeVotes(\App\Support\GameReviews::current($comments));
     }
 
     private static function summarizeVotes($newCommentVotesPerUser): array

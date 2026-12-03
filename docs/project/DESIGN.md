@@ -256,3 +256,7 @@ Native Navigationsanker für Übersicht, Downloads, Beschreibung, Auszeichnungen
 ### Historische Links und Teilen (#579)
 
 Zwei native Detailabschnitte #game-links/#game-share, zehn Navigationsanker, historische Herkunft und Hostname, sichtbarer Hinweis auf ungeprüfte Erreichbarkeit/Inhalte/Betreiber, sichere externe Links im neuen Tab mit noreferrer, ungültige Einträge neutral ohne Link. Share-URL readonly und ohne Query, Kopieren bei vorhandener Clipboard-API mit Live-Status und manuellem Fallback (auch ohne JS). Keine öffentlichen NSFW-Share-Inhalte. Vorhandener Popularitätshinweis bleibt im Share-Abschnitt für öffentliche Spiele. DE/EN/ES, beide Themes.
+
+### Bewertungen und Kommentare (#580)
+
+Eigenständiger Abschnitt #game-reviews mit positiver/negativer Stimmenzahl, sichtbarer Regel zur jüngsten gültigen Stimme, älteren Texten mit historischer Kennzeichnung und separater Review-Form (Radio-Auswahl, optionaler Markdown-Text). Bereits bewertete Nutzer erhalten Status statt zweitem Formular; Gast Login-Hinweis. Normale Kommentare im bisherigen #game-comments mit bestehendem Markdown-Editor, ohne Bewertungsradio. Gemeinsame Beitragskomponente mit c-ID-Ankern, Profil-/Report-Zugang, Zeitangaben und leerem Reviewtext-Fallback. Anzeige der Prozentwerte aus derselben aktuellen Stimmauswertung, keine 50 Prozent ohne Stimmen. DE/EN/ES und Classic/Modern.
