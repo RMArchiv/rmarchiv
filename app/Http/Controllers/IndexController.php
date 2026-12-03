@@ -52,9 +52,20 @@ class IndexController extends Controller
             ? $this->baseHomeGameQuery($allowNsfw)->orderByDesc('avg')->orderByDesc('voteup')->orderBy('id')->limit(4)->get()
             : collect();
 
+        // A modest number of recorded votes and a positive balance, not an
+        // editorial endorsement or a claim that the game is playable.
+        $hiddenGems = $widgets['topalltime']
+            ? $this->baseHomeGameQuery($allowNsfw)
+                ->whereNotIn('id', $topalltime->pluck('id')->merge($featured ? [$featured->id] : [])->all())
+                ->where('voteup', '>', 0)
+                ->whereRaw('voteup > COALESCE(votedown, 0)')
+                ->whereRaw('voteup + COALESCE(votedown, 0) <= 5')
+                ->orderBy('created_at')->orderBy('id')->limit(4)->get()
+            : collect();
+
         // The release preference also controls the historical release panel.
         $historical = $widgets['latestreleased'] ? $this->historicalRelease($allowNsfw) : null;
-        $homeGames = new Collection([...$latestadded, ...$latestreleased, ...$topalltime, ...array_filter([$featured, $historical['game'] ?? null])]);
+        $homeGames = new Collection([...$latestadded, ...$latestreleased, ...$topalltime, ...$hiddenGems, ...array_filter([$featured, $historical['game'] ?? null])]);
         $homeGames->loadMissing(['maker:id,title,short', 'language:id,name,short',
             'screenshots' => fn ($query) => $query->select('id', 'game_id', 'screenshot_id', 'filename')->where('screenshot_id', 1),
         ]);
@@ -102,7 +113,7 @@ class IndexController extends Controller
         ];
 
         return view('index.index', array_merge($stats, compact(
-            'widgets', 'cdc', 'featured', 'latestadded', 'latestreleased', 'topalltime',
+            'widgets', 'cdc', 'featured', 'latestadded', 'latestreleased', 'topalltime', 'hiddenGems',
             'previewGameIds', 'news', 'threads', 'unreadThreadIds', 'shoutbox', 'historical', 'upcomingEvents'
         )));
     }
@@ -111,7 +122,7 @@ class IndexController extends Controller
     {
         return Game::query()->select([
             'id', 'title', 'subtitle', 'maker_id', 'lang_id', 'created_at',
-            'release_date', 'release_type', 'voteup', 'avg', 'invisible_on_start_page', 'nsfw',
+            'release_date', 'release_type', 'voteup', 'votedown', 'avg', 'invisible_on_start_page', 'nsfw',
         ])->catalogVisible($allowNsfw)->where('games.invisible_on_start_page', 0);
     }
 
@@ -143,16 +154,26 @@ class IndexController extends Controller
         ] : null;
     }
 
+    public function random()
+    {
+        $game = $this->getRandomVisibleGame(GameVisibility::allowsNsfw(\Auth::user()));
+
+        return redirect()->to($game ? route('games.show', $game->id) : url('/games'))
+            ->header('Cache-Control', 'private, no-store')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
     private function getRandomVisibleGame(bool $allowNsfw): ?Game
     {
-        $baseQuery = Game::catalogVisible($allowNsfw)->where('games.invisible_on_start_page', 0);
-        $maxId = (clone $baseQuery)->max('id');
-        if (! $maxId) {
+        $query = $this->baseHomeGameQuery($allowNsfw);
+        $count = (clone $query)->count();
+        if ($count === 0) {
             return null;
         }
 
-        $randomId = random_int(1, $maxId);
-        return $this->baseHomeGameQuery($allowNsfw)->where('id', '>=', $randomId)->orderBy('id')->first()
-            ?? $this->baseHomeGameQuery($allowNsfw)->orderBy('id')->first();
+        // Every eligible row has the same chance, even with gaps in IDs.
+        // Fall back to the first currently eligible row if the count changes.
+        return (clone $query)->orderBy('id')->offset(random_int(0, $count - 1))->first()
+            ?? $query->orderBy('id')->first();
     }
 }

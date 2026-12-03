@@ -563,7 +563,7 @@ return [
     'logo-vote' => 'Rated a logo',
   ],
   'widget' => [
-    'disable_widget_alltimetop'    => 'All-time top widget',
+    'disable_widget_alltimetop'    => 'Popular games and little-rated archive finds',
     'disable_widget_board'         => 'Board widget',
     'disable_widget_cdc'           => 'Coup de Coeur widget',
     'disable_widget_comments'      => 'Last comments widget',

@@ -562,7 +562,7 @@ return [
         'thread-add' => 'Forenthema erstellt',
     ],
     'widget' => [
-        'disable_widget_alltimetop' => 'Alltime Top Widget',
+        'disable_widget_alltimetop' => 'Beliebte Spiele und wenig bewertete Archivfunde',
         'disable_widget_board' => 'Foren-Widget',
         'disable_widget_cdc' => 'Coup de Coeur Widget',
         'disable_widget_comments' => 'Letzte-Kommentare-Widget',

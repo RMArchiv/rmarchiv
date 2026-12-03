@@ -135,6 +135,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P02-03.03 | [#514](https://github.com/RMArchiv/rmarchiv/issues/514) | [#401](https://github.com/RMArchiv/rmarchiv/issues/401) | Moderne redaktionelle Archiv-Startseite ohne Widget-Zwang |
 | P02-03.04 | [#524](https://github.com/RMArchiv/rmarchiv/issues/524) | [#401](https://github.com/RMArchiv/rmarchiv/issues/401) | Historischer Rückblick auf der Archiv-Startseite |
 | P02-03.05 | [#537](https://github.com/RMArchiv/rmarchiv/issues/537) | [#401](https://github.com/RMArchiv/rmarchiv/issues/401) | Deterministische Release-Typen in Testfixtures |
+| P02-03.06 | [#554](https://github.com/RMArchiv/rmarchiv/issues/554) | [#401](https://github.com/RMArchiv/rmarchiv/issues/401) | Zufallsauswahl und wenig bewertete Archivfunde |
 | P02-04.01 | [#516](https://github.com/RMArchiv/rmarchiv/issues/516) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Redaktionelle Gestaltung als Standard und gemeinsame Seitenrahmen |
 | P02-04.02 | [#517](https://github.com/RMArchiv/rmarchiv/issues/517) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Spieledetail und Bearbeitungsformular im redaktionellen Design |
 | P02-04.03 | [#518](https://github.com/RMArchiv/rmarchiv/issues/518) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Ressourcen-, Forum- und Listenansichten im redaktionellen Design |

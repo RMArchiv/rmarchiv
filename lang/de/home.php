@@ -26,5 +26,8 @@ return [
     'anniversary' => 'Heute vor :count Jahr|Heute vor :count Jahren',
     'historical_find' => 'Historischer Archivfund',
     'recorded_release' => 'Erfasste Veröffentlichung:',
+    'random_discovery' => 'Zufallsspiel',
+    'hidden_gems' => 'Wenig bewertete Archivfunde',
+    'hidden_gems_description' => 'Spiele mit höchstens fünf erfassten Stimmen und mehr positiven als negativen Bewertungen.',
     'view_all' => 'Alle ansehen',
 ];

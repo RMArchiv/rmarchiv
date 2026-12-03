@@ -565,7 +565,7 @@ return [
     'logo-vote' => 'Valoración de un logotipo',
   ],
   'widget' => [
-    'disable_widget_alltimetop'    => 'Bloque de los mejores de todos los tiempos',
+    'disable_widget_alltimetop'    => 'Juegos populares y hallazgos poco valorados',
     'disable_widget_board'         => 'Bloque del foro',
     'disable_widget_cdc'           => 'Bloque de destacados',
     'disable_widget_comments'      => 'Bloque de últimos comentarios',

@@ -6,6 +6,7 @@
  */
 
 Route::get('/', 'IndexController@index')->name('home');
+Route::get('/discover/random', 'IndexController@random')->name('home.random');
 Route::get('/robots.txt', 'RobotsController')->name('robots');
 Route::get('/design-system', 'DesignSystemController')->name('design-system');
 

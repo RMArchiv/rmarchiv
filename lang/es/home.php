@@ -26,5 +26,8 @@ return [
     'anniversary' => 'Hoy hace :count año|Hoy hace :count años',
     'historical_find' => 'Hallazgo histórico del archivo',
     'recorded_release' => 'Lanzamiento registrado:',
+    'random_discovery' => 'Juego al azar',
+    'hidden_gems' => 'Hallazgos del archivo poco valorados',
+    'hidden_gems_description' => 'Juegos con un máximo de cinco votos registrados y más valoraciones positivas que negativas.',
     'view_all' => 'Ver todos',
 ];

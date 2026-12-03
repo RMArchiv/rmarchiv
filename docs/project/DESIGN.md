@@ -176,3 +176,7 @@ Textlinks in Footer, Logo-Credit, Forumsmetadaten, Kommentarüberschriften, Spie
 ### Nichtvisuelle Registrierungsalternative (#552)
 
 Standard-Bild-CAPTCHA bleibt erhalten. Separater nativer Formularmodus mit eindeutiger Beschriftung, E-Mail-Anfrage an bestehende Kontaktadresse, Hinweis auf manuelle Prüfung und Einmalcode als nicht wiederbefülltes Passwortfeld. Keine Bildinterpretation/JS nötig. DE/EN/ES. Kein Passwort oder medizinische Angaben in Anfragen. Sicherheits-/Betriebsvertrag siehe [REGISTRATION-ASSISTANCE.md](REGISTRATION-ASSISTANCE.md); keine automatische Registrierung ohne gültige Challenge oder manuelle Einladung.
+
+### Zufallsspiel und wenig bewertete Archivfunde (#554)
+
+Native Zufallsaktion im vorhandenen Hero, auch bei aktivem CDC-Spotlight. Sichtbare, nicht von der Startseite ausgeschlossene Spiele werden gleichmäßig nach Anzahl/Offset ausgewählt; bei leerem Bestand Katalogfallback, keine shared Cache-/Indexierung des Redirects. Kompaktes Panel mit höchstens vier realen Archivfunden: maximal fünf erfasste Stimmen und positive Bilanz, keine Duplikate zu Spotlight/Topliste, älteste Aufnahme zuerst. Bestehende Ranking-Präferenz steuert beide Panels; Label DE/EN/ES aktualisiert. Keine fiktive Empfehlung, keine behauptete Spielbarkeit. Kein neues Layoutsystem oder Schema.

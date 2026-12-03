@@ -49,6 +49,25 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal(await page.locator('html').getAttribute('data-rm-theme'), 'modern');
         console.log('Isolated browser default, explicit Classic persistence and reset passed.');
 
+        // Separate guest context: random discovery must land on the only public fixture.
+        const discoveryContext=await newContext();
+        try {
+            const discovery=await discoveryContext.newPage();
+            assert.equal((await discovery.goto(origin+'/')).status(),200);
+            const randomLink=discovery.locator('[data-home-random-action]');
+            assert.ok(await randomLink.isVisible());
+            await randomLink.focus();
+            const [randomResponse]=await Promise.all([
+                discovery.waitForResponse(r=>new URL(r.url()).pathname==='/discover/random'),
+                discovery.keyboard.press('Enter'),
+            ]);
+            assert.equal(randomResponse.status(),302);
+            assert.ok(randomResponse.headers()['cache-control'].includes('no-store'));
+            await discovery.waitForURL(/\/games\/\d+$/);
+            assert.ok((await discovery.locator('main h1').innerText()).includes('Synthetic Public Game'));
+        } finally {await discoveryContext.close();}
+        console.log('Isolated guest random discovery and visibility passed.');
+
         // Real CSRF rejection before the legitimate form submission.
         const denied = await page.evaluate(async () => (await fetch('/login', {
             method: 'POST',
@@ -1230,7 +1249,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
                 await registration.locator('#password').fill('fixture-password-not-for-deployment');
                 await registration.locator('#password-confirm').fill('fixture-password-not-for-deployment');
                 await registration.locator('#registration_code').fill(invitationCode);
-                await registration.waitForTimeout(5100); // Keep the existing honeypot timing check.
+                await registration.waitForTimeout(6500); // Honeytime compares integer timestamps strictly greater than five seconds.
             };
             await fill('ci-assisted-other@example.invalid','ci-assisted-other');
             await Promise.all([registration.waitForNavigation({waitUntil:'domcontentloaded'}),registration.locator('.rm-auth-form button[type=submit]').click()]);
@@ -1246,7 +1265,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
         try {
             const reuse=await reusedContext.newPage();
             await reuse.goto(origin+'/register?method=assisted');
-            await reuse.waitForTimeout(5100);
+            await reuse.waitForTimeout(6500);
             const result=await reuse.evaluate(async(code)=>{
                 const body=new URLSearchParams(new FormData(document.querySelector('.rm-auth-form')));
                 body.set('name','ci-assisted-replay');

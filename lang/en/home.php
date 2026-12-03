@@ -26,5 +26,8 @@ return [
     'anniversary' => 'One year ago today|:count years ago today',
     'historical_find' => 'Historical archive find',
     'recorded_release' => 'Recorded release:',
+    'random_discovery' => 'Random game',
+    'hidden_gems' => 'Little-rated archive finds',
+    'hidden_gems_description' => 'Games with at most five recorded votes and more positive than negative ratings.',
     'view_all' => 'View all',
 ];

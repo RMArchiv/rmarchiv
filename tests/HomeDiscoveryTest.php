@@ -62,6 +62,7 @@ final class HomeDiscoveryTest extends TestCase
             ->assertSee('id="rm-home-added"', false)
             ->assertSee('id="rm-home-releases"', false)
             ->assertDontSee('id="rm-home-random"', false)
+            ->assertSee('data-home-random-action', false)
             ->assertSee('class="rm-home-game-card rm-landing-game-card"', false)
             ->assertSee('/games/'.$public['game'].'/screenshot/preview/1/240', false)
             ->assertSee('Synthetic Public Game')
@@ -155,6 +156,59 @@ final class HomeDiscoveryTest extends TestCase
         $this->travelBack();
     }
 
+    public function test_random_route_rechecks_visibility_and_never_uses_hidden_or_stale_games(): void
+    {
+        $owner = ArchiveFixtures::account('random-owner');
+        $public = ArchiveFixtures::game($owner);
+        $restricted = ArchiveFixtures::game($owner, true);
+        $hidden = ArchiveFixtures::game($owner);
+        $banned = ArchiveFixtures::game($owner);
+        $deleted = ArchiveFixtures::game($owner);
+        DB::table('games')->where('id', $hidden['game'])->update(['invisible_on_start_page'=>1]);
+        DB::table('games')->where('id', $banned['game'])->update(['is_banned'=>1]);
+        DB::table('games')->where('id', $deleted['game'])->update(['deleted_at'=>now()]);
+        $path = route('home.random');
+        $this->get($path)->assertRedirect(route('games.show', $public['game']))
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        DB::table('games')->where('id', $public['game'])->update(['is_banned'=>1]);
+        $this->get($path)->assertRedirect(url('/games'));
+        $this->actingAs($owner)->post('/user_settings/nsfw',['show_nsfw'=>1])->assertRedirect();
+        $this->get($path)->assertRedirect(route('games.show',$restricted['game']));
+        DB::table('games')->where('id', $restricted['game'])->update(['invisible_on_start_page'=>1]);
+        $this->get($path)->assertRedirect(url('/games'));
+    }
+
+    public function test_hidden_gems_are_based_on_recorded_votes_and_respect_visibility_and_preferences(): void
+    {
+        $owner = ArchiveFixtures::account('gems-owner');
+        $make = function (string $title, int $up, int $down, array $extra = []) use ($owner): int {
+            $entry = ArchiveFixtures::game($owner);
+            DB::table('games')->where('id',$entry['game'])->update([
+                'title'=>$title, 'voteup'=>$up, 'votedown'=>$down,
+                'avg'=>(string) (($up-$down)/max(1,$up+$down)), ...$extra,
+            ]);
+            return $entry['game'];
+        };
+        $top = $make('Top rated fixture',10,0);
+        for($i=0;$i<3;$i++) $make('Top fixture '.$i,10,0);
+        $positive = $make('Eligible gem fixture',3,2);
+        $make('No votes fixture',0,0);
+        $make('Too many votes fixture',5,1);
+        $make('Negative balance fixture',1,2);
+        $make('Hidden gem fixture',2,0,['invisible_on_start_page'=>1]);
+        $make('Banned gem fixture',2,0,['is_banned'=>1]);
+        $make('Deleted gem fixture',2,0,['deleted_at'=>now()]);
+        $restricted = $make('Restricted gem fixture',2,0,['nsfw'=>1]);
+        DB::table('games_coupdecoeur')->insert(['game_id'=>$top,'user_id'=>$owner->id,'created_at'=>now(),'updated_at'=>now()]);
+        $this->get('/')->assertOk()->assertViewHas('hiddenGems',fn($gems)=>$gems->pluck('id')->all()===[$positive])
+            ->assertSee('id="rm-home-hidden-gems"',false)->assertSee('+3 / −2');
+        $this->actingAs($owner)->post('/user_settings/nsfw',['show_nsfw'=>1])->assertRedirect();
+        $this->get('/')->assertOk()->assertViewHas('hiddenGems',fn($gems)=>$gems->pluck('id')->all()===[$positive,$restricted]);
+        $this->post('/user_settings/change/disable_widget_alltimetop/1')->assertRedirect(route('user-settings'));
+        $this->get('/')->assertOk()->assertViewHas('hiddenGems',fn($gems)=>$gems->isEmpty())
+            ->assertDontSee('id="rm-home-hidden-gems"',false)->assertSee('data-home-random-action',false);
+    }
+
     public function test_empty_catalog_omits_empty_discovery_sections(): void
     {
         $this->get('/')->assertOk()
@@ -165,7 +219,10 @@ final class HomeDiscoveryTest extends TestCase
             ->assertDontSee('id="rm-home-random"', false)
             ->assertDontSee('id="rm-home-classics"', false)
             ->assertDontSee('id="rm-home-month"', false)
-            ->assertDontSee('id="rm-home-history"', false);
+            ->assertDontSee('id="rm-home-history"', false)
+            ->assertDontSee('data-home-random-action',false)
+            ->assertDontSee('id="rm-home-hidden-gems"',false);
+        $this->get(route('home.random'))->assertRedirect(url('/games'));
         foreach (['en', 'es'] as $locale) {
             $this->assertSame(array_keys(require lang_path('de/home.php')), array_keys(require lang_path($locale.'/home.php')));
         }

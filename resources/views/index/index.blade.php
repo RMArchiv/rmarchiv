@@ -10,6 +10,9 @@
                 <div class="rm-home-actions">
                     <a class="rm-landing-primary" href="{{ url('/games') }}">{{ __('home.explore') }} <i class="fa fa-arrow-right" aria-hidden="true"></i></a>
                     <a class="rm-landing-secondary" href="#rm-global-term"><i class="fa fa-search" aria-hidden="true"></i> {{ __('home.search') }}</a>
+                    @if($featured)
+                        <a class="rm-landing-secondary" href="{{ route('home.random') }}" data-home-random-action><i class="fa fa-shuffle" aria-hidden="true"></i> {{ __('home.random_discovery') }}</a>
+                    @endif
                 </div>
                 @if($widgets['stats'])
                     <dl class="rm-landing-stats">
@@ -69,13 +72,30 @@
                 </section>
             @endif
 
-            @if($latestreleased->isNotEmpty() || $topalltime->isNotEmpty() || $historical)
+            @if($latestreleased->isNotEmpty() || $topalltime->isNotEmpty() || $hiddenGems->isNotEmpty() || $historical)
                 <div class="rm-landing-pair">
                     @if($latestreleased->isNotEmpty())
                         @include('index._partials.landing-list', ['games' => $latestreleased, 'sectionId' => 'rm-home-releases', 'heading' => __('home.latest_releases'), 'browseUrl' => url('/games/index/release_date/desc'), 'icon' => 'fa-calendar'])
                     @endif
                     @if($topalltime->isNotEmpty())
                         @include('index._partials.landing-list', ['games' => $topalltime, 'sectionId' => 'rm-home-classics', 'heading' => __('home.popular'), 'browseUrl' => url('/games/index/avg/desc'), 'icon' => 'fa-star'])
+                    @endif
+                    @if($hiddenGems->isNotEmpty())
+                        <section class="rm-landing-panel" aria-labelledby="rm-home-hidden-gems">
+                            <div class="rm-landing-panel-heading">
+                                <h2 id="rm-home-hidden-gems"><i class="fa fa-compass" aria-hidden="true"></i> {{ __('home.hidden_gems') }}</h2>
+                            </div>
+                            <p class="small text-muted">{{ __('home.hidden_gems_description') }}</p>
+                            <ul class="rm-landing-rows">
+                                @foreach($hiddenGems as $game)
+                                    <li><a class="rm-landing-row-link" href="{{ url('games', $game->id) }}" data-home-hidden-gem>
+                                        <span class="rm-landing-thumb">@include('index._partials.landing-image', ['game' => $game, 'size' => 240, 'eager' => false])</span>
+                                        <span><strong>{{ $game->title }}</strong><small>{{ $game->maker?->title }} · +{{ $game->voteup }} / −{{ $game->votedown ?? 0 }}</small></span>
+                                        <i class="fa fa-chevron-right" aria-hidden="true"></i>
+                                    </a></li>
+                                @endforeach
+                            </ul>
+                        </section>
                     @endif
                     @if($historical)
                         @include('index._partials.historical-release')
