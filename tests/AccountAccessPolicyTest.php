@@ -140,6 +140,33 @@ final class AccountAccessPolicyTest extends TestCase
         $this->putJson($url, ['msg' => 'Inactive participant'])->assertNotFound();
     }
 
+    public function test_community_directory_activity_and_online_views_preserve_public_boundaries(): void
+    {
+        $this->get('/users')->assertOk()->assertSee(__('community_users.no_members'));
+        $this->get('/users/activity')->assertOk()->assertSee(__('community_users.no_activity'));
+        $this->get('/users/online')->assertOk()->assertSee(__('community_users.no_online'));
+        $member = ArchiveFixtures::account('directory-member');
+        $other = ArchiveFixtures::account('directory-other');
+        $banned = ArchiveFixtures::account('directory-banned','member',true);
+        $reward = DB::table('obyx')->insertGetId(['value'=>3,'reason'=>'directory-fixture','reason_visible'=>'Synthetic public reward']);
+        DB::table('user_obyx')->insert(['user_id'=>$member->id,'obyx_id'=>$reward,'created_at'=>now(),'updated_at'=>now()]);
+        $this->get('/users')->assertOk()->assertSee('data-community-member="'.$member->id.'"', false)
+            ->assertSee('data-community-post-count>0</dd>',false)->assertSee('aria-current="page"',false)
+            ->assertDontSee($member->email)->assertDontSee('/messages/create');
+        $response = $this->actingAs($other)->get('/users')->assertOk();
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(1,$xpath->query('//*[@data-community-member="'.$member->id.'"]//a[contains(@href,"/messages/create")]')->length);
+        foreach ([$other,$banned] as $account) {
+            $this->assertSame(0,$xpath->query('//*[@data-community-member="'.$account->id.'"]//a[contains(@href,"/messages/create")]')->length);
+        }
+        $this->get('/users/activity')->assertOk()->assertSee('data-community-activity',false)->assertSee('Synthetic public reward')->assertDontSee($member->email);
+        DB::table('user_online')->insert(['user_id'=>$member->id,'last_place'=>'https://example.invalid/messages/12345?token=PRIVATE_FIXTURE','created_at'=>now()]);
+        $this->get('/users/online')->assertOk()->assertSee('data-community-online',false)
+            ->assertDontSee('PRIVATE_FIXTURE')->assertDontSee('/messages/12345')->assertDontSee($member->email);
+    }
+
     public function test_public_presence_never_discloses_private_urls(): void
     {
         $user = ArchiveFixtures::account('online-user');

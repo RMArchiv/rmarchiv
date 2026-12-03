@@ -1,36 +1,30 @@
 @extends('layouts.app')
-@section('pagetitle', trans('app.user_activities'))
+@section('pagetitle', __('app.user_activities'))
 @section('content')
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>{{ trans('app.user_activities') }}</h1>
-                    {!! Breadcrumbs::render('user.activities') !!}
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12">
-                <div class="card">
-                    <div class="card-header">
-                        {{ trans('app.user_activities') }}
+<div class="container">
+    <x-common.page-heading :title="__('app.user_activities')" :eyebrow="__('home.community_kicker')" :description="__('community_users.activity_intro')" icon="fa-history">
+        {!! Breadcrumbs::render('user.activities') !!}
+    </x-common.page-heading>
+    @include('users._community-nav')
+    <div class="d-grid gap-2">
+        @forelse($obyx as $o)
+            <article class="card" data-community-activity>
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <h2 class="h5 mb-1 text-break">@if($o->user)<a href="{{ route('users.show', $o->user->id) }}">{{ $o->user->name }}</a>@else{{ __('app.user_not_found') }}@endif</h2>
+                        @if($o->created_at)<time class="text-muted" datetime="{{ $o->created_at->toAtomString() }}" title="{{ $o->created_at->copy()->locale(app()->getLocale())->isoFormat('LLL') }}">{{ $o->created_at->copy()->locale(app()->getLocale())->diffForHumans() }}</time>@endif
                     </div>
-                    <ul class="list-group list-group-flush">
-                        @foreach($obyx as $o)
-                            <li class="list-group-item">
-                                <a href='{{ url('users', $o->user->id) }}' class='usera' title="{{ $o->user->name }}">
-                                    <img width="32px" src='//{{ config('app.avatar_path') }}?gender=male&id={{ $o->user->id }}' alt="{{ $o->user->name }}" class='avatar'/> {{ $o->user->name }}
-                                </a> :: <time datetime='{{ $o->created_at }}' title='{{ $o->created_at }}'>{{ \Carbon\Carbon::parse($o->created_at)->diffForHumans() }}</time>
-                                <br>{!! $o->obyx->value !!} {{ trans('app.obyx_for') }}: {{ $o->obyx->reason_visible }}
-                            </li>
-                        @endforeach
-                    </ul>
-                    <div class="card-footer">
-                        {{ $obyx->links('vendor.pagination.shoutbox') }}
-                    </div>
+                    @if($o->obyx)
+                        <p class="mb-0 text-break"><strong>{{ $o->obyx->value }} {{ __('app.obyx_for') }}</strong>: {{ $o->obyx->reason_visible }}</p>
+                    @else
+                        <p class="text-muted mb-0">{{ __('community_users.activity_unavailable') }}</p>
+                    @endif
                 </div>
-            </div>
-        </div>
+            </article>
+        @empty
+            <div class="card card-body"><x-common.state state="empty" :title="__('community_users.no_activity')" /></div>
+        @endforelse
     </div>
+    <div class="mt-3">{{ $obyx->onEachSide(1)->links('vendor.pagination.bootstrap-4') }}</div>
+</div>
 @endsection

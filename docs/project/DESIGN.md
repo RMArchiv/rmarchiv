@@ -136,3 +136,7 @@ Gemeinsamer Seitenkopf, responsive Vorschau mit Titel/Autor, native lesbare Vote
 ### Spiel-Änderungshistorie (#540)
 
 Gemeinsamer Seitenkopf mit Spieletitel und Rücklink, chronologische Karten mit Datum, Ereignis, vorhandenem Benutzerlink und betroffenen Feldnamen, neue Einträge zuerst, stabile Sortierung und 25 Einträge pro Seite. Fehlende Akteure und unvollständige alte Änderungen erhalten Textfallback, leere Historien gemeinsamen Leerzustand. Bekannte Feldnamen/Ereignisse und Datum lokalisiert (de/en/es), historische unbekannte Bezeichnungen escaped, keine alten/neuen Feldwerte oder zusätzlichen Auditdaten ausgegeben. Game::visibleTo bleibt maßgeblich; keine neue Archivierungs-/Auditfunktion vorgezogen.
+
+### Community-Benutzerliste, Online- und Aktivitätsansichten (#541)
+
+Redaktionelle Seitenköpfe, gemeinsame Quernavigation, responsive Mitgliedskarten mit nativen Details und Beitragszahl, bestehende Rollenanzeige und zulässige PN-Aktion, Online- und Aktivitätskarten mit lokalisierten Zeiten und Fallbacks. 25 Einträge pro Seite, gemeinsame Leerzustände, de/en/es. Online-Ziele weiterhin ausschließlich über UserOnline::publicPlace; keine E-Mail-Adressen oder privaten Pfade. Alte funktionslose Edit-/Delete-Buttons entfallen; tatsächliche Rollenverwaltung separat.

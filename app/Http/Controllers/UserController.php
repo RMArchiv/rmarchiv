@@ -17,18 +17,10 @@ class UserController extends Controller
 {
     public function index()
     {
-        $user = User::orderBy('name')->paginate(25);
-
-        $obyxmax = \DB::table('user_obyx as uo')
-            ->leftJoin('obyx as o', 'o.id', '=', 'uo.obyx_id')
-            ->selectRaw('SUM(o.value) as value')
-            ->groupBy('uo.user_id')
-            ->orderByRaw('SUM(o.value) DESC')
-            ->first();
+        $user = User::with('roles')->withCount('boardposts')->orderBy('name')->orderBy('id')->paginate(25);
 
         return view('users.index', [
-            'users'   => $user,
-            'obyxmax' => $obyxmax,
+            'users' => $user,
         ]);
     }
 
@@ -94,7 +86,7 @@ class UserController extends Controller
 
     public function activity_index()
     {
-        $data = UserObyx::with('obyx', 'user')->orderBy('created_at', 'desc')->paginate(25);
+        $data = UserObyx::with('obyx', 'user:id,name')->orderByDesc('created_at')->orderByDesc('id')->paginate(25);
 
         return view('users.activity.index', [
             'obyx' => $data,
@@ -103,7 +95,7 @@ class UserController extends Controller
 
     public function users_online()
     {
-        $uo = UserOnline::orderBy('created_at', 'desc')->get();
+        $uo = UserOnline::with('user:id,name')->orderByDesc('created_at')->orderByDesc('id')->paginate(25);
 
         return view('users.online', [
             'uo' => $uo,

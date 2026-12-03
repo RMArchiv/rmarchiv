@@ -266,6 +266,25 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await page.locator('main .rm-page-actions a').click();
         await page.waitForURL(origin+'/games/'+historyGame.id);
         console.log('Isolated game history fields, navigation and responsive layout passed.');
+        for(const [path,marker] of [['users','data-community-member'],['users/online','data-community-online'],['users/activity','data-community-activity']]){
+            assert.equal((await page.goto(origin+'/'+path,{waitUntil:'domcontentloaded'})).status(),200);
+            assert.equal(await page.locator('main nav a[aria-current="page"]').count(),1);
+            assert.ok(await page.locator('main ['+marker+'], main [data-state="empty"]').count()>0);
+            await contributeLayout(path);
+            if(path==='users'){
+                const member=page.locator('[data-community-member]').filter({hasText:'ci-browser-recipient'});
+                assert.equal(await member.count(),1);
+                const details=member.locator('summary');
+                await details.focus();
+                await page.keyboard.press('Enter');
+                assert.ok(await member.locator('[data-community-post-count]').isVisible());
+                assert.equal(await member.locator('a[href*="/messages/create"]').count(),1);
+                await page.keyboard.press('Enter');
+                assert.ok(!(await member.locator('[data-community-post-count]').isVisible()));
+            }
+        }
+        await page.setViewportSize({width:1440,height:900});
+        console.log('Isolated community directory, activity, online and keyboard disclosure passed.');
         // Real CKEditor upload in an isolated private message.
         const recipients = await page.evaluate(async () => (await fetch('/ac_user/ci-browser-recipient')).json());
         assert.equal(recipients.length, 1);

@@ -156,6 +156,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P02-04.19 | [#538](https://github.com/RMArchiv/rmarchiv/issues/538) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Spielstandverwaltung im redaktionellen Design |
 | P02-04.20 | [#539](https://github.com/RMArchiv/rmarchiv/issues/539) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Logo-Abstimmung und Verwaltung im redaktionellen Design |
 | P02-04.21 | [#540](https://github.com/RMArchiv/rmarchiv/issues/540) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Spiel-Änderungshistorie im redaktionellen Design |
+| P02-04.22 | [#541](https://github.com/RMArchiv/rmarchiv/issues/541) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Community-Benutzerliste, Online- und Aktivitätsansichten |
 | P06-02.01 | [#461](https://github.com/RMArchiv/rmarchiv/issues/461) | [#424](https://github.com/RMArchiv/rmarchiv/issues/424) | Notizfunktion für Spielmeldungen vervollständigen |
 | P07-07.01 | [#458](https://github.com/RMArchiv/rmarchiv/issues/458) | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) | Externe Webhook-Integration abnehmen |
 | P07-05.01 | [#463](https://github.com/RMArchiv/rmarchiv/issues/463) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Forenkategorie-Löschworkflow vervollständigen |
