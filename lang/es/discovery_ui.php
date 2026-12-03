@@ -1,6 +1,15 @@
 <?php
 
 return [
+    'history_title' => 'Búsquedas recientes',
+    'history_enable' => 'Activar el historial en este navegador',
+    'history_help' => 'Solo se guardan localmente los términos y categorías enviados explícitamente (hasta 10). Otras personas con el mismo perfil del navegador pueden verlos. Al desactivar se borra el historial. No se sincroniza con tu cuenta.',
+    'history_empty' => 'Todavía no hay búsquedas guardadas.',
+    'history_clear' => 'Borrar todas las búsquedas',
+    'history_remove' => 'Eliminar búsqueda',
+    'history_cleared' => 'Historial de búsqueda borrado.',
+    'history_removed' => 'Búsqueda eliminada.',
+    'history_unavailable' => 'El almacenamiento local no está disponible. No se han podido confirmar los cambios o el borrado.',
     'category_search_hint' => 'Introduce un término y elige una categoría.',
     'categories' => 'Categorías de búsqueda',
     'category_games' => 'Juegos',

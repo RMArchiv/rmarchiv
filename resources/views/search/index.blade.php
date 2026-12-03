@@ -21,6 +21,7 @@
             <span class="visually-hidden" data-rm-search-status role="status"></span>
         </form>
     </div>
+    @include('search._history')
     <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="{{ __('discovery_ui.categories') }}">
         @foreach(\App\Support\ArchiveSearch::CATEGORIES as $mode)
             <a class="btn {{ $category === $mode ? 'btn-primary' : 'btn-secondary' }}" data-search-category="{{ $mode }}"

@@ -14,6 +14,7 @@ import "./externalEmbed";
  */
 
 import "./siteNavigation";
+import "./searchHistory";
 
 import "./catalogPresets";
 import "./catalogFilterDrawer";

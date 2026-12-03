@@ -1,6 +1,15 @@
 <?php
 
 return [
+    'history_title' => 'Letzte Suchen',
+    'history_enable' => 'Suchhistorie in diesem Browser aktivieren',
+    'history_help' => 'Nur ausdrücklich abgesendete Suchbegriffe und Kategorien werden lokal gespeichert (maximal 10). Andere Personen mit demselben Browserprofil können sie sehen. Deaktivieren löscht die Historie. Keine Synchronisierung mit deinem Konto.',
+    'history_empty' => 'Noch keine gespeicherten Suchen.',
+    'history_clear' => 'Alle Suchen löschen',
+    'history_remove' => 'Suche entfernen',
+    'history_cleared' => 'Suchhistorie gelöscht.',
+    'history_removed' => 'Suche entfernt.',
+    'history_unavailable' => 'Der lokale Speicher ist nicht verfügbar. Änderungen oder Löschung konnten nicht bestätigt werden.',
     'category_search_hint' => 'Gib einen Suchbegriff ein und wähle eine Kategorie.',
     'categories' => 'Suchkategorien',
     'category_games' => 'Spiele',

@@ -1,6 +1,15 @@
 <?php
 
 return [
+    'history_title' => 'Recent searches',
+    'history_enable' => 'Enable search history in this browser',
+    'history_help' => 'Only explicitly submitted terms and categories are stored locally (up to 10). Other people using the same browser profile can see them. Disabling clears the history. No account synchronization.',
+    'history_empty' => 'No saved searches yet.',
+    'history_clear' => 'Clear all searches',
+    'history_remove' => 'Remove search',
+    'history_cleared' => 'Search history cleared.',
+    'history_removed' => 'Search removed.',
+    'history_unavailable' => 'Local storage is unavailable. Changes or deletion could not be confirmed.',
     'category_search_hint' => 'Enter a search term and choose a category.',
     'categories' => 'Search categories',
     'category_games' => 'Games',
