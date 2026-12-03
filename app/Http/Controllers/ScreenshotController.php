@@ -12,7 +12,6 @@ use App\Models\Game;
 use App\Models\Screenshot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Format;
 use Intervention\Image\Laravel\Facades\Image;
 
 class ScreenshotController extends Controller
@@ -21,56 +20,37 @@ class ScreenshotController extends Controller
 
     public function show($gameid, $screenid, $full = null)
     {
-        Game::visibleTo(\Auth::user())->findOrFail($gameid);
-        $s = Screenshot::whereGameId($gameid)->where('screenshot_id', $screenid)
-            ->first();
-
-        //Prüfen ob Screenshots vorhanden sind
-        if (!$s) {//Es sind keine Screenshots vorhanden
-            $img = Image::read(public_path().'/assets/no_image.png');
-
-            $response = response()->image($img, Format::PNG);
-            $response->header('Content-Type', 'image/png');
-            $response->header('Cache-Control', 'private, no-store');
-
-            return $response;
-
-        } else {//Es sind Screenshots vorhanden
-            $cachePath = implode("/",array("cache",explode("screenshots/", $s->filename)[1]));
-            if(!Storage::exists("cache")){
-                Storage::makeDirectory("cache");
-            }
-            if (! $full) {
-                if(\Storage::exists($cachePath)) {
-                    $img = Image::read(\Storage::get($cachePath));
-                    if($img) {
-                        return response()->image($img, Format::JPEG)->header('Cache-Control', 'private, no-store');
-                    }
-                    return response($img, 200, ['Content-Type'=> 'image/jpeg', 'Cache-Control' => 'private, no-store']);
-                }
-                else {
-                    $result = Image::read(\Storage::get( $s->filename))->toJpeg(quality:80);
-                    $result->save(Storage::path($cachePath));
-                    $img = $result;
-                    return response($img, 200, ['Content-Type'=> 'image/jpeg', 'Cache-Control' => 'private, no-store']);
-                }
-            } else {
-                $response = $response = response()->image(Image::read(\Storage::get( $s->filename)), Format::PNG);
-                $response->header('Content-Type', 'image/png');
-                $response->header('Cache-Control', 'private, no-store');
-                return $response;
-            }
-
+        $raster = $this->visibleRaster($gameid, $screenid);
+        try {
+            $image = Image::read($raster);
+            return $this->imageResponse(
+                $full ? (string) $image->toPng() : (string) $image->toJpeg(quality: 80),
+                $full ? 'image/png' : 'image/jpeg'
+            );
+        } catch (\Intervention\Image\Exceptions\DecoderException) {
+            abort(404);
         }
     }
 
-    /** Fixed-size previews; the original and legacy screenshot URLs stay unchanged. */
+    /** Fixed-size previews and original dimensions share one guarded read path. */
     public function preview($gameid, $screenid, $size)
     {
-        abort_unless(in_array((string) $size, ['240', '480', '960'], true)
-            && ctype_digit((string) $screenid) && (int) $screenid >= 1 && (int) $screenid <= self::MAX_SCREENSHOT_COUNT, 404);
+        abort_unless(in_array((string) $size, ['240', '480', '960'], true), 404);
+        $raster = $this->visibleRaster($gameid, $screenid);
+        try {
+            $image = Image::read($raster)->scaleDown(width: (int) $size, height: (int) $size);
+            return $this->imageResponse((string) $image->toJpeg(quality: 80), 'image/jpeg');
+        } catch (\Intervention\Image\Exceptions\DecoderException) {
+            abort(404);
+        }
+    }
+
+    private function visibleRaster($gameid, $screenid): \GdImage
+    {
+        abort_unless(ctype_digit((string) $screenid) && (int) $screenid >= 1
+            && (int) $screenid <= self::MAX_SCREENSHOT_COUNT, 404);
         Game::visibleTo(\Auth::user())->findOrFail($gameid);
-        $screenshot = Screenshot::whereGameId($gameid)->where('screenshot_id', $screenid)->first();
+        $screenshot = Screenshot::whereGameId($gameid)->where('screenshot_id', $screenid)->orderBy('id')->first();
         $path = $screenshot
             ? app(\App\Services\ArchiveDownload::class)->pathOrMissing($screenshot->filename, 'screenshots')
             : null;
@@ -79,8 +59,7 @@ class ScreenshotController extends Controller
         abort_unless(is_array($info) && in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_GIF, IMAGETYPE_WEBP], true)
             && $info[0] > 0 && $info[1] > 0 && $info[0] <= 4096 && $info[1] <= 4096
             && $info[0] * $info[1] <= 4_000_000 && filesize($path) <= 20 * 1024 * 1024, 404);
-        // No public derivative files or cache bypass: visibility is checked on every request.
-        // A single GD raster also bounds decoding of legacy animated images.
+        // Only a bounded single raster, never raw archive bytes or a public cache.
         $raster = match ($info[2]) {
             IMAGETYPE_PNG => @imagecreatefrompng($path),
             IMAGETYPE_JPEG => @imagecreatefromjpeg($path),
@@ -88,17 +67,17 @@ class ScreenshotController extends Controller
             IMAGETYPE_WEBP => @imagecreatefromwebp($path),
         };
         abort_unless($raster instanceof \GdImage, 404);
-        try {
-            $image = Image::read($raster)->scaleDown(width: (int) $size, height: (int) $size);
-            return response((string) $image->toJpeg(quality: 80), 200, [
-                'Content-Type' => 'image/jpeg',
-                'Cache-Control' => 'private, no-store',
-                'X-Content-Type-Options' => 'nosniff',
-                'Content-Security-Policy' => "sandbox; default-src 'none'",
-            ]);
-        } catch (\Intervention\Image\Exceptions\DecoderException) {
-            abort(404);
-        }
+        return $raster;
+    }
+
+    private function imageResponse(string $bytes, string $type)
+    {
+        return response($bytes, 200, [
+            'Content-Type' => $type,
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "sandbox; default-src 'none'",
+        ]);
     }
 
     public function create($gameid, $screenid)

@@ -236,3 +236,7 @@ Berechtigungsgeprüfter Link auf Spiel-/Entwicklerdetail zu gemeinsamer, private
 ### Tippfehlertoleranz (#571)
 
 Bei ausschließlich unscharfen Treffern erscheint über der Ergebnisliste ein lokalisierter Texthinweis. Eingabe und URL bleiben unverändert, Suchvorschläge führen wie bisher zum kanonischen Eintrag, keine erfundene Korrektur oder automatische Umschreibung der Anfrage. Reguläre Treffer haben Vorrang. Keine neue visuelle Komponente oder Assetänderung.
+
+### Screenshot-Lightbox (#574)
+
+Gemeinsames Gallery-Panel auf Spieledetailseiten: Vorschau-Karussell mit lazy weiteren Bildern und Thumbnail-Markierung (aria-current), native Dialog-Lightbox per Bild/Original-Link; Original erst beim Öffnen, kein Upscale kleiner Originale, 1:1-Pixelansicht scrollbar, Auflösung/Position, Lade-/Fehlerstatus, vorher/nächster Screenshot (keine Annahme lückenloser Slots), Pfeiltasten, Escape und Fokus zurück zum Auslöser. Native Modalität statt eigener Focus-Trap. Im 1:1-Bildbereich bleiben Pfeile zum Scrollen, Navigationsbuttons erreichbar. Original-Link/No-JS-Liste als Fallback, Leerhinweis; Trailer ohne Screenshots weiterhin erreichbar, niemals automatisch eingebettet. DE/EN/ES, Modern/Classic, responsive Bedienelemente. Scoped axe-Prüfung ersetzt nicht die manuelle Accessibility-Abnahme.

@@ -45,14 +45,21 @@ final class ScreenshotPreviewTest extends TestCase
         }
         $this->assertSame($original, Storage::disk('local')->get($path));
         $this->assertCount(1, Storage::disk('local')->files('screenshots'));
-        $this->get($prefix.'show/1/1')->assertOk()->assertHeader('Content-Type', 'image/png');
+        $full = $this->get($prefix.'show/1/1')->assertOk()->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('Cache-Control','no-store, private')->assertHeader('X-Content-Type-Options','nosniff');
+        $info = getimagesizefromstring($full->getContent());
+        $this->assertSame([800,600,IMAGETYPE_PNG], [$info[0],$info[1],$info[2]]);
+        $this->get($prefix.'show/1')->assertOk()->assertHeader('Content-Type','image/jpeg');
+        $this->get($prefix.'show/17/17')->assertNotFound();
         $this->get($prefix.'preview/2/240')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         foreach (['1/999999', '0/240', '17/240', '1/250'] as $suffix) {
             $this->get($prefix.'preview/'.$suffix)->assertNotFound();
         }
         $this->get('/games')->assertOk()->assertSee($prefix.'preview/1/240', false);
         $this->get('/games/'.$game['game'])->assertOk()
-            ->assertSee($prefix.'preview/1/960', false)->assertSee($prefix.'show/1/1', false);
+            ->assertSee($prefix.'preview/1/960', false)->assertSee($prefix.'show/1/1', false)
+            ->assertSee('data-gallery-dialog', false)->assertSee('data-gallery-open', false)
+            ->assertDontSee('data-gallery-empty', false);
     }
 
     public function test_missing_file_uses_placeholder_but_invalid_paths_and_hidden_games_still_fail(): void
@@ -67,6 +74,8 @@ final class ScreenshotPreviewTest extends TestCase
             ->assertHeader('Content-Type', 'image/jpeg')
             ->assertHeader('Cache-Control', 'no-store, private');
         $this->assertSame($placeholder->getContent(), $response->getContent());
+        $original = $this->get('/games/'.$game['game'].'/screenshot/show/1/1')->assertOk()->assertHeader('Content-Type','image/png');
+        $this->assertSame($this->get('/games/'.$game['game'].'/screenshot/show/2/2')->assertOk()->getContent(),$original->getContent());
         $this->assertFalse(Storage::disk('local')->exists($path));
 
         $directory = Storage::disk('local')->path('screenshots');
@@ -74,6 +83,8 @@ final class ScreenshotPreviewTest extends TestCase
         foreach (['screenshots/broken-link.png', 'screenshots/../missing.png', 'attachments/missing.png'] as $invalid) {
             DB::table('screenshots')->where('game_id', $game['game'])->update(['filename' => $invalid]);
             $this->get($url)->assertNotFound();
+            $this->get('/games/'.$game['game'].'/screenshot/show/1/1')->assertNotFound();
+            $this->get('/games/'.$game['game'].'/screenshot/show/1')->assertNotFound();
         }
         unlink($directory.'/broken-link.png');
         DB::table('screenshots')->where('game_id', $game['game'])->update(['filename' => $path]);
@@ -88,9 +99,11 @@ final class ScreenshotPreviewTest extends TestCase
         $path = $this->image($game['game'], $owner->id, 'restricted', 320, 240);
         $url = '/games/'.$game['game'].'/screenshot/preview/1/240';
         $this->get($url)->assertNotFound();
+        $this->get('/games/'.$game['game'].'/screenshot/show/1/1')->assertNotFound();
         $this->actingAs($owner)->get($url)->assertNotFound();
         $this->post('/user_settings/nsfw', ['show_nsfw' => 1])->assertRedirect();
         $this->get($url)->assertOk();
+        $this->get('/games/'.$game['game'].'/screenshot/show/1/1')->assertOk();
         Auth::logout();
         $this->get($url)->assertNotFound();
         $this->actingAs($owner);

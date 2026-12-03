@@ -1013,7 +1013,27 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal((await editorPage.goto(origin+'/games/'+createdGame)).status(),200);
         assert.equal(await editorPage.locator('.carousel-inner img[src$="/screenshot/preview/16/960"]').count(),1);
         assert.equal(await editorPage.locator('.rm-game-thumbnails [data-bs-slide-to="1"] img[src$="/screenshot/preview/16/240"]').count(),1);
-        console.log('Isolated game edit relations, screenshot upload, sparse slot gallery and responsive views passed.');
+        const originalTrigger=editorPage.locator('.carousel-item.active [data-gallery-trigger]');
+        await originalTrigger.focus();
+        await editorPage.keyboard.press('Enter');
+        const galleryDialog=editorPage.locator('[data-gallery-dialog]');
+        await galleryDialog.waitFor({state:'visible'});
+        await galleryDialog.locator('[data-gallery-original]').waitFor({state:'visible'});
+        assert.equal(await galleryDialog.locator('[data-gallery-original]').evaluate(i=>i.naturalWidth),32);
+        assert.ok(await galleryDialog.locator('[data-gallery-close]').evaluate(e=>e===document.activeElement));
+        await editorPage.keyboard.press('ArrowRight');
+        await editorPage.waitForFunction(()=>document.querySelector('[data-gallery-dialog] [data-gallery-link]')?.href.endsWith('/screenshot/show/16/16'));
+        await galleryDialog.locator('[data-gallery-original]').waitFor({state:'visible'});
+        await galleryDialog.locator('[data-gallery-zoom]').click();
+        assert.equal(await galleryDialog.locator('[data-gallery-original]').evaluate(i=>i.clientWidth),32);
+        for(const width of [320,390,768,1024,1440]){
+            await editorPage.setViewportSize({width,height:900});
+            assert.ok(await galleryDialog.evaluate(e=>e.getBoundingClientRect().width<=innerWidth));
+        }
+        await editorPage.keyboard.press('Escape');
+        await galleryDialog.waitFor({state:'hidden'});
+        assert.ok(await originalTrigger.evaluate(e=>e===document.activeElement));
+        console.log('Isolated game edit relations, screenshot upload, sparse slot gallery, original-size keyboard lightbox and responsive views passed.');
         // Report moderation is a distinct policy-gated page.
         assert.equal((await editorPage.goto(origin+'/reported/comments')).status(),200);
         const reportCard=editorPage.locator('.rm-report-card').filter({hasText:'CI moderation fixture'});

@@ -845,3 +845,15 @@ body { font-size: var(--rm-body-size); }
     .rm-catalog-filter-shell .form-check { min-height:44px; padding-block:.45rem; overflow-wrap:anywhere; }
     .rm-catalog-mobile-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
 }
+
+// Native modal screenshot lightbox, with bounded viewport and optional 1:1 scrolling.
+.rm-gallery-dialog { box-sizing: border-box; width: min(96vw, 76rem); max-width: 96vw; max-height: 94dvh; padding: 1rem; border: 1px solid var(--rm-border); border-radius: .85rem; background: var(--rm-page-panel); color: var(--rm-fg, var(--bs-body-color)); overflow: auto; }
+.rm-gallery-dialog::backdrop { background: rgba(0,0,0,.82); }
+.rm-gallery-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; justify-content: space-between; }
+.rm-gallery-toolbar .btn { min-height: 44px; white-space: normal; }
+.rm-gallery-stage { margin: .75rem 0; min-height: 5rem; height: min(58dvh, 42rem); overflow: auto; background: #08090d; color: #fff; display: flex; align-items: center; justify-content: center; border-radius: .45rem; }
+.rm-gallery-stage img:not([hidden]) { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; image-rendering: pixelated; }
+.rm-gallery-stage.rm-gallery-native { display: block; }
+.rm-gallery-stage.rm-gallery-native img:not([hidden]) { max-width: none; max-height: none; margin: 0 auto; }
+.rm-gallery-stage [hidden] { display: none !important; }
+@media (max-width: 575.98px) { .rm-gallery-dialog { padding: .65rem; } .rm-gallery-stage { height: 45dvh; } .rm-gallery-toolbar { justify-content: flex-start; } }

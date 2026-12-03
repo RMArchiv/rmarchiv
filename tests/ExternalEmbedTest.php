@@ -51,12 +51,17 @@ final class ExternalEmbedTest extends TestCase
         $game = ArchiveFixtures::game($owner);
         DB::table('games')->where('id', $game['game'])->update(['youtube' => 'https://youtu.be/jU-323rNfsc']);
         $this->get('/games/'.$game['game'])->assertOk()
+            ->assertSee('data-gallery-empty', false)
+            ->assertDontSee('data-gallery-dialog', false)
+            ->assertDontSee('data-gallery-open', false)
             ->assertSee('data-provider="YouTube"', false)
             ->assertSee('data-src="https://www.youtube-nocookie.com/embed/jU-323rNfsc"', false)
             ->assertDontSee('<iframe', false);
 
         DB::table('games')->where('id', $game['game'])->update(['youtube' => 'https://other.invalid/embed/jU-323rNfsc']);
         $this->get('/games/'.$game['game'])->assertOk()
+            ->assertSee('data-gallery-empty', false)
+            ->assertDontSee('data-gallery-dialog', false)
             ->assertDontSee('data-provider="YouTube"', false)
             ->assertDontSee('<iframe', false);
     }
