@@ -148,3 +148,7 @@ Sechs vorhandene Verwaltungsansichten im gemeinsamen redaktionellen Muster, Quer
 ### Benutzersperren und öffentliche Kommentarhistorie (#543)
 
 Redaktionelle Moderationsansicht mit expliziter Dauerwahl, Grund, Status, Bestätigung und Rücknavigation, bestehende Autorisierung verbindlich. Alte Sperrdatensätze ohne zugehörige Ban-Details nicht als unbefristet ausgeben. Öffentliche Kommentarhistorie mit 25 Einträgen je Seite, Titel/Link zum öffentlichen Ziel, lokalisierter Zeit, sicherem begrenztem Textauszug und Leerzustand; dieselbe konservative Sichtbarkeit wie Profil, keine privaten Kommentare oder zusätzlichen Auditdaten. DE/EN/ES. Keine Reaktivierung der auskommentierten Waavi-Übersetzungsverwaltung.
+
+### Suche und Schlagwortnavigation (#544)
+
+Redaktionelle Suchseite mit nativem POST-Formular (ohne JS nutzbar), beschriftetem sichtbarem Suchfeld, Fehler-/Werteerhalt, Trefferzahl und gemeinsamen Katalog-/Leerzustandskomponenten. Progressive Vorschläge verwenden dieselbe Logik und denselben Endpunkt wie der Header, mit separaten IDs und Zuständen, sicherem Textinhalt, Tastatursteuerung und ESC. Schlagwortkarten mit sichtbaren Relationen und stabiler alphabetischer Pagination (60 je Seite), Rücklink und bestehendem sortierbarem Katalogdetail. DE/EN/ES; keine Änderung von Sichtbarkeit oder Suchengine, P03-03 bleibt separat.

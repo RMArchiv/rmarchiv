@@ -39,7 +39,19 @@ function initialize() {
         }
     }, true);
 
-    const form = header.querySelector('[data-rm-global-search]');
+    const input = header.querySelector('[data-rm-global-search] input[name=term]');
+    document.querySelectorAll('[data-rm-global-search], [data-rm-page-search]').forEach(initializeSearch);
+    document.addEventListener('keydown',event=>{
+        if((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase()==='k'){
+            event.preventDefault();
+            if(drawer.classList.contains('show')){
+                drawer.addEventListener('hidden.bs.offcanvas',()=>input.focus(),{once:true});
+                Offcanvas.getOrCreateInstance(drawer).hide();
+            } else input.focus();
+        }
+    });
+}
+function initializeSearch(form) {
     const input = form.querySelector('input[name=term]');
     const list = form.querySelector('[role=listbox]');
     const status = form.querySelector('[data-rm-search-status]');
@@ -94,7 +106,7 @@ function initialize() {
                 if (!options.length) { status.textContent=form.dataset.noResults; return; }
                 options.forEach((option,i) => {
                     const element = document.createElement('li');
-                    element.id='rm-global-option-'+i;
+                    element.id=(form.hasAttribute('data-rm-global-search') ? 'rm-global-option-' : list.id+'-option-')+i;
                     element.setAttribute('role','option');
                     element.setAttribute('aria-selected','false');
                     const title=document.createElement('span'); title.textContent=option.title;
@@ -122,15 +134,7 @@ function initialize() {
     });
     input.addEventListener('blur',close);
     form.addEventListener('submit',close);
-    document.addEventListener('keydown',event=>{
-        if((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase()==='k'){
-            event.preventDefault();
-            if(drawer.classList.contains('show')){
-                drawer.addEventListener('hidden.bs.offcanvas',()=>input.focus(),{once:true});
-                Offcanvas.getOrCreateInstance(drawer).hide();
-            } else input.focus();
-        }
-    });
 }
+
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',initialize,{once:true});
 else initialize();

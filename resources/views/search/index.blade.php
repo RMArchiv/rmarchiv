@@ -1,75 +1,36 @@
 @extends('layouts.app')
-@section('pagetitle', 'suche')
+@section('pagetitle', __('app.search'))
 @section('content')
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>
-                        @if(isset($term))
-                            {{ trans('app.search') }}: '{{ $term }}'
-                        @else
-                            {{ trans('app.search') }}
-                        @endif
-                    </h1>
-                    {!! Breadcrumbs::render('search') !!}
-                </div>
+<div class="container">
+    <x-common.page-heading :title="__('app.search')" :eyebrow="__('home.archive')" :description="__('discovery_ui.search_intro')" icon="fa-search">
+        {!! Breadcrumbs::render('search') !!}
+    </x-common.page-heading>
+    <div class="card card-body mb-3">
+        <x-common.form-errors />
+        <form method="POST" action="{{ action('SearchController@search') }}" class="position-relative" role="search" aria-label="{{ __('discovery_ui.search_label') }}"
+            data-rm-page-search data-suggest-url="{{ url('/ac_search_new') }}" data-no-results="{{ __('app.search_nothing_found') }}" data-unavailable="{{ __('navigation.suggestions_unavailable') }}">
+            @csrf
+            <label class="form-label" for="rm-page-term">{{ __('discovery_ui.search_label') }}</label>
+            <div class="d-flex flex-wrap gap-2">
+                <input id="rm-page-term" type="search" name="term" class="form-control flex-grow-1 w-auto" maxlength="255" autocomplete="off" value="{{ is_string(old('term', $term ?? '')) ? old('term', $term ?? '') : '' }}" placeholder="{{ __('app.search') }}" @error('term') aria-invalid="true" aria-describedby="rm-page-term-error" @enderror>
+                <button class="btn btn-primary" type="submit"><i class="fa fa-search" aria-hidden="true"></i> {{ __('app.search') }}</button>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-2">
-                <div class="card">
-                    <form method="POST" action="{{action('SearchController@search')}}" class="form-horizontal" >
-                        @csrf
-                    <div class="card-header">
-                        {{ trans('app.search') }}
-                    </div>
-                    <div class="card-body">
-                        <fieldset>
-                            <div class="form-group">
-                                <label for="inputEmail" class="col-lg-2 col-form-label">{{ trans('app.search') }}</label>
-                                <div class="col-lg-10">
-                                    @if(isset($term))
-                                        <input class="d-none form-control" id="inputEmail" autocomplete="off" type='text' name='term' size='64' value="{{ $term }}" />
-                                    @else
-                                        <input class="d-none form-control" id="inputEmail" autocomplete="off" type='text' name='term' size='64' placeholder="{{ trans('app.search') }}" />
-                                    @endif
-                                    <div class="searchbar"></div>
-                                </div>
-                            </div>
-                            <script type="module">
-                                createAutocomplete({
-                                    apiPath: ()=>{return "ac_search_new"},
-                                    placeholder: "{{ trans('app.search') }}",
-                                    searchbarSelector:".searchbar",
-                                    noResults:'{{ trans('app.search_nothing_found') }}',
-                                    type:"games",
-                                    action:"navigate",
-                                    inputSelector:"#inputEmail",
-                                    limit:5,
-                                    additionalProps:{}
-                                });
-                            </script>
-                            <div class="form-group">
-                                <div class="col-lg-10 col-lg-offset-2">
-                                    <button type="submit" class="btn btn-primary">{{ trans('app.submit') }}</button>
-                                </div>
-                            </div>
-                        </fieldset>
-                    </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-        @if(isset($games))
-            <div class="row">
-                @include('_partials.tables.game_table', [
-                    'games' => $games,
-                    'orderby' => $orderby,
-                    'direction' => $direction,
-                ])
-            </div>
-        @endif
+            @error('term')<p id="rm-page-term-error" class="text-danger mt-2 mb-0">{{ $message }}</p>@enderror
+            <ul id="rm-page-results" class="rm-search-results" role="listbox" aria-label="{{ __('navigation.suggestions') }}" hidden></ul>
+            <span class="visually-hidden" data-rm-search-status role="status"></span>
+        </form>
     </div>
-
+    @isset($games)
+        <h2 class="h5 text-break" data-search-count>{{ __('discovery_ui.results_for', ['term'=>$term]) }} · {{ trans_choice('discovery_ui.games', $games->total(), ['count'=>$games->total()]) }}</h2>
+        <div class="row">
+            @include('_partials.tables.game_table', ['games'=>$games,'orderby'=>$orderby,'direction'=>$direction])
+        </div>
+    @else
+        <div class="card card-body">
+            <x-common.state state="info" :title="__('discovery_ui.search_hint')">
+                <a href="{{ url('/games') }}">{{ __('home.explore') }}</a> · <a href="{{ url('/tags') }}">{{ __('discovery_ui.tags') }}</a>
+            </x-common.state>
+        </div>
+    @endisset
+</div>
 @endsection

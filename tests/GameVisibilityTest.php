@@ -70,7 +70,13 @@ final class GameVisibilityTest extends TestCase
         $this->actingAs($owner);
         $this->get('/')->assertOk()->assertDontSee($title);
         $this->get('/games')->assertOk()->assertDontSee($title);
-        $this->get('/search/title/asc/Synthetic')->assertOk()->assertDontSee($title);
+        $this->get('/search')->assertOk()->assertSee('id="rm-page-term"',false)->assertSee('for="rm-page-term"',false);
+        $this->post('/search',['term'=>'Synthetic'])->assertRedirect(route('search.index.sorted',['title','asc','Synthetic']));
+        $this->get('/search/title/asc/Synthetic')->assertOk()->assertDontSee($title)
+            ->assertSee('data-search-count',false)->assertSee('value="Synthetic"',false);
+        $this->get('/search/title/asc/absent-fixture-123')->assertOk()->assertSee(__('app.search_nothing_found'));
+        $this->from('/search')->post('/search',['term'=>['invalid']])->assertRedirect('/search')->assertSessionHasErrors('term');
+        $this->get('/search')->assertOk()->assertSee('rm-page-term-error',false);
         $this->getJson('/ac_games/Synthetic')->assertOk()->assertDontSee($title);
         $this->post('/user_settings/nsfw', ['show_nsfw' => 1])->assertRedirect();
         $this->get('/')->assertOk()->assertSee($title);

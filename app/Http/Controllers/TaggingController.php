@@ -18,8 +18,8 @@ class TaggingController extends Controller
     {
         $visible = fn ($query) => $query->where('content_type', 'game')
             ->whereIn('content_id', Game::visibleTo(\Auth::user())->select('games.id'));
-        $tags = Tag::whereHas('tag_relations', $visible)
-            ->withCount(['tag_relations' => $visible])->orderBy('title')->get();
+        $tags = Tag::where('title', '!=', '')->whereHas('tag_relations', $visible)
+            ->withCount(['tag_relations' => $visible])->orderBy('title')->orderBy('id')->paginate(60);
 
         return view('tags.index', [
             'tags'      => $tags,

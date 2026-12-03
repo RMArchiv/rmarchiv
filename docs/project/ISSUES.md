@@ -159,6 +159,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P02-04.22 | [#541](https://github.com/RMArchiv/rmarchiv/issues/541) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Community-Benutzerliste, Online- und Aktivitätsansichten |
 | P02-04.23 | [#542](https://github.com/RMArchiv/rmarchiv/issues/542) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Rollen- und Berechtigungsverwaltung |
 | P02-04.24 | [#543](https://github.com/RMArchiv/rmarchiv/issues/543) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Benutzersperren und öffentliche Kommentarhistorie |
+| P02-04.25 | [#544](https://github.com/RMArchiv/rmarchiv/issues/544) | [#402](https://github.com/RMArchiv/rmarchiv/issues/402) | Suche und Schlagwortnavigation |
 | P06-02.01 | [#461](https://github.com/RMArchiv/rmarchiv/issues/461) | [#424](https://github.com/RMArchiv/rmarchiv/issues/424) | Notizfunktion für Spielmeldungen vervollständigen |
 | P07-07.01 | [#458](https://github.com/RMArchiv/rmarchiv/issues/458) | [#434](https://github.com/RMArchiv/rmarchiv/issues/434) | Externe Webhook-Integration abnehmen |
 | P07-05.01 | [#463](https://github.com/RMArchiv/rmarchiv/issues/463) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Forenkategorie-Löschworkflow vervollständigen |

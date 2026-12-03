@@ -1,30 +1,24 @@
 @extends('layouts.app')
-@section('pagetitle', 'tags')
+@section('pagetitle', __('discovery_ui.tags'))
 @section('content')
-    <div class="container">
-        <div class="row">
-            <div class="col-md-12">
-                <div class="page-header">
-                    <h1>tags</h1>
-                    {!! Breadcrumbs::render('tags') !!}
-                </div>
+<div class="container">
+    <x-common.page-heading :title="__('discovery_ui.tags')" :eyebrow="__('home.archive')" :description="__('discovery_ui.tags_intro')" icon="fa-tags">
+        {!! Breadcrumbs::render('tags') !!}
+        <x-slot:actions><a class="btn btn-secondary" href="{{ url('/games') }}">{{ __('home.explore') }}</a></x-slot:actions>
+    </x-common.page-heading>
+    <p class="text-muted">{{ trans_choice('discovery_ui.tag_count', $tags->total(), ['count'=>$tags->total()]) }}</p>
+    <div class="row g-2">
+        @forelse($tags as $tag)
+            <div class="col-12 col-sm-6 col-lg-4">
+                <article class="card card-body h-100 text-break" data-tag-card="{{ $tag->id }}">
+                    <h2 class="h6 mb-1"><a href="{{ url('tags/game',$tag->id) }}">{{ $tag->title }}</a></h2>
+                    <p class="text-muted mb-0">{{ trans_choice('discovery_ui.games', $tag->tag_relations_count, ['count'=>$tag->tag_relations_count]) }}</p>
+                </article>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12">
-                <div class="card">
-                    <div class="card-header">
-
-                    </div>
-                    <ul class="list-group">
-@foreach($tags as $t)
-@if($t->tag_relations_count > 0 && $t->title !== '')
-<li class="list-group-item"><a href="{{ url('tags/game',$t->id) }}">{{ $t->title }}</a> <span class="badge">{{ $t->tag_relations_count }}</span></li>
-@endif
-@endforeach
-                    </ul>
-                </div>
-            </div>
-        </div>
+        @empty
+            <div class="col-12"><div class="card card-body"><x-common.state state="empty" :title="__('discovery_ui.no_tags')" /></div></div>
+        @endforelse
     </div>
+    <div class="mt-3">{{ $tags->onEachSide(1)->links('vendor.pagination.bootstrap-4') }}</div>
+</div>
 @endsection

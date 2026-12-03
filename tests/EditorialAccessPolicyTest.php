@@ -122,7 +122,9 @@ final class EditorialAccessPolicyTest extends TestCase
         // The editorial home intentionally no longer renders a tag cloud.
         $this->get('/')->assertOk()->assertDontSee('fixture-tag')->assertDontSee($title, false);
         $tag = DB::table('tags')->where('title', $title)->value('id');
-        $this->get('/tags')->assertOk()->assertSee('&lt;b&gt;fixture-tag&lt;/b&gt;', false)->assertDontSee($title, false);
+        $this->get('/tags')->assertOk()->assertSee('&lt;b&gt;fixture-tag&lt;/b&gt;', false)->assertDontSee($title, false)
+            ->assertSee('data-tag-card="'.$tag.'"',false)->assertViewHas('tags',fn ($tags)=>$tags->total()===1);
+        $this->get('/tags?page=2')->assertOk()->assertSee(__('discovery_ui.no_tags'));
         $this->get('/tags/game/'.$tag)->assertOk()->assertSee('&lt;b&gt;fixture-tag&lt;/b&gt;', false)->assertDontSee($title, false);
     }
 
