@@ -184,3 +184,7 @@ Native Zufallsaktion im vorhandenen Hero, auch bei aktivem CDC-Spotlight. Sichtb
 ### Navigation und Fokuswechsel (#555)
 
 Offcanvas-Schließen und globaler Suchshortcut Strg/Cmd+K setzen offene Untermenüs zurück. Desktop-Untermenüs schließen bei Fokuswechsel zu einem Element außerhalb der Gruppe, ohne Fokus innerhalb eines geöffneten Panels zu verlieren. Bestehende native Details-/No-JS-Navigation, Rollenregeln und Suche unverändert. DEV Gast/QA-Owner in beiden Themes bei fünf Breiten; manuelle native Zoom-/Screenreader-Abnahme weiterhin offen.
+
+### Kombinierbare Katalogfilter (#556)
+
+Native GET-Form im gemeinsamen Katalograhmen; bisherige Maker/Sprache/Tag-IDs erhalten, zusätzliche Filter in nativer Details-Gruppe (bei aktiven Filtern geöffnet). Echte Trefferzahl, Reset und wiederverwendbare validierte Filterparameter für Sortierung und Pagination. Dateieintrag bezeichnet vorhandene freigegebene Metadaten, nicht geprüfte physische Verfügbarkeit oder Browser-Spielbarkeit. Bewertungsfilter verwendet Netto-Stimmbilanz und schließt unbewertete Spiele aus. DE/EN/ES, keine neue Abhängigkeit oder Migration.

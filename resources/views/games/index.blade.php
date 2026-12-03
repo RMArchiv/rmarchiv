@@ -6,7 +6,8 @@
             {!! Breadcrumbs::render('games') !!}
         </x-common.page-heading>
         {{-- filter --}}
-        <x-games.filter :makers="$makers" :languages="$languages" :tags="$tags" />
+        <x-games.filter :makers="$makers" :languages="$languages" :tags="$tags" :filters="$filters" :file-types="$fileTypes" />
+        <p class="rm-catalog-result-count" data-catalog-total="{{ $games->total() }}">{{ trans_choice('catalog_ui.results', $games->total(), ['count'=>$games->total()]) }}</p>
         <div class="row">
             @include('_partials.tables.game_table', [
                 'games' => $games,

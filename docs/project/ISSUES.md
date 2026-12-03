@@ -178,3 +178,5 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 ## Pflege
 
 Siehe [WORKFLOW.md](WORKFLOW.md). Bei neuer Aufgabe vor Implementierung ein Issue anlegen bzw. vorhandenes verwenden, hier zuordnen und Parent referenzieren. Nach geprüftem Commit und erfolgreicher erforderlicher Abnahme das konkrete Issue mit Evidenz schließen; Parent offen lassen, solange Teilaufgaben oder Abnahmekriterien offen sind. Bei Regressionsbefund wieder öffnen oder neues verknüpftes Issue erstellen. Keine Geheimnisse, personenbezogenen Daten oder ausnutzbaren Details in öffentliche Issues schreiben. Keine alten, nicht zugeordneten Issues automatisch schließen.
+
+| P03-01.01 | [#556](https://github.com/RMArchiv/rmarchiv/issues/556) | [#404](https://github.com/RMArchiv/rmarchiv/issues/404) | Validierte kombinierbare Katalogfilter |

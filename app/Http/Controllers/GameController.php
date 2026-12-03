@@ -43,26 +43,9 @@ class GameController extends Controller
             ->withCatalogRows()
             ->visibleTo(\Auth::user());
 
-        $filters = [];
-        foreach (['maker', 'language', 'tag'] as $name) {
-            $value = $request->query($name);
-            if ($value === null || $value === '') {
-                continue;
-            }
-            abort_unless(is_string($value) && preg_match('/\\A[1-9][0-9]{0,9}\\z/', $value)
-                && (int) $value <= 4294967295, 422);
-            $filters[$name] = (int) $value;
-        }
-
-        if (isset($filters['maker'])) {
-            $games->where('games.maker_id', $filters['maker']);
-        }
-        if (isset($filters['language'])) {
-            $games->where('games.lang_id', $filters['language']);
-        }
-        if (isset($filters['tag'])) {
-            $games->whereHas('tags', fn ($query) => $query->where('tag_id', $filters['tag']));
-        }
+        $catalogFilters = \App\Support\CatalogFilters::fromRequest($request);
+        $catalogFilters->apply($games);
+        $filters = $catalogFilters->values;
 
         $makers = Maker::all()->sortBy('title');
         $languages = Language::all();
@@ -71,7 +54,7 @@ class GameController extends Controller
             ->where('tag_relations.content_type', 'game')
             ->whereIn('tag_relations.content_id', Game::visibleTo(\Auth::user())->select('games.id'))
             ->orderBy('title')->get();
-        $letters = Game::visibleTo(\Auth::user())->selectRaw('DISTINCT SUBSTRING(title, 1, 1) AS firstletter')->orderBy('firstletter')->get();
+        $fileTypes = \App\Models\GamesFilesType::orderBy('title')->get(['id','title']);
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate($rows)->appends($filters);
 
         return view('games.index', [
@@ -81,7 +64,8 @@ class GameController extends Controller
             'makers'    => $makers,
             'orderby'   => $orderby,
             'direction' => $direction,
-            'letters' => $letters
+            'filters' => $filters,
+            'fileTypes' => $fileTypes
         ]);
     }
 

@@ -65,6 +65,25 @@ const sessionName = '__Host-rmarchiv-dev-session';
             assert.ok(randomResponse.headers()['cache-control'].includes('no-store'));
             await discovery.waitForURL(/\/games\/\d+$/);
             assert.ok((await discovery.locator('main h1').innerText()).includes('Synthetic Public Game'));
+            await discovery.goto(origin+'/games');
+            const filters=discovery.locator('.rm-catalog-filter form');
+            await filters.locator('summary').click();
+            await filters.locator('[name=year_from]').fill('2000');
+            await filters.locator('[name=year_to]').fill('2000');
+            await filters.locator('[name=file_available]').selectOption('1');
+            await filters.locator('[name=file_type]').selectOption('1');
+            await Promise.all([discovery.waitForNavigation({waitUntil:'domcontentloaded'}),filters.locator('button[type=submit]').click()]);
+            assert.equal(await discovery.locator('[data-catalog-total]').getAttribute('data-catalog-total'),'1');
+            assert.ok(await discovery.locator('.rm-catalog-row').filter({hasText:'Synthetic Public Game'}).isVisible());
+            assert.equal(await discovery.locator('.rm-catalog-row').filter({hasText:'Synthetic Restricted Game'}).count(),0);
+            await Promise.all([discovery.waitForNavigation({waitUntil:'domcontentloaded'}),discovery.locator('.rm-catalog-sorting a[href*="/voteup/"]').first().click()]);
+            assert.equal(new URL(discovery.url()).searchParams.get('year_from'),'2000');
+            assert.equal(await filters.locator('[name=file_type]').inputValue(),'1');
+            await discovery.goto(origin+'/games?year_from=9999');
+            assert.equal(await discovery.locator('[data-catalog-total]').getAttribute('data-catalog-total'),'0');
+            assert.ok(await discovery.locator('main [data-state=empty]').isVisible());
+            await filters.locator('a[href$="/games"]').click();
+            await discovery.waitForURL(origin+'/games');
         } finally {await discoveryContext.close();}
         console.log('Isolated guest random discovery and visibility passed.');
 

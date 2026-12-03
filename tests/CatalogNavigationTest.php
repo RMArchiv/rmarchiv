@@ -138,6 +138,49 @@ final class CatalogNavigationTest extends TestCase
         $this->get('/games')->assertOk()->assertSee('Navigation Fixture '.$first);
     }
 
+    public function test_combined_catalog_filters_preserve_scope_count_and_pagination(): void
+    {
+        [$first, $second, $maker, $language, $tag] = $this->fixture();
+        DB::table('games')->where('id', $first)->update(['title'=>'A combined fixture','release_type'=>1,'voteup'=>3,'votedown'=>1]);
+        DB::table('games')->where('id', $second)->update(['title'=>'B combined fixture','release_type'=>1,'voteup'=>2,'votedown'=>0]);
+        DB::table('games')->where('nsfw',1)->update(['release_type'=>1,'voteup'=>4,'votedown'=>0]);
+        config(['app.rows_per_page_games'=>1]);
+        $query = http_build_query(['maker'=>$maker,'language'=>$language,'tag'=>$tag,'file_type'=>1,
+            'year_from'=>2000,'year_to'=>2000,'file_available'=>1,'min_rating'=>50]);
+        $response = $this->get('/games/index/title/asc?'.$query.'&unrelated=ignored')->assertOk();
+        $response->assertSee('data-catalog-total="2"',false);
+        $games = $response->viewData('games');
+        $this->assertSame(2,$games->total());
+        $this->assertSame($first,(int)$games->first()->id);
+        $this->assertStringContainsString('min_rating=50',$games->nextPageUrl());
+        $this->assertStringNotContainsString('unrelated',$games->nextPageUrl());
+        $response->assertDontSee('unrelated=ignored',false);
+        $this->get('/games/index/title/asc?'.$query.'&page=2')->assertOk()
+            ->assertViewHas('games',fn($games)=>(int)$games->first()->id===$second);
+        DB::table('games_files')->where('game_id',$second)->update(['forbidden'=>1]);
+        $this->get('/games?'.$query)->assertOk()->assertViewHas('games',fn($games)=>$games->total()===1);
+        DB::table('games_files')->where('game_id',$first)->update(['deleted_at'=>now()]);
+        $this->get('/games?'.$query)->assertOk()->assertViewHas('games',fn($games)=>$games->total()===0);
+        $this->get('/games?file_available=0')->assertOk()->assertViewHas('games',fn($games)=>$games->total()===2);
+        $owner = \App\Models\User::findOrFail(DB::table('games')->where('id',$first)->value('user_id'));
+        $this->actingAs($owner)->post('/user_settings/nsfw',['show_nsfw'=>1])->assertRedirect();
+        $this->get('/games?'.$query)->assertOk()->assertViewHas('games',fn($games)=>$games->total()===1);
+    }
+
+    public function test_catalog_year_rating_and_file_filters_reject_invalid_values_and_unknown_metadata(): void
+    {
+        [$first,$second] = $this->fixture();
+        DB::table('games')->where('id',$first)->update(['release_type'=>99,'voteup'=>0,'votedown'=>0]);
+        DB::table('games')->where('id',$second)->update(['release_type'=>1,'voteup'=>1,'votedown'=>2]);
+        $this->get('/games?year_from=2000&year_to=2000')->assertOk()
+            ->assertViewHas('games',fn($games)=>$games->total()===1&&(int)$games->first()->id===$second);
+        $this->get('/games?min_rating=0')->assertOk()->assertViewHas('games',fn($games)=>$games->total()===0);
+        foreach (['year_from=1899','year_to=10000','year_from=2020&year_to=2000','min_rating=101','min_rating[]=50',
+            'file_type=0','file_type=4294967296','file_available=2','file_available[]=1'] as $query) {
+            $this->getJson('/games?'.$query)->assertUnprocessable();
+        }
+    }
+
     public function test_pagination_uses_configured_https_origin_and_filters(): void
     {
         config(['app.url' => 'https://dev.rmarchiv.de', 'app.rows_per_page_games' => 1]);
