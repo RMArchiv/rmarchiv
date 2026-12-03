@@ -15,6 +15,39 @@ final class CollectionMetadataTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_web_and_api_creation_share_lossless_metadata_validation(): void
+    {
+        $owner=ArchiveFixtures::account('collection-create-owner');
+        $this->actingAs($owner);
+        DB::table('users')->where('id',$owner->id)->update(['api_token'=>hash('sha256','fixture-collection-create')]);
+        $headers=['Authorization'=>'Bearer fixture-collection-create'];
+        $api='/api/v3/users/me/lists';
+        foreach ([
+            ['title'=>'Unsupported 🎮','desc'=>'Valid'],
+            ['title'=>'Valid','desc'=>str_repeat('&',2000)],
+            ['title'=>str_repeat('a',256),'desc'=>'Valid'],
+            ['title'=>'Valid','desc'=>str_repeat('a',5001)],
+        ] as $invalid) {
+            $this->postJson('/lists/create',$invalid+['visibility'=>'private'])->assertUnprocessable();
+            $this->postJson($api,$invalid+['visibility'=>'private'],$headers)->assertUnprocessable();
+        }
+        $this->post('/lists/create',['title'=>'','desc'=>'Private invalid draft','visibility'=>'private'])
+            ->assertStatus(422)->assertSee('Private invalid draft')->assertSessionMissing('_old_input.desc');
+        $this->assertDatabaseCount('user_lists',0);
+        $title='Sammlung 日本語 ä';
+        $desc='**Beschreibung** 日本語 ä';
+        $this->post('/lists/create',['title'=>$title,'desc'=>$desc,'visibility'=>'private'])->assertRedirect();
+        $id=DB::table('user_lists')->where('title',$title)->value('id');
+        $this->assertDatabaseHas('user_lists',['id'=>$id,'title'=>$title,'desc_md'=>$desc,'is_public'=>0]);
+        $this->assertSame(0,DB::table('revisions')->where('revisionable_type',UserList::class)->where('revisionable_id',$id)->count());
+        $this->get('/lists/'.$owner->id.'/show/'.$id)->assertOk()->assertSee('<strong>Beschreibung</strong>',false);
+        $this->postJson($api,['title'=>'Legacy public empty description'],$headers)->assertCreated()
+            ->assertJsonPath('data.desc_md','')->assertJsonPath('data.desc_html','');
+        $this->assertDatabaseHas('user_lists',['title'=>'Legacy public empty description','is_public'=>1]);
+        $this->postJson('/lists/create',['title'=>'Web still requires description'])->assertUnprocessable();
+        $this->assertDatabaseCount('user_lists',2);
+    }
+
     public function test_owner_editor_conflicts_and_private_metadata_boundaries(): void
     {
         $owner=ArchiveFixtures::account('collection-edit-owner');

@@ -65,10 +65,12 @@ final class AccessPolicyTest extends TestCase
         $this->actingAs($owner)->get('/lists/create')->assertOk()
             ->assertSee('rm-editorial-form', false)->assertSee('for="desc"', false);
         $this->from('/lists/create')->post('/lists/create', ['title' => 'Retained list title', 'desc' => ''])
-            ->assertRedirect('/lists/create')->assertSessionHasErrors('desc');
-        $this->get('/lists/create')->assertOk()
+            ->assertStatus(422)
             ->assertSee('value="Retained list title"', false)
-            ->assertSee('role="alert"', false);
+            ->assertSee('role="alert"', false)
+            ->assertSee('id="desc-error"', false)
+            ->assertSessionMissing('_old_input.title');
+        $this->get('/lists/create')->assertOk()->assertDontSee('Retained list title');
         $this->assertDatabaseMissing('user_lists', ['user_id' => $owner->id, 'title' => 'Retained list title']);
     }
 

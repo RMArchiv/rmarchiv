@@ -22,29 +22,19 @@ class UserListController extends Controller
         return view('users.lists.create');
     }
 
-    public function store(Request $request)
+    public function store(Request $request, \App\Services\CollectionMetadata $metadata)
     {
         $this->authorize('create', UserList::class);
-        $this->validate($request, [
-            'title' => 'required|string|max:255',
-            'desc'  => 'required|string|max:5000',
-            'visibility' => 'sometimes|in:private,public',
-        ]);
-
-        \DB::transaction(function () use ($request) {
-            $list = new UserList([
-                'user_id'    => \Auth::id(),
-                'title'      => $request->get('title'),
-                'desc_md'    => $request->get('desc'),
-                'desc_html'  => \Markdown::convert($request->get('desc')),
-                'created_at' => Carbon::now(),
-            ]);
-            // Explicit visibility in the new form; old callers without the
-            // field keep the historical public contract.
-            $list->is_public = $request->input('visibility','public') === 'public';
-            $list->save();
-            app(\App\Services\ContentAttachments::class)->bind($list, \Auth::user());
-        });
+        $draft = $request->only(['title','desc','visibility']);
+        try {
+            $metadata->create($request->user(),$draft,true);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if ($request->expectsJson()) return response()->json(['message'=>__('collections.invalid_edit'),'errors'=>$e->errors()],422);
+            $draft = array_map(fn ($value)=>is_string($value) && mb_check_encoding($value,'UTF-8') ? mb_substr($value,0,6000,'UTF-8') : '',$draft);
+            $errors = new \Illuminate\Support\ViewErrorBag();
+            $errors->put('default',new \Illuminate\Support\MessageBag($e->errors()));
+            return response()->view('users.lists.create',compact('draft','errors'),422);
+        }
 
         return \Redirect::back();
     }

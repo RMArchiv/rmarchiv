@@ -6,6 +6,6 @@ return [
     'game_help' => 'New images are visible only to you before saving. Afterwards game visibility and editing permissions apply. Existing public image links remain public.',
     'event_help' => 'New images are visible only to you before saving. Afterwards event access permissions apply. Existing public image links remain public.',
     'comment_help' => 'New images are visible only to you before submitting (up to 24 hours). Afterwards the parent content permissions and moderation status apply.',
-    'list_help' => 'New images are visible only to you before saving (up to 24 hours). This list and its saved images are public.',
+    'list_help' => 'New images are visible only to you before saving (up to 24 hours). Afterwards they follow the collection visibility. Existing public image links remain public.',
     'open_image' => 'Open attachment',
 ];

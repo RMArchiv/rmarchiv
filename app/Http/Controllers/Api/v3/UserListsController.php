@@ -10,7 +10,6 @@ namespace App\Http\Controllers\Api\v3;
 use App\Http\Controllers\Controller;
 use App\Models\UserList;
 use App\Models\UserListItem;
-use GrahamCampbell\Markdown\Facades\Markdown;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -89,32 +88,12 @@ class UserListsController extends Controller
     {
         \Debugbar::disable();
 
-        $validation = \Validator::make($request->all(), ['title' => 'required|string|max:255', 'desc' => 'nullable|string|max:5000', 'visibility'=>'sometimes|in:private,public']);
-        if ($validation->fails()) {
-            return response()->json(['status_code' => 422, 'message' => 'Invalid input.', 'errors' => $validation->errors()], 422);
-        }
-        $title = trim((string) $request->input('title', ''));
-        if ($title === '') {
-            return response()->json([
-                'status_code' => 422,
-                'message' => 'Title is required.',
-            ], 422);
-        }
-
-        $desc = (string) $request->input('desc', '');
-
         $this->authorize('create', UserList::class);
-        $list = \DB::transaction(function () use ($title, $desc, $request) {
-            $list = new UserList();
-            $list->user_id = Auth::id();
-            $list->is_public = $request->input('visibility','public') === 'public';
-            $list->title = $title;
-            $list->desc_md = $desc;
-            $list->desc_html = $desc !== '' ? Markdown::convert($desc) : '';
-            $list->save();
-            app(\App\Services\ContentAttachments::class)->bind($list, Auth::user());
-            return $list;
-        });
+        try {
+            $list = app(\App\Services\CollectionMetadata::class)->create(Auth::user(),$request->only(['title','desc','visibility']));
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['status_code'=>422,'message'=>'Invalid input.','errors'=>$e->errors()],422);
+        }
 
         return response()->json([
             'status_code' => 201,
