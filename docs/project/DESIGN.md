@@ -276,3 +276,7 @@ Auf Hauptkatalog List/Grid und Detail identische kompakte Favoriten-Schaltfläch
 ### Gespeicherte Spielstände (#588)
 
 Private Bibliothekskarten zeigen vorhandene Speicherplätze und Versionsanzahl, tatsächliche letzte Änderung des Spielstands, exakte Dateiversion und Link zur Spielstandverwaltung; bei fehlenden Saves klarer Leerzustand. Zurückgezogene/gesperrte Versionen neutral kennzeichnen, keine Play-/Resume-Schaltfläche ohne geprüfte Kompatibilität. Datum nicht als letzte Spielaktivität ausgeben. Verborgene Spiele erhalten keine Katalog-/Save-Metadaten. DE/EN/ES, Modern/Classic.
+
+### Sammlungssichtbarkeit (#589)
+
+Neue Sammlung mit eindeutigem Privat-/Öffentlich-Select (privat vorausgewählt), Erklärung des Profils/öffentlicher URL. Eigene Übersicht kennzeichnet Status, Detail bietet separaten Sichtbarkeitswechsel mit ausdrücklicher Bestätigung und Hinweis auf freigegebene Titel/Texte/Bilder/Spiele. Alte öffentliche Listen weiterhin über dieselbe URL erreichbar, private Ziele 404 für Fremde, keine privaten Profil-Einträge. DE/EN/ES, Modern/Classic. Weiterer Listen-Editor und Reihenfolge folgen.

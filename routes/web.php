@@ -244,6 +244,7 @@ Route::post('awards/gameadd/', 'AwardController@gameadd_store')->middleware('per
 //Routen für Userlisten
 Route::get('lists/create', 'UserListController@create')->middleware('auth');
 Route::post('lists/create', 'UserListController@store')->middleware('auth');
+Route::post('lists/{listid}/visibility', 'UserListController@visibility')->whereNumber('listid')->middleware(['auth','throttle:30,1,list-visibility'])->name('lists.visibility');
 Route::get('lists/{userid}', 'UserListController@index');
 Route::post('lists/{listid}/add_game/{gameid}', 'UserListController@add_game')->name('lists.add_game')->middleware('auth');
 Route::get('lists/{userid}/show/{listid}', 'UserListController@show')->name('userlist.show');

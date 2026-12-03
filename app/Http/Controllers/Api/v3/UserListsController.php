@@ -25,7 +25,7 @@ class UserListsController extends Controller
     {
         \Debugbar::disable();
 
-        $lists = UserList::whereUserId($userId)
+        $lists = UserList::where('is_public',true)->whereUserId($userId)
             ->orderBy('created_at', 'desc')
             ->get(['id', 'user_id', 'title', 'desc_md', 'desc_html', 'created_at', 'updated_at'])
             ->map(function (UserList $list) {
@@ -45,7 +45,7 @@ class UserListsController extends Controller
         \Debugbar::disable();
 
         $list = UserList::with(['listitems' => fn ($query) => $query->where('content_type', 'game')->whereHas('game', fn ($game) => $game->catalogVisible())->with('game')])
-            ->whereId($listId)
+            ->where('is_public',true)->whereId($listId)
             ->first();
 
         if (! $list) {
@@ -89,7 +89,7 @@ class UserListsController extends Controller
     {
         \Debugbar::disable();
 
-        $validation = \Validator::make($request->all(), ['title' => 'required|string|max:255', 'desc' => 'nullable|string|max:5000']);
+        $validation = \Validator::make($request->all(), ['title' => 'required|string|max:255', 'desc' => 'nullable|string|max:5000', 'visibility'=>'sometimes|in:private,public']);
         if ($validation->fails()) {
             return response()->json(['status_code' => 422, 'message' => 'Invalid input.', 'errors' => $validation->errors()], 422);
         }
@@ -104,9 +104,10 @@ class UserListsController extends Controller
         $desc = (string) $request->input('desc', '');
 
         $this->authorize('create', UserList::class);
-        $list = \DB::transaction(function () use ($title, $desc) {
+        $list = \DB::transaction(function () use ($title, $desc, $request) {
             $list = new UserList();
             $list->user_id = Auth::id();
+            $list->is_public = $request->input('visibility','public') === 'public';
             $list->title = $title;
             $list->desc_md = $desc;
             $list->desc_html = $desc !== '' ? Markdown::convert($desc) : '';
@@ -126,7 +127,7 @@ class UserListsController extends Controller
     {
         \Debugbar::disable();
 
-        $list = UserList::whereId($listId)->first();
+        $list = UserList::visibleTo(Auth::user())->whereId($listId)->first();
         if (! $list) {
             return response()->json([
                 'status_code' => 404,
@@ -167,7 +168,7 @@ class UserListsController extends Controller
     {
         \Debugbar::disable();
 
-        $list = UserList::whereId($listId)->first();
+        $list = UserList::visibleTo(Auth::user())->whereId($listId)->first();
         if (! $list) {
             return response()->json([
                 'status_code' => 404,
@@ -192,7 +193,7 @@ class UserListsController extends Controller
     {
         \Debugbar::disable();
 
-        $list = UserList::whereId($listId)->first();
+        $list = UserList::visibleTo(Auth::user())->whereId($listId)->first();
         if (! $list) {
             return response()->json([
                 'status_code' => 404,
@@ -244,7 +245,7 @@ class UserListsController extends Controller
     {
         \Debugbar::disable();
 
-        $list = UserList::whereId($listId)->first();
+        $list = UserList::visibleTo(Auth::user())->whereId($listId)->first();
         if (! $list) {
             return response()->json([
                 'status_code' => 404,

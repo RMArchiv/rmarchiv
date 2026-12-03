@@ -46,6 +46,19 @@ class UserList extends Model
         'desc_md',
     ];
 
+    protected $attributes = ['is_public'=>true];
+    protected $casts = ['is_public'=>'boolean'];
+    protected $hidden = ['is_public'];
+
+    public function scopeVisibleTo($query, ?User $viewer)
+    {
+        if ($viewer?->isBanned()) return $query->whereRaw('1 = 0');
+        return $query->where(function ($q) use ($viewer) {
+            $q->where('is_public',true);
+            if ($viewer) $q->orWhere('user_id',$viewer->id);
+        });
+    }
+
     protected $guarded = [];
 
     public function listitems()

@@ -12,11 +12,26 @@
                         {{ $list->title }}
                     </div>
                     <div class="card-body">
-                        {!! Markdown::convertToHtml($list->desc_md) !!}
+                        {!! \App\Helpers\InlineBoxHelper::renderMarkdown($list->desc_md,$list->desc_html,false) !!}
                     </div>
                 </div>
             </div>
         </div>
+        @can('update',$list)
+            <section class="card card-body mb-3">
+                <h2 class="h5">{{ __('collections.visibility') }}</h2>
+                <p data-list-visibility="{{ $list->is_public ? 'public' : 'private' }}">{{ __('collections.'.($list->is_public ? 'public' : 'private')) }}</p>
+                <form method="POST" action="{{ route('lists.visibility',$list->id) }}" data-list-visibility-form>
+                    @csrf
+                    <input type="hidden" name="visibility" value="{{ $list->is_public ? 'private' : 'public' }}">
+                    @unless($list->is_public)
+                        <p>{{ __('collections.publish_warning') }}</p>
+                        <label class="form-check-label d-block mb-2"><input class="form-check-input" type="checkbox" name="confirm" value="1" required> {{ __('collections.confirm_publish') }}</label>
+                    @endunless
+                    <button class="btn btn-primary" type="submit">{{ __('collections.'.($list->is_public ? 'make_private' : 'publish')) }}</button>
+                </form>
+            </section>
+        @endcan
         <ul class="list-group rm-user-list-games">
             @forelse($games as $game)
                 @include('_partials.tables.game_table_row', ['game' => $game, 'editableList' => $list])

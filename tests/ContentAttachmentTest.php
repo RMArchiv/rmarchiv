@@ -275,6 +275,11 @@ final class ContentAttachmentTest extends TestCase
         $this->get('/lists/'.$author->id.'/show/'.$id)->assertOk()->assertSee($url, false);
         $this->get($url)->assertOk();
         $this->getJson('/api/v3/lists/'.$id)->assertOk()->assertJsonPath('data.desc_md', $data['desc']);
+        $this->actingAs($author)->post('/lists/'.$id.'/visibility',['visibility'=>'private'])->assertRedirect();
+        $this->get($url)->assertOk();
+        $this->actingAs($other)->get($url)->assertNotFound();
+        $this->actingAs($author)->post('/lists/'.$id.'/visibility',['visibility'=>'public','confirm'=>'1'])->assertRedirect();
+        $this->actingAs($other)->get($url)->assertOk();
         $this->actingAs($author)->postJson('/lists/create', $data)->assertNotFound();
         $token = str_repeat('l', 64);
         DB::table('users')->where('id', $author->id)->update(['api_token' => hash('sha256', $token)]);

@@ -25,7 +25,9 @@
                 <tbody>
                 @forelse($lists as $list)
                     <tr>
-                        <td><a href="{{ action('UserListController@show', [$list->user_id, $list->id]) }}">{{ $list->title }}</a></td>
+                        <td><a href="{{ action('UserListController@show', [$list->user_id, $list->id]) }}">{{ $list->title }}</a>
+                            @if((int)Auth::id() === (int)$owner->id)<span class="d-block small text-muted">{{ __('collections.'.($list->is_public ? 'public' : 'private')) }}</span>@endif
+                        </td>
                         <td>{{ $list->count }}</td>
                         <td>{{ $list->created_at }}</td>
                         <td>

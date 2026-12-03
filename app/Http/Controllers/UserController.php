@@ -28,7 +28,7 @@ class UserController extends Controller
     {
         $user = User::with('roles')->findOrFail($userid);
         $viewer = \Auth::user();
-        $lists = $user->userlists()->withCount(['listitems as visible_games_count' => fn ($items) => $items
+        $lists = $user->userlists()->where('is_public',true)->withCount(['listitems as visible_games_count' => fn ($items) => $items
             ->where('content_type', 'game')->whereHas('game', fn ($game) => $game->visibleTo($viewer))])->get();
         $obyxSummary = $user->userobyx()->join('obyx', 'obyx.id', '=', 'user_obyx.obyx_id')
             ->select('obyx.id', 'obyx.reason', 'obyx.value')

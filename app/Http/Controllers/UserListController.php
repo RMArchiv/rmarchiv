@@ -28,16 +28,21 @@ class UserListController extends Controller
         $this->validate($request, [
             'title' => 'required|string|max:255',
             'desc'  => 'required|string|max:5000',
+            'visibility' => 'sometimes|in:private,public',
         ]);
 
         \DB::transaction(function () use ($request) {
-            $list = UserList::create([
+            $list = new UserList([
                 'user_id'    => \Auth::id(),
                 'title'      => $request->get('title'),
                 'desc_md'    => $request->get('desc'),
                 'desc_html'  => \Markdown::convert($request->get('desc')),
                 'created_at' => Carbon::now(),
             ]);
+            // Explicit visibility in the new form; old callers without the
+            // field keep the historical public contract.
+            $list->is_public = $request->input('visibility','public') === 'public';
+            $list->save();
             app(\App\Services\ContentAttachments::class)->bind($list, \Auth::user());
         });
 
@@ -46,7 +51,7 @@ class UserListController extends Controller
 
     public function delete_game($listid, $itemid)
     {
-        $list = UserList::findOrFail($listid);
+        $list = UserList::visibleTo(\Auth::user())->findOrFail($listid);
         $this->authorize('update', $list);
         $list->listitems()->where('content_id', $itemid)->where('content_type', 'game')->delete();
 
@@ -55,9 +60,9 @@ class UserListController extends Controller
 
     public function delete($listid)
     {
-        $list = UserList::findOrFail($listid);
-        $this->authorize('delete', $list);
-        \DB::transaction(function () use ($list) {
+        \DB::transaction(function () use ($listid) {
+            $list = UserList::visibleTo(\Auth::user())->lockForUpdate()->findOrFail($listid);
+            $this->authorize('delete', $list);
             $list->listitems()->delete();
             $list->delete();
         });
@@ -67,7 +72,7 @@ class UserListController extends Controller
 
     public function add_game($listid, $gameid)
     {
-        $list = UserList::findOrFail($listid);
+        $list = UserList::visibleTo(\Auth::user())->findOrFail($listid);
         $this->authorize('update', $list);
         $game = Game::visibleTo(\Auth::user())->findOrFail($gameid);
         $list->listitems()->firstOrCreate([
@@ -79,8 +84,9 @@ class UserListController extends Controller
 
     public function show($userid, $listid)
     {
-        // Existing lists are public; the URL must identify the actual owner.
-        $list = UserList::whereUserId($userid)->findOrFail($listid);
+        // Private or mismatched-owner URLs are indistinguishable from missing lists.
+        abort_if(\Auth::user()?->isBanned(),403);
+        $list = UserList::visibleTo(\Auth::user())->whereUserId($userid)->findOrFail($listid);
         $this->authorize('view', $list);
         $arr = $list->listitems()->where('content_type', 'game')->pluck('content_id')->toArray();
         $games = Game::visibleTo(\Auth::user())->whereKey($arr)->withCatalogRows()->get();
@@ -90,15 +96,34 @@ class UserListController extends Controller
         ]);
     }
 
+    public function visibility(Request $request, $listid)
+    {
+        $data = $request->validate(['visibility'=>'required|in:private,public']);
+        abort_if($data['visibility'] === 'public' && $request->input('confirm') !== '1',422);
+        $list = \DB::transaction(function () use ($listid,$data) {
+            $list = UserList::visibleTo(\Auth::user())->lockForUpdate()->findOrFail($listid);
+            $this->authorize('update',$list);
+            $list->is_public = $data['visibility'] === 'public';
+            // Avoid adding private content to the legacy revision feed.
+            if ($list->isDirty()) \DB::table('user_lists')->where('id',$list->id)->update([
+                'is_public'=>$list->is_public,'updated_at'=>now(),
+            ]);
+            return $list;
+        });
+        return redirect()->route('userlist.show',[$list->user_id,$list->id]);
+    }
+
     public function index($userid)
     {
         $owner = User::findOrFail($userid);
         $lists = UserList::query()
             ->where('user_id', '=', $owner->id)
+            ->visibleTo(\Auth::user())
             ->select([
                 'id',
                 'title',
                 'user_id',
+                'is_public',
                 'created_at',
             ])
             ->withCount(['listitems as count' => fn ($items) => $items->where('content_type', 'game')

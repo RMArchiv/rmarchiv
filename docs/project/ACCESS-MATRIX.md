@@ -154,6 +154,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `lists/create` | `UserListController@create` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
 | POST | `lists/create` | `UserListController@store` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
 | POST | `lists/delete/{listid}` | `UserListController@delete` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists; POST + CSRF |
+| POST | `lists/{listid}/visibility` | `UserListController@visibility` | web, auth, throttle | Owner only; explicit public confirmation; private lists hidden; CSRF |
 | POST | `lists/{listid}/add_game/{gameid}` | `UserListController@add_game` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists; POST + CSRF |
 | POST | `lists/{listid}/delete/game/{itemid}` | `UserListController@delete_game` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists; POST + CSRF |
 | GET\|HEAD | `lists/{userid}` | `UserListController@index` | web | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists; existing owner, delete modal uses policy |
