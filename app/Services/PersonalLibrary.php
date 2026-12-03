@@ -105,7 +105,10 @@ final class PersonalLibrary
                     ->orWhereRaw("subtitle LIKE ? ESCAPE '!'",['%'.$term.'%']))->toBase());
         }
         $query->orderBy('updated_at',($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')->orderBy('id');
-        return ['entries'=>$query->paginate(20)->appends($filters),'counts'=>$counts,'favorites'=>$favorites];
+        $entries = $query->paginate(20)->appends($filters);
+        $saves = app(LibrarySaveSummary::class)->forGames($actor,
+            $entries->getCollection()->filter(fn ($state)=>$state->game !== null)->pluck('game_id')->all());
+        return ['entries'=>$entries,'counts'=>$counts,'favorites'=>$favorites,'saveSummaries'=>$saves];
     }
 
     /**

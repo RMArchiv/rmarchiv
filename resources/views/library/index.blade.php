@@ -3,7 +3,10 @@
 @section('content')
 <div class="container" data-library-index>
     <x-common.page-heading :title="__('library.title')" :description="__('library.private')" icon="fa-bookmark">
-        <x-slot:actions><a class="btn btn-secondary" href="{{ route('library.export') }}" data-library-export><i class="fa fa-download" aria-hidden="true"></i> {{ __('library.export') }}</a></x-slot:actions>
+        <x-slot:actions>
+            <a class="btn btn-secondary" href="{{ action('SavegameManagerController@index') }}"><i class="fa fa-save" aria-hidden="true"></i> {{ __('app.savegame_manager') }}</a>
+            <a class="btn btn-secondary" href="{{ route('library.export') }}" data-library-export><i class="fa fa-download" aria-hidden="true"></i> {{ __('library.export') }}</a>
+        </x-slot:actions>
     </x-common.page-heading>
     @if(session('library_removed'))<p role="status" class="alert alert-success">{{ __('library.removed') }}</p>@endif
     <div class="row g-2 mb-3">
@@ -34,6 +37,9 @@
                 @if($state->game)<a class="btn btn-secondary" href="{{ route('library.edit',$state->game_id) }}">{{ __('library.edit') }}</a>@endif
             </div>
             @if($state->note !== null)<p class="mt-2 mb-2 text-break" style="white-space:pre-wrap" data-library-note>{{ $state->note }}</p>@endif
+            @if($state->game)
+                @include('library._save-summary')
+            @endif
             <details class="mt-2">
                 <summary>{{ __('library.remove') }}</summary>
                 <form method="POST" action="{{ route('library.remove',$state->game_id) }}" class="mt-2">

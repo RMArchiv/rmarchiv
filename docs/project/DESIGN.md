@@ -272,3 +272,7 @@ Account-Menü und Detail-Aktion führen in private Bibliothek bzw. separates Bea
 ### Bibliotheks-Schnellaktionen (#587)
 
 Auf Hauptkatalog List/Grid und Detail identische kompakte Favoriten-Schaltfläche mit aria-pressed, Status-Select und Speichern, explizite beschriftete native POST-Formulare und 44px Mindesthöhe. Statusmeldung und Rückkehr zum Spielanker bei Erhalt von Filter/Sortierung/Ansicht/Seite. Persönliche Notizen bleiben im privaten Bearbeitungsbereich. Gäste sehen keine Schnellaktionen. Modern/Classic, vorhandene DE/EN/ES-Bezeichnungen.
+
+### Gespeicherte Spielstände (#588)
+
+Private Bibliothekskarten zeigen vorhandene Speicherplätze und Versionsanzahl, tatsächliche letzte Änderung des Spielstands, exakte Dateiversion und Link zur Spielstandverwaltung; bei fehlenden Saves klarer Leerzustand. Zurückgezogene/gesperrte Versionen neutral kennzeichnen, keine Play-/Resume-Schaltfläche ohne geprüfte Kompatibilität. Datum nicht als letzte Spielaktivität ausgeben. Verborgene Spiele erhalten keine Katalog-/Save-Metadaten. DE/EN/ES, Modern/Classic.

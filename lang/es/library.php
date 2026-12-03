@@ -24,6 +24,18 @@ return [
     'note' => 'Nota personal',
     'note_help' => 'Hasta 2000 caracteres Unicode, visible solo para ti.',
     'save' => 'Guardar',
+    'saves_count' => ':slots partidas guardadas en :versions versión(es)',
+    'latest_save' => 'Última actualización de partida',
+    'save_date_unknown' => 'Fecha desconocida',
+    'save_version' => 'Versión de archivo #:id',
+    'resume_unverified' => 'No se ha verificado la reanudación en el navegador para esta versión. Puedes seguir gestionando tus partidas.',
+    'manage_version_saves' => 'Gestionar partidas de esta versión',
+    'no_saves' => 'No hay partidas guardadas para este juego.',
+    'save_availability' => [
+        'withdrawn' => 'Versión retirada',
+        'restricted' => 'Versión restringida',
+        'unverified' => 'Compatibilidad con el reproductor sin verificar',
+    ],
     'statuses' => [
         'planned' => 'Pendiente',
         'playing' => 'Jugando',

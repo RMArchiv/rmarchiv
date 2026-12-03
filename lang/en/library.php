@@ -24,6 +24,18 @@ return [
     'note' => 'Personal note',
     'note_help' => 'Up to 2,000 Unicode characters, visible only to you.',
     'save' => 'Save',
+    'saves_count' => ':slots saved slots across :versions version(s)',
+    'latest_save' => 'Last save update',
+    'save_date_unknown' => 'Date unknown',
+    'save_version' => 'File version #:id',
+    'resume_unverified' => 'Resuming in the browser has not been verified for this version. You can still manage your saves.',
+    'manage_version_saves' => 'Manage saves for this version',
+    'no_saves' => 'No stored saves found for this game.',
+    'save_availability' => [
+        'withdrawn' => 'Withdrawn version',
+        'restricted' => 'Restricted version',
+        'unverified' => 'Player compatibility unverified',
+    ],
     'statuses' => [
         'planned' => 'Planned',
         'playing' => 'Playing',

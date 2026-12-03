@@ -24,6 +24,18 @@ return [
     'note' => 'Persönliche Notiz',
     'note_help' => 'Maximal 2.000 Unicode-Zeichen, nur für dich sichtbar.',
     'save' => 'Speichern',
+    'saves_count' => ':slots gespeicherte Spielstände in :versions Version(en)',
+    'latest_save' => 'Zuletzt gespeicherter Spielstand',
+    'save_date_unknown' => 'Datum unbekannt',
+    'save_version' => 'Dateiversion #:id',
+    'resume_unverified' => 'Weiterspielen im Browser ist für diese Version noch nicht verifiziert. Spielstände können weiterhin verwaltet werden.',
+    'manage_version_saves' => 'Spielstände dieser Version verwalten',
+    'no_saves' => 'Keine gespeicherten Spielstände für dieses Spiel gefunden.',
+    'save_availability' => [
+        'withdrawn' => 'Zurückgezogene Version',
+        'restricted' => 'Gesperrte Version',
+        'unverified' => 'Player-Kompatibilität ungeprüft',
+    ],
     'statuses' => [
         'planned' => 'Vorgemerkt',
         'playing' => 'Aktuell gespielt',

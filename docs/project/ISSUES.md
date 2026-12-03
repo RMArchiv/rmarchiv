@@ -207,6 +207,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P04-01.02 | [#585](https://github.com/RMArchiv/rmarchiv/issues/585) | [#410](https://github.com/RMArchiv/rmarchiv/issues/410), [#584](https://github.com/RMArchiv/rmarchiv/issues/584) | Verlustfreie vollständige Unicode-Notizen |
 | P04-01.03 / P04-02.01 | [#586](https://github.com/RMArchiv/rmarchiv/issues/586) | [#410](https://github.com/RMArchiv/rmarchiv/issues/410), [#411](https://github.com/RMArchiv/rmarchiv/issues/411) | Private Bibliotheksübersicht und geschützte Eigentümer-Endpunkte |
 | P04-02.02 | [#587](https://github.com/RMArchiv/rmarchiv/issues/587) | [#411](https://github.com/RMArchiv/rmarchiv/issues/411) | Direkte Favoriten und Spielstatus im Katalog |
+| P04-02.03 | [#588](https://github.com/RMArchiv/rmarchiv/issues/588) | [#411](https://github.com/RMArchiv/rmarchiv/issues/411) | Vorhandene Spielstände in privater Bibliothek |
 
 ## Pflege
 
