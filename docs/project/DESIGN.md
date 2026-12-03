@@ -244,3 +244,7 @@ Gemeinsames Gallery-Panel auf Spieledetailseiten: Vorschau-Karussell mit lazy we
 ### Spielversionen und Download-Aktionen (#575)
 
 Versionspanel mit klarer Empfehlung (Vollversion nach Sprache und Datum, Regel sichtbar), primärem Downloadbutton nur bei empfohlener verfügbarer Version und weiteren sekundären Downloads. Typ/Version, Datum (ungültig unbekannt), Sprache, erfasste Größe/Format, Downloadzahl, lesbare Sperr-/Fehlstatus ohne tote Buttons. Aktuelle Gast-Downloads bleiben verfügbar, Legacy-Player nur als sekundärer unbestätigter Versuch mit Login-Hinweis. Anker #game-downloads bleibt erhalten, Header-Aktion ohne verfügbare Datei neutral. Management-Link nur nach bestehender Update-Policy. Gemeinsame Komponente, DE/EN/ES, Modern/Classic, mobile 44px Aktionen.
+
+### Ähnliche Spiele (#576)
+
+Abschnitt #game-related mit Navigationsanker, maximal sechs responsive Karten, Titel/Untertitel, echte lazy 240px Titelbilder oder neutraler lokaler Platzhalter, ein fokussierbarer Titel-Link pro Karte, konkrete gemeinsame Merkmale und sichtbare Rankingregel; expliziter Leerzustand statt beliebiger Empfehlungen. NSFW-Markierung bei opt-in, keine Download-/Player-Aktionen. Gemeinsame Tokens für Classic/Modern, DE/EN/ES.

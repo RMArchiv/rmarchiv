@@ -251,6 +251,7 @@ class GameController extends Controller
         $releaseDate = $game->catalogReleaseDate();
         $popularity = \App\Helpers\MiscHelper::getPopularity($game->views, DatabaseHelper::getGameViewsMax());
         $releaseOverview = app(\App\Support\GameReleaseOverview::class)->forVisibleGame($game, \Auth::user());
+        $relatedGames = app(\App\Support\RelatedGames::class)->forVisibleGame($game, \Auth::user());
         $screenshots = Screenshot::whereGameId($id)
             ->whereBetween('screenshot_id', [1, $this->maxScreenshotCount])
             ->orderBy('screenshot_id')->orderBy('id')
@@ -268,6 +269,7 @@ class GameController extends Controller
             'releaseDate' => $releaseDate,
             'popularity' => $popularity,
             'releaseOverview' => $releaseOverview,
+            'relatedGames' => $relatedGames,
             'maxScreenshotCount' => $this->maxScreenshotCount,
         ]);
     }

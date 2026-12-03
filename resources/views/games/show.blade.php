@@ -39,6 +39,7 @@
                 <a href="#game-overview">{{ __('app.information') }}</a>
                 <a href="#game-description">{{ __('app.description') }}</a>
                 <a href="#game-downloads">{{ __('app.downloads') }}</a>
+                <a href="#game-related">{{ __('related_games.title') }}</a>
                 <a href="#game-comments">{{ __('app.comments') }}</a>
             </nav>
             <div class="row">
@@ -147,6 +148,7 @@
                             </div>
                         </div>
                     </div>
+                    <x-games.related :games="$relatedGames" />
                     <div class="row mt-4">
                         <div class="col-md-12">
                             <div class="card">

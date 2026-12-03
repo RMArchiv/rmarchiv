@@ -195,6 +195,8 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P03-03.09 | [#573](https://github.com/RMArchiv/rmarchiv/issues/573) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406), [#572](https://github.com/RMArchiv/rmarchiv/issues/572) | Legacy-Scout-Schreibkopplung bei Indexausfall entkoppeln |
 | P03-04.01 | [#574](https://github.com/RMArchiv/rmarchiv/issues/574) | [#407](https://github.com/RMArchiv/rmarchiv/issues/407) | Zugängliche Screenshot-Galerie mit Originalgröße |
 | P03-04.02 | [#575](https://github.com/RMArchiv/rmarchiv/issues/575) | [#407](https://github.com/RMArchiv/rmarchiv/issues/407) | Spielversionen und primäre Download-Aktionen |
+| P03-05.01 | [#576](https://github.com/RMArchiv/rmarchiv/issues/576) | [#408](https://github.com/RMArchiv/rmarchiv/issues/408) | Ähnliche Spiele mit nachvollziehbarem Ranking |
+| P03-05.01a | [#577](https://github.com/RMArchiv/rmarchiv/issues/577) | [#408](https://github.com/RMArchiv/rmarchiv/issues/408), [#576](https://github.com/RMArchiv/rmarchiv/issues/576) | Verwaiste Tagrelationen abfangen |
 
 ## Pflege
 

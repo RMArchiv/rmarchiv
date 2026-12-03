@@ -172,11 +172,9 @@
             <div
                 class="w-100 py-1 gap-1 d-flex flex-row flex-wrap px-2 border-bottom border-rm-base ">
                 <div>
-                    @foreach ($game->tags as $tag)
+                    @foreach ($game->tags->filter(fn ($relation) => $relation->tag !== null) as $tag)
                         <small class="badge rounded-pill bg-warning text-bg-warning"><a class="text-bg-warning"
                                 href="{{ action('TaggingController@showGames', [$tag->tag_id]) }}">{{ $tag->tag->title }}</a>
-                            @if ($tag != $game->tags->last())
-                            @endif
                         </small>
                     @endforeach
                     @if (Auth::check())

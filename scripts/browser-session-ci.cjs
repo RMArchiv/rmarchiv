@@ -65,6 +65,8 @@ const sessionName = '__Host-rmarchiv-dev-session';
             assert.ok(randomResponse.headers()['cache-control'].includes('no-store'));
             await discovery.waitForURL(/\/games\/\d+$/);
             assert.ok((await discovery.locator('main h1').innerText()).includes('Synthetic Public Game'));
+            assert.ok(await discovery.locator('#game-related [data-related-empty]').isVisible());
+            assert.equal(await discovery.locator('#game-related [data-related-id]').count(),0);
             await discovery.goto(origin+'/games');
             const filters=discovery.locator('.rm-catalog-filter form');
             await filters.locator('[data-catalog-advanced] summary').click();
@@ -967,8 +969,12 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal(await publicRelease.getAttribute('data-release-state'),'available');
         const releaseLink=publicRelease.locator('[data-release-download]');
         assert.equal(await releaseLink.count(),1);
-        const releaseHead=await editorPage.request.head(await releaseLink.getAttribute('href'));
-        assert.equal(releaseHead.status(),200);
+        // Use the browser's isolated host mapping, not Node's public DNS resolver.
+        const releaseHead=await releaseLink.evaluate(async link=>{
+            if(link.origin!==location.origin)throw new Error('Unexpected release origin');
+            return (await fetch(link.href,{method:'HEAD',credentials:'same-origin',redirect:'error'})).status;
+        });
+        assert.equal(releaseHead,200);
         await versionsLayout('public release overview');
         console.log('Isolated archive version upload, reset, publish, metadata edit, replacement, public release overview and responsive views passed.');
         // Native relation fields and separate autocomplete forms on the edit page.
