@@ -168,3 +168,7 @@ Gemeinsame redaktionelle Player-Hülle, Rücknavigation, beschrifteter Status/Vo
 ### Gemeinsame Erfolgsansichten (#550)
 
 Bestehende Bestätigungsrouten mit gemeinsamem Seitenkopf und Live-Erfolgszustand, escaped Titel/Text/Link, klare Weiteraktion. Keine Änderung der POST-/Redirect-Verträge. Direkte GET-Aufrufe sind nur Renderingnachweis, keine Mutation. Querschnitts-Abnahme anhand [P02-04-Abnahmematrix](P02-04-ACCEPTANCE.md).
+
+### Querschnitts-Accessibility-Korrekturen (#551)
+
+Textlinks in Footer, Logo-Credit, Forumsmetadaten, Kommentarüberschriften, Spiel-Download und redaktionellen Texten durch Unterstreichung unterscheidbar; Online-Footerlink mit realem Ziel und Mindestzielhöhe. Editorfläche, Upload-Schaltfläche und Outline-Danger-Aktionen mit kontrastreichen semantischen Tokens. Dekorative Lizenz-Icons mit versteckter Textbeschriftung statt unzulässigem aria-label; redundanten leeren Kommentarlink entfernt. Bild-CAPTCHA mit lokalisiertem Zweck-Alttext, sichere nichtvisuelle Alternative separat #552. Automatisierte axe-Prüfung ergänzt die manuelle Abnahme, ersetzt sie nicht.

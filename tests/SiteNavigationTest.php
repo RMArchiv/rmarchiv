@@ -49,6 +49,10 @@ final class SiteNavigationTest extends TestCase
         $this->assertSame(1, $dom->query('//header//form[@action="'.url('/search').'"][@method="POST"]//input[@name="_token"]')->length);
         $this->assertSame(1, $dom->query('//header//a[@href="'.url('/games').'"][@aria-current="page"]')->length);
         $this->assertSame(1, $dom->query('//main[@id="rm-main-content"]')->length);
+        $this->assertSame(1, $dom->query('//footer//a[@href="'.url('/users/online').'"]')->length);
+        $register = $this->nav('/register');
+        $this->assertSame(1, $register->query('//div[contains(@class,"rm-captcha")]/img[@alt]')->length);
+        $this->assertNotSame('', $register->query('//div[contains(@class,"rm-captcha")]/img')->item(0)->getAttribute('alt'));
         $ids = [];
         foreach ($dom->query('//header[contains(@class,"rm-site-header")]//*[@id]') as $element) {
             $ids[] = $element->getAttribute('id');

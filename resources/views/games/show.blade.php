@@ -335,8 +335,6 @@
                                                             <span class='d-flex align-items-center vote down'><img src='/assets/rate_down.gif' alt='{{ trans('app.rate_down') }}'/></span>
                                                         @endif
                                                     </div>
-                                                    <a href='{{ url('user', $comment->user_id) }}'
-                                                       class='user'>{{ $comment->name }}</a>
                                                     {!! \App\Helpers\InlineBoxHelper::renderMarkdown($comment->comment_md, $comment->comment_html) !!}
                                                 </div>
 

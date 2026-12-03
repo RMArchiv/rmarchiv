@@ -8,10 +8,10 @@
             {{ trans('app.feedback_for_features_or_bugs') }} <a href="mailto:webmaster@rmarchiv.de">webmaster@rmarchiv.de</a>
         </li>
         <li>
-            <a href="{{ url('/impressum') }}">{{ trans('app.imprint') }}</a> - <a href="{{ url('/datenschutz') }}">Datenschutzerklärung</a>
+            <a href="{{ url('/impressum') }}">{{ trans('app.imprint') }}</a> - <a href="{{ url('/datenschutz') }}">{{ __('info_ui.privacy') }}</a>
         </li>
         <li>
-            <a href="#">{{ trans('app.users_online') }}: {{ \App\Helpers\DatabaseHelper::getOnlineUserCount()->online }}</a>
+            <a href="{{ url('/users/online') }}">{{ trans('app.users_online') }}: {{ \App\Helpers\DatabaseHelper::getOnlineUserCount()->online }}</a>
         </li>
         @permission(('debug-data'))
         <li>

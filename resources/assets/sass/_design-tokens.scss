@@ -792,3 +792,28 @@ body { font-size: var(--rm-body-size); }
 .rm-savegame-title > i { color:var(--rm-accent); font-size:1.5rem; padding:.2rem; }
 .rm-savegame-meta { display:flex; flex-wrap:wrap; gap:.5rem 1rem; margin-top:.8rem; color:var(--rm-muted); }
 .rm-savegame-upload { max-width:48rem; scroll-margin-top:1rem; }
+
+// Shared accessibility fixes for real DEV audit findings (#551).
+.rm-site-footer a, .rm-logo-credit a, .thread-info a.user,
+.rm-game-download-link, .media-heading > a, .rm-editorial-prose a {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+.rm-site-footer li:last-of-type a, .rm-site-footer a[href$="/users/online"] {
+  display: inline-flex; align-items: center; min-height: 24px;
+}
+.rm-gamefile-upload .qq-upload-button { color: var(--rm-bg) !important; }
+.btn-outline-danger {
+  --bs-btn-color: var(--rm-error);
+  --bs-btn-border-color: var(--rm-error);
+  --bs-btn-hover-color: var(--rm-bg);
+  --bs-btn-hover-bg: var(--rm-error);
+  --bs-btn-hover-border-color: var(--rm-error);
+  --bs-btn-active-color: var(--rm-bg);
+  --bs-btn-active-bg: var(--rm-error);
+  --bs-btn-active-border-color: var(--rm-error);
+}
+.ck.ck-editor__main > .ck-editor__editable {
+  color: var(--rm-fg); background: var(--rm-bg);
+}
+.ck.ck-editor__main > .ck-editor__editable a { color: var(--rm-accent); text-decoration: underline; }

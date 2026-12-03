@@ -107,9 +107,10 @@
         @if ($game->license)
             <div class="d-flex align-items-stretch">
                 <div class="d-flex align-items-center border-bottom border-rm-base">
-                    <div title="{{ trans('app.license') }}" aria-label="{{ trans('app.license') }}"
+                    <div title="{{ trans('app.license') }}"
                         class="px-1 px-lg-3 py-2 bg-rm-back align-self-stretch d-flex align-items-center">
-                        <i class="fa fa-section"></i>
+                        <i class="fa fa-section" aria-hidden="true"></i>
+                        <span class="visually-hidden">{{ __('app.license') }}</span>
                     </div>
                     <div class="px-2">
                         {{ $game->license->title }}
