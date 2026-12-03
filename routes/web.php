@@ -138,6 +138,7 @@ Route::middleware(['auth','throttle:60,1,private-library'])->prefix('library')->
     Route::get('games/{game}', 'LibraryController@edit')->whereNumber('game')->name('library.edit');
     Route::post('games/{game}', 'LibraryController@store')->whereNumber('game')->name('library.store');
     Route::post('games/{game}/remove', 'LibraryController@remove')->whereNumber('game')->name('library.remove');
+    Route::post('games/{game}/mark', 'LibraryController@mark')->whereNumber('game')->name('library.mark');
 });
 
 // Private curation of historical alternate names, independent of public profile URLs.

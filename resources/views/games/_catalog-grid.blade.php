@@ -43,6 +43,9 @@
                             <span><i class="fa fa-thumbs-up" aria-hidden="true"></i> <span class="visually-hidden">{{ __('app.rate_up') }}</span>{{ $game->voteup ?? 0 }}</span>
                             <span><i class="fa fa-thumbs-down" aria-hidden="true"></i> <span class="visually-hidden">{{ __('app.rate_down') }}</span>{{ $game->votedown ?? 0 }}</span>
                         </div>
+                        @if(isset($libraryMarkers))
+                            @include('library._markers')
+                        @endif
                         <div class="d-flex flex-wrap gap-2 mt-auto pt-2">
                             <a class="btn btn-primary" href="{{ route('games.show',$game->id) }}">{{ __('catalog_ui.details') }}</a>
                             @if($file)

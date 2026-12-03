@@ -81,7 +81,15 @@ class GameController extends Controller
         $fileTypes = \App\Models\GamesFilesType::orderBy('title')->get(['id','title']);
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate($rows)->appends($filters);
 
+        $libraryMarkers = app(\App\Services\PersonalLibrary::class)->markers($request->user(),$games->pluck('id')->all());
+        $returnParams = array_replace($filters,['view'=>$catalogView]);
+        if ($games->currentPage() > 1) $returnParams['page'] = $games->currentPage();
+        $libraryReturn = $request->routeIs('games.index.sorted')
+            ? route('games.index.sorted',array_merge([$orderby,$direction],$returnParams),false)
+            : route('games.index',$returnParams,false);
         $response = response()->view('games.index', [
+            'libraryMarkers' => $libraryMarkers,
+            'libraryReturn' => $libraryReturn,
             'catalogView' => $catalogView,
             'tags'      => $tags,
             'moreTags' => $moreTags,
@@ -265,7 +273,10 @@ class GameController extends Controller
 
         $gameShare = \App\Support\GameShareMetadata::forVisibleGame($game, $screenshots);
         $historicalLinks = \App\Support\HistoricalGameLinks::forGame($game);
+        $libraryMarkers = app(\App\Services\PersonalLibrary::class)->markers(\Auth::user(),[$game->id]);
         $response = response()->view('games.show', [
+            'libraryMarkers' => $libraryMarkers,
+            'libraryReturn' => route('games.show',$game->id,false),
             'game' => $game,
             'screenshots' => $screenshots,
             'visibleComments' => $visibleComments,
@@ -283,6 +294,7 @@ class GameController extends Controller
         if ($gameShare['restricted']) {
             $response->header('X-Robots-Tag','noindex, nofollow')->header('Cache-Control','private, no-store');
         }
+        if ($libraryMarkers !== null) $response->header('Cache-Control','private, no-store');
         return $response;
     }
 

@@ -268,3 +268,7 @@ Ersetzt optionalen Review-Text aus #580: zwei direkt absendende Daumen-hoch-/Dau
 ### Private Spielebibliothek (#586)
 
 Account-Menü und Detail-Aktion führen in private Bibliothek bzw. separates Bearbeitungsformular. Übersichts-Karten mit Statuszählungen, Favoriten, Titel-/Status-/Favoritenfilter, Sortierung nach Änderungsdatum, paginierte Einträge, klare Empty States. Notizen ausschließlich privat und als Plaintext. Verborgene Spiele neutral als nicht verfügbar mit eigener ID; keine Katalogmetadaten oder Edit-Link. JSON-Export explizit, Remove mit aufklappbarer Bestätigung, Archivspiel bleibt erhalten. DE/EN/ES, native Formulare, Modern/Classic. Keine erfundenen Spielzeit-/Save-/Weiterspielen-Angaben; weitere Grid/List-Aktionen folgen.
+
+### Bibliotheks-Schnellaktionen (#587)
+
+Auf Hauptkatalog List/Grid und Detail identische kompakte Favoriten-Schaltfläche mit aria-pressed, Status-Select und Speichern, explizite beschriftete native POST-Formulare und 44px Mindesthöhe. Statusmeldung und Rückkehr zum Spielanker bei Erhalt von Filter/Sortierung/Ansicht/Seite. Persönliche Notizen bleiben im privaten Bearbeitungsbereich. Gäste sehen keine Schnellaktionen. Modern/Classic, vorhandene DE/EN/ES-Bezeichnungen.

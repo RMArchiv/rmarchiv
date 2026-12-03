@@ -58,6 +58,33 @@ final class LibraryController extends Controller
         return redirect()->route('library.edit',$game)->with('library_saved',true);
     }
 
+    public function mark(Request $request, int $game, PersonalLibrary $library)
+    {
+        $this->guard();
+        abort_if(array_diff(array_keys($request->all()),['_token','field','value','return_to']),422);
+        $field = $request->input('field');
+        $value = $request->input('value');
+        $target = $request->input('return_to');
+        abort_unless(is_string($field) && is_string($value) && is_string($target) && strlen($target) <= 4096,422);
+        // Only reconstruct known catalog routes; never redirect to a submitted URL.
+        if ($target === '/games/'.$game) {
+            $back = route('games.show',$game);
+        } else {
+            abort_unless(preg_match('~\A(/games(?:/index(?:/[a-z_.]+(?:/(?:asc|desc))?)?)?)(?:\?([^\x00-\x20\x7f#]*))?\z~D',$target,$parts),422);
+            $path = explode('/',trim($parts[1],'/'));
+            [$order,$direction] = \App\Support\GameListOrder::normalize($path[2] ?? 'title',$path[3] ?? 'asc');
+            $query = Request::create($target,'GET');
+            $filters = \App\Support\CatalogFilters::fromRequest($query)->values;
+            $page = $query->query('page','1');
+            abort_unless(is_string($page) && preg_match('/\A[1-9][0-9]{0,8}\z/D',$page),422);
+            if ($page !== '1') $filters['page'] = $page;
+            $back = count($path) === 1 ? route('games.index',$filters) :
+                route('games.index.sorted',array_merge([$order,$direction],$filters));
+        }
+        $library->mark($request->user(),$game,$field,$value);
+        return redirect()->to($back.'#library-marker-'.$game)->with('library_marker_saved',$game);
+    }
+
     public function remove(Request $request, int $game, PersonalLibrary $library)
     {
         $this->guard();

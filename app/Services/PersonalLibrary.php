@@ -42,6 +42,50 @@ final class PersonalLibrary
         return $this->owned($actor)->where('game_id',$gameId)->first();
     }
 
+    /** Only the owner markers, never notes, for currently visible catalog IDs. */
+    public function markers(?User $actor, array $ids): ?array
+    {
+        if (!$actor || !Gate::forUser($actor)->allows('viewAny',UserGameState::class)) return null;
+        if (!$ids) return [];
+        $actor = $this->freshActor($actor);
+        return DB::table('user_game_states')->where('user_id',$actor->id)->whereIn('game_id',$ids)
+            ->whereIn('game_id',Game::visibleTo($actor)->select('games.id')->toBase())
+            ->get(['game_id','status','favorite'])->keyBy('game_id')->map(fn ($row)=>[
+                'status'=>$row->status,'favorite'=>(bool)$row->favorite
+            ])->all();
+    }
+
+    /** Explicit single-marker change; never overwrite a private note or another marker. */
+    public function mark(User $actor, int $gameId, string $field, string $value): void
+    {
+        abort_unless(($field === 'favorite' && in_array($value,['0','1'],true))
+            || ($field === 'status' && in_array($value,[...UserGameState::STATUSES,'none'],true)),422);
+        DB::transaction(function () use ($actor,$gameId,$field,$value) {
+            $actor = $this->freshActor($actor,true);
+            Game::visibleTo($actor)->lockForUpdate()->findOrFail($gameId);
+            $state = $this->owned($actor)->where('game_id',$gameId)->lockForUpdate()->first();
+            $status = $field === 'status' ? ($value === 'none' ? null : $value) : $state?->status;
+            $favorite = $field === 'favorite' ? $value === '1' : (bool)$state?->favorite;
+            if ($state) {
+                Gate::forUser($actor)->authorize('update',$state);
+                if ($state->status === $status && $state->favorite === $favorite) return;
+                if ($status === null && !$favorite && $state->note === null) {
+                    // Explicitly clearing the last marker removes an otherwise empty entry.
+                    Gate::forUser($actor)->authorize('delete',$state);
+                    $state->delete();
+                    return;
+                }
+                DB::table('user_game_states')->where('id',$state->id)->where('user_id',$actor->id)
+                    ->update([$field=>$field === 'status' ? $status : (int)$favorite,'updated_at'=>now()->format('Y-m-d H:i:s')]);
+            } elseif ($status !== null || $favorite) {
+                Gate::forUser($actor)->authorize('create',UserGameState::class);
+                $now = now()->format('Y-m-d H:i:s');
+                DB::table('user_game_states')->insert(['user_id'=>$actor->id,'game_id'=>$gameId,
+                    'status'=>$status,'favorite'=>(int)$favorite,'note'=>null,'created_at'=>$now,'updated_at'=>$now]);
+            }
+        },3);
+    }
+
     /** Private paginated overview. Hidden games retain only their owner's state. */
     public function overview(User $actor, array $filters): array
     {

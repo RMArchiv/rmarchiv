@@ -37,6 +37,11 @@
                 </x-slot:actions>
                 {!! Breadcrumbs::render('game', $game) !!}
             </x-common.page-heading>
+            @if(isset($libraryMarkers))
+                <section class="card card-body mb-3" aria-label="{{ __('library.title') }}">
+                    @include('library._markers')
+                </section>
+            @endif
             <nav class="rm-game-section-nav" aria-label="{{ __('design.game_sections') }}">
                 <a href="#game-overview">{{ __('app.information') }}</a>
                 <a href="#game-downloads">{{ __('app.downloads') }}</a>

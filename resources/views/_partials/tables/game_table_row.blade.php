@@ -36,6 +36,9 @@
                 @endforeach
             </div>
         @endif
+        @if(isset($libraryMarkers))
+            @include('library._markers')
+        @endif
     </div>
     <div class="rm-catalog-actions"><a class="rm-catalog-comments" href="{{ url('games', $game->id) }}" aria-label="{{ __('app.comments') }}: {{ $game->comments }}"><i class="fa fa-comment" aria-hidden="true"></i> {{ $game->comments }}</a>
     @isset($editableList)
