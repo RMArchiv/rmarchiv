@@ -8,7 +8,7 @@
             <div><i class="fa fa-thumbs-down" aria-hidden="true"></i> <strong>{{ $votes['down'] }}</strong> {{ __('game_reviews.negative') }}</div>
         </div>
         @forelse($reviewData['reviews'] as $review)
-            <x-games.vote-entry :game="$game" :vote="$review" :current="in_array((int)$review->id,$reviewData['currentIds'],true)" />
+            <x-games.vote-entry :game="$game" :vote="$review" :has-comment="\App\Support\GameReviews::hasComment($review)" :current="in_array((int)$review->id,$reviewData['currentIds'],true)" />
         @empty
             <p class="text-muted mt-3 mb-0" data-reviews-empty>{{ __('game_reviews.empty') }}</p>
         @endforelse

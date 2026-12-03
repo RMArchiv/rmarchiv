@@ -206,6 +206,11 @@ jobs:
           mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/logs
           php artisan view:cache
           find storage/framework/views -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
+          # Syntax lint alone does not detect uncompiled Blade directives printed as text.
+          if grep -REn '^[[:space:]]*@props\(' storage/framework/views --include='*.php'; then
+            echo "Uncompiled component props directive"
+            exit 1
+          fi
           php artisan view:clear
       - run: vendor/bin/phpunit
       - name: Isolated HTTPS browser session regression

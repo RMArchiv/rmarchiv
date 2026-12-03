@@ -52,6 +52,7 @@ let stage='setup';
     assert.equal(await page.locator('[data-review-down]').getAttribute('data-review-down'),kind==='historical'?'0':'1');
     assert.equal(await page.locator('#game-reviews [data-game-review]').count(),1);
     assert.equal(await page.locator('#game-reviews .rm-discussion-body').count(),0);
+    assert.ok(!(await page.locator('main').innerText()).includes('@props('));
     if(role==='qa')assert.ok(await page.locator('[data-review-already]').isVisible());
     if(kind==='historical'){
      assert.equal(await page.locator('#game-comments [data-game-comment]').count(),2);

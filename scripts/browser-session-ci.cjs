@@ -929,6 +929,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal(await editorPage.locator('[data-review-up]').getAttribute('data-review-up'),'1');
         assert.ok(await editorPage.locator('[data-review-already]').isVisible());
         assert.equal(await editorPage.locator('#game-reviews [data-game-review]').count(),1);
+        assert.ok(!(await editorPage.locator('main').innerText()).includes('@props('));
         await editorPage.waitForFunction(()=>window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized==='ready');
         await editorPage.evaluate(()=>window.rmarchivEditors.msg.setData('CI synthetic ordinary comment'));
         await Promise.all([editorPage.waitForURL(createdDetail+'#game-comments'),editorPage.locator('#rm-comment-submit').click()]);

@@ -1,7 +1,5 @@
-@props(['game','vote','current'=>false'])
-@php
-    $hasComment = \App\Support\GameReviews::hasComment($vote);
-@endphp
+@props(['game','vote','hasComment','current'=>false])
+
 <article id="{{ $hasComment ? 'v' : 'c' }}{{ $vote->id }}" class="rm-discussion-entry" data-game-review data-vote-id="{{ $vote->id }}">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div class="text-break">

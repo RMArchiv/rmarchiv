@@ -54,6 +54,7 @@ final class GameReviewsTest extends TestCase
             ->assertSee('Ordinary fixture discussion')->assertSee('Ambiguous fixture vote')
             ->assertSee(__('game_reviews.historical'))->assertSee(__('game_reviews.ambiguous'))
             ->assertSee('Legacy HTML-only fixture')->assertDontSee('Moderated fixture')->assertDontSee('Soft deleted fixture');
+        $response->assertDontSee('@props(',false)->assertDontSee('@endphp',false);
         $dom=new \DOMDocument();
         @$dom->loadHTML($response->getContent());
         $xp=new \DOMXPath($dom);
