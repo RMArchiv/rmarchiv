@@ -24,10 +24,16 @@ class Player2kController extends Controller
             $this->authorize('play', $gamefile);
             $game = Game::whereId($gamefile->game_id)->first();
 
-            return view('player.index', [
+            $query=request()->query();
+            $track=config('library.enabled')===true && config('playtime.enabled')===true
+                && config('playtime.sessions_http_enabled')===true && config('playtime.easyrpg_tracking_enabled')===true
+                && ($query===[] || (array_keys($query)===['load-game-id'] && is_string($query['load-game-id'])
+                    && preg_match('/\\A[1-9][0-9]?\\z/',$query['load-game-id'])));
+            return response()->view('player.index', [
                 'gamefileid' => $gamefileid,
                 'game'       => $game,
-            ]);
+                'playtimeTracking' => $track,
+            ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer')->header('X-Robots-Tag','noindex, nofollow');
         } else {
             return redirect()->action('IndexController@index');
         }

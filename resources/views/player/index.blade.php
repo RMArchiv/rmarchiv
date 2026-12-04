@@ -54,6 +54,21 @@
                             </div>
                         </div>
                     </div>
+                    @if($playtimeTracking ?? false)
+                        <section class="card-body border-top" hidden data-easyrpg-playtime
+                            data-game-id="{{ $game->id }}" data-file-id="{{ $gamefileid }}"
+                            data-privacy-url="{{ route('playtime.data.privacy',[],false) }}"
+                            data-start-url="{{ route('playtime.data.start',[],false) }}"
+                            data-event-url="{{ route('playtime.data.event',[],false) }}"
+                            data-csrf="{{ csrf_token() }}"
+                            @foreach(['off','arming','waiting','active','paused','stopped','failed','enable','disable'] as $label)
+                                data-{{ $label }}-label="{{ __('playtime.tracking_'.$label) }}"
+                            @endforeach>
+                            <p>{{ __('playtime.tracking_help') }} <a href="{{ route('playtime.privacy') }}">{{ __('playtime.privacy_title') }}</a></p>
+                            <button type="button" class="btn btn-secondary">{{ __('playtime.tracking_enable') }}</button>
+                            <p role="status" aria-live="polite" class="mt-2 mb-0">{{ __('playtime.tracking_off') }}</p>
+                        </section>
+                    @endif
                     <div class="card-footer">
                         {{ __('error_ui.player_credit') }}
                         <a href="https://easyrpg.org" target="_blank" rel="noopener noreferrer"><img src="/assets/easyrpg-logo.png" alt="EasyRPG" class="img-fluid"></a>

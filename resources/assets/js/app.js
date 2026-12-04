@@ -8,6 +8,7 @@ import "./bootstrap";
 import "./externalEmbed";
 import "./gameGallery";
 import "./gameShare";
+import "./easyRpgPlaytime";
 
 /**
  * Next, we will create a fresh Vue application instance and attach it to
