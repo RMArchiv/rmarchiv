@@ -5,4 +5,6 @@ return [
     'enabled' => env('RMARCHIV_PLAYTIME_ENABLED', false),
     // Separate opt-in: manual time does not implicitly enable automatic tracking.
     'sessions_http_enabled' => env('RMARCHIV_PLAYTIME_SESSIONS_HTTP_ENABLED', false),
+    // Expiration changes only state; never deletes confirmed time.
+    'maintenance_enabled' => env('RMARCHIV_PLAYTIME_MAINTENANCE_ENABLED', false),
 ];

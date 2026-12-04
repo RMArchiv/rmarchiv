@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Services\ManualPlaytime;
 use App\Services\PlaySessions;
+use App\Services\PlaytimePrivacy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -45,6 +46,26 @@ final class PlaytimeDataController extends Controller
     {
         abort_unless(preg_match('/\A[1-9][0-9]{0,9}\z/',$game) && (int)$game<=4294967295,404);
         return (int)$game;
+    }
+
+    public function export(Request $request,PlaytimePrivacy $privacy)
+    {
+        abort_unless($request->user(),401);
+        abort_if($request->query() !== [],422);
+        $actor=$privacy->authorize($request->user());
+        $rows=$privacy->records($actor);
+        $rows->rewind();
+        return response()->streamDownload(function () use ($rows) {
+            echo '[';
+            $first=true;
+            while ($rows->valid()) {
+                if (!$first) echo ',';
+                echo json_encode($rows->current(),JSON_THROW_ON_ERROR);
+                $first=false;
+                $rows->next();
+            }
+            echo ']';
+        },'rmarchiv-playtime.json',['Content-Type'=>'application/json; charset=UTF-8']);
     }
 
     public function show(Request $request,string $game,ManualPlaytime $manual,PlaySessions $sessions): JsonResponse

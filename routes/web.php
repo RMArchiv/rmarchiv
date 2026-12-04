@@ -378,6 +378,7 @@ Route::post('savegames/{gamefileid}/{slot}', 'SavegameController@api_save_slot')
 
 // Private JSON contract. Legacy HTML routes remain unchanged until UI acceptance.
 Route::middleware('auth')->prefix('playtime/data')->group(function () {
+    Route::get('export', 'PlaytimeDataController@export')->middleware('throttle:6,1,playtime-export')->name('playtime.data.export');
     Route::get('games/{game}', 'PlaytimeDataController@show')->whereNumber('game')->middleware('throttle:60,1,playtime-read')->name('playtime.data.show');
     Route::post('games/{game}/manual', 'PlaytimeDataController@manual')->whereNumber('game')->middleware('throttle:30,1,playtime-manual')->name('playtime.data.manual');
     Route::post('sessions/start', 'PlaytimeDataController@start')->middleware('throttle:12,1,playtime-start')->name('playtime.data.start');

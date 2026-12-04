@@ -34,6 +34,7 @@ class Kernel extends ConsoleKernel
         Commands\IssueRegistrationInvitation::class,
         Commands\AuditBackupReadiness::class,
         Commands\AuditStagedUploads::class,
+        Commands\ExpirePlaySessions::class,
     ];
 
     /**
@@ -47,6 +48,9 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('ban:delete-expired')->everyMinute();
         $schedule->command('debug:missingfiles')->everyFiveMinutes();
+        if (config('playtime.maintenance_enabled') === true) {
+            $schedule->command('playtime:expire')->everyMinute()->withoutOverlapping(5);
+        }
     }
 
     /**

@@ -217,6 +217,8 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P04-04.02 | [#595](https://github.com/RMArchiv/rmarchiv/issues/595) | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Privater serverseitiger Spielsession-Vertrag |
 | P04-04.03 | [#596](https://github.com/RMArchiv/rmarchiv/issues/596) | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Geschützter privater HTTP-Vertrag für Spielzeiten |
 | P04-04.04 | [#597](https://github.com/RMArchiv/rmarchiv/issues/597) | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Private Oberfläche für manuelle Spielzeit |
+| P04-04.05 | [#598](https://github.com/RMArchiv/rmarchiv/issues/598) | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Privater Spielzeitexport und kontrollierter Session-Ablauf |
+| P04-04.06 | [#599](https://github.com/RMArchiv/rmarchiv/issues/599) | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Spielzeitlöschung und Aufbewahrung mit Replay-Schutz |
 
 ## Pflege
 
