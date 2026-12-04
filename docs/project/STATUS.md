@@ -250,3 +250,13 @@ CI #46672205163: verify success, rar-worker erneut APT Exit 100 (Verbindungstime
 [Planungsübergabe #613](handoffs/2026-12-04-P05-02-qa-isolation.md). Architekturentscheidung nach Inventur offen; keine Implementierung oder Migration erfolgt.
 
 #613 Schritt 1: additive games.internal_qa-Klassifikation, zentraler GameVisibility-Ausschluss, explizite Staff-Sichtbarkeit in visibleTo, öffentliche API unverändert privat bezüglich QA. Isoliert 344 Tests/21072 Assertions grün. Remote-CI und DEV-Migration nach Sicherung offen. Keine QA-Datenüberführung, #613 IN_PROGRESS und #612 blockiert. Schritt 2: vollständige Datei-/Release- und öffentliche Ausgabegrenzen, Lifecycle und Audit in weiteren vertikalen Schritten.
+
+
+
+### #613 – Sicherheitskorrektur Dingo-500-Ausgaben (2026-12-04)
+
+DEV-Arbeitsstand: unerwartete Exceptions bei `APP_DEBUG=false` ab Status 500 werden zentral generisch beantwortet und via `report()` protokolliert. Gewollte HttpException-Meldungen ab 500 bleiben erhalten; ValidationException, AuthenticationException und AuthorizationException bleiben den spezifischen Status-Mappings zugeordnet. Neue `tests/DingoExceptionHandlingTest.php` deckt 401/404/422/500/403/404 und Vertraulichkeit ab sowie prüft Logging. Isolierte Gesamtsuite: 346 Tests, 21.221 Assertions, 0 Fehler. Sicherheitsbefund in ISSUES.md ergänzt: Produktion bis Deployment vermutlich betroffen; Produktion nicht verändert. Noch kein Commit/Push/Remote-CI; #613 IN_PROGRESS, #612 blockiert.
+
+
+
+#613 Schritt 2 – abgeschlossene DEV-Implementierung (Commit/CI-Nachweis folgt): QA-Klassifikation wird auf Versionen/Dateien ausschließlich vom Elternspiel geerbt (`GamesFile::isInternalQa`); `game_id` ist nicht mehr mass-assignable und Modellupdates können eine Version nicht umhängen. `Game`-Modellupdates können `internal_qa` nicht ändern. GamePolicy und GamesFilePolicy schützen Bearbeitung/Löschung/Download/Player; Screenshot-Verwaltung und ContentAttachments prüfen zentrale QA-Berechtigung. Dingo-Handler behandelt AuthorizationException als 403 bzw. explizites 404, AuthenticationException als Web-Loginredirect/API-401 und unerwartete 500er bei APP_DEBUG=false generisch mit vollständigem report()-Logging; gewollte HttpException-Meldungen und 422 bleiben erhalten. Tests: InternalQaArchiveBoundaryTest und DingoExceptionHandlingTest; isolierte Gesamtsuite 346/346 Tests, 21.221 Assertions. Offene Schritte: Schritt 3 auditierte Artisan-Anlage/Entfernung mit DEV-/Test-Sperre und Produktionsverbot; danach kontrollierte Sicherung und nachvollziehbare Überführung der vorhandenen QA-Datensätze samt Browser-Skript-Kompatibilität. Noch keine QA-Bestandsüberführung. #613 IN_PROGRESS bis Commit/Remote-CI und weitere Paketabnahme; #612 blockiert.

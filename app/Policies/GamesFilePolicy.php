@@ -7,8 +7,17 @@ use App\Models\User;
 
 class GamesFilePolicy
 {
-    public function download(?User $user, GamesFile $file): bool
+    private function allowsInternal(User $user, GamesFile $file): bool
     {
+        return $file->game()->where('internal_qa', 0)->exists()
+            || \App\Support\GameVisibility::allowsInternalQa($user);
+    }
+
+    public function download(?User $user, GamesFile $file): bool|\Illuminate\Auth\Access\Response
+    {
+        if ($file->isInternalQa() && !\App\Support\GameVisibility::allowsInternalQa($user)) {
+            return \Illuminate\Auth\Access\Response::denyAsNotFound();
+        }
         return $this->allowsVisibleFile($user, $file) && $file->game()->visibleTo($user)->exists();
     }
 
@@ -26,14 +35,14 @@ class GamesFilePolicy
             && (int) $file->forbidden === 0 && $file->game()->catalogVisible(true)->exists();
     }
 
-    public function play(User $user, GamesFile $file): bool
+    public function play(User $user, GamesFile $file): bool|\Illuminate\Auth\Access\Response
     {
         return $this->download($user, $file);
     }
 
     public function update(User $user, GamesFile $file): bool
     {
-        return !$user->isBanned() && $user->hasPermission('create-games');
+        return !$user->isBanned() && $user->hasPermission('create-games') && $this->allowsInternal($user, $file);
     }
 
     public function moderate(User $user, GamesFile $file): bool
@@ -43,7 +52,7 @@ class GamesFilePolicy
 
     public function delete(User $user, GamesFile $file): bool
     {
-        return !$user->isBanned() && $user->hasPermission('admin-games');
+        return !$user->isBanned() && $user->hasPermission('admin-games') && $this->allowsInternal($user, $file);
     }
 
     public function restoreWithdrawn(User $user, GamesFile $file): bool

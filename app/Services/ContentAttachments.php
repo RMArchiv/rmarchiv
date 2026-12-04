@@ -138,7 +138,7 @@ final class ContentAttachments
             return false;
         }
         if ($content instanceof Game) {
-            if ($content->deleted_at !== null) {
+            if ($content->deleted_at !== null || ($content->internal_qa && !\App\Support\GameVisibility::allowsInternalQa($viewer))) {
                 return false;
             }
             return Game::visibleTo($viewer)->whereKey($content->id)->exists()

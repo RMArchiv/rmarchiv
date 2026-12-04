@@ -84,7 +84,8 @@ class ScreenshotController extends Controller
     {
         if (\Auth::check()) {
             abort_unless(\Auth::user()->hasPermission('create-game-screenshots') && !\Auth::user()->isBanned(), 403);
-            Game::findOrFail($gameid);
+            $target = Game::findOrFail($gameid);
+            abort_if($target->internal_qa && !\App\Support\GameVisibility::allowsInternalQa(\Auth::user()), 404);
             abort_if(!ctype_digit((string) $screenid) || (int) $screenid < 1 || (int) $screenid > self::MAX_SCREENSHOT_COUNT, 404);
 
             $game = Game::findOrFail($gameid);
@@ -107,7 +108,8 @@ class ScreenshotController extends Controller
     {
         if (\Auth::check()) {
             abort_unless(\Auth::user()->hasPermission('create-game-screenshots') && !\Auth::user()->isBanned(), 403);
-            Game::findOrFail($gameid);
+            $target = Game::findOrFail($gameid);
+            abort_if($target->internal_qa && !\App\Support\GameVisibility::allowsInternalQa(\Auth::user()), 404);
             abort_if(!ctype_digit((string) $screenid) || (int) $screenid < 1 || (int) $screenid > self::MAX_SCREENSHOT_COUNT, 404);
 
             $this->validate($request, [

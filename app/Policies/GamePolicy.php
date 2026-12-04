@@ -7,6 +7,11 @@ use App\Models\User;
 
 class GamePolicy
 {
+    private function allowsInternal(User $user, Game $game): bool
+    {
+        return !$game->internal_qa || \App\Support\GameVisibility::allowsInternalQa($user);
+    }
+
     public function create(User $user): bool
     {
         // RMArchiv is a collaborative archive: create-games grants shared editing.
@@ -15,17 +20,17 @@ class GamePolicy
 
     public function update(User $user, Game $game): bool
     {
-        return $this->create($user);
+        return $this->create($user) && $this->allowsInternal($user, $game);
     }
 
     public function delete(User $user, Game $game): bool
     {
-        return !$user->isBanned() && $user->hasPermission('delete-games')
+        return $this->allowsInternal($user, $game) && !$user->isBanned() && $user->hasPermission('delete-games')
             && (int) $user->is_admin === 1;
     }
 
     public function changeVisibility(User $user, Game $game): bool
     {
-        return !$user->isBanned() && $user->hasPermission('delete-games');
+        return $this->allowsInternal($user, $game) && !$user->isBanned() && $user->hasPermission('delete-games');
     }
 }

@@ -239,3 +239,8 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 ## Pflege
 
 Siehe [WORKFLOW.md](WORKFLOW.md). Bei neuer Aufgabe vor Implementierung ein Issue anlegen bzw. vorhandenes verwenden, hier zuordnen und Parent referenzieren. Nach geprüftem Commit und erfolgreicher erforderlicher Abnahme das konkrete Issue mit Evidenz schließen; Parent offen lassen, solange Teilaufgaben oder Abnahmekriterien offen sind. Bei Regressionsbefund wieder öffnen oder neues verknüpftes Issue erstellen. Keine Geheimnisse, personenbezogenen Daten oder ausnutzbaren Details in öffentliche Issues schreiben. Keine alten, nicht zugeordneten Issues automatisch schließen.
+
+
+## Sicherheitsbefund – Dingo-500-Antworten (2026-12-04)
+
+**Status: behoben im DEV-Arbeitsstand, Deployment ausstehend.** Bei `APP_DEBUG=false` gab der Dingo-API-Exception-Handler für unerwartete Exceptions deren Originalmeldung im JSON-Feld `message` aus. Dadurch konnten interne Details offengelegt werden. Die Produktion ist bis zum Deployment der Korrektur vermutlich betroffen. Produktion wurde nicht verändert. DEV-Korrektur: unerwartete Exceptions ab HTTP 500 werden zentral mit generischer Meldung beantwortet und weiterhin vollständig über Laravel `report()` protokolliert; Validierungs-, Authentifizierungs-, Autorisierungs- und gewollte HTTP-Fehler bleiben bei ihren bisherigen Handlern. Regressionstest `DingoExceptionHandlingTest`, isolierte Gesamtsuite 346 Tests / 21.221 Assertions grün. Commit/Push/Remote-CI stehen noch aus; bis dahin nicht als deployed oder produktiv behoben betrachten.

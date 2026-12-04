@@ -75,7 +75,7 @@ class GamesFile extends Model
     public $timestamps = true;
     protected $table = 'games_files';
     protected $fillable = [
-        'game_id',
+        // Parent classification is inherited; never mass-assign a new parent.
         'filesize',
         'extension',
         'release_type',
@@ -100,6 +100,20 @@ class GamesFile extends Model
         return [
             'deleted_at' => 'datetime'
         ];
+    }
+
+    public function isInternalQa(): bool
+    {
+        return $this->game()->where('internal_qa', 1)->exists();
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (GamesFile $file) {
+            if ($file->isDirty('game_id')) {
+                throw new \LogicException('Archive versions cannot be reassigned to another game through the model.');
+            }
+        });
     }
 
     public function gamefiletype()

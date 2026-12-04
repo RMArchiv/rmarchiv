@@ -147,6 +147,15 @@ class Game extends Model
     protected $appends = ['votes'];
     //protected $translatableAttributes = ['desc_md'];
 
+    protected static function booted(): void
+    {
+        static::updating(function (Game $game) {
+            if ($game->isDirty('internal_qa')) {
+                throw new \LogicException('Internal QA classification cannot be changed through the game model.');
+            }
+        });
+    }
+
     public function scopeCatalogVisible($query, bool $allowNsfw = false)
     {
         return \App\Support\GameVisibility::apply($query, $allowNsfw);
