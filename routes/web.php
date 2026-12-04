@@ -156,8 +156,8 @@ Route::middleware(['auth','throttle:60,1,private-library'])->prefix('library')->
 });
 
 // Private curation of historical alternate names, independent of public profile URLs.
-Route::get('archive-aliases/{kind}/{id}', 'AliasController@index')->whereIn('kind', ['game', 'developer'])->whereNumber('id')->middleware('auth')->name('archive-aliases.index');
-Route::post('archive-aliases/{kind}/{id}', 'AliasController@store')->whereIn('kind', ['game', 'developer'])->whereNumber('id')->middleware(['auth', 'throttle:30,1,alias-curation'])->name('archive-aliases.store');
+Route::get('archive-aliases/{kind}/{id}', 'AliasController@index')->whereIn('kind', ['game', 'developer'])->whereNumber('id')->name('archive-aliases.index');
+Route::post('archive-aliases/{kind}/{id}', 'AliasController@store')->whereIn('kind', ['game', 'developer'])->whereNumber('id')->middleware('throttle:30,1,alias-curation')->name('archive-aliases.store');
 
 //CDC Routen
 Route::resource('cdc', 'CDCController')->only(['index', 'create', 'store']);

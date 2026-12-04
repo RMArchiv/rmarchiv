@@ -228,10 +228,11 @@ class GameController extends Controller
             'developer' => 'required|string|max:255',
         ]);
 
-        $devid = DatabaseHelper::developerId_from_developerName($request->get('developer'));
-        if ($devid == 0) {
-            $devid = DatabaseHelper::developer_add_and_get_developerId($request->get('developer'));
+        $existing = DB::table('developer')->where('name', trim($request->get('developer')))->whereNull('deleted_at')->first();
+        if ($existing) {
+            $this->authorize('assignToGame', \App\Models\Developer::findOrFail($existing->id));
         }
+        $devid = $existing?->id ?? DatabaseHelper::developer_add_and_get_developerId($request->get('developer'));
 
         \DB::table('games_developer')->updateOrInsert([
             'game_id' => $id, 'developer_id' => $devid,
@@ -250,10 +251,11 @@ class GameController extends Controller
     public function show($id)
     {
         $game = Game::with([
-            'maker', 'catalogDevelopers', 'gamefiles.language', 'license', 'tags.tag',
+            'maker', 'gamefiles.language', 'license', 'tags.tag',
             'user:id,name', 'awards.cat', 'awards.page', 'awards.subcat',
             'credits.user:id,name', 'credits.type',
         ])->visibleTo(\Auth::user())->findOrFail($id);
+        $game->setRelation('catalogDevelopers', $game->visibleCatalogDevelopers(request()->user()));
         $visibleComments = $game->comments()->where('deleted', 0)->get();
         $gameVotes = Game::votesFromVisibleComments($visibleComments);
         $gameReviews = \App\Support\GameReviews::partition($visibleComments, \Auth::id());
@@ -319,7 +321,12 @@ class GameController extends Controller
 
         $licenses = License::get();
 
-        $game = Game::with(['developers.developer','tags.tag','credits.user:id,name','credits.type'])->findOrFail($id);
+        $game = Game::with([
+            'developers' => fn ($query) => $query->whereNull('deleted_at')->with(['developer' => fn ($developer) =>
+                $developer->visibleTo(request()->user())->when(!\App\Support\DeveloperVisibility::allowsInternalQaAssignment(request()->user()),
+                    fn ($visible) => $visible->where('internal_qa', 0))]),
+            'tags.tag', 'credits.user:id,name', 'credits.type',
+        ])->findOrFail($id);
 
         return view('games.edit', [
             'game'     => $game,

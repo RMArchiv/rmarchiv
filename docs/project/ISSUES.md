@@ -278,3 +278,10 @@ DEV MariaDB 13.0.2 meldet bei Routine-Dump und lesender Routine-Inventur ERROR 1
 | P01-05 / Security | [#614](https://github.com/RMArchiv/rmarchiv/issues/614) | Dingo-500-Antworten konnten Exception-Meldungen offenlegen; DEV-Fix ae40f14f, Produktionsdeployment durch Marcel zu entscheiden |
 | Betrieb / MariaDB | [#615](https://github.com/RMArchiv/rmarchiv/issues/615) | ERROR 1558 bei mysql.proc nach MariaDB-Upgrade; Produktionsbetroffenheit unbekannt, kein Upgrade autorisiert |
 | P05-02.03a / #613 | [#616](https://github.com/RMArchiv/rmarchiv/issues/616) | Zusätzliche Sichtbarkeitsgrenzen für Entwickler, Alias, Sammlung, Shoutbox, Downloadstatistik und Revisionen |
+
+
+## #616 – Fortschritt 4B.2b Teil 1 (2026-12-04)
+
+Erledigt in diesem Schnitt: Entwickler-Alias-Suche/-Ausgabe mit DeveloperVisibility; Aliasverwaltung für interne Entwickler nur Owner via DeveloperPolicy/denyAsNotFound; Entwicklernamen in öffentlichen Spiel-Details und Game-API-Listen/-Details v1/v3/Client gefiltert; Editor-Autocomplete, vorhandene QA-Entwicklerzuordnungen und Zuweisung Owner-only. 3 Featuretests / 120 Assertions; isolierte Gesamtsuite 357 Tests / 21.436 Assertions, Exitcode 0, keine fehlgeschlagenen Tests (bestehende fehlende-.env-Warnings). Keine Migration und keine QA-Bestandsdaten geändert. Remote-CI folgt vor Commitabnahme.
+
+Weiter offen: Sitemap, Empfehlungen, Statistiken, Sammlung #15, Shoutbox #3381, öffentliche Downloadstatistik, Revisionen, vollständige Matrix-/Browserabnahme und restliche Export-/Cachepfade. #616 bleibt offen.

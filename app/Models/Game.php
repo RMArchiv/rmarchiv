@@ -183,12 +183,22 @@ class Game extends Model
         return $this->hasMany('App\Models\GamesDeveloper', 'game_id', 'id');
     }
 
+    /** Resolve developer labels through the authoritative visibility boundary for this request. */
+    public function visibleCatalogDevelopers(?User $viewer): \Illuminate\Database\Eloquent\Collection
+    {
+        return Developer::visibleTo($viewer)
+            ->whereIn('id', DB::table('games_developer')->where('game_id', $this->id)->whereNull('deleted_at')->select('developer_id'))
+            ->orderBy('id')->get(['id', 'name']);
+    }
+
     /** Public developer labels, with no user relation or per-row query. */
     public function catalogDevelopers()
     {
         return $this->hasManyThrough(Developer::class, GamesDeveloper::class,
             'game_id', 'id', 'id', 'developer_id')
             ->whereNull('games_developer.deleted_at')->whereNull('developer.deleted_at')
+            ->when(!\App\Support\DeveloperVisibility::allowsInternalQa(auth()->user()),
+                fn ($query) => $query->where('developer.internal_qa', 0))
             ->select('developer.id', 'developer.name')->orderBy('games_developer.id');
     }
 

@@ -28,18 +28,18 @@ class GamesController extends Controller
         }
 
         $gamesQuery = Game::catalogVisible()
-            ->with(['maker', 'language'])
+            ->with(['maker', 'language', 'catalogDevelopers' => fn ($query) => $query->visibleTo($request->user())])
             ->orderBy('title')
             ->orderBy('subtitle');
 
         $games = $gamesQuery->paginate($perPage);
-
         $data = $games->getCollection()->map(function (Game $game) {
             return [
                 'id' => $game->id,
                 'title' => $game->title,
                 'subtitle' => $game->subtitle,
                 'release_date' => $game->release_date,
+                'developers' => $game->catalogDevelopers->map(fn ($developer) => ['id' => $developer->id, 'name' => $developer->name])->values(),
                 'maker' => $game->maker ? [
                     'id' => $game->maker->id,
                     'title' => $game->maker->title,
@@ -78,7 +78,6 @@ class GamesController extends Controller
         $game = Game::with([
             'maker',
             'language',
-            'developers.developer',
             'tags.tag',
         ])->catalogVisible()->whereId($id)->first();
 
@@ -104,15 +103,8 @@ class GamesController extends Controller
             ->with(['gamefiletype', 'language'])
             ->get();
 
-        $developers = [];
-        foreach ($game->developers as $dev) {
-            if ($dev->developer) {
-                $developers[] = [
-                    'id' => $dev->developer->id,
-                    'name' => $dev->developer->name,
-                ];
-            }
-        }
+        $developers = $game->visibleCatalogDevelopers($request->user())
+            ->map(fn ($developer) => ['id' => $developer->id, 'name' => $developer->name])->values()->all();
 
         $tags = [];
         foreach ($game->tags as $tagRelation) {

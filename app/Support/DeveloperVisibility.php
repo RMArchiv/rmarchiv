@@ -14,6 +14,12 @@ final class DeveloperVisibility
             && $viewer->hasRole(['admin', 'owner']);
     }
 
+    /** Internal QA developer assignment and alias curation are restricted to the QA owner role. */
+    public static function allowsInternalQaAssignment(?User $viewer): bool
+    {
+        return $viewer !== null && !$viewer->isBanned() && $viewer->hasRole('owner');
+    }
+
     /** Apply the same default-deny rule to Eloquent and query-builder developer queries. */
     public static function apply($query, bool $allowInternalQa = false)
     {

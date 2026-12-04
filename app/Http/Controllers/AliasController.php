@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\Game;
+use App\Models\Developer;
 use Illuminate\Http\Request;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -15,20 +17,28 @@ final class AliasController extends Controller
 {
     private function scope(string $kind, int $id, Request $request, bool $lock = false): array
     {
-        Gate::authorize('manage-aliases');
         abort_unless(in_array($kind, ['game', 'developer'], true), 404);
+        $developer = $kind === 'developer' ? Developer::whereKey($id)->first() : null;
+        if (!$request->user()) {
+            if ($developer) Gate::authorize('manageAliases', $developer);
+            throw new AuthenticationException();
+        }
         if ($kind === 'game') {
             $query = Game::visibleTo($request->user())->whereKey($id);
             if ($lock) $query->lockForUpdate();
             $parent = $query->firstOrFail(['games.id', 'games.title']);
+            Gate::authorize('manage-aliases');
             return ['game_aliases', 'game_id', $parent->title, route('games.show', $id)];
         }
-        $query = DB::table('developer')->where('id', $id)->whereNull('deleted_at')
+        abort_unless($developer, 404);
+        Gate::authorize('manageAliases', $developer);
+        $query = Developer::visibleTo($request->user())->whereKey($id)
             ->whereExists(DB::table('games_developer as gd')->whereColumn('gd.developer_id', 'developer.id')
                 ->whereNull('gd.deleted_at')->whereIn('gd.game_id', Game::visibleTo($request->user())->select('games.id')->toBase()));
         if ($lock) $query->lockForUpdate();
         $parent = $query->first();
         abort_unless($parent, 404);
+        Gate::authorize('manage-aliases');
         return ['developer_aliases', 'developer_id', $parent->name, route('developer.show.sorted', $id)];
     }
 

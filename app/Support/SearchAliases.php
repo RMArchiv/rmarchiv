@@ -34,9 +34,21 @@ final class SearchAliases
 
     private static function published(string $table, string $fk, string $parent): Builder
     {
-        return DB::table($table.' as sa')->whereColumn('sa.'.$fk, $parent)
+        $query = DB::table($table.' as sa')->whereColumn('sa.'.$fk, $parent)
             ->whereNotNull('sa.published_at')->where('sa.published_at', '<=', now())
-            ->where('sa.name', '<>', '')->selectRaw('1');
+            ->where('sa.name', '<>', '');
+
+        if ($table === 'developer_aliases') {
+            $query->whereExists(function ($developer) {
+                $developer->selectRaw('1')->from('developer')
+                    ->whereColumn('developer.id', 'sa.developer_id')
+                    ->whereNull('developer.deleted_at')
+                    ->when(!DeveloperVisibility::allowsInternalQa(auth()->user()),
+                        fn ($visible) => $visible->where('developer.internal_qa', 0));
+            });
+        }
+
+        return $query->selectRaw('1');
     }
 
     private static function match(string $table, string $fk, string $parent, string $term, bool $exact): Builder

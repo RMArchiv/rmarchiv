@@ -16,4 +16,22 @@ class DeveloperPolicy
 
         return Response::allow();
     }
+
+    public function manageAliases(?User $user, Developer $developer): Response
+    {
+        if ($developer->internal_qa && !\App\Support\DeveloperVisibility::allowsInternalQaAssignment($user)) {
+            return Response::denyAsNotFound();
+        }
+
+        return Response::allow();
+    }
+
+    public function assignToGame(?User $user, Developer $developer): Response
+    {
+        if ($developer->internal_qa && !\App\Support\DeveloperVisibility::allowsInternalQaAssignment($user)) {
+            return Response::denyAsNotFound();
+        }
+
+        return Response::allow();
+    }
 }

@@ -76,7 +76,9 @@ class AutocompleteController extends Controller
     {
         $result = [];
 
-        $devs = Developer::visibleTo(\Auth::user())->where('name', 'like', '%'.$term.'%')->get();
+        $devs = Developer::visibleTo(\Auth::user())
+            ->when(!\App\Support\DeveloperVisibility::allowsInternalQaAssignment(\Auth::user()), fn ($query) => $query->where('internal_qa', 0))
+            ->where('name', 'like', '%'.$term.'%')->get();
 
         foreach ($devs as $dev) {
             $result[] = ['id' => $dev->id, 'value' => $dev->name];

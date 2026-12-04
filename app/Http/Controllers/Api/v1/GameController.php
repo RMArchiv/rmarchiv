@@ -9,7 +9,6 @@ namespace App\Http\Controllers\Api\v1;
 
 use Carbon\Carbon;
 use App\Models\Game;
-use App\Models\GamesDeveloper;
 use Dingo\Api\Routing\Helpers;
 use App\Http\Controllers\Controller;
 
@@ -19,14 +18,18 @@ class GameController extends Controller
 
     public function index()
     {
-        $games = Game::catalogVisible()->select([
+        $games = Game::catalogVisible()->with(['catalogDevelopers' => fn ($query) => $query->visibleTo(request()->user())])->select([
             'id',
             'title',
             'subtitle',
-            ])
-            ->get();
+            ])->get();
 
-        return $games;
+        return $games->map(fn (Game $game) => [
+            'id' => $game->id,
+            'title' => $game->title,
+            'subtitle' => $game->subtitle,
+            'developers' => $game->catalogDevelopers->mapWithKeys(fn ($developer) => [$developer->id => $developer->name]),
+        ]);
     }
 
     public function show($id)
@@ -56,11 +59,8 @@ class GameController extends Controller
         ];
 
         //Lade Entwickler
-        $developer = GamesDeveloper::whereGameId($id)->get();
-        $t = [];
-        foreach ($developer as $dev) {
-            if ($dev->developer) { $t[$dev->developer->id] = $dev->developer->name; }
-        }
+        $t = $game->visibleCatalogDevelopers(request()->user())
+            ->mapWithKeys(fn ($dev) => [$dev->id => $dev->name])->all();
         $array['game']['developers'] = $t;
 
         //Lade Tags
