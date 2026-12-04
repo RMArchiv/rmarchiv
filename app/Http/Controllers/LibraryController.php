@@ -32,6 +32,15 @@ final class LibraryController extends Controller
         return response()->view('library.index',$library->overview($request->user(),$filters)+['filters'=>$filters]);
     }
 
+    public function year(Request $request,\App\Services\LibraryYearReview $review)
+    {
+        $this->guard();
+        abort_if(array_diff(array_keys($request->query()),['year']),422);
+        $year=$request->query('year',(string)now()->setTimezone(config('app.timezone'))->year);
+        abort_unless(is_string($year) && preg_match('/\\A[0-9]{4}\\z/',$year),422);
+        return response()->view('library.year',$review->forYear($request->user(),(int)$year));
+    }
+
     public function resume(Request $request,string $save,\App\Services\LibraryResume $resume)
     {
         $this->guard();

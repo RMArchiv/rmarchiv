@@ -7,6 +7,7 @@
             <a class="btn btn-secondary" href="{{ action('SavegameManagerController@index') }}"><i class="fa fa-save" aria-hidden="true"></i> {{ __('app.savegame_manager') }}</a>
             <a class="btn btn-secondary" href="{{ route('library.export') }}" data-library-export><i class="fa fa-download" aria-hidden="true"></i> {{ __('library.export') }}</a>
             @if(config('playtime.enabled') === true)<a class="btn btn-secondary" href="{{ route('playtime.index') }}" data-playtime-overview-link>{{ __('playtime.overview') }}</a>@endif
+            <a class="btn btn-secondary" href="{{ route('library.year') }}" data-library-year-link>{{ __('library.year_title') }}</a>
             <a class="btn btn-secondary" href="{{ route('playtime.privacy') }}">{{ __('playtime.privacy_title') }}</a>
         </x-slot:actions>
     </x-common.page-heading>

@@ -529,6 +529,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 
 | GET\|HEAD | `library` | `LibraryController@index` | web, auth, throttle | enabled; own states only; hidden games generic; private no-store |
 | GET\|HEAD | `library/export` | `LibraryController@export` | web, auth, throttle | enabled; own JSON data only; private no-store |
+| GET\|HEAD | `library/year` | `LibraryController@year` | web, auth, throttle | enabled; own visible retained data, bounded calendar year, private no-store |
 | GET\|HEAD | `library/resume/{save}` | `LibraryController@resume` | web, auth, throttle | enabled; own save, current play policy, exact indexed EasyRPG archive/slot; read-only redirect, private no-store |
 | GET\|HEAD | `library/games/{game}` | `LibraryController@edit` | web, auth, throttle | enabled; own state, currently visible game |
 | POST | `library/games/{game}` | `LibraryController@store` | web, auth, throttle | enabled; own state, current visibility, CSRF, validated fields |

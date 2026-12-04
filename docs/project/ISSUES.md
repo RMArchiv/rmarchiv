@@ -223,6 +223,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P04-04.08 | [#602](https://github.com/RMArchiv/rmarchiv/issues/602) | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | MV-Spielzeitadapter innerhalb bestehender Sandbox-Grenze |
 | P04-05.01 | [#600](https://github.com/RMArchiv/rmarchiv/issues/600) | [#414](https://github.com/RMArchiv/rmarchiv/issues/414) | Private spielübergreifende Spielzeitübersicht |
 | P04-05.02 | [#603](https://github.com/RMArchiv/rmarchiv/issues/603) | [#414](https://github.com/RMArchiv/rmarchiv/issues/414) | Weiterspielen aus eigenen versionsgebundenen Spielständen |
+| P04-05.03 | [#604](https://github.com/RMArchiv/rmarchiv/issues/604) | [#414](https://github.com/RMArchiv/rmarchiv/issues/414) | Privater Jahresrückblick aus belegbaren Daten |
 
 ## Pflege
 
