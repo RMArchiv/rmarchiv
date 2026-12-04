@@ -203,6 +203,10 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `playtime/game/{game_id}` | `PlaytimeController@show` | web, auth | auth; previously empty; explicit 501 |
 | GET\|HEAD | `playtime/game/{game_id}/add` | `PlaytimeController@add` | web, auth | auth; previously empty; explicit 501 |
 | POST | `playtime/game/{game_id}/store` | `PlaytimeController@store` | web, auth | auth; POST + CSRF; explicit 501, no mutation; GET/HEAD 405; implementation P04-04 |
+| GET\|HEAD | `playtime/data/games/{game}` | `PlaytimeDataController@show` | web, auth, throttle | enabled; own manual/automatic totals, visible game, JSON, no-store |
+| POST | `playtime/data/games/{game}/manual` | `PlaytimeDataController@manual` | web, auth, throttle | enabled; own absolute correction, revision, JSON, CSRF, no-store |
+| POST | `playtime/data/sessions/start` | `PlaytimeDataController@start` | web, auth, throttle | separate session opt-in; own game/file, play policy, JSON, CSRF, no-store |
+| POST | `playtime/data/sessions/event` | `PlaytimeDataController@event` | web, auth, throttle | separate session opt-in; own session, sequence, intent, JSON, CSRF, no-store |
 | GET\|HEAD | `reference` | `Closure` | web, permission:admin-user | admin-user middleware; static reference; authenticated live check pending |
 | GET\|HEAD | `register` | `Auth\RegisterController@showRegistrationForm` | web, App\Http\Middleware\RedirectIfAuthenticated | guest; native form with image CAPTCHA or operator-reviewed assisted registration mode; no public invitation issuance |
 | POST | `register` | `Auth\RegisterController@register` | web, App\Http\Middleware\RedirectIfAuthenticated, throttle:10,1,local-registration (controller) | guest; validated CAPTCHA or private one-use email-bound invitation, honeypot and typed fields; atomic account/settings/ordinary user role by name; unsafe/missing role 503; new password 8–72 bytes |

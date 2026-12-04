@@ -1,0 +1,15 @@
+# Übergabe P04-04 — privater HTTP-Vertrag (#596)
+
+Ausgang fd3b62e0, dev sauber und synchron. #595 Implementierung CI 47239470058 in_progress, Paralleltest-CI noch nicht sichtbar, Issue offen. #596 vor Umsetzung angelegt. Unabhängiger Serverteil nach ADR-0007, kein Paket-DONE.
+
+## Vertrag
+
+Neue Web-Session-authentifizierte JSON-Routen, kein öffentlicher API-Token-Vertrag. GET /playtime/data/games/{game}: data.game_id, manual {seconds,revision}, automatic_seconds, files als Objekt (File-ID -> Sekunden). POST /playtime/data/games/{game}/manual: JSON {seconds,revision} (Integer), Antwort data {seconds,revision}. POST /playtime/data/sessions/start: JSON {game_id,gamefile_id,session_key} (positive uint32 IDs, UUIDv4); POST /playtime/data/sessions/event: JSON {session_key,sequence,event}. Session-Antwort data {session_key,state,seconds,sequence}. Bestehende Service-Owner-/Ban-/Game-/File-Grenzen, Revision, User-Lock, Retry-/Zeitvertrag unverändert. Auth/CSRF über web-Gruppe, JSON-Fehler auch ohne Accept-Header, keine GET-Mutationen, keine Query-Parameter, Session-Key nur im Body, exakt benannte Felder und strikte JSON-Skalartypen, 4096 Byte Body-Grenze, fehlerhafte Eingaben 422, falscher Content-Type 415, übergroßer Body 413, Konflikt 409. Kein Flash privater Eingaben. Separate User-Rate-Limits pro Minute: Lesen 60, manuelle Korrekturen 30, Start 12, Events 60. No-store/noindex/no-referrer für alle Playtime-Routen einschließlich Fehler; Debugbar für JSON-Pfade deaktiviert. Access-Matrix erweitert. Beide ursprünglichen Flags erforderlich; neues RMARCHIV_PLAYTIME_SESSIONS_HTTP_ENABLED default false trennt Session-HTTP von manueller Zeit. Keine Flags aktiviert, keine neue Player-Anbindung; alte HTML-501-Verträge bleiben erhalten bis UI-Abnahme.
+
+## Nachweise / DEV
+
+Isoliert PlaytimeHttpTest|PlaySessionConcurrencyTest|PlaySessionsTest|ManualPlaytimeTest|LibraryHttpTest|HttpMutationTest|RemainingAccessPolicyTest|CollectionVisibilityTest|RouteInventoryTest: 29 Tests/782 Assertions grün. Gast 401, Owner-Summen/Retry/Konflikt, fremder Admin ohne fremde Werte, fremde Session 404, Ban 403, beide Flag-Grenzen, echter CSRF 419, GET 405, ungültige Typen/extra Felder/Query/JSON/Größe, Rate-Limit 429, Privacy-Header und Route-Inventar. Test-DB/Netz entfernt. PHP-Lint, DEV route/config:clear, acht Playtime-Routen registriert, Gast HEAD neuer Datenroute 401 JSON mit no-store/no-referrer/noindex, Startseite 200. Keine Live-Spielsession, keine UI-Änderung. Keine Produktion.
+
+## Rest / Rückrolle
+
+#596 CI offen. #595 erst nach nachgewiesenen CIs schließen. HTTP- und Tracking-Freigabe bleibt aus; autorisierte Live-Browserabnahme erst mit gezielter DEV-Aktivierung und synthetischen Testdaten. Nächster Fokus manuelle UI, Datenschutz-/Lösch-/Retention-Vertrag, tatsächliche Player-Aktivitätsanbindung mit Tab-hidden, Inaktivität, Pause/Netzunterbrechung sowie E2E. Kein Anspruch auf echte Spielaktivitätsmessung durch HTTP allein. Rückrolle Flags aus, neue Routen/Controller gezielt revertieren, vorhandene private Daten und Schema erhalten. P04-04 bleibt IN_PROGRESS.

@@ -11,13 +11,17 @@ final class PreventNonPublicIndexing
 {
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->is('playtime/data','playtime/data/*')) {
+            $request->headers->set('Accept','application/json');
+            \Debugbar::disable();
+        }
         $response = $next($request);
 
         if (!SiteEnvironment::isPublic($request) || $response->getStatusCode() >= 400) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
 
-        if ($request->is('library','library/*','lists','lists/*','api/v3/lists','api/v3/lists/*','api/v3/users/me/lists','api/v3/users/me/lists/*','api/v3/users/*/lists')) {
+        if ($request->is('playtime','playtime/*','library','library/*','lists','lists/*','api/v3/lists','api/v3/lists/*','api/v3/users/me/lists','api/v3/users/me/lists/*','api/v3/users/*/lists')) {
             $response->headers->set('Cache-Control','private, no-store');
             $response->headers->set('X-Robots-Tag','noindex, nofollow');
             $response->headers->set('Referrer-Policy','no-referrer');

@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Services\ManualPlaytime;
+use App\Services\PlaySessions;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
+final class PlaytimeDataController extends Controller
+{
+    private function guard(Request $request,bool $session = false): void
+    {
+        abort_unless(config('library.enabled') === true && config('playtime.enabled') === true,404);
+        abort_if($session && config('playtime.sessions_http_enabled') !== true,404);
+        abort_unless($request->user(),401);
+        abort_if($request->user()->isBanned(),403);
+        // No private payload or session keys in URLs.
+        abort_if($request->query() !== [],422);
+    }
+
+    private function payload(Request $request,array $fields): array
+    {
+        abort_unless($request->isJson(),415);
+        $raw=$request->getContent();
+        abort_if(strlen($raw)>4096,413);
+        try {
+            $data=json_decode($raw,false,16,JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            abort(422);
+        }
+        abort_unless($data instanceof \stdClass,422);
+        $data=(array)$data;
+        abort_unless(count($data)===count($fields) && !array_diff(array_keys($data),array_keys($fields)),422);
+        foreach ($fields as $key=>$type) {
+            abort_unless(array_key_exists($key,$data) && gettype($data[$key])===$type,422);
+        }
+        return $data;
+    }
+
+    private function gameId(string $game): int
+    {
+        abort_unless(preg_match('/\A[1-9][0-9]{0,9}\z/',$game) && (int)$game<=4294967295,404);
+        return (int)$game;
+    }
+
+    public function show(Request $request,string $game,ManualPlaytime $manual,PlaySessions $sessions): JsonResponse
+    {
+        $this->guard($request);
+        $game=$this->gameId($game);
+        $totals=$sessions->totals($request->user(),$game);
+        return response()->json(['data'=>[
+            'game_id'=>$game,
+            'manual'=>$manual->get($request->user(),$game),
+            'automatic_seconds'=>$totals['automatic_seconds'],
+            'files'=>(object)$totals['files'],
+        ]]);
+    }
+
+    public function manual(Request $request,string $game,ManualPlaytime $manual): JsonResponse
+    {
+        $this->guard($request);
+        $game=$this->gameId($game);
+        $input=$this->payload($request,['seconds'=>'integer','revision'=>'integer']);
+        try {
+            $data=$manual->replace($request->user(),$game,$input);
+        } catch (ValidationException $e) {
+            // No private input in session flashes or response error details.
+            return response()->json(['message'=>'Invalid input.'],422);
+        }
+        return response()->json(['data'=>$data]);
+    }
+
+    public function start(Request $request,PlaySessions $sessions): JsonResponse
+    {
+        $this->guard($request,true);
+        $input=$this->payload($request,['game_id'=>'integer','gamefile_id'=>'integer','session_key'=>'string']);
+        abort_unless($input['game_id']>0 && $input['game_id']<=4294967295
+            && $input['gamefile_id']>0 && $input['gamefile_id']<=4294967295,422);
+        return response()->json(['data'=>$sessions->start($request->user(),$input['game_id'],$input['gamefile_id'],$input['session_key'])]);
+    }
+
+    public function event(Request $request,PlaySessions $sessions): JsonResponse
+    {
+        $this->guard($request,true);
+        $input=$this->payload($request,['session_key'=>'string','sequence'=>'integer','event'=>'string']);
+        return response()->json(['data'=>$sessions->event($request->user(),$input['session_key'],$input['sequence'],$input['event'])]);
+    }
+}
