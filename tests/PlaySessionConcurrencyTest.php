@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\Services\PlaySessions;
+use App\Services\PlaytimePrivacy;
+use App\Services\ManualPlaytime;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
@@ -52,6 +54,61 @@ final class PlaySessionConcurrencyTest extends TestCase
             $this->assertSame([200,409],$statuses);
             $this->assertDatabaseHas('play_sessions',['session_key'=>$key,'seconds'=>15,'last_sequence'=>1]);
             $this->assertSame(35,(int)DB::table('play_sessions')->sum('seconds'));
+        } finally {
+            $this->artisan('migrate:fresh')->assertExitCode(0);
+            RefreshDatabaseState::$migrated=false;
+        }
+    }
+
+    public function test_parallel_erasure_and_stale_mutations_cannot_restore_history(): void
+    {
+        $this->artisan('migrate:fresh')->assertExitCode(0);
+        RefreshDatabaseState::$migrated=false;
+        try {
+            config(['library.enabled'=>true,'playtime.enabled'=>true]);
+            $other=ArchiveFixtures::account('parallel-erase-other');
+            $game=ArchiveFixtures::game($other);
+            $manual=app(ManualPlaytime::class);
+            $sessions=app(PlaySessions::class);
+            $manual->replace($other,$game['game'],['seconds'=>456,'revision'=>0]);
+            $t=1800000000;
+            // Each scenario gets a separate explicitly allowlisted synthetic actor.
+            $this->travelTo(\Illuminate\Support\Carbon::createFromTimestamp($t-20));
+            foreach (['start','manual','event','erase'] as $operation) {
+                $owner=ArchiveFixtures::account('play-session-concurrency-fixture-'.$operation);
+                $manual->replace($owner,$game['game'],['seconds'=>123,'revision'=>0]);
+                $sessions->start($owner,$game['game'],$game['file'],self::A);
+                $erase=['erase','-', '0','-','0',(string)$t];
+                $mutation=match($operation) {
+                    'start'=>['start',self::B,(string)$game['game'],(string)$game['file'],'0',(string)$t],
+                    'manual'=>['manual','-',(string)$game['game'],'321','1',(string)$t],
+                    'event'=>['event',self::A,'heartbeat','-','1',(string)$t],
+                    'erase'=>$erase,
+                };
+                $r=$this->overlap($owner->id,[$erase,$mutation]);
+                $this->assertSame(1,(int)DB::table('playtime_generations')->where('user_id',$owner->id)->value('generation'));
+                if ($operation==='erase') {
+                    $statuses=array_column($r,'status');
+                    sort($statuses);
+                    $this->assertSame([200,409],$statuses);
+                } else {
+                    $this->assertSame(200,$r[0]['status']);
+                    $this->assertContains($r[1]['status'],[200,409]);
+                }
+                $this->assertDatabaseMissing('play_sessions',['user_id'=>$owner->id]);
+                $this->assertDatabaseMissing('user_manual_playtimes',['user_id'=>$owner->id]);
+                $this->assertDatabaseHas('user_manual_playtimes',['user_id'=>$other->id,'seconds'=>456]);
+                // A fresh explicit write is allowed; the old erasure must not remove it.
+                $manual->replace($owner,$game['game'],['seconds'=>17,'revision'=>0],1);
+                try {
+                    app(PlaytimePrivacy::class)->erase($owner,0);
+                    $this->fail('Stale erasure accepted');
+                } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+                    $this->assertSame(409,$e->getStatusCode());
+                }
+                $this->assertDatabaseHas('user_manual_playtimes',['user_id'=>$owner->id,'seconds'=>17]);
+                $this->assertDatabaseHas('games',['id'=>$game['game']]);
+            }
         } finally {
             $this->artisan('migrate:fresh')->assertExitCode(0);
             RefreshDatabaseState::$migrated=false;
