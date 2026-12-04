@@ -33,6 +33,7 @@ let stage='setup';
   assert.equal(response.headers()['referrer-policy'],'no-referrer');
   assert.equal(await page.locator('link[rel=canonical]').count(),0);
   assert.equal(await page.locator('[data-archive-criterion]').count(),8);
+  assert.ok(await page.locator('[data-archive-fixity]').isVisible());
   let layouts=0,audits=0;
   for(const width of [320,390,768,1024,1440]){
    for(const theme of ['classic','modern']){
@@ -54,6 +55,6 @@ let stage='setup';
    const pg=await guest.newPage();await pg.goto(origin+path);
    assert.equal(new URL(pg.url()).pathname,'/login');
   }finally{await guest.close();}
-  console.log(JSON.stringify({layouts,audits,staffLink:true,privacyHeaders:true,guestDenied:true,readOnly:true}));
+  console.log(JSON.stringify({layouts,audits,staffLink:true,fixityPanel:true,privacyHeaders:true,guestDenied:true,readOnly:true}));
  }finally{await ctx.close();}
 }catch(e){console.error('FAIL '+stage+' '+e.name);process.exitCode=1;}finally{if(browser)await browser.close();}})();

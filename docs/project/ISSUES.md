@@ -33,6 +33,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P05-01.01 | [#607](https://github.com/RMArchiv/rmarchiv/issues/607) | [#416](https://github.com/RMArchiv/rmarchiv/issues/416) | Archivstatus-Grundmodell und geschützte Provenienz |
 | P05-01.02 | [#608](https://github.com/RMArchiv/rmarchiv/issues/608) | [#416](https://github.com/RMArchiv/rmarchiv/issues/416) | Geschützte Provenienz-Erfassung und Review-Historie |
 | P05-02 | [#417](https://github.com/RMArchiv/rmarchiv/issues/417) | Integrität, Hashes und Duplikate |
+| P05-02.01 | [#609](https://github.com/RMArchiv/rmarchiv/issues/609) | [#417](https://github.com/RMArchiv/rmarchiv/issues/417) | Begrenzte SHA-256-Fixity-Prüfung mit unveränderlicher Referenz |
 | P05-03 | [#418](https://github.com/RMArchiv/rmarchiv/issues/418) | Sichere Upload-Pipeline und Malware-Scan |
 | P05-04 | [#419](https://github.com/RMArchiv/rmarchiv/issues/419) | Archiv-Inhaltsanalyse und Maker-Erkennung |
 | P05-05 | [#420](https://github.com/RMArchiv/rmarchiv/issues/420) | Archivierungs-Dashboard und verschollene Spiele |

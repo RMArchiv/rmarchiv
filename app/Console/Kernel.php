@@ -35,6 +35,7 @@ class Kernel extends ConsoleKernel
         Commands\AuditBackupReadiness::class,
         Commands\AuditStagedUploads::class,
         Commands\ExpirePlaySessions::class,
+        Commands\CheckArchiveFixity::class,
     ];
 
     /**

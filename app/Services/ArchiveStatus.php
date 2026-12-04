@@ -35,19 +35,21 @@ final class ArchiveStatus
             && (int)$m[1]>=1900 && (int)$m[1]<=2100 && checkdate((int)$m[2],(int)$m[3],(int)$m[1]);
         $hasScreens=DB::table('screenshots')->where('game_id',$gameId)->whereBetween('screenshot_id',[1,16])->exists();
         $hasLink=collect(HistoricalGameLinks::forGame($game))->contains(fn($url)=>is_string($url));
+        $checks=app(ArchiveFixity::class)->assessments($files);
+        $integrity=$files->isEmpty()?'not_applicable':(collect($checks)->every(fn($row)=>$row['state']==='matched')?'fulfilled':'unknown');
         $criteria=[
             'original'=>$original?'fulfilled':($files->isEmpty()?'missing':'unknown'),
             'description'=>trim((string)$game->desc_md)!==''?'fulfilled':'missing',
             'screenshots'=>$hasScreens?'fulfilled':'missing',
             'developers'=>$game->catalogDevelopers->isNotEmpty()?'fulfilled':'missing',
             'release_date'=>$validDate?'fulfilled':'unknown',
-            'integrity'=>$files->isEmpty()?'not_applicable':'unknown',
+            'integrity'=>$integrity,
             'sources'=>($hasLink || (clone $approved)->exists())?'fulfilled':'unknown',
             'versions'=>$current->isEmpty()?'not_applicable':($current->every(fn($file)=>trim((string)$file->release_version)!=='')?'fulfilled':'unknown'),
         ];
         $applicable=count(array_filter($criteria,fn($state)=>$state!=='not_applicable'));
         $fulfilled=count(array_filter($criteria,fn($state)=>$state==='fulfilled'));
         return ['criteria'=>$criteria,'fulfilled'=>$fulfilled,'applicable'=>$applicable,
-            'available_files'=>$available,'assessed_at'=>now()->toIso8601String(),'title'=>$game->title,'game_id'=>$gameId];
+            'available_files'=>$available,'checks'=>$checks,'assessed_at'=>now()->toIso8601String(),'title'=>$game->title,'game_id'=>$gameId];
     }
 }

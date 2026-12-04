@@ -23,5 +23,18 @@
         </dl>
         <p class="small mb-0">{{ __('preservation.assessed') }} <time datetime="{{ $assessed_at }}">{{ $assessed_at }}</time></p>
     </section>
+    <section class="card card-body mb-3" data-archive-fixity>
+        <h2 class="h5">{{ __('preservation.fixity_title') }}</h2>
+        <p>{{ __('preservation.fixity_help') }}</p>
+        @forelse($checks as $check)
+            <div class="d-flex flex-wrap gap-2 justify-content-between border-top py-2" data-fixity-state="{{ $check['state'] }}">
+                <span>{{ __('preservation.file') }} #{{ $check['file_id'] }}</span>
+                <span>{{ __('preservation.fixity_'.$check['state']) }}</span>
+                <span class="text-break">{{ $check['checked_at'] ?? __('preservation.unspecified') }}</span>
+            </div>
+        @empty
+            <p class="mb-0">{{ __('preservation.fixity_empty') }}</p>
+        @endforelse
+    </section>
 </div>
 @endsection
