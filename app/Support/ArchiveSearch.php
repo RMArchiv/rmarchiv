@@ -86,9 +86,9 @@ final class ArchiveSearch
         $pattern = SearchTypos::pattern($term);
         switch ($category) {
             case 'developers':
-                $query = DB::table('developer')
+                $query = DeveloperVisibility::apply(DB::table('developer'), DeveloperVisibility::allowsInternalQa($viewer))
                     ->select('developer.id','developer.name as title')
-                    ->whereNull('developer.deleted_at')->where('developer.name','<>','')
+                    ->where('developer.name','<>','')
                     ->whereExists(DB::table('games_developer as gd')
                         ->whereColumn('gd.developer_id','developer.id')->whereNull('gd.deleted_at')
                         ->whereIn('gd.game_id',Game::visibleTo($viewer)->select('games.id')->toBase())->selectRaw('1'));

@@ -3,26 +3,30 @@
 namespace App\Http\Controllers\Api\v1;
 
 use App\Http\Controllers\Controller;
-use App\Models\Game;
+use App\Models\Developer;
 use App\Models\GamesDeveloper;
-use Illuminate\Http\Request;
 
 class DeveloperController extends Controller
 {
     public function show($id)
     {
-        if (!\App\Models\Developer::whereNull('deleted_at')->whereKey($id)->exists()) { return response()->json(['message' => 'Developer not found.'], 404); }
-        $games = [];
+        $developer = Developer::visibleTo(request()->user())->whereKey($id)->first();
+        if (!$developer) {
+            return response()->json(['message' => 'Developer not found.'], 404);
+        }
 
-        $ids = GamesDeveloper::whereDeveloperId($id)->whereHas('game', fn ($query) => $query->catalogVisible())->with('game')->get();
+        $games = [];
+        $ids = GamesDeveloper::whereDeveloperId($id)
+            ->whereHas('game', fn ($query) => $query->catalogVisible())
+            ->with('game')->get();
 
         foreach ($ids as $game) {
-            $tgame = [];
-            $tgame['id'] = $game->game->id;
-            $tgame['title'] = $game->game->title;
-            $tgame['subtitle'] = $game->game->subtitle;
-
-            $games[] = $tgame;
+            if (!$game->game) continue;
+            $games[] = [
+                'id' => $game->game->id,
+                'title' => $game->game->title,
+                'subtitle' => $game->game->subtitle,
+            ];
         }
 
         return $games;

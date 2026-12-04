@@ -269,3 +269,12 @@ Ausschließlich gezielte additive Migration `2026_12_04_180000_create_internal_q
 ### Betriebsbefund: MariaDB-Systemtabellen ERROR 1558 – offen
 
 DEV MariaDB 13.0.2 meldet bei Routine-Dump und lesender Routine-Inventur ERROR 1558: mysql.proc erwartet 22 Spalten, enthält 21; Systemtabellen laut Servermeldung mit 11.2.2 erstellt. Befund spricht für ausstehendes Systemtabellen-Upgrade. Bewertung: erhöhte Betriebsrelevanz, vollständige logische Sicherungen mit Routinen und Routine-Metadatenabfragen blockiert; kein Nachweis für Verlust von Anwendungsdaten. `mariadb-upgrade` erforderlich nach separat geprüfter Versions-/Backup-/Rollback-Planung und Freigabe. Produktion könnte bei gleicher Upgrade-Historie betroffen sein, nicht geprüft und nicht verändert. Kein Upgrade ausgeführt. Separat verfolgen; keine produktive Freigabe.
+
+
+## Befunde und Teilaufgaben – 2026-12-04
+
+| Paketbezug | GitHub-Issue | Befund / Umfang |
+|---|---|---|
+| P01-05 / Security | [#614](https://github.com/RMArchiv/rmarchiv/issues/614) | Dingo-500-Antworten konnten Exception-Meldungen offenlegen; DEV-Fix ae40f14f, Produktionsdeployment durch Marcel zu entscheiden |
+| Betrieb / MariaDB | [#615](https://github.com/RMArchiv/rmarchiv/issues/615) | ERROR 1558 bei mysql.proc nach MariaDB-Upgrade; Produktionsbetroffenheit unbekannt, kein Upgrade autorisiert |
+| P05-02.03a / #613 | [#616](https://github.com/RMArchiv/rmarchiv/issues/616) | Zusätzliche Sichtbarkeitsgrenzen für Entwickler, Alias, Sammlung, Shoutbox, Downloadstatistik und Revisionen |

@@ -32,6 +32,7 @@ class AuthServiceProvider extends ServiceProvider
         \App\Models\UserList::class => \App\Policies\UserListPolicy::class,
         \App\Models\UserGameState::class => \App\Policies\UserGameStatePolicy::class,
         \App\Models\Game::class => \App\Policies\GamePolicy::class,
+        \App\Models\Developer::class => \App\Policies\DeveloperPolicy::class,
         \App\Models\GamesFile::class => \App\Policies\GamesFilePolicy::class,
     ];
 
