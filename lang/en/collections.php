@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'share' => 'Share collection',
+    'share_help' => 'This collection is public. Anyone with the link can open it while it remains public.',
+    'share_url' => 'Public link',
     'visibility' => 'Visibility',
     'private' => 'Private',
     'public' => 'Public',

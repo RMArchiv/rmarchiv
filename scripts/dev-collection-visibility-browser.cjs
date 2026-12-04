@@ -64,16 +64,47 @@ let stage='setup';
    stage='private guest';assert.equal((await pg.goto(origin+detailPath)).status(),404);
    await pg.goto(origin+ownerPath);assert.ok(!(await pg.locator('main').innerText()).includes(title));
    const api=await pg.request.get(origin+'/api/v3/lists/'+id);assert.equal(api.status(),404);
-   stage='publish';if(!process.argv.includes('--reuse')){
+   stage='publish';if(!process.argv.includes('--reuse')||process.argv.includes('--share')){
     const form=page.locator('[data-list-visibility-form]');
     await form.locator('[name=confirm]').check();
     await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),form.locator('button[type=submit]').click()]);
+    try{
     assert.equal(await page.locator('[data-list-visibility]').getAttribute('data-list-visibility'),'public');
     assert.equal((await pg.goto(origin+detailPath)).status(),200);
     assert.ok((await pg.locator('main').innerText()).includes(title));
-    stage='revoke';await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),form.locator('button[type=submit]').click()]);
-    assert.equal(await page.locator('[data-list-visibility]').getAttribute('data-list-visibility'),'private');
+    stage='public share';
+    const share=pg.locator('[data-collection-share]');
+    assert.equal(await share.locator('[data-share-url]').inputValue(),origin+detailPath);
+    await guest.grantPermissions(['clipboard-read','clipboard-write'],{origin});
+    let shareLayouts=0;
+    for(const width of [320,390,768,1024,1440]){
+     for(const theme of ['classic','modern']){
+      await pg.setViewportSize({width,height:900});
+      await pg.locator('#rm-theme-footer').selectOption(theme);
+      assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      await share.locator('[data-share-copy]').click();
+      assert.equal(await pg.evaluate(()=>navigator.clipboard.readText()),origin+detailPath);
+      shareLayouts++;
+     }
+    }
+    const nojs=await browser.newContext({javaScriptEnabled:false});
+    try{
+     const plain=await nojs.newPage();
+     assert.equal((await plain.goto(origin+detailPath)).status(),200);
+     assert.equal(await plain.locator('[data-share-url]').inputValue(),origin+detailPath);
+     assert.ok(await plain.locator('[data-share-copy]').isHidden());
+    }finally{await nojs.close();}
+    console.log(JSON.stringify({shareLayouts,clipboard:true,nojs:true}));
+    }finally{
+     await page.goto(origin+detailPath);
+     if(await page.locator('[data-list-visibility]').getAttribute('data-list-visibility')==='public'){
+      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),form.locator('button[type=submit]').click()]);
+     }
+     assert.equal(await page.locator('[data-list-visibility]').getAttribute('data-list-visibility'),'private');
+    }
+    stage='revoke';
     assert.equal((await pg.goto(origin+detailPath)).status(),404);
+    assert.equal(await page.locator('[data-collection-share]').count(),0);
    }
   }finally{await guest.close();}
   let layouts=0,audits=0;

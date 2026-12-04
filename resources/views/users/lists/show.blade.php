@@ -36,6 +36,21 @@
                 </form>
             </section>
         @endcan
+        @if($list->is_public)
+            @php($shareUrl = \App\Support\SiteEnvironment::canonical(\Illuminate\Http\Request::create(route('userlist.show',[$list->user_id,$list->id],false))))
+            @if($shareUrl)
+                <section class="card card-body mb-3" aria-labelledby="rm-collection-share-heading" data-collection-share data-copy-success="{{ __('game_share.copied') }}" data-copy-failure="{{ __('game_share.copy_failure') }}">
+                    <h2 class="h5" id="rm-collection-share-heading">{{ __('collections.share') }}</h2>
+                    <p>{{ __('collections.share_help') }}</p>
+                    <label class="form-label" for="rm-collection-share-url">{{ __('collections.share_url') }}</label>
+                    <div class="d-flex flex-wrap gap-2">
+                        <input class="form-control flex-grow-1" id="rm-collection-share-url" data-share-url type="url" readonly value="{{ $shareUrl }}">
+                        <button class="btn btn-secondary" type="button" data-share-copy hidden>{{ __('game_share.copy') }}</button>
+                    </div>
+                    <p class="small text-muted mb-0 mt-2" data-share-status role="status">{{ __('game_share.manual') }}</p>
+                </section>
+            @endif
+        @endif
         @if(session('collection_order_saved'))<p role="status" class="alert alert-success" data-collection-order-saved>{{ __('collections.order_saved') }}</p>@endif
         @can('update',$list)
             @if($games->count()>1)<p class="small text-muted">{{ __('collections.order_help') }}</p>@endif

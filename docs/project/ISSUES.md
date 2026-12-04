@@ -212,6 +212,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P04-03.02 | [#590](https://github.com/RMArchiv/rmarchiv/issues/590) | [#412](https://github.com/RMArchiv/rmarchiv/issues/412) | Sammlungstitel und Beschreibung bearbeiten |
 | P04-03.03 | [#591](https://github.com/RMArchiv/rmarchiv/issues/591) | [#412](https://github.com/RMArchiv/rmarchiv/issues/412), [#590](https://github.com/RMArchiv/rmarchiv/issues/590) | Verlustfreie Unicode-Eingaben für Sammlungserstellung und -editor |
 | P04-03.04 | [#592](https://github.com/RMArchiv/rmarchiv/issues/592) | [#412](https://github.com/RMArchiv/rmarchiv/issues/412) | Individuelle Reihenfolge und gemeinsame Duplikatvermeidung |
+| P04-03.05 | [#593](https://github.com/RMArchiv/rmarchiv/issues/593) | [#412](https://github.com/RMArchiv/rmarchiv/issues/412) | Explizite öffentliche Sammlungsfreigabe und Share-Abnahme |
 
 ## Pflege
 

@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'share' => 'Sammlung teilen',
+    'share_help' => 'Diese Sammlung ist öffentlich. Jeder mit dem Link kann sie öffnen, solange sie öffentlich bleibt.',
+    'share_url' => 'Öffentlicher Link',
     'visibility' => 'Sichtbarkeit',
     'private' => 'Privat',
     'public' => 'Öffentlich',
