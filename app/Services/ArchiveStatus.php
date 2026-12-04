@@ -19,7 +19,7 @@ final class ArchiveStatus
         $game=Game::visibleTo($actor)->with('catalogDevelopers')->findOrFail($gameId);
         $files=GamesFile::withTrashed()->whereGameId($gameId)->get();
         $current=$files->reject(fn($file)=>$file->trashed());
-        $approved=DB::table('archive_sources')->where('game_id',$gameId)->where('status','approved');
+        $approved=DB::table('archive_sources')->where('game_id',$gameId)->where('status','approved')->whereNull('withdrawn_at');
         $originalIds=(clone $approved)->where('kind','original_file')->whereNotNull('gamefile_id')->pluck('gamefile_id')->map(fn($id)=>(int)$id);
         $available=0;
         $original=false;

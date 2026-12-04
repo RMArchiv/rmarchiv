@@ -31,6 +31,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P04-06 | [#415](https://github.com/RMArchiv/rmarchiv/issues/415) | Gate: persönliche Daten und Bibliothek |
 | P05-01 | [#416](https://github.com/RMArchiv/rmarchiv/issues/416) | Archivstatus und Provenienzmodell |
 | P05-01.01 | [#607](https://github.com/RMArchiv/rmarchiv/issues/607) | [#416](https://github.com/RMArchiv/rmarchiv/issues/416) | Archivstatus-Grundmodell und geschützte Provenienz |
+| P05-01.02 | [#608](https://github.com/RMArchiv/rmarchiv/issues/608) | [#416](https://github.com/RMArchiv/rmarchiv/issues/416) | Geschützte Provenienz-Erfassung und Review-Historie |
 | P05-02 | [#417](https://github.com/RMArchiv/rmarchiv/issues/417) | Integrität, Hashes und Duplikate |
 | P05-03 | [#418](https://github.com/RMArchiv/rmarchiv/issues/418) | Sichere Upload-Pipeline und Malware-Scan |
 | P05-04 | [#419](https://github.com/RMArchiv/rmarchiv/issues/419) | Archiv-Inhaltsanalyse und Maker-Erkennung |

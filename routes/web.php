@@ -78,6 +78,15 @@ Route::delete('games/{id}/delete', 'GameController@destroy')->name('games.destro
 
 //Gamefiles routen
 Route::get('preservation/games/{game}', 'ArchiveStatusController@show')->whereNumber('game')->middleware(['auth','throttle:30,1,archive-status'])->name('preservation.status');
+Route::prefix('preservation/games/{game}/sources')->middleware('auth')->group(function () {
+    Route::get('/', 'ArchiveProvenanceController@index')->whereNumber('game')->middleware('throttle:30,1,archive-source-read')->name('preservation.sources');
+    Route::get('create', 'ArchiveProvenanceController@create')->whereNumber('game')->middleware('throttle:30,1,archive-source-read')->name('preservation.sources.create');
+    Route::post('/', 'ArchiveProvenanceController@store')->whereNumber('game')->middleware('throttle:12,1,archive-source-write')->name('preservation.sources.store');
+    Route::get('{source}/correct', 'ArchiveProvenanceController@correct')->whereNumber(['game','source'])->middleware('throttle:30,1,archive-source-read')->name('preservation.sources.correct');
+    Route::post('{source}/correct', 'ArchiveProvenanceController@replace')->whereNumber(['game','source'])->middleware('throttle:12,1,archive-source-write')->name('preservation.sources.replace');
+    Route::post('{source}/review', 'ArchiveProvenanceController@review')->whereNumber(['game','source'])->middleware('throttle:12,1,archive-source-write')->name('preservation.sources.review');
+    Route::post('{source}/withdraw', 'ArchiveProvenanceController@withdraw')->whereNumber(['game','source'])->middleware('throttle:12,1,archive-source-write')->name('preservation.sources.withdraw');
+});
 Route::get('games/{id}/gamefiles', 'GameFileController@create')->name('gamefiles.index');
 Route::post('games/{id}/gamefiles', 'GameFileController@store')->name('gamefiles.store')->middleware('permission:create-games');
 Route::post('games/{id}/gamefiles/upload', 'FineUploaderController@endpoint')->name('gamefiles.upload')->middleware('permission:create-games')->middleware('throttle:10,1,staged-upload');

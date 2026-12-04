@@ -61,7 +61,8 @@ final class ArchiveStatusTest extends TestCase
         $source=$sources->record($admin,$id,$data);
         $this->assertDatabaseHas('archive_sources',['id'=>$source,'status'=>'pending','visibility'=>'private']);
         $this->assertSame('unknown',$status->assess($admin,$id)['criteria']['original']);
-        $sources->review($admin,$id,$source,true);
+        $reviewer=ArchiveFixtures::account('preservation-reviewer','owner');
+        $sources->review($reviewer,$id,$source,true);
         $this->assertDatabaseHas('archive_sources',['id'=>$source,'status'=>'approved','visibility'=>'private']);
         $this->assertSame('fulfilled',$status->assess($admin,$id)['criteria']['original']);
         DB::table('games_files')->where('id',$file)->update(['forbidden'=>1]);
