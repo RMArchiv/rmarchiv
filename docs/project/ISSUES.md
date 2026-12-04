@@ -244,3 +244,17 @@ Siehe [WORKFLOW.md](WORKFLOW.md). Bei neuer Aufgabe vor Implementierung ein Issu
 ## Sicherheitsbefund – Dingo-500-Antworten (2026-12-04)
 
 **Status: behoben im DEV-Arbeitsstand, Deployment ausstehend.** Bei `APP_DEBUG=false` gab der Dingo-API-Exception-Handler für unerwartete Exceptions deren Originalmeldung im JSON-Feld `message` aus. Dadurch konnten interne Details offengelegt werden. Die Produktion ist bis zum Deployment der Korrektur vermutlich betroffen. Produktion wurde nicht verändert. DEV-Korrektur: unerwartete Exceptions ab HTTP 500 werden zentral mit generischer Meldung beantwortet und weiterhin vollständig über Laravel `report()` protokolliert; Validierungs-, Authentifizierungs-, Autorisierungs- und gewollte HTTP-Fehler bleiben bei ihren bisherigen Handlern. Regressionstest `DingoExceptionHandlingTest`, isolierte Gesamtsuite 346 Tests / 21.221 Assertions grün. Implementierung committed als `ae40f14f` und nach `origin/dev` gepusht; RMArchiv CI Run `47394014109` (verify und rar-worker) vollständig erfolgreich. Nicht als deployed oder produktiv behoben betrachten; Produktion wurde nicht verändert.
+
+
+## #613 – Schritt 3: auditierte QA-Klassifikation
+
+`qa:mark <game>` und `qa:unmark <game>` benötigen `--reason` (nicht leer, maximal 2000 Zeichen). Standard ist Dry-Run; nur `--force` schreibt. Beispiel (fiktive ID, ausschließlich isolierte Testumgebung bzw. nach gesonderter DEV-Freigabe):
+
+```bash
+php artisan qa:mark 123 --reason="Synthetic QA fixture"
+php artisan qa:mark 123 --reason="Synthetic QA fixture" --force
+php artisan qa:unmark 123 --reason="Classification correction"
+php artisan qa:unmark 123 --reason="Classification correction" --force
+```
+
+Entmarkieren kann Inhalte wieder öffentlich sichtbar machen; nur nach ausdrücklicher Prüfung/Freigabe. Produktion und unbekannte Umgebungen werden abgewiesen, auch `--env` ist verboten. Der Dienst sperrt die Spielzeile und schreibt Flag und privaten Audit (Spiel-ID, alter/neuer Wert, Akteur/Host, Grund, Zeitpunkt) atomar; Wiederholungen ohne Zustandswechsel erzeugen keinen Audit. Versionen/Dateien erben weiterhin das Flag. Audit-Tabelle bleibt beim Anwendungsrollback erhalten. Keine Geheimnisse in Begründungen eingeben. Isoliert: 6 Lifecycle-Tests/46 Assertions, gesamte Suite 352 Tests/21267 Assertions erfolgreich. Additive Migration `2026_12_04_180000_create_internal_qa_audit_table.php` auf DEV noch auszuführen, nach Sicherung und separater Freigabe. Keine echten QA-Daten verändert. Schritt 4: Bestandsinventur bestätigen, Sicherung, kontrollierte Überführung und Browserabnahme. #613 IN_PROGRESS, #612 blockiert. Remote-CI-Nachweis folgt.

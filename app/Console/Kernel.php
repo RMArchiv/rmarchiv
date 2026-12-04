@@ -37,6 +37,8 @@ class Kernel extends ConsoleKernel
         Commands\ExpirePlaySessions::class,
         Commands\CheckArchiveFixity::class,
         Commands\BackfillArchiveFixity::class,
+        Commands\MarkInternalQaGame::class,
+        Commands\UnmarkInternalQaGame::class,
     ];
 
     /**

@@ -260,3 +260,17 @@ DEV-Arbeitsstand: unerwartete Exceptions bei `APP_DEBUG=false` ab Status 500 wer
 
 
 #613 Schritt 2 – DEV-Implementierung committed und Remote-CI erfolgreich: Commit `ae40f14f`, RMArchiv CI `47394014109` (verify und rar-worker success). QA-Klassifikation wird auf Versionen/Dateien ausschließlich vom Elternspiel geerbt (`GamesFile::isInternalQa`); `game_id` ist nicht mehr mass-assignable und Modellupdates können eine Version nicht umhängen. `Game`-Modellupdates können `internal_qa` nicht ändern. GamePolicy und GamesFilePolicy schützen Bearbeitung/Löschung/Download/Player; Screenshot-Verwaltung und ContentAttachments prüfen zentrale QA-Berechtigung. Dingo-Handler behandelt AuthorizationException als 403 bzw. explizites 404, AuthenticationException als Web-Loginredirect/API-401 und unerwartete 500er bei APP_DEBUG=false generisch mit vollständigem report()-Logging; gewollte HttpException-Meldungen und 422 bleiben erhalten. Tests: InternalQaArchiveBoundaryTest und DingoExceptionHandlingTest; isolierte Gesamtsuite 346/346 Tests, 21.221 Assertions. Offene Schritte: Schritt 3 auditierte Artisan-Anlage/Entfernung mit DEV-/Test-Sperre und Produktionsverbot; danach kontrollierte Sicherung und nachvollziehbare Überführung der vorhandenen QA-Datensätze samt Browser-Skript-Kompatibilität. Noch keine QA-Bestandsüberführung. #613 IN_PROGRESS bis Commit/Remote-CI und weitere Paketabnahme; #612 blockiert.
+
+
+## #613 – Schritt 3: auditierte QA-Klassifikation
+
+`qa:mark <game>` und `qa:unmark <game>` benötigen `--reason` (nicht leer, maximal 2000 Zeichen). Standard ist Dry-Run; nur `--force` schreibt. Beispiel (fiktive ID, ausschließlich isolierte Testumgebung bzw. nach gesonderter DEV-Freigabe):
+
+```bash
+php artisan qa:mark 123 --reason="Synthetic QA fixture"
+php artisan qa:mark 123 --reason="Synthetic QA fixture" --force
+php artisan qa:unmark 123 --reason="Classification correction"
+php artisan qa:unmark 123 --reason="Classification correction" --force
+```
+
+Entmarkieren kann Inhalte wieder öffentlich sichtbar machen; nur nach ausdrücklicher Prüfung/Freigabe. Produktion und unbekannte Umgebungen werden abgewiesen, auch `--env` ist verboten. Der Dienst sperrt die Spielzeile und schreibt Flag und privaten Audit (Spiel-ID, alter/neuer Wert, Akteur/Host, Grund, Zeitpunkt) atomar; Wiederholungen ohne Zustandswechsel erzeugen keinen Audit. Versionen/Dateien erben weiterhin das Flag. Audit-Tabelle bleibt beim Anwendungsrollback erhalten. Keine Geheimnisse in Begründungen eingeben. Isoliert: 6 Lifecycle-Tests/46 Assertions, gesamte Suite 352 Tests/21267 Assertions erfolgreich. Additive Migration `2026_12_04_180000_create_internal_qa_audit_table.php` auf DEV noch auszuführen, nach Sicherung und separater Freigabe. Keine echten QA-Daten verändert. Schritt 4: Bestandsinventur bestätigen, Sicherung, kontrollierte Überführung und Browserabnahme. #613 IN_PROGRESS, #612 blockiert. Remote-CI-Nachweis folgt.
