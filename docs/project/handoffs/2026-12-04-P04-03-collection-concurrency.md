@@ -1,0 +1,11 @@
+# Übergabe P04-03 — echter Parallelitätsnachweis (#592)
+
+Ausgang 743587be, dev sauber und synchron. #591 Unicode-CI 47233138195 bei Prüfung noch laufend. #592 bisherige Implementierungs-CI 47227558135 success; bisher fehlte unabhängige Prozessabnahme.
+
+## Nachweis
+
+Neuer regulärer CollectionConcurrencyTest und synthetischer Worker in tests/Support. Vor jeder Ausführung TestCase-/Bootstrap-Isolationsgrenzen, ausschließlich Test-DB rmarchiv_test; Worker zusätzlich auf eindeutig markierten Test-Actor und dessen Testliste begrenzt. Keine Live-Zugriffe. Committed synthetische Fixtures ohne äußere RefreshDatabase-Transaktion; unabhängige PHP-Prozesse mit getrennten DB-Verbindungen. Parent hält List-Zeilensperre, wartet mit begrenzter Frist auf zwei eindeutige Sitzungs-IDs und serverseitig tatsächlich laufende SELECT-FOR-UPDATE-Anfragen auf user_lists, erst dann Freigabe. Kein bloßer Sleep als Überlappungsnachweis. Add/Add: beide erfolgreich, genau eine neue Zeile, vorhandene Einträge erhalten. Move/Move aus derselben Revision: genau ein Erfolg und ein Konflikt 409, erwartete Reihenfolge, ursprüngliche Item-IDs erhalten. Worker-Timeout/Lock-Timeout und finally-Cleanup, erneutes migrate:fresh ausschließlich im isolierten Test-DB-Kontext; keine committed Fixtures für andere Tests oder CI-Browser. Produktionscode unverändert. Kein Claim über direkte SQL-Schreibpfade oder umfassende Last-/Deadlock-Abnahme aller Kombinationen.
+
+Einzellauf 1 Test/22 Assertions erfolgreich. Erweiterter isolierter Lauf CollectionConcurrencyTest|CollectionMetadataTest|CollectionVisibilityTest|CollectionItemsTest|ContentAttachmentTest|AccessPolicyTest|HttpMutationTest|CatalogQueryBudgetTest|GameVisibilityTest|RouteInventoryTest|SiteEnvironmentTest|LibraryHttpTest: 86 Tests/2193 Assertions erfolgreich. Interne temporäre Test-DB/Netz entfernt. PHP-Lint/diff --check grün, DEV /games HTTP 200. Keine UI-/Runtime-/Schemaänderung; keine erneute Browserabnahme erforderlich, bisherige DEV-Browsernachweise bleiben unverändert.
+
+#592 bis CI des neuen Tests offen. #591 nach CI schließen, falls success. P04-03 bleibt IN_PROGRESS bis weitere Paketkriterien abgenommen. Keine Produktion, keine Live-Schreibtests in diesem Schritt.
