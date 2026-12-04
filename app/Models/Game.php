@@ -142,7 +142,8 @@ class Game extends Model
         'votes',
     ];
 
-    protected $guarded = [];
+    protected $guarded = ['internal_qa'];
+    protected $casts = ['internal_qa' => 'boolean'];
     protected $appends = ['votes'];
     //protected $translatableAttributes = ['desc_md'];
 
@@ -153,7 +154,9 @@ class Game extends Model
 
     public function scopeVisibleTo($query, ?User $viewer)
     {
-        return $query->catalogVisible(\App\Support\GameVisibility::allowsNsfw($viewer));
+        return \App\Support\GameVisibility::apply($query,
+            \App\Support\GameVisibility::allowsNsfw($viewer),
+            \App\Support\GameVisibility::allowsInternalQa($viewer));
     }
 
     public function user()
