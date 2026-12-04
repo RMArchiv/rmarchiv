@@ -199,7 +199,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `mv-player/{gamefileid}/saves` | `PlayerMvController@loadSaves` | web, auth, throttle:60,1 | current session and scoped bridge capability; own save data only; CSRF; no-store |
 | POST | `mv-player/{gamefileid}/saves/{slot}` | `PlayerMvController@saveSlot` | web, auth, throttle:60,1 | current session and scoped bridge capability; own file/slot; CSRF and existing size limit |
 | GET\|HEAD | `playermv/{gamefileid}/{filename}` | `PlayerMvController@deliver` | web, auth | auth; play; matching index and path; inert legacy byte download, nosniff and attachment |
-| GET\|HEAD | `playtime` | `PlaytimeController@index` | web, auth | auth; previously empty; explicit 501 |
+| GET\|HEAD | `playtime` | `PlaytimeController@index` | web, auth, throttle | enabled; own visible game aggregates, bounded search/sort/pagination, private no-store, otherwise 501 |
 | GET\|HEAD | `playtime/game/{game_id}` | `PlaytimeController@show` | web, auth, throttle | auth; feature enabled, own visible game, read-only form, private no-store, otherwise 501 |
 | GET\|HEAD | `playtime/game/{game_id}/add` | `PlaytimeController@add` | web, auth, throttle | auth; feature enabled, own visible game, read-only form, private no-store, otherwise 501 |
 | POST | `playtime/game/{game_id}/store` | `PlaytimeController@store` | web, auth, throttle | auth; POST + CSRF; feature enabled, validated own absolute correction with revision, private no-store, otherwise 501; GET/HEAD 405 |

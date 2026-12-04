@@ -7,6 +7,7 @@
             <a class="btn btn-secondary" href="{{ route('games.show',$entry->id) }}">{{ __('app.games') }}</a>
             <a class="btn btn-secondary" href="{{ route('library.edit',$entry->id) }}">{{ __('library.edit') }}</a>
             <a class="btn btn-secondary" href="{{ route('library.index') }}">{{ __('library.title') }}</a>
+            <a class="btn btn-secondary" href="{{ route('playtime.index') }}" data-playtime-overview-link>{{ __('playtime.overview') }}</a>
             <a class="btn btn-secondary" href="{{ route('playtime.privacy') }}">{{ __('playtime.privacy_title') }}</a>
         </x-slot:actions>
     </x-common.page-heading>

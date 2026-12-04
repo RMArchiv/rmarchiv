@@ -32,4 +32,12 @@ return [
     'erased' => 'Tus datos de tiempo de juego se han eliminado de la base de datos activa.',
     'erase_conflict' => 'Los datos se han restablecido entretanto. Revisa la acción y confirma de nuevo si también quieres eliminar los tiempos registrados después.',
     'erase_invalid' => 'Confirma expresamente la eliminación.',
+    'overview' => 'Mi resumen de tiempo de juego',
+    'overview_help' => 'Totales privados de todos los juegos visibles con tiempo registrado, independientemente de la búsqueda. Los juegos ocultos se incluyen en la exportación personal.',
+    'recorded_games' => 'Juegos con tiempo registrado',
+    'sort_automatic' => 'Tiempo automático (descendente)',
+    'sort_manual' => 'Tiempo manual (descendente)',
+    'sort_title' => 'Título (A–Z)',
+    'details' => 'Ver y corregir el tiempo',
+    'overview_empty' => 'No hay juegos coincidentes con tiempo registrado.',
 ];

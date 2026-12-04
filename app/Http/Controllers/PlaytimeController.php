@@ -8,6 +8,7 @@ use App\Models\Game;
 use App\Services\ManualPlaytime;
 use App\Services\PlaySessions;
 use App\Services\PlaytimeGeneration;
+use App\Services\PlaytimeOverview;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -27,10 +28,17 @@ final class PlaytimeController extends Controller
         return (int)$game;
     }
 
-    public function index()
+    public function index(Request $request,PlaytimeOverview $overview)
     {
-        // A complete cross-game history is a separate library integration.
-        abort(501);
+        $this->guard($request);
+        abort_if(array_diff(array_keys($request->query()),['q','sort','page']),422);
+        $validator=Validator::make($request->query(),[
+            'q'=>['nullable','string','max:100','regex:/\\A[^\\x00-\\x1f\\x7f\\x{10000}-\\x{10ffff}]*\\z/u'],
+            'sort'=>['nullable','in:automatic,manual,title'],
+            'page'=>['nullable','integer','min:1','max:1000000'],
+        ]);
+        abort_if($validator->fails(),422);
+        return response()->view('playtime.index',$overview->forUser($request->user(),$validator->validated()));
     }
 
     public function show(Request $request,string $game_id,ManualPlaytime $manual,PlaySessions $sessions)

@@ -32,4 +32,12 @@ return [
     'erased' => 'Deine Spielzeitdaten wurden aus der aktiven Datenbank gelöscht.',
     'erase_conflict' => 'Die Daten wurden zwischenzeitlich zurückgesetzt. Prüfe die Aktion und bestätige erneut, falls du auch neu erfasste Zeiten löschen möchtest.',
     'erase_invalid' => 'Bitte bestätige die Löschung ausdrücklich.',
+    'overview' => 'Meine Spielzeitübersicht',
+    'overview_help' => 'Private Gesamtsummen aller derzeit sichtbaren Spiele mit erfasster Spielzeit, unabhängig von der Suche. Auch ausgeblendete Spiele sind im persönlichen Datenexport enthalten.',
+    'recorded_games' => 'Spiele mit erfasster Zeit',
+    'sort_automatic' => 'Automatische Spielzeit (absteigend)',
+    'sort_manual' => 'Manuelle Spielzeit (absteigend)',
+    'sort_title' => 'Titel (A–Z)',
+    'details' => 'Zeiten ansehen und korrigieren',
+    'overview_empty' => 'Keine passenden Spiele mit erfasster Spielzeit.',
 ];

@@ -32,4 +32,12 @@ return [
     'erased' => 'Your playtime data has been deleted from the active database.',
     'erase_conflict' => 'The data has been reset in the meantime. Review the action and confirm again if you also want to delete newly recorded times.',
     'erase_invalid' => 'Please explicitly confirm deletion.',
+    'overview' => 'My playtime overview',
+    'overview_help' => 'Private totals for all currently visible games with recorded playtime, regardless of search. Hidden games are included in your personal data export.',
+    'recorded_games' => 'Games with recorded time',
+    'sort_automatic' => 'Automatic playtime (descending)',
+    'sort_manual' => 'Manual playtime (descending)',
+    'sort_title' => 'Title (A–Z)',
+    'details' => 'View and correct playtime',
+    'overview_empty' => 'No matching games with recorded playtime.',
 ];
