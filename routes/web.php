@@ -392,6 +392,7 @@ Route::middleware('auth')->prefix('playtime/data')->group(function () {
 });
 
 Route::get('playtime/privacy', 'PlaytimePrivacyController@show')->middleware(['auth','throttle:30,1,playtime-privacy'])->name('playtime.privacy');
+Route::post('playtime/privacy/community', 'CommunityPlaytimeConsentController@store')->middleware(['auth','throttle:6,1,playtime-consent'])->name('playtime.privacy.community');
 Route::post('playtime/privacy/erase', 'PlaytimePrivacyController@erase')->middleware(['auth','throttle:3,1,playtime-erase'])->name('playtime.privacy.erase');
 
 //Playtime Routen

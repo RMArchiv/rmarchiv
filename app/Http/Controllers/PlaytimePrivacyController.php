@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Services\PlaytimeGeneration;
+use App\Services\CommunityPlaytimeConsent;
 use App\Services\PlaytimePrivacy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -42,6 +43,7 @@ final class PlaytimePrivacyController extends Controller
         abort_if($request->query()!==[],422);
         $actor=$privacy->authorize($request->user());
         $generation=$generations->current($actor);
-        return response()->view('playtime.privacy',compact('generation','status'),$status);
+        $consent=app(CommunityPlaytimeConsent::class)->get($actor);
+        return response()->view('playtime.privacy',compact('generation','status','consent'),$status);
     }
 }

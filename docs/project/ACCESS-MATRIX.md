@@ -209,6 +209,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `playtime/data/privacy/erase` | `PlaytimeDataController@erase` | web, auth, throttle | own full deletion, explicit confirmation and generation, CSRF, no-store |
 | GET\|HEAD | `playtime/privacy` | `PlaytimePrivacyController@show` | web, auth, throttle | own privacy form, available when tracking disabled, no-store |
 | POST | `playtime/privacy/erase` | `PlaytimePrivacyController@erase` | web, auth, throttle | own confirmed deletion, generation, CSRF, no-store |
+| POST | `playtime/privacy/community` | `CommunityPlaytimeConsentController@store` | web, auth, throttle | own versioned consent/revocation, CSRF, generation/revision, grant gated, private no-store |
 | POST | `playtime/data/games/{game}/manual` | `PlaytimeDataController@manual` | web, auth, throttle | enabled; own absolute correction, revision, JSON, CSRF, no-store |
 | POST | `playtime/data/sessions/start` | `PlaytimeDataController@start` | web, auth, throttle | separate session opt-in; own game/file, play policy, JSON, CSRF, no-store |
 | POST | `playtime/data/sessions/event` | `PlaytimeDataController@event` | web, auth, throttle | separate session opt-in; own session, sequence, intent, JSON, CSRF, no-store |

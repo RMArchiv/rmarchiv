@@ -29,6 +29,11 @@ let stage='setup';
   assert.equal(await page.locator('link[rel=canonical]').count(),0);
   assert.equal(await page.locator('#rm-account-menu a[href$="/playtime/privacy"]').count(),1);
   if(await page.locator('#cookies .cookies-close').isVisible())await page.locator('#cookies .cookies-close').click();
+  stage='community disabled';
+  assert.ok(await page.locator('[data-community-consent]').isVisible());
+  assert.equal(await page.locator('[data-community-status]').getAttribute('data-community-status'),'disabled');
+  assert.ok(await page.locator('[data-community-unavailable]').isVisible());
+  assert.equal(await page.locator('[data-community-form]').count(),0);
   const confirm=page.locator('#playtime-erase-confirm');
   assert.ok(await confirm.isVisible());
   assert.equal(await confirm.isChecked(),false);
@@ -62,6 +67,6 @@ let stage='setup';
    assert.equal(new URL(pg.url()).pathname,'/login');
    assert.equal((await guest.request.get(origin+'/playtime/data/export')).status(),401);
   }finally{await guest.close();}
-  console.log(JSON.stringify({layouts,audits,download:true,guestDenied:true,uncheckedConfirmation:true,noDeletionSubmitted:true}));
+  console.log(JSON.stringify({layouts,audits,download:true,guestDenied:true,uncheckedConfirmation:true,noDeletionSubmitted:true,communityDisabled:true}));
  }finally{await ctx.close();}
 }catch(e){console.error('FAIL '+stage+' '+e.name);process.exitCode=1;}finally{if(browser)await browser.close();}})();

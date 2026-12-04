@@ -225,6 +225,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P04-05.02 | [#603](https://github.com/RMArchiv/rmarchiv/issues/603) | [#414](https://github.com/RMArchiv/rmarchiv/issues/414) | Weiterspielen aus eigenen versionsgebundenen Spielständen |
 | P04-05.03 | [#604](https://github.com/RMArchiv/rmarchiv/issues/604) | [#414](https://github.com/RMArchiv/rmarchiv/issues/414) | Privater Jahresrückblick aus belegbaren Daten |
 | P04-05.04 | [#605](https://github.com/RMArchiv/rmarchiv/issues/605) | [#414](https://github.com/RMArchiv/rmarchiv/issues/414) | Freiwillig teilbare Jahreszusammenfassung ohne öffentliche Freigabe |
+| P04-05.05 | [#606](https://github.com/RMArchiv/rmarchiv/issues/606) | [#414](https://github.com/RMArchiv/rmarchiv/issues/414) | Freiwillige Community-Spielzeit-Einwilligung und private Aggregationsgrundlage |
 
 ## Pflege
 

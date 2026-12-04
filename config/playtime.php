@@ -9,4 +9,7 @@ return [
     'mv_tracking_enabled' => env('RMARCHIV_PLAYTIME_MV_ENABLED', false),
     // Expiration changes only state; never deletes confirmed time.
     'maintenance_enabled' => env('RMARCHIV_PLAYTIME_MAINTENANCE_ENABLED', false),
+    // Consent and internal aggregation are independently gated. No public consumer.
+    'community_consent_enabled' => env('RMARCHIV_PLAYTIME_COMMUNITY_CONSENT_ENABLED', false),
+    'community_aggregation_enabled' => env('RMARCHIV_PLAYTIME_COMMUNITY_AGGREGATION_ENABLED', false),
 ];

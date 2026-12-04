@@ -23,6 +23,7 @@ final class PlaytimePrivacy
             $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
             abort_if($fresh->isBanned(),403);
             $next=app(PlaytimeGeneration::class)->advance($fresh,$generation);
+            app(CommunityPlaytimeConsent::class)->revokeForErasure($fresh);
             DB::table('play_sessions')->where('user_id',$fresh->id)->delete();
             DB::table('user_manual_playtimes')->where('user_id',$fresh->id)->delete();
             return $next;
@@ -33,6 +34,8 @@ final class PlaytimePrivacy
     public function records(User $actor): iterable
     {
         $actor=$this->authorize($actor);
+        $consent=app(CommunityPlaytimeConsent::class)->export($actor);
+        if ($consent!==null) yield $consent;
         foreach (DB::table('user_manual_playtimes')->where('user_id',$actor->id)->lazyById(200) as $row) {
             yield ['kind'=>'manual','game_id'=>(int)$row->game_id,'seconds'=>(int)$row->seconds,
                 'revision'=>(int)$row->revision,'created_at'=>$row->created_at,'updated_at'=>$row->updated_at];
