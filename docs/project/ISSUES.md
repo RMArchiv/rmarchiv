@@ -233,7 +233,8 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P01-08.03 | [#610](https://github.com/RMArchiv/rmarchiv/issues/610) | [#398](https://github.com/RMArchiv/rmarchiv/issues/398) | Historische Entwicklungsabhängigkeiten prüfen |
 | P05-02.02 | [#611](https://github.com/RMArchiv/rmarchiv/issues/611) | [#417](https://github.com/RMArchiv/rmarchiv/issues/417) | Begrenzter wiederaufnehmbarer Fixity-Backfill und Prozess-/Abbruchabsicherung; Betriebsabnahme und CI erfolgreich |
 
-| P05-02.03 | [#612](https://github.com/RMArchiv/rmarchiv/issues/612) | [#417](https://github.com/RMArchiv/rmarchiv/issues/417) | Duplikatkandidaten und moderiertes Review (TODO) |
+| P05-02.03 | [#612](https://github.com/RMArchiv/rmarchiv/issues/612) | [#417](https://github.com/RMArchiv/rmarchiv/issues/417), [#613](https://github.com/RMArchiv/rmarchiv/issues/613) | Duplikatkandidaten und moderiertes Review (IN_PROGRESS, DEV-Abnahme blockiert) |
+| P05-02.03a | [#613](https://github.com/RMArchiv/rmarchiv/issues/613) | [#417](https://github.com/RMArchiv/rmarchiv/issues/417) | Interne QA-Archivdatensätze mit sicherer Isolation (IN_PROGRESS) |
 
 ## Pflege
 
