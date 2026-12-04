@@ -44,4 +44,7 @@ return [
         'played' => 'Played without completion',
         'none' => 'No status',
     ],
+    'resume' => 'Continue playing',
+    'resume_slot' => 'Save slot :slot · File #:file',
+    'resume_check' => 'The save and archive are checked again at launch. Actual runtime compatibility cannot be guaranteed.',
 ];

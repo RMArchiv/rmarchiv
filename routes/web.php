@@ -135,6 +135,7 @@ Route::get('developer/{id}/{orderby?}/{direction?}', 'DeveloperController@show')
 Route::middleware(['auth','throttle:60,1,private-library'])->prefix('library')->group(function () {
     Route::get('/', 'LibraryController@index')->name('library.index');
     Route::get('export', 'LibraryController@export')->name('library.export');
+    Route::get('resume/{save}', 'LibraryController@resume')->whereNumber('save')->middleware('throttle:12,1,library-resume')->name('library.resume');
     Route::get('games/{game}', 'LibraryController@edit')->whereNumber('game')->name('library.edit');
     Route::post('games/{game}', 'LibraryController@store')->whereNumber('game')->name('library.store');
     Route::post('games/{game}/remove', 'LibraryController@remove')->whereNumber('game')->name('library.remove');

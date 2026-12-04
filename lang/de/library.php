@@ -44,4 +44,7 @@ return [
         'played' => 'Gespielt ohne Abschluss',
         'none' => 'Kein Status',
     ],
+    'resume' => 'Weiterspielen',
+    'resume_slot' => 'Spielstand :slot · Datei #:file',
+    'resume_check' => 'Spielstand und Archiv werden beim Start erneut geprüft. Die tatsächliche Laufzeitkompatibilität kann nicht garantiert werden.',
 ];

@@ -106,9 +106,10 @@ final class PersonalLibrary
         }
         $query->orderBy('updated_at',($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')->orderBy('id');
         $entries = $query->paginate(20)->appends($filters);
-        $saves = app(LibrarySaveSummary::class)->forGames($actor,
-            $entries->getCollection()->filter(fn ($state)=>$state->game !== null)->pluck('game_id')->all());
-        return ['entries'=>$entries,'counts'=>$counts,'favorites'=>$favorites,'saveSummaries'=>$saves];
+        $ids=$entries->getCollection()->filter(fn ($state)=>$state->game !== null)->pluck('game_id')->all();
+        $saves=app(LibrarySaveSummary::class)->forGames($actor,$ids);
+        $resume=app(LibraryResume::class)->forGames($actor,array_keys($saves));
+        return ['entries'=>$entries,'counts'=>$counts,'favorites'=>$favorites,'saveSummaries'=>$saves,'resumeCandidates'=>$resume];
     }
 
     /**

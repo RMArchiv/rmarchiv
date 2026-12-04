@@ -32,6 +32,14 @@ final class LibraryController extends Controller
         return response()->view('library.index',$library->overview($request->user(),$filters)+['filters'=>$filters]);
     }
 
+    public function resume(Request $request,string $save,\App\Services\LibraryResume $resume)
+    {
+        $this->guard();
+        abort_unless($request->query()===[] && preg_match('/\\A[1-9][0-9]{0,9}\\z/',$save) && (int)$save<=4294967295,404);
+        $target=$resume->launch($request->user(),(int)$save);
+        return redirect()->route('player.run',['gamefileid'=>$target['file_id'],'load-game-id'=>$target['slot']]);
+    }
+
     public function edit(Request $request, int $game, PersonalLibrary $library)
     {
         $this->guard();

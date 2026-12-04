@@ -67,7 +67,7 @@ final class LibrarySaveSummaryTest extends TestCase
             $this->assertSame($restricted,$summary[$game['game']]['file_id']);
             $this->assertNull($summary[$game['game']]['version']);
             $queries=array_values(array_filter(DB::getQueryLog(),fn($q)=>str_contains($q['query'],'games_savegames')));
-            $this->assertCount(1,$queries);
+            $this->assertCount(2,$queries);
             $this->assertStringNotContainsString('save_data',$queries[0]['query']);
         } finally {DB::disableQueryLog();DB::flushQueryLog();}
         $this->assertSame($before,DB::table('games_savegames')->orderBy('id')->get()->toJson());

@@ -44,4 +44,7 @@ return [
         'played' => 'Jugado sin completar',
         'none' => 'Sin estado',
     ],
+    'resume' => 'Continuar jugando',
+    'resume_slot' => 'Partida :slot · Archivo n.º :file',
+    'resume_check' => 'La partida y el archivo se comprueban de nuevo al iniciar. No se puede garantizar la compatibilidad durante la ejecución.',
 ];
