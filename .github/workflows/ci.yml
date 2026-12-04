@@ -199,7 +199,7 @@ jobs:
       - run: composer check-platform-reqs
       - run: find app config routes database tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: npm ci
-      - run: node --test tests/js/playtime-client.test.js
+      - run: node --test tests/js/playtime-client.test.js tests/js/year-share.test.js
       - run: npm run build
       - name: Compile and lint Blade views
         shell: bash

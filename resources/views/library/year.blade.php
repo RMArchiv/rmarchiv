@@ -41,5 +41,27 @@
         <p class="small mb-0">{{ __('library.year_limits') }}</p>
         @if($unallocated>0)<p class="small mt-2 mb-0" data-year-unallocated="{{ $unallocated }}">{{ __('library.year_unallocated',['count'=>$unallocated]) }}</p>@endif
     </section>
+    <section class="card card-body mb-3" hidden data-year-share
+        data-heading="{{ __('library.year_title') }} {{ $year }} · RMArchiv"
+        data-period="{{ __('library.year_timezone',['zone'=>$timezone]) }}{{ $year===$currentYear ? ' '.__('library.year_running') : '' }}"
+        data-limits="{{ __('library.year_limits') }}"
+        data-copy-success="{{ __('library.year_share_copied') }}" data-copy-failure="{{ __('library.year_share_copy_failed') }}">
+        <h2 class="h5">{{ __('library.year_share_title') }}</h2>
+        <p>{{ __('library.year_share_help') }}</p>
+        <fieldset class="mb-3">
+            <legend class="h6">{{ __('library.year_share_select') }}</legend>
+            @foreach(['added'=>['year_added',$added],'saves'=>['year_saves',$saved],'games'=>['year_games',$summary->games],'time'=>['year_time',$duration($summary->seconds)]] as $key=>$field)
+                <div class="form-check">
+                    <input type="checkbox" class="form-check-input" autocomplete="off" id="year-share-{{ $key }}" data-year-share-field="{{ $key }}" data-share-line="{{ __('library.'.$field[0]) }}: {{ $field[1] }}{{ in_array($key,['added','saves'],true) ? ' ('.__('library.'.$field[0].'_help').')' : '' }}">
+                    <label class="form-check-label" for="year-share-{{ $key }}">{{ __('library.'.$field[0]) }}</label>
+                </div>
+            @endforeach
+        </fieldset>
+        <label class="form-label" for="year-share-preview">{{ __('library.year_share_preview') }}</label>
+        <textarea class="form-control mb-3" id="year-share-preview" data-year-share-preview rows="8" readonly placeholder="{{ __('library.year_share_empty') }}"></textarea>
+        <button type="button" class="btn btn-primary align-self-start" data-year-share-copy disabled><i class="fa fa-copy" aria-hidden="true"></i> {{ __('library.year_share_copy') }}</button>
+        <p class="small mt-2 mb-0" role="status" data-year-share-status></p>
+    </section>
+    <noscript><p class="small">{{ __('library.year_share_nojs') }}</p></noscript>
 </div>
 @endsection

@@ -63,4 +63,13 @@ return [
     'year_empty' => 'No unambiguously attributable browser playtime recorded.',
     'year_limits' => 'Only confirmed seconds from sessions wholly attributable to this year. Cumulative manual time and sessions spanning year boundaries are excluded. Deleted or now hidden records are absent; this is not a complete play history.',
     'year_unallocated' => 'Sessions spanning year boundaries that cannot be allocated: :count.',
+    'year_share_title' => 'Share your year in review',
+    'year_share_help' => 'Choose the figures you want to share. The preview is generated only in your browser. Nothing is published; copying puts the text on your clipboard.',
+    'year_share_select' => 'Select statistics',
+    'year_share_preview' => 'Text preview',
+    'year_share_empty' => 'Select at least one statistic.',
+    'year_share_copy' => 'Copy text',
+    'year_share_copied' => 'Text copied to clipboard.',
+    'year_share_copy_failed' => 'Automatic copying is unavailable. Select and copy the preview manually.',
+    'year_share_nojs' => 'Without JavaScript you can manually copy the desired figures above. Nothing is published.',
 ];

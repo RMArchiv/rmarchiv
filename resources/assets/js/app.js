@@ -8,6 +8,7 @@ import "./bootstrap";
 import "./externalEmbed";
 import "./gameGallery";
 import "./gameShare";
+import "./yearShare";
 import "./easyRpgPlaytime";
 import "./mvPlaytime";
 

@@ -63,4 +63,13 @@ return [
     'year_empty' => 'No hay tiempo de juego en navegador atribuible sin ambigüedad.',
     'year_limits' => 'Solo segundos confirmados de sesiones íntegramente atribuibles a este año. Se excluyen los totales manuales y las sesiones que abarcan varios años. Faltan los registros eliminados u ocultos; no es un historial completo.',
     'year_unallocated' => 'Sesiones entre años sin asignación posible: :count.',
+    'year_share_title' => 'Compartir tu resumen anual',
+    'year_share_help' => 'Elige las cifras que quieres compartir. La vista previa se genera solo en tu navegador. No se publica nada; al copiar, el texto se guarda en el portapapeles.',
+    'year_share_select' => 'Seleccionar estadísticas',
+    'year_share_preview' => 'Vista previa del texto',
+    'year_share_empty' => 'Selecciona al menos una estadística.',
+    'year_share_copy' => 'Copiar texto',
+    'year_share_copied' => 'Texto copiado al portapapeles.',
+    'year_share_copy_failed' => 'No se puede copiar automáticamente. Selecciona y copia el texto manualmente.',
+    'year_share_nojs' => 'Sin JavaScript puedes copiar manualmente las cifras que quieras. No se publica nada.',
 ];

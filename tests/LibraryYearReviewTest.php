@@ -75,7 +75,15 @@ final class LibraryYearReviewTest extends TestCase
             ->assertSee('data-year-seconds="45"',false)->assertSee('data-year-games="1"',false)
             ->assertSee('data-year-unallocated="1"',false)->assertSee('Year fixture B')
             ->assertDontSee('Year hidden fixture')->assertDontSee('Year foreign fixture')
-            ->assertDontSee('987654')->assertDontSee('PRIVATE YEAR NOTE')->assertDontSee('PRIVATE YEAR SAVE');
+            ->assertDontSee('987654')->assertDontSee('PRIVATE YEAR NOTE')->assertDontSee('PRIVATE YEAR SAVE')
+            ->assertSee('hidden data-year-share',false)
+            ->assertSee('data-year-share-field="added"',false)
+            ->assertSee('data-year-share-field="saves"',false)
+            ->assertSee('data-year-share-field="games"',false)
+            ->assertSee('data-year-share-field="time"',false)
+            ->assertDontSee('data-year-share-field="title"',false)
+            ->assertSee('data-year-share-copy disabled',false)
+            ->assertSee('data-share-line="'.__('library.year_games').': 1"',false);
         $this->get('/library/year?year=2024')->assertOk()->assertSee('data-year-empty',false)
             ->assertSee('data-year-seconds="0"',false)->assertDontSee('data-year-unallocated',false);
         foreach (['year=2027','year=1999','year[]=2025','year=20','user_id='.$other->id] as $query) {

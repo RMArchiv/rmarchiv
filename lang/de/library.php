@@ -63,4 +63,13 @@ return [
     'year_empty' => 'Keine eindeutig zuordenbare Browser-Spielzeit vorhanden.',
     'year_limits' => 'Nur bestätigte Sekunden aus vollständig diesem Jahr zuordenbaren Sessions. Manuelle Gesamtdauern und jahresübergreifende Sessions sind nicht enthalten. Gelöschte oder inzwischen ausgeblendete Daten fehlen; dies ist keine vollständige Spielhistorie.',
     'year_unallocated' => 'Nicht zuordenbare jahresübergreifende Sessions: :count.',
+    'year_share_title' => 'Jahresrückblick teilen',
+    'year_share_help' => 'Wähle die Zahlen aus, die du weitergeben möchtest. Die Vorschau entsteht nur in deinem Browser. Es wird nichts veröffentlicht; erst beim Kopieren übernimmst du den Text in deine Zwischenablage.',
+    'year_share_select' => 'Statistiken auswählen',
+    'year_share_preview' => 'Textvorschau',
+    'year_share_empty' => 'Wähle mindestens eine Statistik aus.',
+    'year_share_copy' => 'Text kopieren',
+    'year_share_copied' => 'Text in die Zwischenablage kopiert.',
+    'year_share_copy_failed' => 'Automatisches Kopieren nicht möglich. Markiere und kopiere den Vorschautext manuell.',
+    'year_share_nojs' => 'Ohne JavaScript kannst du die gewünschten Zahlen oben manuell kopieren. Es wird nichts veröffentlicht.',
 ];
