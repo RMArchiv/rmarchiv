@@ -21,11 +21,11 @@ final class CollectionMetadata
 
     private function validated(array $input, bool $creating = false, bool $requireDescription = false): array
     {
-        // Until the full Unicode storage contract is deployed, never silently
-        // truncate a character on the historic utf8mb3 connection.
+        // Accept valid Unicode scalar values, not control characters or
+        // malformed UTF-8. The storage transport is explicitly byte-safe.
         return Validator::make($input, [
-            'title'=>[...($creating ? ['required'] : ['sometimes','required']),'string','max:255','regex:/\A[\x{0020}-\x{D7FF}\x{E000}-\x{FFFD}]+\z/u'],
-            'desc'=>[$requireDescription ? 'required' : 'sometimes','nullable','string','max:5000','regex:/\A[\x{0009}\x{000A}\x{000D}\x{0020}-\x{D7FF}\x{E000}-\x{FFFD}]*\z/u'],
+            'title'=>[...($creating ? ['required'] : ['sometimes','required']),'string','max:255','regex:/\A[\x{0020}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]+\z/u'],
+            'desc'=>[$requireDescription ? 'required' : 'sometimes','nullable','string','max:5000','regex:/\A[\x{0009}\x{000A}\x{000D}\x{0020}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]*\z/u'],
         ])->validate();
     }
 
@@ -49,6 +49,24 @@ final class CollectionMetadata
         }
     }
 
+    private function recordPublicRevisions(UserList $list, User $actor, string $now): void
+    {
+        foreach (['title','desc_md','desc_html'] as $field) {
+            if (!$list->isDirty($field)) continue;
+            $old = $list->getRawOriginal($field);
+            $new = $list->{$field};
+            DB::insert('INSERT INTO revisions (revisionable_type,revisionable_id,user_id,`key`,old_value,new_value,created_at,updated_at)
+                VALUES (?,?,?,?,CONVERT(UNHEX(?) USING utf8mb4),CONVERT(UNHEX(?) USING utf8mb4),?,?)',
+                [$list->getMorphClass(),$list->id,$actor->id,$field,$old === null ? null : bin2hex($old),bin2hex($new),$now,$now]);
+            $revisionId = (int)DB::getPdo()->lastInsertId();
+            $stored = DB::table('revisions')->where('id',$revisionId)
+                ->selectRaw('CAST(old_value AS BINARY) AS old_value, CAST(new_value AS BINARY) AS new_value')->first();
+            if (!$stored || $stored->old_value !== $old || $stored->new_value !== $new) {
+                throw new \RuntimeException('Collection revision did not round-trip losslessly.');
+            }
+        }
+    }
+
     private function verified(UserList $list): UserList
     {
         $stored = UserList::findOrFail($list->id);
@@ -68,8 +86,11 @@ final class CollectionMetadata
             $list = new UserList(['user_id'=>$actor->id,'desc_md'=>'','desc_html'=>'']);
             $list->is_public = ($visibility['visibility'] ?? 'public') === 'public';
             $this->apply($list,$data);
-            // Private metadata must not enter the legacy revision log.
-            $list->is_public ? $list->save() : $list->saveQuietly();
+            $now = now()->format('Y-m-d H:i:s');
+            DB::insert('INSERT INTO user_lists (user_id,is_public,title,desc_md,desc_html,created_at,updated_at)
+                VALUES (?,?,CONVERT(UNHEX(?) USING utf8mb4),CONVERT(UNHEX(?) USING utf8mb4),CONVERT(UNHEX(?) USING utf8mb4),?,?)',
+                [$actor->id,(int)$list->is_public,bin2hex($list->title),bin2hex($list->desc_md),bin2hex($list->desc_html),$now,$now]);
+            $list->id = (int)DB::getPdo()->lastInsertId();
             $list = $this->verified($list);
             app(ContentAttachments::class)->bind($list,$actor);
             return $list;
@@ -90,14 +111,14 @@ final class CollectionMetadata
 
             $this->apply($list,$this->validated($input));
 
-            // Do not write private text into the legacy revision log. Existing
-            // public revision history is retained; public edits keep that behavior.
             if ($list->isDirty()) {
-                if ($list->is_public) {
-                    $list->save();
-                } else {
-                    DB::table('user_lists')->where('id',$list->id)->update($list->getDirty()+['updated_at'=>now()]);
-                }
+                $now = now()->format('Y-m-d H:i:s');
+                DB::update('UPDATE user_lists SET title=CONVERT(UNHEX(?) USING utf8mb4),
+                    desc_md=CONVERT(UNHEX(?) USING utf8mb4),desc_html=CONVERT(UNHEX(?) USING utf8mb4),updated_at=? WHERE id=?',
+                    [bin2hex($list->title),bin2hex($list->desc_md),bin2hex($list->desc_html),$now,$list->id]);
+                // Preserve the existing public revision history with exactly the
+                // same byte-safe transport. Never record private draft content.
+                if ($list->is_public) $this->recordPublicRevisions($list,$actor,$now);
                 $list = $this->verified($list);
             }
             app(ContentAttachments::class)->bind($list,$actor);

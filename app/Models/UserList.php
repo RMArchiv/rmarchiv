@@ -36,7 +36,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class UserList extends Model
 {
-    use \Venturecraft\Revisionable\RevisionableTrait;
+    use \Venturecraft\Revisionable\RevisionableTrait {
+        revisionHistory as private legacyRevisionHistory;
+    }
     public $timestamps = true;
     protected $table = 'user_lists';
     protected $fillable = [
@@ -49,6 +51,27 @@ class UserList extends Model
     protected $attributes = ['is_public'=>true];
     protected $casts = ['is_public'=>'boolean'];
     protected $hidden = ['is_public'];
+
+    public function newEloquentBuilder($query)
+    {
+        return new \App\Models\Builders\CollectionBuilder($query);
+    }
+
+    public function revisionHistory()
+    {
+        return $this->legacyRevisionHistory()
+            ->select(['id','revisionable_type','revisionable_id','user_id','key','created_at','updated_at'])
+            ->selectRaw('CAST(old_value AS BINARY) AS old_value, CAST(new_value AS BINARY) AS new_value');
+    }
+
+    public static function classRevisionHistory($limit = 100, $order = 'desc')
+    {
+        return \Venturecraft\Revisionable\Revisionable::newModel()
+            ->where('revisionable_type',static::class)
+            ->select(['id','revisionable_type','revisionable_id','user_id','key','created_at','updated_at'])
+            ->selectRaw('CAST(old_value AS BINARY) AS old_value, CAST(new_value AS BINARY) AS new_value')
+            ->orderBy('updated_at',$order)->limit($limit)->get();
+    }
 
     public function scopeVisibleTo($query, ?User $viewer)
     {

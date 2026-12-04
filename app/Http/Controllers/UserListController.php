@@ -145,7 +145,7 @@ class UserListController extends Controller
             ])
             ->withCount(['listitems as count' => fn ($items) => $items->where('content_type', 'game')
                 ->whereHas('game', fn ($game) => $game->visibleTo(\Auth::user()))])
-            ->orderBy('title')
+            ->orderBy('user_lists.title')
             ->get();
 
         return view('users.lists.index', [
