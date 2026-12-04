@@ -231,7 +231,9 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P04-05.05 | [#606](https://github.com/RMArchiv/rmarchiv/issues/606) | [#414](https://github.com/RMArchiv/rmarchiv/issues/414) | Freiwillige Community-Spielzeit-Einwilligung und private Aggregationsgrundlage |
 
 | P01-08.03 | [#610](https://github.com/RMArchiv/rmarchiv/issues/610) | [#398](https://github.com/RMArchiv/rmarchiv/issues/398) | Historische Entwicklungsabhängigkeiten prüfen |
-| P05-02.02 | [#611](https://github.com/RMArchiv/rmarchiv/issues/611) | [#417](https://github.com/RMArchiv/rmarchiv/issues/417) | Begrenzter wiederaufnehmbarer Fixity-Backfill und Prozess-/Abbruchabsicherung; Deadline-Abnahme lokal grün, CI/Betriebsvertrag offen |
+| P05-02.02 | [#611](https://github.com/RMArchiv/rmarchiv/issues/611) | [#417](https://github.com/RMArchiv/rmarchiv/issues/417) | Begrenzter wiederaufnehmbarer Fixity-Backfill und Prozess-/Abbruchabsicherung; Betriebsabnahme und CI erfolgreich |
+
+| P05-02.03 | [#612](https://github.com/RMArchiv/rmarchiv/issues/612) | [#417](https://github.com/RMArchiv/rmarchiv/issues/417) | Duplikatkandidaten und moderiertes Review (TODO) |
 
 ## Pflege
 
