@@ -50,13 +50,15 @@ docker run --rm --network bridge -v "$work:/var/www" -w /var/www \
 (cd "$work" && npm ci && npm run build)
 docker exec rmarchiv-local-test-db healthcheck.sh --connect --innodb_initialized
 # Erst bei erfolgreichem Healthcheck fortfahren.
-docker run --rm --network rmarchiv-local-test -v "$work:/var/www" -w /var/www \
+docker run --rm --init --network rmarchiv-local-test -v "$work:/var/www" -w /var/www \
   -e RMARCHIV_TEST_ISOLATED=1 -e DB_HOST=rmarchiv-test-db -e DB_TEST_HOST=rmarchiv-test-db \
   --entrypoint php rmarchiv_dev:latest vendor/bin/phpunit
 docker rm -f rmarchiv-local-test-db
 docker network rm rmarchiv-local-test
 # Die temporäre Arbeitskopie nach Auswertung manuell entfernen.
 ```
+
+Fixity-Prozesstests benötigen Linux /proc, PCNTL/POSIX und einen echten Init-Reaper (Docker --init); ohne diese Umgebung keine Fixity-Ausführung. Gezielte Suite: `php vendor/bin/phpunit --filter ArchiveFixity` im isolierten Testcontainer. Keine Prozess-/DB-Abbruchtests im DEV-Webcontainer.
 
 ## Audit und Release
 ```bash

@@ -15,6 +15,10 @@ Evolutionärer modularer Laravel-Monolith mit Blade/Bootstrap/Vite. Keine SPA-Pf
 - Queue für langlaufende Arbeiten, Idempotenz, Retry/Backoff, Status, Fehler und Metriken. Keine Hintergrundjobs aus öffentlichem GET starten, die ohne Begrenzung Arbeit erzeugen. Separate Dev-Queue/Cache/Storage-Namespace; externe Integrationen in Tests fake.
 - Datei-Verfügbarkeit, rechtliche Sperre, Integrität, Scan und Archivvollständigkeit sind verschiedene Zustände. Sperren haben Vorrang; Hashgleichheit ersetzt keine Rechteprüfung. Private Provenienz/Quellen nicht versehentlich publizieren.
 
+### Fixity-Ausführung und Deployment-Annahme (P05-02 / #611)
+
+Pro Umgebung ein Linux-Ausführungshost und ein gemeinsamer persistenter Lock-Inode unter storage/app; bestehender Monolith und DEV-Bind-Mount entsprechen diesem Modell. Keine Mehrhost-/Multi-Storage-Fixity-Ausführung vorgesehen. Ein späterer Wechsel erfordert ADR, verteiltes Fencing und Betriebsabnahme vor Aktivierung. CLI ausschließlich mit PCNTL/POSIX, /proc und bekanntem PID-1-Reaper (z. B. Docker --init); aktueller PHP-FPM-Webcontainer ohne Init wird fail closed abgewiesen. Keine Änderung des Webcontainer-Deployments oder automatische Aktivierung. Max. 2 GiB, 1–20 Dateien sequenziell, Default 5; größenabhängige Reader-Deadline max(20, 10+ceil(Bytes/16 MiB)) s, defensiver Cap 180s, Supervisor +2s. Watchdog beendet auch gestoppten Reader bei Deadline oder Reparenting. Nicht unterbrechbare Kernel-I/O bleibt außerhalb absoluter Echtzeitgarantien. Keine DB-Schreibrechte im Reader. Betriebs- und Messnachweise siehe [Handoff](handoffs/2026-12-04-P05-02-fixity-deadline-acceptance.md).
+
 ## Frontend
 Blade SSR als Basis, progressive Enhancement mit JS-Modulen, semantische Links und Formulare funktionieren möglichst ohne JS. Bootstrap-Komponenten und zentrale SCSS-Tokens; bestehende Übersetzungsdateien lang/de,en,es. Assets über Vite, lazy load, responsive Bilder, keine neuen inline-Skripte oder CSS-Duplikate ohne Grund. Barrierefreiheit und echte Browserprüfung nach DESIGN/QUALITY.
 

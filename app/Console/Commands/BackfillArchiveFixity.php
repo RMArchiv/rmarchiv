@@ -23,6 +23,10 @@ final class BackfillArchiveFixity extends Command
     public function handle(ArchiveFixity $fixity): int
     {
         if (config('preservation.fixity_enabled') !== true) return self::FAILURE;
+        if (!ArchiveFixity::workerEnvironmentReady()) {
+            $this->error('Fixity requires a Linux CLI context with an init reaper.');
+            return self::FAILURE;
+        }
         $run = $this->argument('run');
         $after = $this->option('after');
         $limit = $this->option('limit') ?? config('preservation.fixity_batch_size');
