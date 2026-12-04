@@ -67,6 +67,12 @@ final class ArchiveFixity
         return hash('sha256',serialize([$name,$stat['dev'],$stat['ino'],$stat['size'],$stat['mtime'],$stat['ctime']]));
     }
 
+    /** Compare a recorded stat fingerprint without exposing the private hash. */
+    public function snapshotMatches(GamesFile $file,string $snapshot): bool
+    {
+        return $snapshot!=='' && $this->snapshot($file)===$snapshot;
+    }
+
     private function snapshot(GamesFile $file): ?string
     {
         try {

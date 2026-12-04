@@ -4,6 +4,7 @@
 <div class="container" data-archive-status>
     <x-common.page-heading :title="__('preservation.title')" :description="$title" icon="fa-archive">
         <x-slot:actions>
+            <a class="btn btn-secondary" href="{{ route('preservation.duplicates') }}">{{ __('preservation.duplicates_title') }}</a>
             <a class="btn btn-primary" data-provenance-link href="{{ route('preservation.sources',$game_id) }}">{{ __('preservation.provenance') }}</a>
             <a class="btn btn-secondary" href="{{ route('games.show',$game_id) }}">{{ __('preservation.back') }}</a>
         </x-slot:actions>

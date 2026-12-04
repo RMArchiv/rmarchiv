@@ -77,6 +77,8 @@ Route::post('games/{id}/visibility', 'GameController@change_visibility')->name('
 Route::delete('games/{id}/delete', 'GameController@destroy')->name('games.destroy');
 
 //Gamefiles routen
+Route::get('preservation/duplicates', 'ArchiveDuplicatesController@index')->middleware(['auth','throttle:20,1,archive-duplicates'])->name('preservation.duplicates');
+Route::post('preservation/duplicates/{left}/{right}/review', 'ArchiveDuplicatesController@review')->whereNumber(['left','right'])->middleware(['auth','throttle:10,1,archive-duplicates-review'])->name('preservation.duplicates.review');
 Route::get('preservation/games/{game}', 'ArchiveStatusController@show')->whereNumber('game')->middleware(['auth','throttle:30,1,archive-status'])->name('preservation.status');
 Route::prefix('preservation/games/{game}/sources')->middleware('auth')->group(function () {
     Route::get('/', 'ArchiveProvenanceController@index')->whereNumber('game')->middleware('throttle:30,1,archive-source-read')->name('preservation.sources');

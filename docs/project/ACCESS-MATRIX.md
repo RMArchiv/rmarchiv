@@ -136,6 +136,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `games/{id}/developer/delete` | `GameController@destroy_developer` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{id}/edit` | `GameController@edit` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{id}/gamefiles` | `GameFileController@create` | web | GamePolicy update; validated date/version/filetype/language; owner+game+extension-bound staging for POST |
+| GET\|HEAD | `preservation/duplicates` | `ArchiveDuplicatesController@index` | web, auth, throttle | admin/owner, visible games, fresh receipts, private paginated review, no-store, no public hashes |
+| POST | `preservation/duplicates/{left}/{right}/review` | `ArchiveDuplicatesController@review` | web, auth, throttle | admin/owner, fresh evidence, revision and explicit confirmation, append-only audit, CSRF, no deletion/merging |
 | GET\|HEAD | `preservation/games/{game}` | `ArchiveStatusController@show` | web, auth, throttle | admin/owner, fresh visibility policy, internal checklist, private no-store, no source payload |
 | GET\|HEAD | `preservation/games/{game}/sources` | `ArchiveProvenanceController@index` | web, auth, throttle | admin/owner, game visibility and source/file binding, private paginated provenance history, no-store |
 | GET\|HEAD | `preservation/games/{game}/sources/create` | `ArchiveProvenanceController@create` | web, auth, throttle | admin/owner, game visibility and source/file binding, private form, no-store |
