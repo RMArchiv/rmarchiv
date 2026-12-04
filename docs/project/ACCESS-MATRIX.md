@@ -200,9 +200,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `mv-player/{gamefileid}/saves/{slot}` | `PlayerMvController@saveSlot` | web, auth, throttle:60,1 | current session and scoped bridge capability; own file/slot; CSRF and existing size limit |
 | GET\|HEAD | `playermv/{gamefileid}/{filename}` | `PlayerMvController@deliver` | web, auth | auth; play; matching index and path; inert legacy byte download, nosniff and attachment |
 | GET\|HEAD | `playtime` | `PlaytimeController@index` | web, auth | auth; previously empty; explicit 501 |
-| GET\|HEAD | `playtime/game/{game_id}` | `PlaytimeController@show` | web, auth | auth; previously empty; explicit 501 |
-| GET\|HEAD | `playtime/game/{game_id}/add` | `PlaytimeController@add` | web, auth | auth; previously empty; explicit 501 |
-| POST | `playtime/game/{game_id}/store` | `PlaytimeController@store` | web, auth | auth; POST + CSRF; explicit 501, no mutation; GET/HEAD 405; implementation P04-04 |
+| GET\|HEAD | `playtime/game/{game_id}` | `PlaytimeController@show` | web, auth, throttle | auth; feature enabled, own visible game, read-only form, private no-store, otherwise 501 |
+| GET\|HEAD | `playtime/game/{game_id}/add` | `PlaytimeController@add` | web, auth, throttle | auth; feature enabled, own visible game, read-only form, private no-store, otherwise 501 |
+| POST | `playtime/game/{game_id}/store` | `PlaytimeController@store` | web, auth, throttle | auth; POST + CSRF; feature enabled, validated own absolute correction with revision, private no-store, otherwise 501; GET/HEAD 405 |
 | GET\|HEAD | `playtime/data/games/{game}` | `PlaytimeDataController@show` | web, auth, throttle | enabled; own manual/automatic totals, visible game, JSON, no-store |
 | POST | `playtime/data/games/{game}/manual` | `PlaytimeDataController@manual` | web, auth, throttle | enabled; own absolute correction, revision, JSON, CSRF, no-store |
 | POST | `playtime/data/sessions/start` | `PlaytimeDataController@start` | web, auth, throttle | separate session opt-in; own game/file, play policy, JSON, CSRF, no-store |

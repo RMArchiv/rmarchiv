@@ -12,6 +12,7 @@
                     @auth
                         @can('viewAny', \App\Models\UserGameState::class)
                             <a class="btn btn-secondary" data-library-link href="{{ route('library.edit',$game->id) }}"><i class="fa fa-bookmark" aria-hidden="true"></i> {{ __('library.edit') }}</a>
+                            @if(config('playtime.enabled') === true)<a class="btn btn-secondary" data-playtime-link href="{{ route('playtime.show',$game->id) }}"><i class="fa fa-clock-o" aria-hidden="true"></i> {{ __('playtime.title') }}</a>@endif
                         @endcan
                         <div class="dropdown">
                             <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">

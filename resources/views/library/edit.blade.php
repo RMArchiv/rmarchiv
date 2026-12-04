@@ -6,6 +6,7 @@
         <x-slot:actions><a class="btn btn-secondary" href="{{ route('games.show',$entry->id) }}">{{ __('app.games') }}: {{ $entry->title }}</a><a class="btn btn-secondary" href="{{ route('library.index') }}">{{ __('library.title') }}</a></x-slot:actions>
     </x-common.page-heading>
     <p>{{ __('library.private') }}</p>
+    @if(config('playtime.enabled') === true)<p><a class="btn btn-secondary" data-playtime-link href="{{ route('playtime.show',$entry->id) }}"><i class="fa fa-clock-o" aria-hidden="true"></i> {{ __('playtime.title') }}</a></p>@endif
     @if(session('library_saved'))<p role="status" class="alert alert-success" data-library-saved>{{ __('library.saved') }}</p>@endif
     @if($invalid)<p role="alert" class="alert alert-danger">{{ __('library.invalid') }}</p>@endif
     <section class="card card-body mb-3">

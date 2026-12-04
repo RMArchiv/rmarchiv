@@ -34,7 +34,7 @@
                     <h2 class="h5">@if($state->game)<a href="{{ route('games.show',$state->game_id) }}">{{ $state->game->title }}</a>@else{{ __('library.hidden',['id'=>$state->game_id]) }}@endif</h2>
                     <p class="mb-1">{{ __('library.statuses.'.($state->status ?? 'none')) }} @if($state->favorite)<span class="ms-2"><i class="fa fa-star" aria-hidden="true"></i> {{ __('library.favorite') }}</span>@endif</p>
                 </div>
-                @if($state->game)<a class="btn btn-secondary" href="{{ route('library.edit',$state->game_id) }}">{{ __('library.edit') }}</a>@endif
+                @if($state->game)<div class="d-flex flex-wrap gap-2"><a class="btn btn-secondary" href="{{ route('library.edit',$state->game_id) }}">{{ __('library.edit') }}</a>@if(config('playtime.enabled') === true)<a class="btn btn-secondary" data-playtime-link href="{{ route('playtime.show',$state->game_id) }}">{{ __('playtime.title') }}</a>@endif</div>@endif
             </div>
             @if($state->note !== null)<p class="mt-2 mb-2 text-break" style="white-space:pre-wrap" data-library-note>{{ $state->note }}</p>@endif
             @if($state->game)
