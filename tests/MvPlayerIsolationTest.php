@@ -96,6 +96,59 @@ final class MvPlayerIsolationTest extends TestCase
         $this->travelBack();
     }
 
+    public function test_playtime_bridge_is_disabled_by_default_and_scoped_to_current_runtime(): void
+    {
+        [$user, $other, $game, $foreign] = $this->fixture();
+        config(['player.mv_runtime_enabled'=>true,'session.driver'=>'database',
+            'library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true]);
+        $this->actingAs($user)->withSession(['_token'=>'fixture-csrf-token']);
+        $path='/playermv/'.$game['file'].'/play';
+        $base='/playtime/data/mv/'.$game['file'];
+        $key='00000000-0000-4000-8000-000000000001';
+        $start=['game_id'=>$game['game'],'gamefile_id'=>$game['file'],'session_key'=>$key,'generation'=>0];
+        $launch=$this->get($path)->assertOk()->assertDontSee('data-mv-playtime',false);
+        $cookie=$launch->getCookie(config('session.cookie'));
+        $this->withCookie(config('session.cookie'),$cookie->getValue())->withCredentials();
+        $headers=['X-MV-Ticket'=>$launch->viewData('ticket'),'X-MV-Bridge'=>$launch->viewData('bridge')];
+        $this->postJson($base.'/start',$start,$headers)->assertNotFound();
+        config(['playtime.mv_tracking_enabled'=>true]);
+        $launch=$this->get($path)->assertOk()->assertSee('data-mv-playtime',false)
+            ->assertDontSee('allow-same-origin')->assertDontSee('stats.rmarchiv.de');
+        $cookie=$launch->getCookie(config('session.cookie'));
+        $this->withCookie(config('session.cookie'),$cookie->getValue())->withCredentials();
+        $ticket=$launch->viewData('ticket');
+        $headers=['X-MV-Ticket'=>$ticket,'X-MV-Bridge'=>$launch->viewData('bridge')];
+        $runtime=$this->get('/mv-runtime/'.$game['file'].'/'.$ticket.'/index.html')->assertOk()
+            ->assertSee('playtime-pulse')->assertDontSee('X-CSRF-TOKEN')->assertDontSee('playtime/data/mv');
+        $this->assertStringNotContainsString('allow-same-origin',$runtime->headers->get('Content-Security-Policy'));
+        $this->assertDatabaseCount('play_sessions',0);
+        $this->app->instance(VerifyCsrfToken::class,new class($this->app,$this->app['encrypter']) extends VerifyCsrfToken {
+            protected function runningUnitTests() {return false;}
+        });
+        $this->postJson($base.'/start',$start,$headers)->assertStatus(419);
+        $headers['X-CSRF-TOKEN']='fixture-csrf-token';
+        $this->postJson($base.'/start',$start,['X-CSRF-TOKEN'=>'fixture-csrf-token'])->assertNotFound();
+        $this->postJson($base.'/start',array_replace($start,['game_id'=>$foreign['game'],'gamefile_id'=>$foreign['file']]),$headers)->assertNotFound();
+        $this->postJson($base.'/start',$start,$headers)->assertOk()->assertJsonPath('data.state','active');
+        $this->travel(15)->seconds();
+        $heartbeat=['session_key'=>$key,'sequence'=>1,'event'=>'heartbeat','generation'=>0];
+        $this->postJson($base.'/event',$heartbeat,$headers)->assertOk()->assertJsonPath('data.seconds',15)
+            ->assertHeader('Cache-Control','no-store, private');
+        $this->postJson($base.'/event',$heartbeat,$headers)->assertOk()->assertJsonPath('data.seconds',15);
+        $foreignKey='00000000-0000-4000-8000-000000000002';
+        app(\App\Services\PlaySessions::class)->start($user,$foreign['game'],$foreign['file'],$foreignKey);
+        $event=['session_key'=>$foreignKey,'sequence'=>1,'event'=>'heartbeat','generation'=>0];
+        $this->postJson($base.'/event',$event,$headers)->assertNotFound();
+        $this->postJson($base.'/event',array_replace($event,['session_key'=>$key,'sequence'=>2]),$headers)->assertConflict();
+        $this->postJson($base.'/start',$start,array_replace($headers,['X-MV-Bridge'=>'wrong']))->assertForbidden();
+        config(['playtime.mv_tracking_enabled'=>false]);
+        $this->postJson($base.'/event',$event,$headers)->assertNotFound();
+        config(['playtime.mv_tracking_enabled'=>true]);
+        $this->travel(121)->minutes();
+        $this->postJson($base.'/event',$event,$headers)->assertNotFound();
+        $this->assertDatabaseCount('play_sessions',2);
+    }
+
     public function test_save_bridge_requires_current_account_session_csrf_and_file(): void
     {
         [$user, $other, $game, $foreign] = $this->fixture();

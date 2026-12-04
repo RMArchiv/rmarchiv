@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PlaytimeClient,easyRpgReady} from '../../resources/assets/js/playtimeClient.js';
+import {MvPlaytimeSignal} from '../../resources/assets/js/mvPlaytimeSignal.js';
 
 function fixture() {
     let time=0, generation=4, fail=false;
@@ -102,4 +103,34 @@ test('EasyRPG readiness needs actual advancing frame counter and canvas',()=>{
     assert.equal(easyRpgReady(runtime,canvas,sample,4001),false);
     runtime.aborted=false;
     assert.equal(easyRpgReady(runtime,{...canvas,tagName:'IMG'},sample,4002),false);
+});
+
+test('MV pulse is bound to the opaque frame and channel, with strict shape',()=>{
+    const frame={contentWindow:{}};
+    const signal=new MvPlaytimeSignal(frame,'fixture-channel');
+    const valid={source:frame.contentWindow,origin:'null',data:{channel:'fixture-channel',type:'playtime-pulse',active:true}};
+    for (const event of [{...valid,source:{}},{...valid,origin:'https://example.invalid'},
+        {...valid,data:{...valid.data,channel:'foreign'}},{...valid,data:{...valid.data,active:1}},
+        {...valid,data:{...valid.data,seconds:1000}}]) {
+        assert.equal(signal.receive(event,1000,true),false);
+    }
+    assert.equal(signal.receive(valid,1000,false),false);
+    assert.equal(signal.eligible(1000,true),false);
+    assert.equal(signal.receive(valid,1000,true),true);
+    assert.equal(signal.eligible(1000,false),false);
+    assert.equal(signal.receive(valid,1100,true),false);
+    assert.equal(signal.eligible(3500,true),true);
+    assert.equal(signal.eligible(3501,true),false);
+    signal.reset();
+    assert.equal(signal.eligible(1000,true),false);
+});
+
+test('MV stop pulse takes effect immediately even within rate window',()=>{
+    const frame={contentWindow:{}}, signal=new MvPlaytimeSignal(frame,'fixture');
+    const event=active=>({source:frame.contentWindow,origin:'null',data:{channel:'fixture',type:'playtime-pulse',active}});
+    assert.equal(signal.receive(event(true),1000,true),true);
+    assert.equal(signal.receive(event(false),1001,true),true);
+    assert.equal(signal.eligible(1001,true),false);
+    assert.equal(signal.receive(event(true),1002,true),false);
+    assert.equal(signal.receive(event(true),1501,true),true);
 });

@@ -220,6 +220,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P04-04.05 | [#598](https://github.com/RMArchiv/rmarchiv/issues/598) | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Privater Spielzeitexport und kontrollierter Session-Ablauf |
 | P04-04.06 | [#599](https://github.com/RMArchiv/rmarchiv/issues/599) | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Spielzeitlöschung und Aufbewahrung mit Replay-Schutz |
 | P04-04.07 | [#601](https://github.com/RMArchiv/rmarchiv/issues/601) | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Aktivitätsgebundene automatische Spielzeit im EasyRPG-Player |
+| P04-04.08 | [#602](https://github.com/RMArchiv/rmarchiv/issues/602) | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | MV-Spielzeitadapter innerhalb bestehender Sandbox-Grenze |
 | P04-05.01 | [#600](https://github.com/RMArchiv/rmarchiv/issues/600) | [#414](https://github.com/RMArchiv/rmarchiv/issues/414) | Private spielübergreifende Spielzeitübersicht |
 
 ## Pflege

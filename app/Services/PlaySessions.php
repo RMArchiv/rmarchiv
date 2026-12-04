@@ -73,16 +73,16 @@ final class PlaySessions
     }
 
     /** Client supplies intent and monotonic sequence only, never timestamps or duration. */
-    public function event(User $actor,string $key,int $sequence,string $event,int $generation=0): array
+    public function event(User $actor,string $key,int $sequence,string $event,int $generation=0,?int $expectedFileId=null): array
     {
         $key=$this->key($key);
         abort_unless($sequence>=1 && $sequence<=4294967295 && in_array($event,['heartbeat','pause','resume','end'],true),422);
-        return DB::transaction(function () use ($actor,$key,$sequence,$event,$generation) {
+        return DB::transaction(function () use ($actor,$key,$sequence,$event,$generation,$expectedFileId) {
             $actor=$this->actor($actor,true);
             app(PlaytimeGeneration::class)->requireCurrent($actor,$generation);
             $query=$this->owned($actor)->where('session_key',$key);
             $row=$query->lockForUpdate()->first();
-            abort_unless($row,404);
+            abort_unless($row && ($expectedFileId===null || (int)$row->gamefile_id===$expectedFileId),404);
             $this->file($actor,(int)$row->game_id,(int)$row->gamefile_id);
             $last=(int)$row->last_sequence;
             if ($sequence===$last && $event===$row->last_event) return $this->snapshot($row);

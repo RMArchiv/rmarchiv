@@ -11,6 +11,22 @@
     <iframe id="mv-frame" title="{{ trans('app.webplayer') }}" sandbox="allow-scripts"
         referrerpolicy="no-referrer" allow="fullscreen; gamepad" allowfullscreen
         style="display:block;width:100%;height:min(75vh,720px);border:0;background:#000"></iframe>
+                    @if($playtimeTracking ?? false)
+                        <section class="card-body border-top" hidden data-mv-playtime
+                            data-game-id="{{ $game->id }}" data-file-id="{{ $gamefileid }}"
+                            data-privacy-url="{{ route('playtime.data.privacy',[],false) }}"
+                            data-channel="{{ $bridge }}" data-ticket="{{ $ticket }}"
+                            data-start-url="{{ route('playtime.data.mv.start',$gamefileid,false) }}"
+                            data-event-url="{{ route('playtime.data.mv.event',$gamefileid,false) }}"
+                            data-csrf="{{ csrf_token() }}"
+                            @foreach(['off','arming','waiting','active','paused','stopped','failed','enable','disable'] as $label)
+                                data-{{ $label }}-label="{{ __('playtime.tracking_'.$label) }}"
+                            @endforeach>
+                            <p>{{ __('playtime.tracking_help') }} <a href="{{ route('playtime.privacy') }}">{{ __('playtime.privacy_title') }}</a></p>
+                            <button type="button" class="btn btn-secondary">{{ __('playtime.tracking_enable') }}</button>
+                            <p role="status" aria-live="polite" class="mt-2 mb-0">{{ __('playtime.tracking_off') }}</p>
+                        </section>
+                    @endif
     </section>
 </div>
 <script>
@@ -29,7 +45,9 @@
     let loaded = false;
     let pending = 0;
     let queue = Promise.resolve();
-    const timeout = setTimeout(() => { status.textContent = errors[1]; }, 30000);
+    const failRuntime = () => { frame.dataset.runtimeState = 'failed'; status.textContent = errors[1]; };
+    const timeout = setTimeout(failRuntime, 30000);
+    frame.addEventListener('load', () => { if (frame.dataset.runtimeState === 'initialized') failRuntime(); });
     const reply = (data) => frame.contentWindow.postMessage({channel, ...data}, '*');
     window.addEventListener('message', async event => {
         if (event.source !== frame.contentWindow || event.origin !== 'null'
@@ -45,15 +63,16 @@
                 reply({type:'loaded', saves});
                 // Wait for the engine to confirm that its save hooks are ready.
             } catch (_) {
-                status.textContent = errors[1];
+                failRuntime();
                 reply({type:'failed'});
             }
         } else if (message.type === 'initialized' && loaded) {
             clearTimeout(timeout);
+            if (frame.dataset.runtimeState !== 'failed') frame.dataset.runtimeState = 'initialized';
             status.textContent = '';
         } else if (message.type === 'init-failed') {
             clearTimeout(timeout);
-            status.textContent = errors[1];
+            failRuntime();
         } else if (message.type === 'save') {
             const reject = () => {
                 status.textContent = errors[0];

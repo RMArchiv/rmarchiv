@@ -112,19 +112,49 @@ final class PlaytimeDataController extends Controller
         return response()->json(['data'=>$data]);
     }
 
+    public function mvStart(Request $request,string $file,PlaySessions $sessions): JsonResponse
+    {
+        $this->authorizeMv($request,$file);
+        return $this->startFor($request,$sessions,$this->gameId($file));
+    }
+
+    public function mvEvent(Request $request,string $file,PlaySessions $sessions): JsonResponse
+    {
+        $this->authorizeMv($request,$file);
+        return $this->eventFor($request,$sessions,$this->gameId($file));
+    }
+
+    private function authorizeMv(Request $request,string $file): void
+    {
+        $this->guard($request,true);
+        abort_unless(config('playtime.mv_tracking_enabled')===true,404);
+        app(\App\Services\MvPlayerSession::class)->authorizeBridge($request,$file);
+    }
+
     public function start(Request $request,PlaySessions $sessions): JsonResponse
+    {
+        return $this->startFor($request,$sessions);
+    }
+
+    private function startFor(Request $request,PlaySessions $sessions,?int $file=null): JsonResponse
     {
         $this->guard($request,true);
         $input=$this->payload($request,['game_id'=>'integer','gamefile_id'=>'integer','session_key'=>'string','generation'=>'integer']);
         abort_unless($input['game_id']>0 && $input['game_id']<=4294967295
             && $input['gamefile_id']>0 && $input['gamefile_id']<=4294967295,422);
+        abort_unless($file===null || $file===$input['gamefile_id'],404);
         return response()->json(['data'=>$sessions->start($request->user(),$input['game_id'],$input['gamefile_id'],$input['session_key'],$input['generation'])]);
     }
 
     public function event(Request $request,PlaySessions $sessions): JsonResponse
     {
+        return $this->eventFor($request,$sessions);
+    }
+
+    private function eventFor(Request $request,PlaySessions $sessions,?int $file=null): JsonResponse
+    {
         $this->guard($request,true);
         $input=$this->payload($request,['session_key'=>'string','sequence'=>'integer','event'=>'string','generation'=>'integer']);
-        return response()->json(['data'=>$sessions->event($request->user(),$input['session_key'],$input['sequence'],$input['event'],$input['generation'])]);
+        return response()->json(['data'=>$sessions->event($request->user(),$input['session_key'],$input['sequence'],$input['event'],$input['generation'],$file)]);
     }
 }

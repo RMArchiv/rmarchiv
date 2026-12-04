@@ -53,6 +53,43 @@
             DataManager.saveGlobalInfo(globalInfo);
             if (typeof start === 'function') start.call(window);
             send({type:'initialized'});
+            @if($playtimeTracking ?? false)
+            // Hints only: this hook shares an untrusted realm with the archived game.
+            // No website credentials, API paths, key values or activity timestamps are sent.
+            let lastInput = -Infinity, lastFrame = null, lastFrameChange = -Infinity;
+            const running = () => {
+                const scene = window.SceneManager?._scene;
+                const graphics = window.Graphics;
+                return !!scene && !!scene.isStarted?.() && !!graphics?._canvas
+                    && graphics._canvas.isConnected && Number.isFinite(graphics.frameCount);
+            };
+            for (const type of ['pointerdown','touchstart','keydown']) {
+                window.addEventListener(type, event => {
+                    if (event.isTrusted && !document.hidden && document.hasFocus() && running()) lastInput=performance.now();
+                }, {capture:true,passive:true});
+            }
+            const reset = () => {lastInput=-Infinity; send({type:'playtime-pulse',active:false});};
+            window.addEventListener('blur',reset);
+            document.addEventListener('visibilitychange',reset);
+            window.addEventListener('pagehide',reset);
+            window.addEventListener('error',reset);
+            setInterval(() => {
+                const now=performance.now();
+                let active=false;
+                try {
+                    if (!document.hidden && document.hasFocus() && running()) {
+                        const frame=Graphics.frameCount;
+                        if (lastFrame!==null && frame!==lastFrame) lastFrameChange=now;
+                        lastFrame=frame;
+                        try {
+                            if (Array.from(navigator.getGamepads?.() || []).some(p=>p && (p.buttons.some(b=>b.pressed) || p.axes.some(a=>Math.abs(a)>0.25)))) lastInput=now;
+                        } catch (_) {}
+                        active=now-lastFrameChange<=2000 && now-lastInput<30000;
+                    } else {lastInput=-Infinity;lastFrame=null;lastFrameChange=-Infinity;}
+                } catch (_) {lastInput=-Infinity;lastFrame=null;lastFrameChange=-Infinity;}
+                send({type:'playtime-pulse',active});
+            },1000);
+            @endif
         } catch (_) { fail(); }
     });
     window.addEventListener('load', () => send({type:'ready'}), {once:true});

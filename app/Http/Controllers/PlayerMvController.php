@@ -38,7 +38,14 @@ class PlayerMvController extends Controller
             'frameUrl' => route('playermv.runtime', [$gamefileid, $session['ticket'], 'index.html']),
             'bridge' => $session['bridge'],
             'ticket' => $session['ticket'],
+            'playtimeTracking' => $this->trackingEnabled() && $request->query()===[],
         ])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    private function trackingEnabled(): bool
+    {
+        return config('library.enabled')===true && config('playtime.enabled')===true
+            && config('playtime.sessions_http_enabled')===true && config('playtime.mv_tracking_enabled')===true;
     }
 
     public function runtime(Request $request, string $gamefileid, string $ticket, string $filename)
@@ -59,7 +66,7 @@ class PlayerMvController extends Controller
         if ($filename === 'index.html') {
             $url = parse_url($prefix);
             $parentOrigin = $url['scheme'].'://'.$url['host'].(isset($url['port']) ? ':'.$url['port'] : '');
-            $hook = view('playermv.runtime-hook', ['bridge' => $bridge, 'parentOrigin' => $parentOrigin])->render();
+            $hook = view('playermv.runtime-hook', ['bridge' => $bridge, 'parentOrigin' => $parentOrigin, 'playtimeTracking' => $this->trackingEnabled()])->render();
             return response($content.$hook, 200, $headers + ['Content-Type' => 'text/html; charset=UTF-8']);
         }
 
