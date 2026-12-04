@@ -1,0 +1,15 @@
+# Übergabe P04-04 — private manuelle Spielzeit (#594)
+
+Ausgang 23a012c0, dev sauber und synchron. #593 Implementierung 87ba5dc5, CI 47236288439 success, Browserabnahme bereits belegt, Issue geschlossen. P04-03 fachliche Teilabnahmematrix aktualisiert; Abhängigkeiten/Gates weiterhin offen. #594 vor Umsetzung angelegt, unabhängiger Serverteil nach ADR-0007, P04-04 IN_PROGRESS.
+
+## Umsetzung
+
+Additive Tabelle user_manual_playtimes mit genau einem privaten kumulativen manuellen Gesamtwert in Sekunden je Nutzer/Spiel (Unique), FK auf users/games mit Cascade bei Hard-Delete, keine Ableitung aus Saves/Downloads/Status oder Dateizuordnung, kein Backfill. Sekunden 0 bis 315360000 (10 Jahre als technische Plausibilitätsgrenze, keine gemessene Zeit), Revision monoton, DB-Checks und Validierung trotz legacy non-strict. Manueller Wert getrennt von künftigen automatischen Sessions und Dateisummen, später getrennt ausweisen. ManualPlaytime-Service mit frischem Actor, Library-/Playtime-Flag und Ban-Grenze, aktueller Game-Visibility, User-Lock und Game-/Row-Lock, absolute Korrektur statt addierbarer Deltas. Revision 0 für fehlenden Eintrag, stale abweichende Änderung 409, gleiche Wiederholung ohne neue Mutation, Nullkorrektur erhält Revision gegen alte Requests. Eigener Export auch bei inzwischen nicht sichtbarem Spiel ohne Katalogdaten; kein fremder Export, keine öffentliche Serialisierung, keine neuen HTTP-Routen. Expliziter separater Lösch-/Datenschutzvertrag für nicht sichtbare Spiele und Aufbewahrung noch zu ergänzen, nicht als vollständige Datenschutzerfüllung ausgeben. config/playtime.php RMARCHIV_PLAYTIME_ENABLED default false, zusätzlich library.enabled erforderlich. Keine Aktivierung oder Änderung an Playern/Legacy-501-Platzhaltern.
+
+## Tests und DEV
+
+Erster Testlauf wegen Namenskonflikt mit finaler PHPUnit-status()-Methode abgebrochen, Testhelper umbenannt. Final isoliert ManualPlaytimeTest|LibraryHttpTest|HttpMutationTest|RemainingAccessPolicyTest|CollectionVisibilityTest: 21 Tests/613 Assertions grün. Get/Replace/Clear, Retry/Stale, Null/Max/ungültige Werte, Ban/NSFW/Flag, fremder Admin ohne fremden Wert, eigener Export, Unique/FK/Check. Kein Live-Schreibtest, keine UI-Änderung. DEV-Mount und DB-Alias verifiziert, migrate --pretend ausschließlich neue Tabelle und ihre Constraints, gezielte additive Migration erfolgreich, Schema/FK/Unique verifiziert. Keine Altspalten/-zeilen geändert. DEV / HTTP 200 und /playtime Gast 302, PHP-Lint grün. Test-DB/Netz entfernt. Kein Produktionszugriff.
+
+## Rest und Rückrolle
+
+#594 bis CI offen. Nächster Fokus privater Session-Vertrag mit serverseitiger Zeitbasis, Heartbeat-/Pause-/Timeout-/Mehrtab-Regeln und idempotenten Ereignissen; danach manuelle HTTP-/UI-Korrektur, private Export-/Lösch- und Retention-Regeln, getrennte Game/File-Aggregate und tatsächliche Playerabnahme. Keine automatische Tracking-Freigabe. Bei Rückrolle Featureflags aus lassen, Code gezielt zurücknehmen und Tabelle erhalten (down absichtlich nicht destruktiv). P04-01/02/03 und sämtliche Gates weiter offen. Keine Produktion.
