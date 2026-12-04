@@ -387,6 +387,9 @@ Route::middleware('auth')->prefix('playtime/data')->group(function () {
     Route::post('sessions/event', 'PlaytimeDataController@event')->middleware('throttle:60,1,playtime-event')->name('playtime.data.event');
 });
 
+Route::get('playtime/privacy', 'PlaytimePrivacyController@show')->middleware(['auth','throttle:30,1,playtime-privacy'])->name('playtime.privacy');
+Route::post('playtime/privacy/erase', 'PlaytimePrivacyController@erase')->middleware(['auth','throttle:3,1,playtime-erase'])->name('playtime.privacy.erase');
+
 //Playtime Routen
 Route::get('playtime', [\App\Http\Controllers\PlaytimeController::class, 'index'])->middleware('auth')->name('playtime.index');
 Route::get('playtime/game/{game_id}', [\App\Http\Controllers\PlaytimeController::class, 'show'])->middleware(['auth','throttle:60,1,playtime-view'])->name('playtime.show');

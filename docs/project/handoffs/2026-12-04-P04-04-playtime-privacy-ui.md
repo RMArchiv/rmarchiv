@@ -1,0 +1,15 @@
+# Übergabe P04-04 — native Spielzeit-Datenschutzoberfläche (#599)
+
+Ausgang 822000c9, dev sauber und synchron. #596 ursprünglicher CI-Lauf 47241341046 cancelled, nachfolgende vollständige CI 47243501162 success einschließlich HTTP-Regression, Issue geschlossen. #597 CI 47242244026 success, DEV-Flagblocker und Browserabnahme der manuellen Korrektur offen. #598 CI 47242798096 success und autorisierter DEV-Export-Download belegt, Issue geschlossen. #599 Löschvertrag CI 47243501162 success, Teilumfang weiterhin offen.
+
+## Umsetzung
+
+Native GET /playtime/privacy und POST /playtime/privacy/erase. Kontomenü unabhängig von Erfassungsflags, zusätzliche Links aus Bibliothek und manueller Spielzeitseite. Auth, vorhandene Ban-Grenze, keine Query-/fremden Owner-Parameter, native CSRF-Middleware, gemeinsame Rate-Limit-Buckets mit JSON-Vertrag (30/min Ansicht, 3/min Löschung), explizit ungecheckte Pflichtbestätigung, aktuelle Generation, bestehender transaktionaler Löschservice. 422 mit sichtbarer Rückmeldung, 409 mit neuer Generation und erneuter ungesetzter Bestätigung; kein automatischer Replay, kein Flash privater Daten. Download-Link auf bestehenden JSON-Export. DE/EN/ES, native Form ohne JS, bestehende Cards/Tokens/Heading, no-store/noindex/no-referrer, kein Canonical oder Matomo. Hinweis auf aktive DB und mögliche Sicherungskopien, keine Zusicherung über noch nicht abgenommene Backup-Retention. Keine neue Migration/Abhängigkeit, keine Player-/Tracking-Aktivierung.
+
+## Abnahme
+
+Isolierte Regression PlaytimePrivacyUiTest|PlaytimePrivacyTest|PlaytimeUiTest|PlaytimeHttpTest|PlaySessionConcurrencyTest|PlaySessionsTest|ManualPlaytimeTest|LibraryHttpTest|HttpMutationTest|RemainingAccessPolicyTest|CollectionVisibilityTest|RouteInventoryTest: 34 Tests/928 Assertions grün. Gast, CSRF, fehlende Bestätigung, Flags aus, bestätigte Löschung, fremde Daten/Spiele erhalten, alter Löschrequest 409 ohne Löschung neu erfasster Werte. Test-DB/Netz entfernt. PHP-Lint, 263 kompilierte Views lint, route/view:clear. Autorisierter DEV-Browser scripts/dev-playtime-privacy-browser.cjs erfolgreich: 320/390/768/1024/1440px in Classic/Modern (10 Layouts), 4 scoped axe-Audits, private Header/kein Canonical, Kontomenü-Link, ungecheckte Pflichtbestätigung, echte JSON-Datei rmarchiv-playtime.json (leerer QA-Bestand), Gast/Login und Export 401. Nichtleerer Export isoliert getestet. Browser-Request-Allowlist lässt ausschließlich GET/HEAD und Login-POST zu, keine Löschung abgesendet, keine Zugangsdaten ausgegeben. Kein Live-Schreibtest, keine Produktion.
+
+## Rest
+
+#599 bleibt bis eigener Parallelitätsprüfung Erase/Start bzw. Erase/Manual und Aufbewahrungs-/CI-Abnahme offen. Rohdatenhaltung, Backup-Retention und Auskunft für gesperrte Konten nicht abschließend entschieden; keine automatische Löschung. #597 manuelle Oberfläche weiterhin nicht auf DEV aktiviert (vorheriger Toolblocker, nicht umgangen). Nächster Fokus Löschparallelität, abgestimmte Retention, dann Übersicht und Player. Rückrolle gezielter UI-/Controller-/Route-Revert, Generation/Private Tabellen und bestehende JSON-Privacy-Funktionen erhalten; Tracking-Flags aus. P04-04 IN_PROGRESS.

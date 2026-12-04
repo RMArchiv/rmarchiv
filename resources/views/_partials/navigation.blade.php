@@ -96,6 +96,7 @@
                             <x-common.nav-link path="/savegames/manager" :label="__('app.savegame_manager')" />
                             <x-common.nav-link path="/reports" :label="__('navigation.reported_games')" />
                             <x-common.nav-link path="/user_settings" :label="__('app.user_settings')" />
+                            <x-common.nav-link path="/playtime/privacy" :label="__('playtime.privacy_title')" />
                             <form method="POST" action="{{ route('logout') }}" class="m-0">@csrf<button type="submit" class="rm-nav-link">{{ __('app.logout') }}</button></form>
                         </div>
                     </details></li>
