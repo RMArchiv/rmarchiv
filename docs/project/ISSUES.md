@@ -214,6 +214,7 @@ Eingerichtet am 2026-12-01 auf ausdrücklichen Nutzerwunsch. Repository: [RMArch
 | P04-03.04 | [#592](https://github.com/RMArchiv/rmarchiv/issues/592) | [#412](https://github.com/RMArchiv/rmarchiv/issues/412) | Individuelle Reihenfolge und gemeinsame Duplikatvermeidung |
 | P04-03.05 | [#593](https://github.com/RMArchiv/rmarchiv/issues/593) | [#412](https://github.com/RMArchiv/rmarchiv/issues/412) | Explizite öffentliche Sammlungsfreigabe und Share-Abnahme |
 | P04-04.01 | [#594](https://github.com/RMArchiv/rmarchiv/issues/594) | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Privates Datenmodell und korrigierbare manuelle Spielzeit |
+| P04-04.02 | [#595](https://github.com/RMArchiv/rmarchiv/issues/595) | [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Privater serverseitiger Spielsession-Vertrag |
 
 ## Pflege
 
