@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Models\Game;
 use App\Services\ManualPlaytime;
 use App\Services\PlaySessions;
+use App\Services\PlaytimeGeneration;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -48,18 +49,19 @@ final class PlaytimeController extends Controller
         $this->guard($request);
         $game=$this->gameId($game_id);
         $manual->get($request->user(),$game);
-        abort_if($request->query()!==[] || array_diff(array_keys($request->all()),['_token','hours','minutes','seconds','revision']),422);
+        abort_if($request->query()!==[] || array_diff(array_keys($request->all()),['_token','hours','minutes','seconds','revision','generation']),422);
         try {
-            $data=Validator::make($request->only(['hours','minutes','seconds','revision']),[
+            $data=Validator::make($request->only(['hours','minutes','seconds','revision','generation']),[
                 'hours'=>['required','integer','min:0','max:87600'],
                 'minutes'=>['required','integer','min:0','max:59'],
                 'seconds'=>['required','integer','min:0','max:59'],
                 'revision'=>['required','integer','min:0','max:'.PHP_INT_MAX],
+                'generation'=>['required','integer','min:0','max:'.PHP_INT_MAX],
             ])->validate();
             $manual->replace($request->user(),$game,[
                 'seconds'=>(int)$data['hours']*3600+(int)$data['minutes']*60+(int)$data['seconds'],
                 'revision'=>(int)$data['revision'],
-            ]);
+            ],(int)$data['generation']);
         } catch (ValidationException $e) {
             $draft=[];
             foreach (['hours','minutes','seconds'] as $field) {
@@ -78,9 +80,10 @@ final class PlaytimeController extends Controller
 
     private function form(Request $request,int $game,ManualPlaytime $manual,PlaySessions $sessions,int $status=200,array $draft=[],array $invalidFields=[])
     {
+        $generation=app(PlaytimeGeneration::class)->current($request->user());
         $state=$manual->get($request->user(),$game);
         $entry=Game::visibleTo($request->user())->findOrFail($game,['id','title','subtitle']);
         $totals=$sessions->totals($request->user(),$game);
-        return response()->view('playtime.show',compact('state','entry','totals','status','draft','invalidFields'),$status);
+        return response()->view('playtime.show',compact('state','entry','totals','status','draft','invalidFields','generation'),$status);
     }
 }

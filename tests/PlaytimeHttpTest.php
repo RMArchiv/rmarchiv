@@ -36,7 +36,7 @@ final class PlaytimeHttpTest extends TestCase
         $other=ArchiveFixtures::account('playtime-http-other','admin');
         $game=ArchiveFixtures::game($owner);
         $url='/playtime/data/games/'.$game['game'];
-        $start=['game_id'=>$game['game'],'gamefile_id'=>$game['file'],'session_key'=>self::KEY];
+        $start=['game_id'=>$game['game'],'gamefile_id'=>$game['file'],'session_key'=>self::KEY,'generation'=>0];
         $this->enable();
         $this->csrf();
         $this->get($url)->assertUnauthorized()->assertHeader('Cache-Control','no-store, private');
@@ -45,13 +45,13 @@ final class PlaytimeHttpTest extends TestCase
         $this->get($url)->assertOk()->assertHeader('Cache-Control','no-store, private')
             ->assertHeader('Referrer-Policy','no-referrer')->assertHeader('X-Robots-Tag','noindex, nofollow')
             ->assertJsonPath('data.manual.seconds',0)->assertJsonPath('data.automatic_seconds',0);
-        $this->postJson($url.'/manual',['seconds'=>120,'revision'=>0])->assertOk()->assertJsonPath('data.revision',1);
-        $this->postJson($url.'/manual',['seconds'=>120,'revision'=>0])->assertOk()->assertJsonPath('data.revision',1);
-        $this->postJson($url.'/manual',['seconds'=>300,'revision'=>0])->assertConflict()->assertHeader('Cache-Control','no-store, private');
+        $this->postJson($url.'/manual',['seconds'=>120,'revision'=>0,'generation'=>0])->assertOk()->assertJsonPath('data.revision',1);
+        $this->postJson($url.'/manual',['seconds'=>120,'revision'=>0,'generation'=>0])->assertOk()->assertJsonPath('data.revision',1);
+        $this->postJson($url.'/manual',['seconds'=>300,'revision'=>0,'generation'=>0])->assertConflict()->assertHeader('Cache-Control','no-store, private');
         $this->freezeSecond();
         $this->postJson(self::START,$start)->assertOk()->assertJsonPath('data.sequence',0);
         $this->travel(20)->seconds();
-        $event=['session_key'=>self::KEY,'sequence'=>1,'event'=>'heartbeat'];
+        $event=['session_key'=>self::KEY,'sequence'=>1,'event'=>'heartbeat','generation'=>0];
         $this->postJson(self::EVENT,$event)->assertOk()->assertJsonPath('data.seconds',20);
         $this->postJson(self::EVENT,$event)->assertOk()->assertJsonPath('data.seconds',20);
         $this->getJson($url)->assertOk()->assertJsonPath('data.manual.seconds',120)
@@ -68,7 +68,7 @@ final class PlaytimeHttpTest extends TestCase
         $banned=ArchiveFixtures::account('playtime-http-banned','member',true);
         $game=ArchiveFixtures::game($owner);
         $url='/playtime/data/games/'.$game['game'];
-        $start=['game_id'=>$game['game'],'gamefile_id'=>$game['file'],'session_key'=>self::KEY];
+        $start=['game_id'=>$game['game'],'gamefile_id'=>$game['file'],'session_key'=>self::KEY,'generation'=>0];
         $this->actingAs($owner);
         $this->csrf();
         $this->getJson($url)->assertNotFound();
@@ -82,11 +82,11 @@ final class PlaytimeHttpTest extends TestCase
             $this->getJson($path)->assertStatus(405);
             $this->postJson($path,[],['X-CSRF-TOKEN'=>'wrong'])->assertStatus(419);
         }
-        foreach ([['seconds'=>true,'revision'=>0],['seconds'=>'12','revision'=>0],['seconds'=>-1,'revision'=>0],['seconds'=>12,'revision'=>0,'user_id'=>$owner->id]] as $input) {
+        foreach ([['seconds'=>true,'revision'=>0,'generation'=>0],['seconds'=>'12','revision'=>0,'generation'=>0],['seconds'=>-1,'revision'=>0,'generation'=>0],['seconds'=>12,'revision'=>0,'generation'=>0,'user_id'=>$owner->id]] as $input) {
             $this->postJson($url.'/manual',$input)->assertUnprocessable()->assertHeader('Cache-Control','no-store, private');
         }
-        $this->postJson($url.'/manual?seconds=12',['seconds'=>12,'revision'=>0])->assertUnprocessable();
-        $this->post($url.'/manual',['seconds'=>12,'revision'=>0])->assertStatus(415);
+        $this->postJson($url.'/manual?seconds=12',['seconds'=>12,'revision'=>0,'generation'=>0])->assertUnprocessable();
+        $this->post($url.'/manual',['seconds'=>12,'revision'=>0,'generation'=>0])->assertStatus(415);
         $this->call('POST',$url.'/manual',[],[],[],['CONTENT_TYPE'=>'application/json','HTTP_X_CSRF_TOKEN'=>'fixture-playtime-csrf'],'{')->assertUnprocessable();
         $this->postJson(self::EVENT,['session_key'=>str_repeat('x',5000),'sequence'=>1,'event'=>'end'])->assertStatus(413);
         $this->getJson('/playtime/data/games/99999999999999999999999')->assertNotFound();

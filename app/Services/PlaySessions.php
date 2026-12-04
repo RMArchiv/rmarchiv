@@ -48,11 +48,12 @@ final class PlaySessions
     }
 
     /** Explicit new session claims the single per-user slot. Never credit the displaced tab. */
-    public function start(User $actor,int $gameId,int $fileId,string $key): array
+    public function start(User $actor,int $gameId,int $fileId,string $key,int $generation=0): array
     {
         $key=$this->key($key);
-        return DB::transaction(function () use ($actor,$gameId,$fileId,$key) {
+        return DB::transaction(function () use ($actor,$gameId,$fileId,$key,$generation) {
             $actor=$this->actor($actor,true);
+            app(PlaytimeGeneration::class)->requireCurrent($actor,$generation);
             $this->file($actor,$gameId,$fileId);
             $query=$this->owned($actor)->where('session_key',$key);
             $row=$query->lockForUpdate()->first();
@@ -72,12 +73,13 @@ final class PlaySessions
     }
 
     /** Client supplies intent and monotonic sequence only, never timestamps or duration. */
-    public function event(User $actor,string $key,int $sequence,string $event): array
+    public function event(User $actor,string $key,int $sequence,string $event,int $generation=0): array
     {
         $key=$this->key($key);
         abort_unless($sequence>=1 && $sequence<=4294967295 && in_array($event,['heartbeat','pause','resume','end'],true),422);
-        return DB::transaction(function () use ($actor,$key,$sequence,$event) {
+        return DB::transaction(function () use ($actor,$key,$sequence,$event,$generation) {
             $actor=$this->actor($actor,true);
+            app(PlaytimeGeneration::class)->requireCurrent($actor,$generation);
             $query=$this->owned($actor)->where('session_key',$key);
             $row=$query->lockForUpdate()->first();
             abort_unless($row,404);

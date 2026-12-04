@@ -40,7 +40,7 @@ final class ManualPlaytime
     }
 
     /** Replace the manual total, never add a client-reported delta to it. */
-    public function replace(User $actor,int $gameId,array $input): array
+    public function replace(User $actor,int $gameId,array $input,int $generation=0): array
     {
         $actor=$this->actor($actor);
         abort_if(array_diff(array_keys($input),['seconds','revision']),422);
@@ -50,8 +50,9 @@ final class ManualPlaytime
         ])->validate();
         $seconds=(int)$data['seconds'];
         $expected=(int)$data['revision'];
-        return DB::transaction(function () use ($actor,$gameId,$seconds,$expected) {
+        return DB::transaction(function () use ($actor,$gameId,$seconds,$expected,$generation) {
             $actor=$this->actor($actor,true);
+            app(PlaytimeGeneration::class)->requireCurrent($actor,$generation);
             Game::visibleTo($actor)->lockForUpdate()->findOrFail($gameId);
             $query=$this->owned($actor)->where('game_id',$gameId);
             $row=$query->lockForUpdate()->first();
@@ -85,8 +86,8 @@ final class ManualPlaytime
     }
 
     /** Zero is an explicit correction; retain the revision against stale requests. */
-    public function clear(User $actor,int $gameId,int $revision): array
+    public function clear(User $actor,int $gameId,int $revision,int $generation=0): array
     {
-        return $this->replace($actor,$gameId,['seconds'=>0,'revision'=>$revision]);
+        return $this->replace($actor,$gameId,['seconds'=>0,'revision'=>$revision],$generation);
     }
 }

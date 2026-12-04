@@ -17,6 +17,18 @@ final class PlaytimePrivacy
         return $fresh;
     }
 
+    public function erase(User $actor,int $generation): int
+    {
+        return DB::transaction(function () use ($actor,$generation) {
+            $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
+            abort_if($fresh->isBanned(),403);
+            $next=app(PlaytimeGeneration::class)->advance($fresh,$generation);
+            DB::table('play_sessions')->where('user_id',$fresh->id)->delete();
+            DB::table('user_manual_playtimes')->where('user_id',$fresh->id)->delete();
+            return $next;
+        },3);
+    }
+
     /** Bounded keyset reads; only the authenticated account's own records. */
     public function records(User $actor): iterable
     {

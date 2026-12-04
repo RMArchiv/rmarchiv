@@ -53,6 +53,64 @@ final class PlaytimePrivacyTest extends TestCase
         $this->assertSame('[]',$this->actingAs($empty)->get($url)->assertOk()->streamedContent());
     }
 
+    public function test_erase_all_requires_owner_confirmation_and_invalidates_every_old_mutation(): void
+    {
+        $owner=ArchiveFixtures::account('erase-owner');
+        $other=ArchiveFixtures::account('erase-other','admin');
+        $game=ArchiveFixtures::game($owner);
+        $hidden=ArchiveFixtures::game($owner);
+        config(['library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true]);
+        $manual=app(ManualPlaytime::class);
+        $sessions=app(PlaySessions::class);
+        $manual->replace($owner,$game['game'],['seconds'=>123,'revision'=>0]);
+        $manual->replace($owner,$hidden['game'],['seconds'=>321,'revision'=>0]);
+        $manual->replace($other,$game['game'],['seconds'=>456,'revision'=>0]);
+        $sessions->start($owner,$game['game'],$game['file'],self::A);
+        $sessions->start($other,$game['game'],$game['file'],self::A);
+        DB::table('games')->where('id',$hidden['game'])->update(['nsfw'=>1]);
+        config(['library.enabled'=>false,'playtime.enabled'=>false,'playtime.sessions_http_enabled'=>false]);
+        $url='/playtime/data/privacy';
+        $erase=$url.'/erase';
+        $input=['confirm'=>true,'generation'=>0];
+        $this->get($url)->assertUnauthorized();
+        $this->postJson($erase,$input)->assertUnauthorized();
+        $this->actingAs($owner);
+        $this->app->instance(\App\Http\Middleware\VerifyCsrfToken::class,new class($this->app,$this->app['encrypter']) extends \App\Http\Middleware\VerifyCsrfToken {
+            protected function runningUnitTests() { return false; }
+        });
+        $this->withSession(['_token'=>'fixture-erase']);
+        $this->postJson($erase,$input)->assertStatus(419);
+        $this->withHeader('X-CSRF-TOKEN','fixture-erase');
+        $this->get($erase)->assertStatus(405);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.generation',0)->assertHeader('Cache-Control','no-store, private');
+        $this->postJson($erase,['confirm'=>false,'generation'=>0])->assertUnprocessable();
+        $this->postJson($erase,$input)->assertOk()->assertJsonPath('data.generation',1);
+        $this->assertDatabaseMissing('play_sessions',['user_id'=>$owner->id]);
+        $this->assertDatabaseMissing('user_manual_playtimes',['user_id'=>$owner->id]);
+        $this->assertDatabaseHas('user_manual_playtimes',['user_id'=>$other->id,'seconds'=>456]);
+        $this->assertDatabaseHas('play_sessions',['user_id'=>$other->id,'session_key'=>self::A]);
+        $this->assertDatabaseHas('games',['id'=>$hidden['game']]);
+        $this->assertSame('[]',$this->get('/playtime/data/export')->assertOk()->streamedContent());
+        config(['library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true]);
+        $path='/playtime/data/games/'.$game['game'];
+        $start=['game_id'=>$game['game'],'gamefile_id'=>$game['file'],'session_key'=>self::A,'generation'=>0];
+        $event=['session_key'=>self::A,'sequence'=>1,'event'=>'heartbeat','generation'=>0];
+        $manualInput=['seconds'=>123,'revision'=>0,'generation'=>0];
+        $this->postJson($path.'/manual',$manualInput)->assertConflict();
+        $this->postJson('/playtime/data/sessions/start',$start)->assertConflict();
+        $this->postJson('/playtime/data/sessions/event',$event)->assertConflict();
+        $this->post('/playtime/game/'.$game['game'].'/store',['hours'=>0,'minutes'=>2,'seconds'=>3,'revision'=>0,'generation'=>0])->assertStatus(409);
+        $this->assertDatabaseMissing('user_manual_playtimes',['user_id'=>$owner->id]);
+        $this->assertDatabaseMissing('play_sessions',['user_id'=>$owner->id]);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.generation',1)->assertJsonPath('data.manual.seconds',0);
+        $this->postJson($path.'/manual',array_replace($manualInput,['generation'=>1]))->assertOk();
+        $this->postJson('/playtime/data/sessions/start',array_replace($start,['generation'=>1]))->assertOk();
+        $this->postJson('/playtime/data/sessions/event',$event)->assertConflict();
+        $this->postJson($erase,$input)->assertConflict();
+        $this->assertDatabaseHas('user_manual_playtimes',['user_id'=>$owner->id,'seconds'=>123]);
+        $this->assertDatabaseHas('play_sessions',['user_id'=>$owner->id,'session_key'=>self::A,'seconds'=>0]);
+    }
+
     public function test_expiration_is_bounded_flagged_idempotent_and_preserves_totals(): void
     {
         config(['library.enabled'=>true,'playtime.enabled'=>true]);

@@ -31,8 +31,8 @@ final class PlaytimeUiTest extends TestCase
         $this->get($path.'/add')->assertOk();
         $this->get('/games/'.$game['game'])->assertOk()->assertSee('data-playtime-link',false);
         $this->get('/library/games/'.$game['game'])->assertOk()->assertSee('data-playtime-link',false);
-        $this->post($path.'/store',['hours'=>1,'minutes'=>2,'seconds'=>3,'revision'=>0])->assertStatus(419);
-        $input=['_token'=>'fixture-playtime','hours'=>1,'minutes'=>2,'seconds'=>3,'revision'=>0];
+        $this->post($path.'/store',['hours'=>1,'minutes'=>2,'seconds'=>3,'revision'=>0,'generation'=>0])->assertStatus(419);
+        $input=['_token'=>'fixture-playtime','hours'=>1,'minutes'=>2,'seconds'=>3,'revision'=>0,'generation'=>0];
         $this->post($path.'/store',$input)->assertRedirect($path);
         $this->get($path)->assertOk()->assertSee('data-playtime-saved',false);
         $this->assertDatabaseHas('user_manual_playtimes',['user_id'=>$owner->id,'game_id'=>$game['game'],'seconds'=>3723,'revision'=>1]);

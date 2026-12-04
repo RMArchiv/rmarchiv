@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Services\ManualPlaytime;
 use App\Services\PlaySessions;
 use App\Services\PlaytimePrivacy;
+use App\Services\PlaytimeGeneration;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -48,6 +49,20 @@ final class PlaytimeDataController extends Controller
         return (int)$game;
     }
 
+    public function privacy(Request $request,PlaytimePrivacy $privacy,PlaytimeGeneration $generation): JsonResponse
+    {
+        abort_if($request->query() !== [],422);
+        return response()->json(['data'=>['generation'=>$generation->current($privacy->authorize($request->user()))]]);
+    }
+
+    public function erase(Request $request,PlaytimePrivacy $privacy): JsonResponse
+    {
+        abort_if($request->query() !== [],422);
+        $input=$this->payload($request,['confirm'=>'boolean','generation'=>'integer']);
+        abort_unless($input['confirm']===true && $input['generation']>=0,422);
+        return response()->json(['data'=>['generation'=>$privacy->erase($request->user(),$input['generation'])]]);
+    }
+
     public function export(Request $request,PlaytimePrivacy $privacy)
     {
         abort_unless($request->user(),401);
@@ -72,9 +87,11 @@ final class PlaytimeDataController extends Controller
     {
         $this->guard($request);
         $game=$this->gameId($game);
+        $generation=app(PlaytimeGeneration::class)->current($request->user());
         $totals=$sessions->totals($request->user(),$game);
         return response()->json(['data'=>[
             'game_id'=>$game,
+            'generation'=>$generation,
             'manual'=>$manual->get($request->user(),$game),
             'automatic_seconds'=>$totals['automatic_seconds'],
             'files'=>(object)$totals['files'],
@@ -85,9 +102,9 @@ final class PlaytimeDataController extends Controller
     {
         $this->guard($request);
         $game=$this->gameId($game);
-        $input=$this->payload($request,['seconds'=>'integer','revision'=>'integer']);
+        $input=$this->payload($request,['seconds'=>'integer','revision'=>'integer','generation'=>'integer']);
         try {
-            $data=$manual->replace($request->user(),$game,$input);
+            $data=$manual->replace($request->user(),$game,['seconds'=>$input['seconds'],'revision'=>$input['revision']],$input['generation']);
         } catch (ValidationException $e) {
             // No private input in session flashes or response error details.
             return response()->json(['message'=>'Invalid input.'],422);
@@ -98,16 +115,16 @@ final class PlaytimeDataController extends Controller
     public function start(Request $request,PlaySessions $sessions): JsonResponse
     {
         $this->guard($request,true);
-        $input=$this->payload($request,['game_id'=>'integer','gamefile_id'=>'integer','session_key'=>'string']);
+        $input=$this->payload($request,['game_id'=>'integer','gamefile_id'=>'integer','session_key'=>'string','generation'=>'integer']);
         abort_unless($input['game_id']>0 && $input['game_id']<=4294967295
             && $input['gamefile_id']>0 && $input['gamefile_id']<=4294967295,422);
-        return response()->json(['data'=>$sessions->start($request->user(),$input['game_id'],$input['gamefile_id'],$input['session_key'])]);
+        return response()->json(['data'=>$sessions->start($request->user(),$input['game_id'],$input['gamefile_id'],$input['session_key'],$input['generation'])]);
     }
 
     public function event(Request $request,PlaySessions $sessions): JsonResponse
     {
         $this->guard($request,true);
-        $input=$this->payload($request,['session_key'=>'string','sequence'=>'integer','event'=>'string']);
-        return response()->json(['data'=>$sessions->event($request->user(),$input['session_key'],$input['sequence'],$input['event'])]);
+        $input=$this->payload($request,['session_key'=>'string','sequence'=>'integer','event'=>'string','generation'=>'integer']);
+        return response()->json(['data'=>$sessions->event($request->user(),$input['session_key'],$input['sequence'],$input['event'],$input['generation'])]);
     }
 }

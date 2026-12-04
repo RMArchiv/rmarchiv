@@ -205,6 +205,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `playtime/game/{game_id}/store` | `PlaytimeController@store` | web, auth, throttle | auth; POST + CSRF; feature enabled, validated own absolute correction with revision, private no-store, otherwise 501; GET/HEAD 405 |
 | GET\|HEAD | `playtime/data/games/{game}` | `PlaytimeDataController@show` | web, auth, throttle | enabled; own manual/automatic totals, visible game, JSON, no-store |
 | GET\|HEAD | `playtime/data/export` | `PlaytimeDataController@export` | web, auth, throttle | own private time export also when tracking disabled, no catalog metadata, no-store |
+| GET\|HEAD | `playtime/data/privacy` | `PlaytimeDataController@privacy` | web, auth, throttle | own current deletion generation, also when collection disabled, no-store |
+| POST | `playtime/data/privacy/erase` | `PlaytimeDataController@erase` | web, auth, throttle | own full deletion, explicit confirmation and generation, CSRF, no-store |
 | POST | `playtime/data/games/{game}/manual` | `PlaytimeDataController@manual` | web, auth, throttle | enabled; own absolute correction, revision, JSON, CSRF, no-store |
 | POST | `playtime/data/sessions/start` | `PlaytimeDataController@start` | web, auth, throttle | separate session opt-in; own game/file, play policy, JSON, CSRF, no-store |
 | POST | `playtime/data/sessions/event` | `PlaytimeDataController@event` | web, auth, throttle | separate session opt-in; own session, sequence, intent, JSON, CSRF, no-store |

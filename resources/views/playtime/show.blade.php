@@ -23,6 +23,7 @@
         <form method="POST" action="{{ route('playtime.store',$entry->id) }}" data-playtime-form aria-describedby="playtime-help">
             @csrf
             <input type="hidden" name="revision" value="{{ $state['revision'] }}">
+            <input type="hidden" name="generation" value="{{ $generation }}">
             <div class="row g-3 mb-3">
                 @foreach(['hours'=>[intdiv($state['seconds'],3600),87600],'minutes'=>[intdiv($state['seconds']%3600,60),59],'seconds'=>[$state['seconds']%60,59]] as $field=>$values)
                     <div class="col-12 col-sm-4">
