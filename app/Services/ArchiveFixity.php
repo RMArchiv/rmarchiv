@@ -78,33 +78,24 @@ final class ArchiveFixity
             if ($e->getStatusCode()===404) return $failure('changed');
             throw $e;
         }
-        $handle=@fopen($path,'rb');
-        if (!$handle) return $failure('unreadable');
+        $worker=new \Symfony\Component\Process\Process([PHP_BINARY,base_path('scripts/fixity-read.php'),$path,$file->filename,$before]);
+        $worker->setTimeout(self::MAX_SECONDS);
         try {
-            $stat=fstat($handle);
-            if (!$stat || ($stat['mode'] & 0170000)!==0100000
-                || $this->fingerprint($file->filename,$stat)!==$before) return $failure('changed');
-            if ($stat['size']<=0) return $failure('unreadable');
-            if ($stat['size']>self::MAX_BYTES) return $failure('limit');
-            $hash=hash_init('sha256');
-            $read=0;
-            $start=hrtime(true);
-            while (!feof($handle)) {
-                if ((hrtime(true)-$start)/1e9>self::MAX_SECONDS) return $failure('limit');
-                $chunk=@fread($handle,1048576);
-                if ($chunk===false || ($chunk==='' && !feof($handle))) return $failure('unreadable');
-                $read+=strlen($chunk);
-                if ($read>self::MAX_BYTES || $read>$stat['size']) return $failure('changed');
-                hash_update($hash,$chunk);
-            }
-            if ((hrtime(true)-$start)/1e9>self::MAX_SECONDS) return $failure('limit');
-            $after=fstat($handle);
-            if (!$after || $read!==$stat['size'] || $this->fingerprint($file->filename,$after)!==$before
-                || $this->snapshot($file)!==$before) return $failure('changed');
-            return ['status'=>'reference','sha256'=>hash_final($hash),'byte_size'=>$read,'snapshot'=>$before];
-        } finally {
-            fclose($handle);
+            $worker->run();
+        } catch (\Symfony\Component\Process\Exception\ProcessTimedOutException $e) {
+            return $failure('limit');
         }
+        if ($worker->getExitCode()===124) return $failure('limit');
+        if (!$worker->isSuccessful()) return $failure('unreadable');
+        $sample=json_decode($worker->getOutput(),true);
+        if (!is_array($sample)) return $failure('unreadable');
+        if (($sample['status']??null)!=='reference') {
+            return $failure(in_array($sample['status']??null,['limit','changed','unreadable'],true)?$sample['status']:'unreadable');
+        }
+        if (!is_string($sample['sha256']??null) || !preg_match('/\\A[0-9a-f]{64}\\z/',$sample['sha256'])
+            || !is_int($sample['byte_size']??null) || $sample['byte_size']<=0 || $sample['byte_size']>self::MAX_BYTES
+            || $this->snapshot($file)!==$before) return $failure('changed');
+        return ['status'=>'reference','sha256'=>$sample['sha256'],'byte_size'=>$sample['byte_size'],'snapshot'=>$before];
     }
 
     /** Latest recorded observation, not a live cryptographic verification. */

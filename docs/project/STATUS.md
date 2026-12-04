@@ -45,6 +45,8 @@ P04-06-Gate #415 geprüft: P04-01/02/03/04/05 weiterhin IN_PROGRESS, insbesonder
 
 #611 P05-02.02 expliziter begrenzter Fixity-Backfill implementiert (1–3 Dateien, Keyset-Cursor, deterministische Retry-ID, MariaDB-Sperre). CI 47343073514 für e3076758 vollständig success. Isoliert ArchiveFixity 4 Tests/60 Assertions einschließlich unabhängiger DB-Verbindungen grün; DEV CLI-Hilfe/Lint und HTTPS 200, keine Bestandsprüfung. Remote-CI des Teilcommits und harte Prozess-/Last-/Abbruchabnahme offen. #610 historisches Entwicklungsmanifest-Review nach Dependabot-Abgleich (27/29 versionsseitig abgedeckt, 0 kritisch). P05-02 IN_PROGRESS. [Backfill-Handoff](handoffs/2026-12-04-P05-02-fixity-backfill.md).
 
+#611 Prozessgrenzen nachgeliefert: CI 47345628093 für 3338df1b vollständig success; konfigurierbare Batch-Größe Default 5/Maximum 20, separater read-only Hashworker mit Symfony-Timeout 20s und optionalem Alarm, lokale flock plus MariaDB-Sperre und PDO-/Lockprüfung. Isoliert 5 Tests/77 Assertions inklusive zweier echter CLI-Prozesse am Row-Lock, SIGKILL, KILL CONNECTION, Resume/Retry ohne doppelte Receipts. DEV Lint/CLI-Hilfe/HTTPS 200, keine Bestandsprüfung. Remote-CI, absichtlich blockierter Hashworker/Orphan und Last-/Mehrhost-Abnahme offen. P05-02 IN_PROGRESS. [Prozess-Handoff](handoffs/2026-12-04-P05-02-fixity-process.md).
+
 ## Fortschritt
 GitHub-Issues ergänzen diesen Status: [Zuordnung und Pflege](ISSUES.md).
 DONE 4/54; IN_PROGRESS 16; BLOCKED 4; TODO 30; SKIPPED 0. Zähler bei jeder Statusänderung aktualisieren. Statuswerte: TODO, IN_PROGRESS, BLOCKED, DONE, SKIPPED (nur explizit freigegeben). DONE nur gemäß QUALITY und Paketabnahme. Nach jedem Schritt Handoff verlinken; keine Teilerledigung als DONE.

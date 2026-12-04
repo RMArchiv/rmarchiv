@@ -29,13 +29,13 @@ final class ArchiveFixityBackfillTest extends TestCase
         }
         $this->artisan('archive:backfill-fixity',['run'=>self::RUN])->assertFailed();
         config(['preservation.fixity_enabled'=>true]);
-        $this->artisan('archive:backfill-fixity',['run'=>self::RUN,'--limit'=>'4'])->assertExitCode(2);
+        $this->artisan('archive:backfill-fixity',['run'=>self::RUN,'--limit'=>'21'])->assertExitCode(2);
         $args = ['run'=>self::RUN,'--limit'=>'2'];
         $this->artisan('archive:backfill-fixity',$args)->expectsOutput('{"next_after":'.$ids[1].',"more":true}')->assertSuccessful();
         $this->assertDatabaseCount('archive_file_checks',2);
         $this->artisan('archive:backfill-fixity',$args)->assertSuccessful();
         $this->assertDatabaseCount('archive_file_checks',2);
-        $this->artisan('archive:backfill-fixity',['run'=>self::RUN,'--after'=>(string)$ids[1]])->expectsOutput('{"next_after":'.$ids[2].',"more":false}')->assertSuccessful();
+        $this->artisan('archive:backfill-fixity',['run'=>self::RUN,'--after'=>(string)$ids[1],'--limit'=>'1'])->expectsOutput('{"next_after":'.$ids[2].',"more":false}')->assertSuccessful();
         $this->assertDatabaseCount('archive_file_checks',3);
         $this->assertDatabaseHas('archive_file_checks',['gamefile_id'=>$ids[2],'request_key'=>BackfillArchiveFixity::requestKey(self::RUN,$ids[2]),'status'=>'reference']);
         $this->artisan('archive:backfill-fixity',['run'=>'22222222-2222-4222-8222-222222222222','--limit'=>'3'])->assertSuccessful();
