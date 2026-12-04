@@ -136,6 +136,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `games/{id}/developer/delete` | `GameController@destroy_developer` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{id}/edit` | `GameController@edit` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{id}/gamefiles` | `GameFileController@create` | web | GamePolicy update; validated date/version/filetype/language; owner+game+extension-bound staging for POST |
+| GET\|HEAD | `preservation/games/{game}` | `ArchiveStatusController@show` | web, auth, throttle | admin/owner, fresh visibility policy, internal checklist, private no-store, no source payload |
 | POST | `games/{id}/gamefiles` | `GameFileController@store` | web, permission:create-games | GamePolicy update; validated date/version/filetype/language; owner+game+extension-bound staging for POST |
 | POST | `games/{id}/gamefiles/delete/{fileid}` | `GameFileController@destroy` | web, permission:admin-games | authorized logical withdrawal; game/file relation; original preserved; audit; CSRF |
 | POST | `games/{id}/gamefiles/restore/{fileid}` | `GameFileController@restoreWithdrawn` | web, permission:admin-games | authorized withdrawn record only; canonical nonempty original; existing moderation unchanged; audit; CSRF |

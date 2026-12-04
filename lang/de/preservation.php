@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'title' => 'Archivstatus',
+    'back' => 'Zum Spiel',
+    'internal' => 'Interne Bestandsaufnahme. Quellenbelege bleiben privat; der Status ist kein Nachweis der Spielbarkeit oder Downloadberechtigung.',
+    'score' => 'Archivvollständigkeit',
+    'score_help' => 'Erfüllte von anwendbaren Kriterien. Unbekannte Kriterien zählen nicht als erfüllt. Nicht anwendbare Kriterien sind ausgenommen.',
+    'availability' => 'Verfügbare Dateiversionen',
+    'availability_help' => 'Vorhandene lesbare, nicht gesperrte und nicht zurückgezogene Dateien. Keine Aussage über deren Integrität.',
+    'criteria' => 'Kriterien',
+    'original' => 'Originaldatei mit geprüftem Herkunftsbeleg',
+    'description' => 'Beschreibung vorhanden',
+    'screenshots' => 'Screenshot-Einträge vorhanden',
+    'developers' => 'Entwickler verknüpft',
+    'release_date' => 'Gültiges Veröffentlichungsdatum erfasst',
+    'integrity' => 'Integrität geprüft',
+    'sources' => 'Quellen oder historische Links erfasst',
+    'versions' => 'Versionsangaben erfasst',
+    'state_fulfilled' => 'Erfüllt',
+    'state_missing' => 'Fehlt',
+    'state_unknown' => 'Unbekannt',
+    'state_not_applicable' => 'Nicht anwendbar',
+    'assessed' => 'Ermittelt am',
+];

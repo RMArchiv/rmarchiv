@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'title' => 'Archive status',
+    'back' => 'Back to game',
+    'internal' => 'Internal inventory. Source evidence stays private; this status does not establish playability or download rights.',
+    'score' => 'Archive completeness',
+    'score_help' => 'Fulfilled out of applicable criteria. Unknown criteria are not fulfilled. Non-applicable criteria are excluded.',
+    'availability' => 'Available file versions',
+    'availability_help' => 'Existing readable, non-restricted and non-withdrawn files. This does not establish their integrity.',
+    'criteria' => 'Criteria',
+    'original' => 'Original file with reviewed provenance evidence',
+    'description' => 'Description recorded',
+    'screenshots' => 'Screenshot records present',
+    'developers' => 'Developers linked',
+    'release_date' => 'Valid release date recorded',
+    'integrity' => 'Integrity checked',
+    'sources' => 'Sources or historical links recorded',
+    'versions' => 'Version labels recorded',
+    'state_fulfilled' => 'Fulfilled',
+    'state_missing' => 'Missing',
+    'state_unknown' => 'Unknown',
+    'state_not_applicable' => 'Not applicable',
+    'assessed' => 'Assessed at',
+];

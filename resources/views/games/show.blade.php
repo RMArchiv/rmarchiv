@@ -28,6 +28,9 @@
                                 @endforeach
                             </div>
                         </div>
+                        @if(!Auth::user()->isBanned() && Auth::user()->hasRole(['admin','owner']))
+                            <a class="btn btn-secondary" href="{{ route('preservation.status',$game->id) }}" data-preservation-link>{{ __('preservation.title') }}</a>
+                        @endif
                         @can('manage-aliases')
                             <x-common.iconbutton icon="fa fa-tag" :href="route('archive-aliases.index', ['game', $game->id])">{{ __('aliases.manage') }}</x-common.iconbutton>
                         @endcan

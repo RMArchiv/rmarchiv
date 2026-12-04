@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'title' => 'Estado del archivo',
+    'back' => 'Volver al juego',
+    'internal' => 'Inventario interno. Las pruebas de procedencia siguen siendo privadas; el estado no acredita la jugabilidad ni los derechos de descarga.',
+    'score' => 'Completitud del archivo',
+    'score_help' => 'Criterios cumplidos de los aplicables. Los desconocidos no se consideran cumplidos. Se excluyen los no aplicables.',
+    'availability' => 'Versiones disponibles',
+    'availability_help' => 'Archivos existentes y legibles, no restringidos ni retirados. No acredita su integridad.',
+    'criteria' => 'Criterios',
+    'original' => 'Archivo original con prueba de procedencia revisada',
+    'description' => 'Descripción registrada',
+    'screenshots' => 'Registros de capturas disponibles',
+    'developers' => 'Desarrolladores vinculados',
+    'release_date' => 'Fecha de lanzamiento válida registrada',
+    'integrity' => 'Integridad comprobada',
+    'sources' => 'Fuentes o enlaces históricos registrados',
+    'versions' => 'Versiones registradas',
+    'state_fulfilled' => 'Cumplido',
+    'state_missing' => 'Falta',
+    'state_unknown' => 'Desconocido',
+    'state_not_applicable' => 'No aplicable',
+    'assessed' => 'Evaluado el',
+];

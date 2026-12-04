@@ -77,6 +77,7 @@ Route::post('games/{id}/visibility', 'GameController@change_visibility')->name('
 Route::delete('games/{id}/delete', 'GameController@destroy')->name('games.destroy');
 
 //Gamefiles routen
+Route::get('preservation/games/{game}', 'ArchiveStatusController@show')->whereNumber('game')->middleware(['auth','throttle:30,1,archive-status'])->name('preservation.status');
 Route::get('games/{id}/gamefiles', 'GameFileController@create')->name('gamefiles.index');
 Route::post('games/{id}/gamefiles', 'GameFileController@store')->name('gamefiles.store')->middleware('permission:create-games');
 Route::post('games/{id}/gamefiles/upload', 'FineUploaderController@endpoint')->name('gamefiles.upload')->middleware('permission:create-games')->middleware('throttle:10,1,staged-upload');
