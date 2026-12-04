@@ -84,6 +84,7 @@ return [
     'duplicate_review_current' => 'Revisión de estos comprobantes',
     'duplicate_review_old' => 'Revisión histórica (requiere nueva evaluación)',
     'duplicate_unreviewed' => 'Sin revisar',
+    'duplicate_history' => 'Historial de revisiones',
     'duplicate_review_action' => 'Registrar revisión',
     'duplicate_decision' => 'Clasificación',
     'duplicate_decision_same_content' => 'Contenido idéntico confirmado',

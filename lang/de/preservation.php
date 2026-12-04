@@ -84,6 +84,7 @@ return [
     'duplicate_review_current' => 'Review zu diesen Prüfbefunden',
     'duplicate_review_old' => 'Historisches Review (erneute Beurteilung nötig)',
     'duplicate_unreviewed' => 'Noch nicht beurteilt',
+    'duplicate_history' => 'Review-Verlauf',
     'duplicate_review_action' => 'Review erfassen',
     'duplicate_decision' => 'Einordnung',
     'duplicate_decision_same_content' => 'Gleicher Dateiinhalt bestätigt',

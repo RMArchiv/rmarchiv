@@ -81,6 +81,16 @@ final class ArchiveDuplicatesTest extends TestCase
         $this->post($url,$data)->assertRedirect('/preservation/duplicates');
         $this->assertDatabaseCount('archive_duplicate_reviews',2);
         $this->assertSame('distinct_release',DB::table('archive_duplicate_reviews')->latest('id')->value('decision'));
+        $this->assertSame(['distinct_release','needs_investigation'],
+            DB::table('archive_duplicate_reviews')->orderByDesc('id')->pluck('decision')->all());
+        $history=$service->candidates($f['owner'])['items'][0]['pairs'][0]['history'];
+        $this->assertSame([2,1],$history->pluck('revision')->all());
+        $this->assertSame(['distinct_release','needs_investigation'],$history->pluck('decision')->all());
+        $this->get('/preservation/duplicates')->assertOk()
+            ->assertSee('data-review-history',false)
+            ->assertSee('data-review-revision="2"',false)
+            ->assertSee('data-review-revision="1"',false)
+            ->assertSee('Synthetic independent source confirmation pending');
         $this->assertDatabaseCount('archive_file_checks',6);
         $this->assertDatabaseCount('games_files',3);
 

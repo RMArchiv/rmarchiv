@@ -285,3 +285,14 @@ DEV MariaDB 13.0.2 meldet bei Routine-Dump und lesender Routine-Inventur ERROR 1
 Erledigt in diesem Schnitt: Entwickler-Alias-Suche/-Ausgabe mit DeveloperVisibility; Aliasverwaltung für interne Entwickler nur Owner via DeveloperPolicy/denyAsNotFound; Entwicklernamen in öffentlichen Spiel-Details und Game-API-Listen/-Details v1/v3/Client gefiltert; Editor-Autocomplete, vorhandene QA-Entwicklerzuordnungen und Zuweisung Owner-only. 3 Featuretests / 120 Assertions; isolierte Gesamtsuite 357 Tests / 21.436 Assertions, Exitcode 0, keine fehlgeschlagenen Tests (bestehende fehlende-.env-Warnings). Keine Migration und keine QA-Bestandsdaten geändert. Code-Commit 5b836231d19bd0693abdd34e772de04b60985558 auf origin/dev; RMArchiv CI 47442863318 vollständig success (verify und rar-worker).
 
 Weiter offen: Sitemap, Empfehlungen, Statistiken, Sammlung #15, Shoutbox #3381, öffentliche Downloadstatistik, Revisionen, vollständige Matrix-/Browserabnahme und restliche Export-/Cachepfade. #616 bleibt offen.
+
+## 2026-12-05 — P05-02 Review-Fortsetzung und QA-Restgrenzen
+
+| Paketbezug | GitHub-Issue | Status und Umfang |
+|---|---|---|
+| P05-02.03a | [#613](https://github.com/RMArchiv/rmarchiv/issues/613) | CLOSED; abgenommener QA-Isolations-Code, grüne CI bis 9496f73 / 47444151307; historische Fixtures ausdrücklich noch nicht klassifiziert |
+| P05-02.03a | [#616](https://github.com/RMArchiv/rmarchiv/issues/616) | CLOSED; umgesetzte Entwickler-Alias-/API-/Editorgrenzen; Rest vollständig auf #617 übertragen |
+| P05-02.03b | [#617](https://github.com/RMArchiv/rmarchiv/issues/617) | TODO, Priorität niedrig: Sitemap, Empfehlungen, Statistik, Revisionen, übrige Exporte/Caches, Downloadstatistik, Veröffentlichungssperre Sammlung #15, Shoutbox #3381, kontrollierte Markierung synthetischer Spiele/Entwickler, Browser-Skripte gemäß QA-Handoff |
+| P05-02.03 | [#612](https://github.com/RMArchiv/rmarchiv/issues/612) | IN_PROGRESS: unabhängige Umsetzung nach ADR-0007 wieder freigegeben, Review-Historie mit isolierten Tests ergänzt; Remote-CI und Browserabnahme im aktuellen Schnitt noch nachzuweisen |
+
+#609 ist bei GitHub weiterhin OPEN trotz vorliegender grüner CI für den ersten Fixity-Schnitt; ohne vollständige fachliche Restabnahme nicht geschlossen. #611 CLOSED. Keine DEV-Bestandsfixture markiert oder gelöscht, keine Produktivaktion.

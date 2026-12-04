@@ -67,18 +67,19 @@ final class ArchiveDuplicates
             if (count($eligible)<2) continue;
             // Pairing uses fixed file-ID ordering, and never compares a row to itself.
             $eligible=collect($eligible)->sortBy('file_id')->values()->all();
-            $reviews=DB::table('archive_duplicate_reviews')
+            $histories=DB::table('archive_duplicate_reviews')
                 ->whereIn('left_file_id',collect($eligible)->pluck('file_id'))
                 ->whereIn('right_file_id',collect($eligible)->pluck('file_id'))
-                ->orderByDesc('id')->get()->unique(fn($row)=>$row->left_file_id.':'.$row->right_file_id)
-                ->keyBy(fn($row)=>$row->left_file_id.':'.$row->right_file_id);
+                ->orderByDesc('id')->get()
+                ->groupBy(fn($row)=>$row->left_file_id.':'.$row->right_file_id);
             $pairs=[];
             foreach ($eligible as $leftIndex=>$left) {
                 foreach (array_slice($eligible,$leftIndex+1) as $right) {
-                    $review=$reviews->get($left->file_id.':'.$right->file_id);
+                    $history=$histories->get($left->file_id.':'.$right->file_id,collect());
+                    $review=$history->first();
                     $current=$review && (int)$review->left_check_id===(int)$left->receipt_id
                         && (int)$review->right_check_id===(int)$right->receipt_id;
-                    $pairs[]=['left'=>$left,'right'=>$right,'review'=>$review,'current'=>$current];
+                    $pairs[]=['left'=>$left,'right'=>$right,'review'=>$review,'current'=>$current,'history'=>$history];
                 }
             }
             $items[]=['pairs'=>$pairs,'truncated'=>$rows->count()>20];

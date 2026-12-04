@@ -84,6 +84,7 @@ return [
     'duplicate_review_current' => 'Review for these receipts',
     'duplicate_review_old' => 'Historical review (new assessment required)',
     'duplicate_unreviewed' => 'Not yet reviewed',
+    'duplicate_history' => 'Review history',
     'duplicate_review_action' => 'Record review',
     'duplicate_decision' => 'Classification',
     'duplicate_decision_same_content' => 'Identical file content confirmed',

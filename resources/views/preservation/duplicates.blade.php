@@ -36,6 +36,21 @@
                     @else
                         <p>{{ __('preservation.duplicate_unreviewed') }}</p>
                     @endif
+                    @if($pair['history']->isNotEmpty())
+                        <details class="mb-3" data-review-history>
+                            <summary>{{ __('preservation.duplicate_history') }} ({{ $pair['history']->count() }})</summary>
+                            <ol class="mt-2">
+                                @foreach($pair['history'] as $entry)
+                                    <li class="mb-2 text-break" data-review-revision="{{ $entry->revision }}">
+                                        {{ __('preservation.duplicate_decision_'.$entry->decision) }}
+                                        · {{ __('preservation.actor_id',['id'=>$entry->recorded_by]) }}
+                                        · {{ $entry->created_at }}
+                                        <p class="mb-0" style="white-space:pre-wrap">{{ $entry->reason }}</p>
+                                    </li>
+                                @endforeach
+                            </ol>
+                        </details>
+                    @endif
                     <details>
                         <summary>{{ __('preservation.duplicate_review_action') }}</summary>
                         <form class="mt-3" method="POST" action="{{ route('preservation.duplicates.review',[$pair['left']->file_id,$pair['right']->file_id]) }}">
