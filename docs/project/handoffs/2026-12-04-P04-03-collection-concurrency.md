@@ -8,4 +8,4 @@ Neuer regulärer CollectionConcurrencyTest und synthetischer Worker in tests/Sup
 
 Einzellauf 1 Test/22 Assertions erfolgreich. Erweiterter isolierter Lauf CollectionConcurrencyTest|CollectionMetadataTest|CollectionVisibilityTest|CollectionItemsTest|ContentAttachmentTest|AccessPolicyTest|HttpMutationTest|CatalogQueryBudgetTest|GameVisibilityTest|RouteInventoryTest|SiteEnvironmentTest|LibraryHttpTest: 86 Tests/2193 Assertions erfolgreich. Interne temporäre Test-DB/Netz entfernt. PHP-Lint/diff --check grün, DEV /games HTTP 200. Keine UI-/Runtime-/Schemaänderung; keine erneute Browserabnahme erforderlich, bisherige DEV-Browsernachweise bleiben unverändert.
 
-#592 bis CI des neuen Tests offen. #591 nach CI schließen, falls success. P04-03 bleibt IN_PROGRESS bis weitere Paketkriterien abgenommen. Keine Produktion, keine Live-Schreibtests in diesem Schritt.
+#592 Testcommit 3235138d, CI 47234138076 gestartet; bis CI offen. #591 CI 47233138195 vollständig success, Issue geschlossen. P04-03 bleibt IN_PROGRESS bis weitere Paketkriterien abgenommen. Keine Produktion, keine Live-Schreibtests in diesem Schritt.
