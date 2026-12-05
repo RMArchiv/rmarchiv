@@ -106,6 +106,39 @@ final class PlaytimePeriodTest extends TestCase
         $this->assertDatabaseCount('play_session_credits',0);
     }
 
+    public function test_year_review_keyset_pages_keep_exact_totals_and_game_grouping(): void
+    {
+        config(['library.enabled'=>true,'playtime.enabled'=>true]);
+        $owner=ArchiveFixtures::account('period-paged-owner');
+        $other=ArchiveFixtures::account('period-paged-other');
+        $games=[ArchiveFixtures::game($owner),ArchiveFixtures::game($owner)];
+        $this->at('2026-02-01T12:00:00+01:00');
+        $t=Carbon::parse('2026-01-01T00:00:00+01:00')->timestamp;
+        $credits=[];
+        for ($i=0;$i<207;$i++) {
+            $actor=$i<205?$owner:$other;
+            $game=$games[$i%2];
+            $start=$t+2*$i;
+            $id=DB::table('play_sessions')->insertGetId([
+                'user_id'=>$actor->id,'game_id'=>$game['game'],'gamefile_id'=>$game['file'],
+                'session_key'=>$this->key($i+1),'state'=>'ended','seconds'=>1,'last_sequence'=>1,
+                'last_event'=>'end','started_at_epoch'=>$start,'last_seen_epoch'=>$start+1,
+                'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            $credits[]=['session_id'=>$id,'sequence'=>1,'start_epoch'=>$start,'end_epoch'=>$start+1];
+        }
+        DB::table('play_session_credits')->insert($credits);
+        $review=app(LibraryYearReview::class);
+        $result=$review->forYear($owner,2026);
+        $this->assertSame(205,$result['summary']->seconds);
+        $this->assertSame(2,$result['summary']->games);
+        $this->assertSame(205,$result['months'][1]['seconds']);
+        $this->assertSame(0,$result['unallocated']);
+        $this->assertSame([$games[0]['game'],$games[1]['game']],$result['top']->pluck('id')->all());
+        $this->assertSame([103,102],$result['top']->pluck('seconds')->all());
+        $this->assertSame(2,$review->forYear($other,2026)['summary']->seconds);
+    }
+
     public function test_export_credit_keyset_preserves_all_intervals_and_account_boundaries(): void
     {
         config(['library.enabled'=>true,'playtime.enabled'=>true]);
