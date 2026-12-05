@@ -49,14 +49,14 @@ export class PlaytimeClient {
 
     // Only the EasyRPG adapter uses this no-credit teardown contract.
     // Send synchronously before pagehide returns, even if a normal event is in flight.
-    close(failed = false) {
+    close(failed = false, unloading = false) {
         if (!['arming','waiting','active','paused'].includes(this.state)) return;
         const mayHaveSession = ['active','paused'].includes(this.state) || (this.state==='waiting' && this.busy);
         this.stopping=true;
         this.eligible=false;
         this.setState(failed?'failed':'stopped');
         if (mayHaveSession) {
-            void this.request('close',{session_key:this.key,generation:this.generation}).catch(()=>{});
+            void this.request('close',{session_key:this.key,generation:this.generation},unloading).catch(()=>{});
         }
     }
 

@@ -51,8 +51,11 @@ const observe=async(page,kind,event,action)=>{
 };
 (async()=>{
     const browser=await chromium.launch({headless:true,args:[
-        '--host-resolver-rules=MAP dev.rmarchiv.de 127.0.0.1, EXCLUDE localhost',
-        '--no-proxy-server','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
+        // Independent egress barrier: only the exact synthetic HTTPS origin
+        // bypasses the deliberately unusable loopback proxy.
+        '--host-resolver-rules=MAP dev.rmarchiv.de 127.0.0.1, MAP * ~NOTFOUND',
+        '--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=dev.rmarchiv.de:8443;<-loopback>',
+        '--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
     ]});
     async function context(role) {
         const ctx=await browser.newContext({locale:'en-US',ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false,viewport:{width:1280,height:960}});
@@ -197,10 +200,15 @@ const observe=async(page,kind,event,action)=>{
                     assert.equal((await post(page,'event',{session_key:memberKey,sequence:1,event:'heartbeat',generation:started.body.generation},own)).status,404);
                     assert.equal((await post(page,'start',memberStart,{...own,'X-RM-Playtime-Launch':memberHeaders['X-RM-Playtime-Launch']})).status,404);
                     assert.equal((await totals(page)).automatic_seconds,heartbeat.data.seconds);
-                    // Real close, keep the browser context alive to verify the server's terminal receipt.
+                    // Keep a second real tab alive. Return focus to the player before
+                    // closing it, then read the terminal receipt through the other tab.
+                    // CDP interception must be detached before native unload delivery;
+                    // the Chromium loopback-only egress barrier remains in force.
+                    const replacement=await ctx.newPage();
+                    await page.bringToFront();
+                    await ctx.unrouteAll({behavior:'wait'});
                     await page.close({runBeforeUnload:true});
                     if(!page.isClosed()) await page.waitForEvent('close',{timeout:15000});
-                    const replacement=await ctx.newPage();
                     await replacement.goto(origin+playerPath(role),{waitUntil:'domcontentloaded'});
                     await panel(replacement).waitFor({state:'visible'});
                     const replacementHeaders=await headers(replacement);

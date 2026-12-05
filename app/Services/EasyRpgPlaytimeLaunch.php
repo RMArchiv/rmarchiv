@@ -25,10 +25,10 @@ final class EasyRpgPlaytimeLaunch
     }
 
     /** Authentication and CSRF are independent prerequisites; no client-supplied duration. */
-    public function authorize(Request $request): array
+    public function authorize(Request $request, ?string $closeToken=null): array
     {
         abort_unless(config('playtime.easyrpg_tracking_enabled')===true,404);
-        $token=$request->header('X-RM-Playtime-Launch','');
+        $token=$closeToken ?? $request->header('X-RM-Playtime-Launch','');
         abort_unless(is_string($token) && strlen($token)>0 && strlen($token)<=2048,404);
         try {
             $data=json_decode(Crypt::decryptString($token),true,8,JSON_THROW_ON_ERROR);

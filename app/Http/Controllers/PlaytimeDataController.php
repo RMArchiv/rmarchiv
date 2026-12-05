@@ -158,8 +158,15 @@ final class PlaytimeDataController extends Controller
     public function close(Request $request,PlaySessions $sessions): JsonResponse
     {
         $this->guard($request,true);
-        $launch=app(\App\Services\EasyRpgPlaytimeLaunch::class)->authorize($request);
-        $input=$this->payload($request,['session_key'=>'string','generation'=>'integer']);
+        // Beacon cannot set custom headers. Its exact alternate JSON shape still
+        // passes the normal web CSRF middleware and the same launch authorization.
+        if ($request->hasHeader('X-RM-Playtime-Launch')) {
+            $input=$this->payload($request,['session_key'=>'string','generation'=>'integer']);
+            $launch=app(\App\Services\EasyRpgPlaytimeLaunch::class)->authorize($request);
+        } else {
+            $input=$this->payload($request,['session_key'=>'string','generation'=>'integer','_token'=>'string','launch'=>'string']);
+            $launch=app(\App\Services\EasyRpgPlaytimeLaunch::class)->authorize($request,$input['launch']);
+        }
         return response()->json(['data'=>$sessions->abandon($request->user(),$input['session_key'],$input['generation'],$launch['file'])]);
     }
 

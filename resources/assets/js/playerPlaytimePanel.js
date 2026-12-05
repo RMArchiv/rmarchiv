@@ -6,9 +6,17 @@ export function panelClient(panel,clock,mutationHeaders={}) {
     return new PlaytimeClient({
         gameId:Number(panel.dataset.gameId),fileId:Number(panel.dataset.fileId),
         uuid:()=>crypto.randomUUID(),clock,
-        request:async (kind, body) => {
+        request:async (kind, body, unloading=false) => {
             const url = new URL(panel.dataset[kind+'Url'],location.origin);
             if (url.origin !== location.origin) throw new Error('origin');
+            // Native unload delivery is independent of page fetch promises.
+            // Only the terminal, zero-credit close accepts this JSON body.
+            if (kind==='close' && unloading && mutationHeaders['X-RM-Playtime-Launch'] && navigator.sendBeacon) {
+                try {
+                    const payload={...body,_token:panel.dataset.csrf,launch:mutationHeaders['X-RM-Playtime-Launch']};
+                    if (navigator.sendBeacon(url,new Blob([JSON.stringify(payload)],{type:'application/json'}))) return;
+                } catch (_) { /* Fall back to the same-origin keepalive request. */ }
+            }
             const controller = new AbortController();
             const timeout = setTimeout(()=>controller.abort(),5000);
             try {

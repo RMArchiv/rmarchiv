@@ -66,6 +66,37 @@ final class PlaytimeHttpTest extends TestCase
         $this->assertDatabaseCount('user_manual_playtimes',1);
     }
 
+    public function test_native_close_beacon_keeps_csrf_launch_and_generation_guards(): void
+    {
+        $owner=ArchiveFixtures::account('playtime-beacon-owner');
+        $other=ArchiveFixtures::account('playtime-beacon-other');
+        $game=ArchiveFixtures::game($owner);
+        $close='/playtime/data/sessions/close';
+        $this->enable();
+        $this->actingAs($owner);
+        $this->csrf();
+        $headers=$this->trackingHeaders($game);
+        $this->freezeSecond();
+        $this->postJson(self::START,['game_id'=>$game['game'],'gamefile_id'=>$game['file'],'session_key'=>self::KEY,'generation'=>0],$headers)->assertOk();
+        $this->travel(15)->seconds();
+        $this->postJson(self::EVENT,['session_key'=>self::KEY,'sequence'=>1,'event'=>'heartbeat','generation'=>0],$headers)->assertOk()->assertJsonPath('data.seconds',15);
+        $this->travel(5)->seconds();
+        $this->flushHeaders();
+        $body=['session_key'=>self::KEY,'generation'=>0,'_token'=>'fixture-playtime-csrf','launch'=>$headers['X-RM-Playtime-Launch']];
+        $this->postJson($close,array_replace($body,['_token'=>'wrong']))->assertStatus(419);
+        $this->postJson($close,array_replace($body,['launch'=>'invalid']))->assertNotFound();
+        $this->postJson($close,$body+['seconds'=>99])->assertUnprocessable();
+        $this->postJson($close,array_replace($body,['generation'=>1]))->assertConflict();
+        $this->actingAs($other)->postJson($close,$body)->assertNotFound();
+        $this->actingAs($owner);
+        config(['playtime.easyrpg_tracking_enabled'=>false]);
+        $this->postJson($close,$body)->assertNotFound();
+        config(['playtime.easyrpg_tracking_enabled'=>true]);
+        $terminal=$this->postJson($close,$body)->assertOk()->assertJsonPath('data.seconds',15)->assertJsonPath('data.state','ended')->json('data');
+        $this->postJson($close,$body)->assertOk()->assertJsonPath('data',$terminal);
+        $this->assertDatabaseCount('play_sessions',1);
+    }
+
     public function test_feature_flags_csrf_validation_and_rate_limits(): void
     {
         $owner=ArchiveFixtures::account('playtime-http-validation');
