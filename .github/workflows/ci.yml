@@ -252,6 +252,12 @@ jobs:
           node "$RUNNER_TEMP/rm-browser/ci-duplicate-review-browser.cjs" "$RUNNER_TEMP/rm-duplicate-fixture.json"
           node "$RUNNER_TEMP/rm-browser/dev-duplicate-review-browser.cjs" "$RUNNER_TEMP/rm-duplicate-fixture.json" --ci-isolated
           php scripts/ci-duplicate-fixture.php cleanup
+          cp scripts/ci-provenance-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          # Run cleanup on success or failure, only for the exact disposable fixture.
+          trap 'if [ -f "$RUNNER_TEMP/rm-provenance-fixture.json" ]; then php scripts/ci-provenance-fixture.php cleanup || true; fi; kill "$web_pid" "$proxy_pid" 2>/dev/null || true' EXIT
+          php scripts/ci-provenance-fixture.php setup
+          node "$RUNNER_TEMP/rm-browser/ci-provenance-browser.cjs" "$RUNNER_TEMP/rm-provenance-fixture.json"
+          php scripts/ci-provenance-fixture.php cleanup
       - name: Composer security audit
         if: always()
         run: composer audit --locked

@@ -6,6 +6,7 @@
         <x-slot:actions><a class="btn btn-secondary" href="{{ route('preservation.sources',$game->id) }}">{{ __('preservation.provenance') }}</a></x-slot:actions>
     </x-common.page-heading>
     <p>{{ __('preservation.provenance_help') }}</p>
+    <p class="small text-muted">{{ __('preservation.original_binding_help') }}</p>
     <form class="card card-body" method="POST" action="{{ $source ? route('preservation.sources.replace',[$game->id,$source->id]) : route('preservation.sources.store',$game->id) }}">
         @csrf
         @if($source)<input type="hidden" name="revision" value="{{ $source->revision }}">@endif

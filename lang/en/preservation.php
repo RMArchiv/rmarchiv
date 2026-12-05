@@ -92,4 +92,8 @@ return [
     'duplicate_decision_needs_investigation' => 'Further investigation needed',
     'duplicate_confirm' => 'I confirm this manual classification without deletion or merging.',
     'duplicate_empty' => 'No currently evidenced duplicate candidates.',
+    'original_binding_bound' => 'Current confirmed file comparison bound to this evidence. Not proof of historical authenticity.',
+    'original_binding_unbound' => 'Historical evidence without a bound confirmed file comparison. Original status remains unknown.',
+    'original_binding_stale' => 'File comparison is no longer current. Record a correction before approval.',
+    'original_binding_help' => 'Original evidence is bound to the current confirmed integrity check at recording time, if available. Otherwise it remains historical evidence. A later check requires a new correction record.',
 ];

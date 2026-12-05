@@ -46,6 +46,7 @@ final class ArchiveProvenanceHttpTest extends TestCase
         $this->post($base,$input)->assertStatus(419);
         $input['_token']='fixture-provenance';
         $this->post($base,$input+['visibility'=>'public'])->assertUnprocessable();
+        $this->post($base,$input+['original_check_id'=>1])->assertUnprocessable();
         $this->post($base,array_replace($input,['gamefile_id'=>$other['file']]))->assertNotFound();
         $this->post($base,array_replace($input,['source_url'=>'https://example.invalid/😀']))->assertUnprocessable();
         $this->post($base,array_replace($input,['source_label'=>['bad']]))->assertUnprocessable();
@@ -88,5 +89,37 @@ final class ArchiveProvenanceHttpTest extends TestCase
         $this->assertDatabaseHas('games_files',['id'=>$game['file'],'forbidden'=>0]);
         $this->get('/games/'.$game['game'])->assertOk()->assertDontSee('PRIVATE PROVENANCE')->assertDontSee('Corrected synthetic evidence');
         $this->actingAs($member)->get($base)->assertForbidden();
+    }
+
+    public function test_all_provenance_mutations_require_fresh_staff_authorization(): void
+    {
+        $owner=ArchiveFixtures::account('provenance-matrix-owner','owner');
+        $member=ArchiveFixtures::account('provenance-matrix-member','member');
+        $moderator=ArchiveFixtures::account('provenance-matrix-moderator','moderator');
+        $banned=ArchiveFixtures::account('provenance-matrix-banned','admin',true);
+        $game=ArchiveFixtures::game($owner);
+        $id=$game['game'];
+        $base='/preservation/games/'.$id.'/sources';
+        $input=['kind'=>'website','source_label'=>'Synthetic private role fixture',
+            'source_url'=>'https://example.invalid/private-role','evidence'=>'PRIVATE ROLE FIXTURE'];
+        $source=app(\App\Services\ArchiveProvenance::class)->record($owner,$id,$input);
+        $before=DB::table('archive_sources')->orderBy('id')->get()->toJson();
+        $actions=[
+            [$base,$input],
+            [$base.'/'.$source.'/correct',$input+['revision'=>'1','confirm'=>'1']],
+            [$base.'/'.$source.'/review',['revision'=>'1','decision'=>'approve']],
+            [$base.'/'.$source.'/withdraw',['revision'=>'1','reason'=>'Synthetic denied','confirm'=>'1']],
+        ];
+        foreach ([null,$member,$moderator,$banned] as $actor) {
+            if ($actor) $this->actingAs($actor);
+            else \Illuminate\Support\Facades\Auth::logout();
+            foreach ($actions as [$url,$fields]) {
+                $response=$this->post($url,$fields);
+                if ($actor) $response->assertForbidden();
+                else $response->assertRedirect(route('login'));
+                $response->assertDontSee('PRIVATE ROLE FIXTURE');
+            }
+            $this->assertSame($before,DB::table('archive_sources')->orderBy('id')->get()->toJson());
+        }
     }
 }

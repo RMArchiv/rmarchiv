@@ -92,4 +92,8 @@ return [
     'duplicate_decision_needs_investigation' => 'Se requiere más investigación',
     'duplicate_confirm' => 'Confirmo esta clasificación manual sin eliminar ni fusionar archivos.',
     'duplicate_empty' => 'No hay candidatos duplicados con pruebas actuales.',
+    'original_binding_bound' => 'Comparación de archivo confirmada y vinculada al registro. No prueba la autenticidad histórica.',
+    'original_binding_unbound' => 'Registro histórico sin comparación confirmada vinculada. El estado original sigue siendo desconocido.',
+    'original_binding_stale' => 'La comparación ya no está actualizada. Registra una corrección antes de aprobar.',
+    'original_binding_help' => 'Al guardar, el registro original se vincula a la comprobación de integridad confirmada actual, si existe. De lo contrario queda como registro histórico. Una comprobación posterior requiere un nuevo registro de corrección.',
 ];

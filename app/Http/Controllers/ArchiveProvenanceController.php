@@ -34,7 +34,9 @@ final class ArchiveProvenanceController extends Controller
         abort_if(array_diff(array_keys($request->query()),['page']),422);
         abort_if(Validator::make($request->query(),['page'=>['sometimes','required','integer','min:1','max:1000000']])->fails(),422);
         $sources=DB::table('archive_sources')->where('game_id',$entry->id)->orderByDesc('id')->paginate(20);
-        return response()->view('preservation.sources',['game'=>$entry,'sources'=>$sources]);
+        $files=GamesFile::withTrashed()->whereGameId($entry->id)->whereIn('id',$sources->pluck('gamefile_id')->filter()->unique())->get();
+        $originalStates=app(\App\Services\ArchiveOriginalEvidence::class)->states($sources->items(),$files);
+        return response()->view('preservation.sources',['game'=>$entry,'sources'=>$sources,'originalStates'=>$originalStates]);
     }
 
     public function create(Request $request,string $game,ArchiveProvenance $service)

@@ -92,4 +92,8 @@ return [
     'duplicate_decision_needs_investigation' => 'Weitere Recherche nötig',
     'duplicate_confirm' => 'Ich bestätige die manuelle Einordnung ohne Löschung oder Zusammenführung.',
     'duplicate_empty' => 'Keine aktuell belegten Duplikatkandidaten.',
+    'original_binding_bound' => 'Aktuell bestätigter Dateivergleich zum Beleg vorhanden. Kein Beweis historischer Echtheit.',
+    'original_binding_unbound' => 'Historischer Beleg ohne gebundenen bestätigten Dateivergleich. Originalstatus bleibt unbekannt.',
+    'original_binding_stale' => 'Dateivergleich nicht mehr aktuell. Vor Freigabe neuen Korrekturbeleg erfassen.',
+    'original_binding_help' => 'Originalbelege werden beim Speichern an die aktuelle bestätigte Integritätsprüfung gebunden, sofern vorhanden. Ohne diese bleiben sie historische Belege. Eine spätere Prüfung erfordert einen neuen Korrekturbeleg.',
 ];

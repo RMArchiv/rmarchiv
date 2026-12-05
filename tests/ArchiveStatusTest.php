@@ -58,7 +58,13 @@ final class ArchiveStatusTest extends TestCase
                 $this->assertSame($code,$e->getStatusCode());
             }
         }
+        config(['preservation.fixity_enabled'=>true]);
+        $fixity=app(\App\Services\ArchiveFixity::class);
+        $this->assertSame('reference',$fixity->check($file,(string)\Illuminate\Support\Str::uuid())['status']);
+        $match=$fixity->check($file,(string)\Illuminate\Support\Str::uuid());
+        $this->assertSame('matched',$match['status']);
         $source=$sources->record($admin,$id,$data);
+        $this->assertDatabaseHas('archive_sources',['id'=>$source,'original_check_id'=>$match['id']]);
         $this->assertDatabaseHas('archive_sources',['id'=>$source,'status'=>'pending','visibility'=>'private']);
         $this->assertSame('unknown',$status->assess($admin,$id)['criteria']['original']);
         $reviewer=ArchiveFixtures::account('preservation-reviewer','owner');

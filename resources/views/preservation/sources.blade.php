@@ -38,6 +38,9 @@
                     <dt class="col-sm-4">{{ __('preservation.reason') }}</dt><dd class="col-sm-8 text-break">{{ $source->withdrawal_reason==='superseded' ? __('preservation.superseded') : $source->withdrawal_reason }}</dd>
                 @endif
             </dl>
+            @if($source->kind==='original_file')
+                <p class="small" data-original-binding="{{ $originalStates[$source->id] ?? 'unbound' }}">{{ __('preservation.original_binding_'.($originalStates[$source->id] ?? 'unbound')) }}</p>
+            @endif
             <h3 class="h6">{{ __('preservation.evidence') }}</h3>
             <p class="text-break" style="white-space:pre-wrap">{{ $source->evidence }}</p>
             @if(!$source->withdrawn_at)
@@ -48,7 +51,7 @@
                             <form method="POST" action="{{ route('preservation.sources.review',[$game->id,$source->id]) }}" class="d-flex flex-wrap gap-2">
                                 @csrf
                                 <input type="hidden" name="revision" value="{{ $source->revision }}">
-                                <button class="btn btn-primary" name="decision" value="approve" type="submit">{{ __('preservation.approve') }}</button>
+                                <button class="btn btn-primary" name="decision" value="approve" type="submit" @disabled(($originalStates[$source->id] ?? null)==='stale')>{{ __('preservation.approve') }}</button>
                                 <button class="btn btn-secondary" name="decision" value="reject" type="submit">{{ __('preservation.reject') }}</button>
                             </form>
                         @else

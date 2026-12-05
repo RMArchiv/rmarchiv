@@ -20,15 +20,15 @@ final class ArchiveStatus
         $files=GamesFile::withTrashed()->whereGameId($gameId)->get();
         $current=$files->reject(fn($file)=>$file->trashed());
         $approved=DB::table('archive_sources')->where('game_id',$gameId)->where('status','approved')->whereNull('withdrawn_at');
-        $originalIds=(clone $approved)->where('kind','original_file')->whereNotNull('gamefile_id')->pluck('gamefile_id')->map(fn($id)=>(int)$id);
+        $originalSources=(clone $approved)->where('kind','original_file')->whereNotNull('gamefile_id')->get();
+        $originalStates=app(ArchiveOriginalEvidence::class)->states($originalSources,$files);
         $available=0;
-        $original=false;
+        $original=in_array('bound',$originalStates,true);
         $storage=app(ArchiveLifecycle::class);
         foreach ($files as $file) {
             // Existence checks for internal reviewers only. Never count restricted files as available.
             $present=$storage->available($file);
             if ($present && !$file->trashed() && (int)$file->forbidden===0) $available++;
-            if ($present && $originalIds->containsStrict((int)$file->id)) $original=true;
         }
         $date=(string)$game->release_date;
         $validDate=preg_match('/\\A(\\d{4})-(\\d{2})-(\\d{2})\\z/',$date,$m)

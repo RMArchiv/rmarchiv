@@ -49,7 +49,9 @@ final class ArchiveProvenance
         }
         return DB::transaction(function () use ($actor,$gameId,$data,$previous,$revision) {
             Game::visibleTo($actor)->lockForUpdate()->findOrFail($gameId);
-            if (!empty($data['gamefile_id'])) GamesFile::withTrashed()->where('game_id',$gameId)->lockForUpdate()->findOrFail($data['gamefile_id']);
+            $file=!empty($data['gamefile_id']) ? GamesFile::withTrashed()->where('game_id',$gameId)->lockForUpdate()->findOrFail($data['gamefile_id']) : null;
+            $observation=$data['kind']==='original_file' && $file
+                ? app(ArchiveOriginalEvidence::class)->currentMatch($file) : null;
             if ($previous!==null) {
                 $row=$this->current($gameId,$previous,$revision);
                 abort_unless($row->withdrawn_at===null,409);
@@ -57,6 +59,7 @@ final class ArchiveProvenance
             }
             return DB::table('archive_sources')->insertGetId(array_merge($data,[
                 'game_id'=>$gameId,'supersedes_id'=>$previous,'recorded_by'=>$actor->id,'status'=>'pending','visibility'=>'private',
+                'original_check_id'=>$observation->id??null,
                 'created_at'=>now(),'updated_at'=>now(),
             ]));
         },3);
@@ -70,6 +73,12 @@ final class ArchiveProvenance
             $row=$this->current($gameId,$sourceId,$revision);
             abort_unless($row->withdrawn_at===null && $row->status==='pending',409);
             abort_if((int)$row->recorded_by===(int)$actor->id,403);
+            if ($approve && $row->kind==='original_file' && $row->original_check_id!==null) {
+                $file=GamesFile::withTrashed()->where('game_id',$gameId)->lockForUpdate()->findOrFail($row->gamefile_id);
+                $binding=app(ArchiveOriginalEvidence::class);
+                $bound=DB::table('archive_file_checks')->where('id',$row->original_check_id)->first();
+                abort_unless($binding->matches($file,$bound,$binding->currentMatch($file)),409);
+            }
             DB::table('archive_sources')->where('id',$sourceId)->update([
                 'status'=>$approve?'approved':'rejected','reviewed_by'=>$actor->id,'reviewed_at'=>now(),'updated_at'=>now(),'revision'=>$revision+1,
             ]);

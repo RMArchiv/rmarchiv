@@ -331,3 +331,7 @@ Beide CLOSED / DONE nach a24d02d8097e489523b0056d5c72677b7f3cc7c6 / CI 474637703
 ### Abschluss #621
 
 DONE/CLOSED nach 11a500bb / CI 47467526434 success (verify und rar-worker, 375 Tests / 22.340 Assertions). Variante C, entschieden durch Marcel am 2026-12-05. DEV 36/36 Browser mit Copy, 3 öffentliche API-Antworten, isoliert 4/597 und Regression 27/744. Keine Produktionsänderung. Parent #417 OPEN.
+
+
+## 2026-12-05 — P05-01 Abschlussabnahme
+[#622](https://github.com/RMArchiv/rmarchiv/issues/622) P05-01.03, Parent #416, Originalbelegbindung an aktuelle bestätigte Fixity-Beobachtung. #607/#608/#622 IN_PROGRESS bis Remote-CI; isolierte Regression 20/1025 PASS, reale lesende DEV 36/36 + 36 axe, additive Migration mit Vorher-/Nachher-Beleg. Positiver CI-Mehrkonten-Workflow mit 7 UI-Aktionen, History und Cleanup eingebunden, Ergebnis nach Push prüfen. #415 und #416 offen.
