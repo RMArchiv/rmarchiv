@@ -66,6 +66,8 @@ const observe=async(page,kind,event,action)=>{
             return route.continue();
         });
         const page=await ctx.newPage();
+        // Register once: launch() can navigate this same page more than once.
+        page.on('dialog',d=>d.dismiss());
         await page.goto(origin+'/login',{waitUntil:'domcontentloaded'});
         await page.locator('input[name=email]').fill(f.accounts[role].email);
         await page.locator('input[name=password]').fill(f.password);
@@ -76,7 +78,6 @@ const observe=async(page,kind,event,action)=>{
         const msgs=[];
         const listen=m=>{if(['debug','info','warning','error','log'].includes(m.type())) msgs.push(m.text().slice(0,200));};
         page.on('console',listen);
-        page.on('dialog',d=>d.dismiss());
         const response=await page.goto(origin+playerPath(role),{waitUntil:'domcontentloaded'});
         assert.equal(response.status(),200);
         privateResponse(response);
