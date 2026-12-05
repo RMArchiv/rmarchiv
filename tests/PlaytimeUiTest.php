@@ -49,4 +49,41 @@ final class PlaytimeUiTest extends TestCase
         $this->get($path)->assertStatus(501);
         $this->get('/games/'.$game['game'])->assertOk()->assertDontSee('data-playtime-link',false);
     }
+
+    public function test_incomplete_manual_playtime_routes_fail_closed_for_each_disabled_parent_flag(): void
+    {
+        $owner=ArchiveFixtures::account('playtime-gate-owner');
+        $game=ArchiveFixtures::game($owner);
+        $path='/playtime/game/'.$game['game'];
+        $routes=[
+            ['GET','/playtime'],
+            ['GET',$path],
+            ['GET',$path.'/add'],
+            ['POST',$path.'/store'],
+        ];
+
+        foreach ($routes as [$method,$url]) {
+            $response=$method==='POST'
+                ? $this->post($url,['hours'=>0,'minutes'=>0,'seconds'=>0,'revision'=>0,'generation'=>0])
+                : $this->get($url);
+            $response->assertRedirect(route('login'));
+        }
+
+        $this->actingAs($owner);
+        foreach ([
+            ['library.enabled'=>false,'playtime.enabled'=>true],
+            ['library.enabled'=>true,'playtime.enabled'=>false],
+        ] as $flags) {
+            config($flags);
+            foreach ($routes as [$method,$url]) {
+                $response=$method==='POST'
+                    ? $this->post($url,['hours'=>0,'minutes'=>0,'seconds'=>0,'revision'=>0,'generation'=>0])
+                    : $this->get($url);
+                $response->assertStatus(501);
+            }
+        }
+
+        $this->assertDatabaseCount('user_manual_playtimes',0);
+        $this->assertDatabaseCount('play_sessions',0);
+    }
 }

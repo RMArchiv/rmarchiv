@@ -342,3 +342,10 @@ DONE/CLOSED nach 11a500bb / CI 47467526434 success (verify und rar-worker, 375 T
 ### Abschluss #607 / #608 / #622 / #623
 
 Alle vier DONE/CLOSED nach 1021906e + 475d138d + c764f145 / [CI 47472811650](https://github.com/RMArchiv/rmarchiv/actions/runs/47472811650) success (377 Tests / 22.473 Assertions, verify und rar-worker). DEV 36/36 lesende UI-Kombinationen und 36 axe, additive Schemaabnahme. Isoliert sieben reale Provenienz-UI-POSTs, getrennte Owner/Admin/Moderator/Member plus Gast, Rollen-/Privacy-/Konfliktprüfungen, 36/36 Matrix, drei exakte historische Belege und zwei Fixity-Receipts vor vollständigem Fixture-Cleanup verifiziert. #623 deterministische ZIP-Testbytes. #416 und #415 OPEN, keine Produktionsänderung.
+
+
+## 2026-12-05 — P04-06 Gate
+
+| P04-06.01 | [#624](https://github.com/RMArchiv/rmarchiv/issues/624) | [#415](https://github.com/RMArchiv/rmarchiv/issues/415), [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Fail-closed-Regression für alle manuellen Spielzeit-UI-Routen bei deaktivierten Parent-Flags |
+
+#415 ist IN_PROGRESS, nicht DONE. [Abnahmematrix](P04-06-ACCEPTANCE.md) trennt vorhandene Komponentenbelege von noch fehlender integrierter Zwei-Konten-/Player-/Resume-/Export-/Erasure-Abnahme. #624 bleibt bis grüner Remote-CI offen. #409 P03-06 bleibt OPEN. ADR-0013 Retention und ADR-0014 Community-Spielzeit benötigen Betreiberentscheidung; keine automatische Löschung, Trackingaktivierung oder öffentliche Statistik.
