@@ -148,6 +148,9 @@ Route::middleware(['auth','throttle:60,1,private-library'])->prefix('library')->
     Route::get('/', 'LibraryController@index')->name('library.index');
     Route::get('export', 'LibraryController@export')->name('library.export');
     Route::get('privacy', 'LibraryController@privacy')->name('library.privacy');
+    Route::get('privacy/all', 'P04PrivacyController@show')->name('library.all-privacy');
+    Route::get('privacy/all/export', 'P04PrivacyController@export')->middleware('throttle:6,1,p04-export')->name('library.all-export');
+    Route::post('privacy/all/erase', 'P04PrivacyController@erase')->middleware('throttle:3,1,p04-erase')->name('library.all-erase');
     Route::get('year', 'LibraryController@year')->middleware('throttle:30,1,library-year')->name('library.year');
     Route::get('resume/{save}', 'LibraryController@resume')->whereNumber('save')->middleware('throttle:12,1,library-resume')->name('library.resume');
     Route::get('games/{game}', 'LibraryController@edit')->whereNumber('game')->name('library.edit');

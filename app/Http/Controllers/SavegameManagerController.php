@@ -179,22 +179,8 @@ class SavegameManagerController extends Controller
             }
 
             if (PlayerHelper::getSavegameValidation($data) == true) {
-                $check = GamesSavegame::whereGamefileId($request->get('gamefile_id'))
-                    ->where('user_id', '=', \Auth::id())
-                    ->where('slot_id', '=', $request->get('slot'))
-                    ->first();
-
-                if (! $check) {
-                    $save = new GamesSavegame();
-                    $save->gamefile_id = $request->get('gamefile_id');
-                    $save->user_id = \Auth::id();
-                    $save->save_data = base64_encode($data);
-                    $save->slot_id = $request->get('slot');
-                    $save->save();
-                } else {
-                    $check->save_data = base64_encode($data);
-                    $check->save();
-                }
+                app(\App\Services\SavegameWrites::class)->store($request->user(),(int)$request->get('gamefile_id'),
+                    [(int)$request->get('slot')=>base64_encode($data)]);
             }
         }
 

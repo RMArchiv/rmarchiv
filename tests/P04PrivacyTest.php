@@ -1,0 +1,215 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Models\UserList;
+use App\Services\CollectionMetadata;
+use App\Services\ContentAttachments;
+use App\Services\ManualPlaytime;
+use App\Services\PersonalLibrary;
+use App\Services\PlaySessions;
+use App\Services\CommunityPlaytimeConsent;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\ArchiveFixtures;
+
+final class P04PrivacyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PAGE='/library/privacy/all';
+    private const EXPORT=self::PAGE.'/export';
+    private const ERASE=self::PAGE.'/erase';
+
+    protected function setUp(): void
+    {
+        if (getenv('GITHUB_ACTIONS')!=='true' || getenv('RMARCHIV_TEST_ISOLATED')!=='1') {
+            $this->markTestSkipped('P04 destructive privacy journey runs only in disposable CI.');
+        }
+        parent::setUp();
+    }
+
+    private function rows(): array
+    {
+        $response=$this->get(self::EXPORT)->assertOk()
+            ->assertHeader('Cache-Control','no-store, private')->assertHeader('Referrer-Policy','no-referrer')
+            ->assertHeader('X-Robots-Tag','noindex, nofollow')
+            ->assertHeader('Content-Type','application/x-ndjson');
+        $rows=array_map(fn($line)=>json_decode($line,true,512,JSON_THROW_ON_ERROR),explode("\n",trim($response->streamedContent())));
+        $this->assertSame('manifest',$rows[0]['kind']);
+        $this->assertSame(['kind'=>'end'],array_pop($rows));
+        return $rows;
+    }
+
+    private function attachment($actor,string $name,?int $list,string $bytes,string $context='list',bool $missing=false): void
+    {
+        DB::table('content_attachments')->insert([
+            'filename'=>$name,'user_id'=>$actor->id,'context'=>$context,'list_id'=>$list,
+            'bound_at'=>$list===null?null:now(),'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        if (!$missing) Storage::disk(ContentAttachments::DISK)->put('images/'.$name,$bytes);
+    }
+
+    public function test_two_accounts_export_and_erase_all_owned_p04_data_including_bytes_with_flags_off(): void
+    {
+        config(['library.enabled'=>true,'playtime.enabled'=>true,'playtime.community_consent_enabled'=>true]);
+        $a=ArchiveFixtures::account('p04-privacy-a');
+        $b=ArchiveFixtures::account('p04-privacy-b','admin');
+        $game=ArchiveFixtures::game($b);
+        $disk=Storage::disk(ContentAttachments::DISK);
+        $data=[];
+        foreach ([$a,$b] as $i=>$actor) {
+            app(PersonalLibrary::class)->save($actor,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'PRIVATE-P04-'.$i]);
+            app(ManualPlaytime::class)->replace($actor,$game['game'],['seconds'=>20+$i,'revision'=>0]);
+            app(CommunityPlaytimeConsent::class)->replace($actor,true,0,1,0);
+            $key=sprintf('00000000-0000-4000-8000-%012d',$i+1);
+            $this->freezeSecond();
+            app(PlaySessions::class)->start($actor,$game['game'],$game['file'],$key);
+            $this->travel(15+$i)->seconds();
+            app(PlaySessions::class)->event($actor,$key,1,'end');
+            $list=app(CollectionMetadata::class)->create($actor,['title'=>'P04-list-'.$i,'desc'=>'Fixture','visibility'=>$i?'private':'public']);
+            $item=DB::table('user_list_items')->insertGetId([
+                'list_id'=>$list->id,'user_id'=>$actor->id,'content_id'=>$game['game'],'content_type'=>'game','created_at'=>now(),'updated_at'=>now(),
+            ]);
+            $revision=DB::table('revisions')->insertGetId(['revisionable_type'=>UserList::class,'revisionable_id'=>$list->id,
+                'user_id'=>$actor->id,'key'=>'title','old_value'=>'Prior-'.$i,'new_value'=>'P04-list-'.$i,'created_at'=>now(),'updated_at'=>now()]);
+            $name=sprintf('00000000-0000-4000-8000-%012d.png',$i+10);
+            $bytes="\x00\xffP04-binary-".$i;
+            $this->attachment($actor,$name,$list->id,$bytes);
+            $save=ArchiveFixtures::savegame($actor,$game['file'],3);
+            DB::update('UPDATE games_savegames SET save_data=UNHEX(?) WHERE id=?',[bin2hex($bytes),$save]);
+            // Historical duplicates, multiple keyset pages and orphaned versions are retained individually.
+            $duplicates=[];
+            for ($n=0;$n<21;$n++) $duplicates[]=ArchiveFixtures::savegame($actor,$game['file'],3);
+            $orphan=ArchiveFixtures::savegame($actor,2000000000,3);
+            DB::table('games_savegames')->where('id',$orphan)->update(['save_data'=>'{"legacy":'.$i.'}']);
+            $data[]=compact('list','item','revision','name','bytes','save','orphan','key','duplicates');
+        }
+        $draft='00000000-0000-4000-8000-000000000030.png';
+        $detached='00000000-0000-4000-8000-000000000031.png';
+        $missing='00000000-0000-4000-8000-000000000032.png';
+        $unrelated='00000000-0000-4000-8000-000000000033.png';
+        $this->attachment($a,$draft,null,'draft bytes');
+        $this->attachment($a,$detached,null,'detached bytes');
+        DB::table('content_attachments')->where('filename',$detached)->update(['bound_at'=>now()]);
+        $this->attachment($a,$missing,null,'',missing:true);
+        $this->attachment($a,$unrelated,null,'outside P04','comment');
+        config(['library.enabled'=>false,'playtime.enabled'=>false,'playtime.community_consent_enabled'=>false]);
+        $this->getJson(self::EXPORT)->assertUnauthorized()->assertHeader('Cache-Control','no-store, private');
+        $this->postJson(self::ERASE,['confirm'=>'1','generation'=>0])->assertUnauthorized();
+        foreach ([$a,$b] as $i=>$actor) {
+            $this->actingAs($actor)->get(self::PAGE)->assertOk()->assertSee(__('p04privacy.backup'));
+            $this->getJson(self::EXPORT.'?user_id='.($i?$a->id:$b->id))->assertUnprocessable();
+            $rows=collect($this->rows());
+            $this->assertSame('PRIVATE-P04-'.$i,$rows->firstWhere('kind','library')['note']);
+            $this->assertSame('P04-list-'.$i,$rows->firstWhere('kind','collection')['title']);
+            $this->assertSame($data[$i]['item'],$rows->firstWhere('kind','collection_item')['id']);
+            $this->assertSame('Prior-'.$i,base64_decode($rows->firstWhere('kind','collection_revision')['old_base64'],true));
+            $this->assertSame(20+$i,$rows->firstWhere('kind','manual')['seconds']);
+            $this->assertSame(15+$i,$rows->firstWhere('kind','automatic')['seconds']);
+            $this->assertCount(1,$rows->firstWhere('kind','automatic')['confirmed_intervals']);
+            $saves=$rows->where('kind','savegame')->keyBy('id');
+            $this->assertCount(23,$saves);
+            foreach ($data[$i]['duplicates'] as $duplicate) {
+                $this->assertSame('synthetic-save-data',base64_decode($saves[$duplicate]['stored_base64'],true));
+                $this->assertSame(3,$saves[$duplicate]['slot_id']);
+            }
+            $this->assertSame($data[$i]['bytes'],base64_decode($saves[$data[$i]['save']]['stored_base64'],true));
+            $this->assertSame('{"legacy":'.$i.'}',base64_decode($saves[$data[$i]['orphan']]['stored_base64'],true));
+            $media=$rows->where('kind','collection_attachment')->keyBy('filename');
+            $this->assertCount($i?1:4,$media);
+            $this->assertSame($data[$i]['bytes'],base64_decode($media[$data[$i]['name']]['bytes_base64'],true));
+            $this->assertSame(hash('sha256',$data[$i]['bytes']),$media[$data[$i]['name']]['sha256']);
+            $this->assertFalse($media->has($unrelated));
+            $this->assertFalse($media->has($data[1-$i]['name']));
+            if (!$i) {
+                $this->assertSame('missing',$media[$missing]['status']);
+                $this->assertSame('draft bytes',base64_decode($media[$draft]['bytes_base64'],true));
+                $this->assertSame('detached bytes',base64_decode($media[$detached]['bytes_base64'],true));
+            }
+        }
+        $before=$this->rows();
+        $this->actingAs($a);
+        $this->get(self::ERASE)->assertStatus(405);
+        $this->postJson(self::ERASE,['confirm'=>'1','generation'=>0,'user_id'=>$b->id])->assertUnprocessable();
+        $this->postJson(self::ERASE,['generation'=>0])->assertUnprocessable();
+        $this->app->instance(\App\Http\Middleware\VerifyCsrfToken::class,new class($this->app,$this->app['encrypter']) extends \App\Http\Middleware\VerifyCsrfToken {
+            protected function runningUnitTests() {return false;}
+        });
+        $this->withSession(['_token'=>'p04-synthetic-csrf']);
+        $this->postJson(self::ERASE,['confirm'=>'1','generation'=>0],['X-CSRF-TOKEN'=>'wrong'])->assertStatus(419);
+        $this->withHeader('X-CSRF-TOKEN','p04-synthetic-csrf');
+        $this->post(self::ERASE,['confirm'=>'1','generation'=>0])->assertRedirect(self::PAGE);
+        foreach (['user_game_states','user_manual_playtimes','play_sessions','games_savegames','user_lists','user_list_items','revisions'] as $table) {
+            $this->assertDatabaseMissing($table,['user_id'=>$a->id]);
+        }
+        $this->assertDatabaseCount('play_session_credits',1);
+        $this->assertDatabaseHas('playtime_generations',['user_id'=>$a->id,'generation'=>1]);
+        $this->assertDatabaseHas('playtime_community_consents',['user_id'=>$a->id,'enabled'=>false]);
+        foreach ([$data[0]['name'],$draft,$detached,$missing] as $name) {
+            $this->assertDatabaseMissing('content_attachments',['filename'=>$name]);
+            $disk->assertMissing('images/'.$name);
+        }
+        $disk->assertExists('images/'.$unrelated);
+        $disk->assertExists('images/'.$data[1]['name']);
+        $this->assertDatabaseHas('users',['id'=>$a->id]);
+        $this->assertDatabaseHas('games_files',['id'=>$game['file']]);
+        $this->assertSame(['manifest','community_consent'],array_column($this->rows(),'kind'));
+        $this->travel(61)->seconds(); // avoid the intentional per-minute mutation limit
+        $this->postJson(self::ERASE,['confirm'=>'1','generation'=>0])->assertConflict();
+        $this->actingAs($b);
+        $this->assertSame($before,$this->rows());
+    }
+
+    public function test_unsafe_attachment_cleanup_fails_closed_and_can_retry_without_rebinding(): void
+    {
+        $a=ArchiveFixtures::account('p04-privacy-retry');
+        $name='00000000-0000-4000-8000-000000000040.png';
+        $this->attachment($a,$name,null,'test bytes');
+        $disk=Storage::disk(ContentAttachments::DISK);
+        $path=$disk->path('images/'.$name);
+        unlink($path);
+        $target=$disk->path('unrelated.txt');
+        file_put_contents($target,'do not remove');
+        symlink($target,$path);
+        $this->actingAs($a)->postJson(self::ERASE,['confirm'=>'1','generation'=>0])->assertConflict();
+        $this->assertDatabaseHas('playtime_generations',['user_id'=>$a->id,'generation'=>1]);
+        $this->assertNotNull(DB::table('content_attachments')->where('filename',$name)->value('bound_at'));
+        $this->assertFalse(app(ContentAttachments::class)->readable($name,$a));
+        $this->assertSame('do not remove',file_get_contents($target));
+        $this->assertSame('unavailable',collect($this->rows())->firstWhere('kind','collection_attachment')['status']);
+        unlink($path);
+        $this->post(self::ERASE,['confirm'=>'1','generation'=>1])->assertRedirect(self::PAGE);
+        $this->assertDatabaseMissing('content_attachments',['filename'=>$name]);
+        $this->assertSame('do not remove',file_get_contents($target));
+    }
+
+    public function test_cross_owner_legacy_attachment_binding_blocks_erasure_without_mutating_either_account(): void
+    {
+        $a=ArchiveFixtures::account('p04-privacy-conflict-a');
+        $b=ArchiveFixtures::account('p04-privacy-conflict-b');
+        $list=app(CollectionMetadata::class)->create($b,['title'=>'Foreign fixture','desc'=>'Private','visibility'=>'private']);
+        $name='00000000-0000-4000-8000-000000000050.png';
+        $this->attachment($a,$name,$list->id,'ambiguous fixture');
+        $this->actingAs($a);
+        $record=collect($this->rows())->firstWhere('kind','collection_attachment');
+        $this->assertSame('ownership_conflict',$record['status']);
+        $this->assertArrayNotHasKey('bytes_base64',$record);
+        $this->postJson(self::ERASE,['confirm'=>'1','generation'=>0])->assertConflict();
+        $this->assertDatabaseMissing('playtime_generations',['user_id'=>$a->id]);
+        $this->assertDatabaseHas('user_lists',['id'=>$list->id,'user_id'=>$b->id]);
+        $this->assertDatabaseHas('content_attachments',['filename'=>$name,'list_id'=>$list->id]);
+        Storage::disk(ContentAttachments::DISK)->assertExists('images/'.$name);
+    }
+
+    public function test_suspension_retains_privacy_contact_without_granting_data_access(): void
+    {
+        $a=ArchiveFixtures::account('p04-privacy-suspended','member',true);
+        $this->actingAs($a)->get(self::PAGE)->assertForbidden()->assertSee('data-p04-suspended-contact',false);
+        $this->getJson(self::EXPORT)->assertForbidden();
+        $this->postJson(self::ERASE,['confirm'=>'1','generation'=>0])->assertForbidden();
+    }
+}

@@ -543,6 +543,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `library` | `LibraryController@index` | web, auth, throttle | enabled; own states only; hidden games generic; private no-store |
 | GET\|HEAD | `library/export` | `LibraryController@export` | web, auth, throttle | own JSON data only even when disabled; private no-store |
 | GET\|HEAD | `library/privacy` | `LibraryController@privacy` | web, auth, throttle | own entry IDs only even when disabled; private no-store |
+| GET\|HEAD | `library/privacy/all` | `P04PrivacyController@show` | web, auth, throttle | own P04 privacy form even with flags off; private no-store |
+| GET\|HEAD | `library/privacy/all/export` | `P04PrivacyController@export` | web, auth, throttle | own P04 NDJSON with stored bytes; no foreign selector; private no-store |
+| POST | `library/privacy/all/erase` | `P04PrivacyController@erase` | web, auth, throttle | own confirmed P04 erasure, generation, CSRF; 409/503 on conflicts or unconfirmed cleanup |
 | GET\|HEAD | `library/year` | `LibraryController@year` | web, auth, throttle | enabled; own visible retained data, bounded Berlin calendar year and months, legacy incompleteness, private no-store |
 | GET\|HEAD | `library/resume/{save}` | `LibraryController@resume` | web, auth, throttle | enabled; own save, current play policy, exact indexed EasyRPG archive/slot; read-only redirect, private no-store |
 | GET\|HEAD | `library/games/{game}` | `LibraryController@edit` | web, auth, throttle | enabled; own state, currently visible game |

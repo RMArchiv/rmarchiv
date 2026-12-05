@@ -78,20 +78,7 @@ class SavegamesController extends Controller
             ], 422);
         }
 
-        $savedCount = \DB::transaction(function () use ($slots, $gamefileId) {
-        $savedCount = 0;
-        foreach ($slots as $slotId => $saveData) {
-            GamesSavegame::updateOrCreate([
-                'user_id' => Auth::id(),
-                'gamefile_id' => $gamefileId,
-                'slot_id' => $slotId,
-            ], [
-                'save_data' => $saveData,
-            ]);
-            $savedCount++;
-        }
-        return $savedCount;
-        });
+        $savedCount=app(\App\Services\SavegameWrites::class)->store(Auth::user(),(int)$gamefileId,$slots);
 
         return response()->json([
             'status_code' => 200,
@@ -126,13 +113,7 @@ class SavegamesController extends Controller
             ], 422);
         }
 
-        GamesSavegame::updateOrCreate([
-            'user_id' => Auth::id(),
-            'gamefile_id' => $gamefileId,
-            'slot_id' => $slotId,
-        ], [
-            'save_data' => $saveData,
-        ]);
+        app(\App\Services\SavegameWrites::class)->store(Auth::user(),(int)$gamefileId,[(int)$slotId=>$saveData]);
 
         return response()->json([
             'status_code' => 200,

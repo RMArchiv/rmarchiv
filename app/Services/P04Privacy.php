@@ -1,0 +1,194 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Models\User;
+use App\Models\UserList;
+use App\Models\UserListItem;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+/** Owner-only P04 scope, independent of collection flags and catalog visibility. */
+final class P04Privacy
+{
+    public function actor(User $actor): User
+    {
+        return app(PlaytimePrivacy::class)->authorize($actor);
+    }
+
+    private function lists(User $actor)
+    {
+        return DB::table('user_lists')->where('user_id',$actor->id);
+    }
+
+    private function items(User $actor)
+    {
+        return DB::table('user_list_items')->where(fn($q)=>$q->whereIn('list_id',$this->lists($actor)->select('id'))
+            ->orWhere(fn($orphan)=>$orphan->where('user_id',$actor->id)->whereNotIn('list_id',DB::table('user_lists')->select('id'))));
+    }
+
+    private function revisions(User $actor)
+    {
+        // Include all revision records of owned entities, plus own authored history
+        // whose target is gone. Never follow a historical actor ID into a foreign live list.
+        return DB::table('revisions')->where(function ($q) use ($actor) {
+            foreach ([[UserList::class,$this->lists($actor),'user_lists'],[UserListItem::class,$this->items($actor),'user_list_items']] as [$type,$owned,$table]) {
+                $q->orWhere(fn($kind)=>$kind->where('revisionable_type',$type)->where(fn($target)=>
+                    $target->whereIn('revisionable_id',$owned->select('id'))->orWhere(fn($orphan)=>
+                        $orphan->where('user_id',$actor->id)->whereNotIn('revisionable_id',DB::table($table)->select('id')))));
+            }
+        });
+    }
+
+    private function media(User $actor)
+    {
+        return DB::table('content_attachments')->where('user_id',$actor->id)->where('context','list')
+            ->whereNull('news_id')->whereNull('report_id')->whereNull('game_id')->whereNull('event_id')->whereNull('comment_id');
+    }
+
+    private function mediaPath(string $name): ?string
+    {
+        abort_unless(preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|gif|webp)\z/D',$name),409);
+        $disk=Storage::disk(ContentAttachments::DISK);
+        $root=realpath($disk->path(''));
+        $folder=$disk->path(ContentAttachments::FOLDER);
+        $path=$disk->path(ContentAttachments::FOLDER.'/'.$name);
+        // Missing storage folder is not proof of erasure. Never follow symlinks.
+        abort_unless($root!==false && realpath($folder)===$root.DIRECTORY_SEPARATOR.ContentAttachments::FOLDER,503);
+        abort_if(is_link($path),409);
+        if (!file_exists($path)) return null;
+        abort_unless(realpath($path)===$root.DIRECTORY_SEPARATOR.ContentAttachments::FOLDER.DIRECTORY_SEPARATOR.$name
+            && is_file($path),409);
+        return $path;
+    }
+
+    /** Streaming JSON records: raw bytes encoded in base64, not interpreted as saves or images. */
+    public function records(User $actor): iterable
+    {
+        $actor=$this->actor($actor);
+        yield ['kind'=>'manifest','version'=>1,'scope'=>'P04','binary_encoding'=>'base64',
+            'snapshot'=>false,'backup_copies_included'=>false];
+        foreach (app(PersonalLibrary::class)->export($actor) as $record) yield ['kind'=>'library']+$record;
+        foreach ($this->lists($actor)->select('id','is_public','created_at','updated_at')
+            ->selectRaw('CAST(title AS BINARY) AS title, CAST(desc_md AS BINARY) AS description, CAST(desc_html AS BINARY) AS description_html')
+            ->lazyById(100) as $row) {
+            yield ['kind'=>'collection','id'=>(int)$row->id,'title'=>$row->title,'description'=>$row->description,
+                'description_html_base64'=>base64_encode($row->description_html ?? ''),
+                'is_public'=>(bool)$row->is_public,'created_at'=>$row->created_at,'updated_at'=>$row->updated_at];
+        }
+        foreach ($this->items($actor)->lazyById(200) as $row) {
+            yield ['kind'=>'collection_item','id'=>(int)$row->id,'list_id'=>(int)$row->list_id,
+                'content_id'=>(int)$row->content_id,'content_type'=>$row->content_type,
+                'position'=>$row->position===null?null:(int)$row->position,
+                'created_at'=>$row->created_at,'updated_at'=>$row->updated_at];
+        }
+        foreach ($this->revisions($actor)->select('id','revisionable_type','revisionable_id','key','created_at','updated_at')
+            ->selectRaw('CAST(old_value AS BINARY) AS old_value, CAST(new_value AS BINARY) AS new_value')
+            ->lazyById(100) as $row) {
+            // Actor attribution and unrelated account identifiers are not P04 payloads.
+            if (!in_array($row->key,['title','desc_md','desc_html','is_public','content_id','content_type','position','list_id'],true)) continue;
+            // Exact historical revision bytes even if an old row is not valid UTF-8.
+            yield ['kind'=>'collection_revision','id'=>(int)$row->id,'target'=>$row->revisionable_type===UserList::class?'collection':'collection_item',
+                'target_id'=>(int)$row->revisionable_id,'field'=>$row->key,
+                'old_base64'=>$row->old_value===null?null:base64_encode($row->old_value),
+                'new_base64'=>$row->new_value===null?null:base64_encode($row->new_value),
+                'created_at'=>$row->created_at,'updated_at'=>$row->updated_at];
+        }
+        foreach (app(PlaytimePrivacy::class)->records($actor) as $record) yield $record;
+        foreach (DB::table('games_savegames')->where('user_id',$actor->id)->lazyById(20) as $row) {
+            yield ['kind'=>'savegame','id'=>(int)$row->id,'gamefile_id'=>(int)$row->gamefile_id,
+                'slot_id'=>(int)$row->slot_id,'stored_base64'=>base64_encode($row->save_data),
+                'created_at'=>$row->created_at,'updated_at'=>$row->updated_at];
+        }
+        foreach ($this->media($actor)->lazyById(20,'filename') as $row) {
+            $record=['kind'=>'collection_attachment','filename'=>$row->filename,
+                'list_id'=>$row->list_id===null?null:(int)$row->list_id,'bound_at'=>$row->bound_at,
+                'created_at'=>$row->created_at,'updated_at'=>$row->updated_at];
+            if ($row->list_id!==null && !$this->lists($actor)->where('id',$row->list_id)->exists()) {
+                // A contradictory legacy ownership binding needs operator review.
+                $record['status']='ownership_conflict';
+                yield $record;
+                continue;
+            }
+            // Export exact bytes of all own list uploads, not just currently referenced images.
+            // A missing/unreadable file is explicitly reported, never silently replaced.
+            try {
+                $path=$this->mediaPath($row->filename);
+                $size=$path===null?false:@filesize($path);
+                $data=$size!==false && $size<=2*1024*1024?@file_get_contents($path,false,null,0,2*1024*1024+1):false;
+                if ($data!==false && strlen($data)===$size) {
+                    $record['status']='available';
+                    $record['bytes_base64']=base64_encode($data);
+                    $record['sha256']=hash('sha256',$data);
+                } else {
+                    $record['status']=$path===null?'missing':'unavailable';
+                }
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+                $record['status']='unavailable';
+            }
+            yield $record;
+        }
+    }
+
+    /**
+     * DB commit revokes every list-media binding and draft first. Keep ownership
+     * rows as a durable cleanup receipt until the actual bytes have been removed.
+     * Failure is not reported as success. Retrying uses the NEW generation.
+     */
+    public function erase(User $actor,int $generation): int
+    {
+        $next=DB::transaction(function () use ($actor,$generation) {
+            $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
+            abort_if($fresh->isBanned(),403);
+            $generations=app(PlaytimeGeneration::class);
+            $next=$generations->advance($fresh,$generation);
+            // Do not touch anomalous cross-owner or cross-context bindings.
+            abort_if($this->media($fresh)->whereNotNull('list_id')->whereNotIn('list_id',$this->lists($fresh)->select('id'))->exists(),409);
+            abort_if(DB::table('content_attachments')->where('context','list')->where('user_id',$fresh->id)
+                ->where(fn($q)=>$q->whereNotNull('news_id')->orWhereNotNull('report_id')->orWhereNotNull('game_id')->orWhereNotNull('event_id')->orWhereNotNull('comment_id'))->exists(),409);
+            // Serialize with existing per-list mutations as well as actor-locked creates.
+            $this->lists($fresh)->orderBy('id')->lockForUpdate()->get(['id']);
+            abort_if(DB::table('content_attachments')->whereIn('list_id',$this->lists($fresh)->select('id'))
+                ->where(fn($q)=>$q->where('user_id','!=',$fresh->id)->orWhere('context','!=','list'))->exists(),409);
+            app(CommunityPlaytimeConsent::class)->revokeForErasure($fresh);
+            DB::table('play_sessions')->where('user_id',$fresh->id)->delete();
+            DB::table('user_manual_playtimes')->where('user_id',$fresh->id)->delete();
+            DB::table('user_game_states')->where('user_id',$fresh->id)->delete();
+            DB::table('games_savegames')->where('user_id',$fresh->id)->delete();
+            $this->revisions($fresh)->delete();
+            $this->media($fresh)->update(['list_id'=>null,'bound_at'=>now(),'updated_at'=>now()]);
+            $this->items($fresh)->delete();
+            $this->lists($fresh)->delete();
+            return $next;
+        },3);
+
+        // Only rows invalidated by the committed transaction are eligible. A new
+        // upload after the commit is a new draft and cannot match this predicate.
+        $this->cleanup($actor,$next);
+        return $next;
+    }
+
+    private function cleanup(User $actor,int $generation): void
+    {
+        DB::transaction(function () use ($actor,$generation) {
+            $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
+            abort_if($fresh->isBanned(),403);
+            app(PlaytimeGeneration::class)->requireCurrent($fresh,$generation);
+            $pending=$this->media($fresh)->whereNull('list_id')->whereNotNull('bound_at');
+            foreach ($pending->lazyById(20,'filename') as $row) {
+                $path=$this->mediaPath($row->filename);
+                if ($path!==null) {
+                    try {
+                        $deleted=Storage::disk(ContentAttachments::DISK)->delete(ContentAttachments::FOLDER.'/'.$row->filename);
+                    } catch (\Throwable) {
+                        abort(503);
+                    }
+                    abort_unless($deleted && !file_exists($path) && !is_link($path),503);
+                }
+                (clone $pending)->where('filename',$row->filename)->delete();
+            }
+        });
+    }
+}

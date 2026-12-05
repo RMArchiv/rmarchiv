@@ -81,7 +81,7 @@ final class CollectionMetadata
         $data = $this->validated($input,true,$requireDescription);
         $visibility = Validator::make($input,['visibility'=>'sometimes|required|in:private,public'])->validate();
         return DB::transaction(function () use ($actor,$data,$visibility) {
-            $actor = User::findOrFail($actor->id);
+            $actor = User::query()->lockForUpdate()->findOrFail($actor->id);
             abort_unless(Gate::forUser($actor)->allows('create',UserList::class),403);
             $list = new UserList(['user_id'=>$actor->id,'desc_md'=>'','desc_html'=>'']);
             $list->is_public = ($visibility['visibility'] ?? 'public') === 'public';
@@ -104,7 +104,7 @@ final class CollectionMetadata
     public function update(User $actor, int $id, array $input, ?string $revision = null): UserList
     {
         return DB::transaction(function () use ($actor,$id,$input,$revision) {
-            $actor = User::findOrFail($actor->id);
+            $actor = User::query()->lockForUpdate()->findOrFail($actor->id);
             $list = UserList::visibleTo($actor)->lockForUpdate()->findOrFail($id);
             Gate::forUser($actor)->authorize('update',$list);
             abort_if($revision !== null && !hash_equals(self::revision($list),$revision),409,__('collections.conflict'));

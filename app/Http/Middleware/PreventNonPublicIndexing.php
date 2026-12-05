@@ -15,7 +15,7 @@ final class PreventNonPublicIndexing
             $request->headers->set('Accept','application/json');
             \Debugbar::disable();
         }
-        if ($request->is('preservation','preservation/*','library/privacy','library/export','lists/export')) \Debugbar::disable();
+        if ($request->is('preservation','preservation/*','library/privacy','library/privacy/*','library/export','lists/export')) \Debugbar::disable();
         $response = $next($request);
 
         if (!SiteEnvironment::isPublic($request) || $response->getStatusCode() >= 400) {

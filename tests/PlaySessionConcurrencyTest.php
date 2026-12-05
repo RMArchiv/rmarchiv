@@ -120,6 +120,34 @@ final class PlaySessionConcurrencyTest extends TestCase
         }
     }
 
+    public function test_parallel_legacy_save_cannot_restore_data_erased_by_p04(): void
+    {
+        if (getenv('GITHUB_ACTIONS')!=='true') $this->markTestSkipped('Disposable CI only.');
+        $this->artisan('migrate:fresh')->assertExitCode(0);
+        RefreshDatabaseState::$migrated=false;
+        try {
+            $owner=ArchiveFixtures::account('play-session-concurrency-fixture-p04-save');
+            $other=ArchiveFixtures::account('parallel-p04-other');
+            $game=ArchiveFixtures::game($other);
+            ArchiveFixtures::savegame($owner,$game['file']);
+            ArchiveFixtures::savegame($other,$game['file']);
+            $r=$this->overlap($owner->id,[
+                ['p04-erase','-','0','-','0','1800000000'],
+                ['p04-save','-', (string)$game['file'],'-','0','1800000000'],
+            ]);
+            $this->assertSame(200,$r[0]['status']);
+            $this->assertContains($r[1]['status'],[200,409]);
+            $this->assertDatabaseMissing('games_savegames',['user_id'=>$owner->id]);
+            $this->assertDatabaseHas('games_savegames',['user_id'=>$other->id]);
+            $this->assertDatabaseHas('playtime_generations',['user_id'=>$owner->id,'generation'=>1]);
+            app(\App\Services\SavegameWrites::class)->store($owner,$game['file'],[1=>'fresh explicit upload']);
+            $this->assertDatabaseHas('games_savegames',['user_id'=>$owner->id,'save_data'=>'fresh explicit upload']);
+        } finally {
+            $this->artisan('migrate:fresh')->assertExitCode(0);
+            RefreshDatabaseState::$migrated=false;
+        }
+    }
+
     private function overlap(int $actor,array $commands): array
     {
         $workers=[];

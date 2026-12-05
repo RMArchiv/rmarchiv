@@ -4,6 +4,7 @@
 <div class="container" data-library-privacy>
     <x-common.page-heading :title="__('library.privacy_title')" :description="__('library.privacy_help')" icon="fa-shield">
         <x-slot:actions>
+            <a class="btn btn-primary" href="{{ route('library.all-privacy') }}">{{ __('p04privacy.title') }}</a>
             <a class="btn btn-secondary" href="{{ route('library.export') }}">{{ __('library.export') }}</a>
             <a class="btn btn-secondary" href="{{ route('lists.export') }}">{{ __('collections.export') }}</a>
             <a class="btn btn-secondary" href="{{ route('playtime.privacy') }}">{{ __('playtime.privacy_title') }}</a>

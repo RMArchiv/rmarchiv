@@ -41,11 +41,7 @@ class SavegameController extends Controller
             return response()->json(['message' => 'Invalid savegame data.'], 422);
         }
 
-        \DB::transaction(function () use ($gamefileid, $payload) {
-            foreach ($payload as $slot => $data) {
-                $this->persist($gamefileid, $slot, $data);
-            }
-        });
+        app(\App\Services\SavegameWrites::class)->store($request->user(),(int)$gamefileid,$payload);
         return response('', 200);
     }
 
@@ -56,16 +52,8 @@ class SavegameController extends Controller
         if (!\App\Services\SavegamePayload::validSlot($slot) || !\App\Services\SavegamePayload::validData($data)) {
             return response()->json(['message' => 'Invalid savegame data.'], 422);
         }
-        $this->persist($gamefileid, $slot, $data);
+        app(\App\Services\SavegameWrites::class)->store($request->user(),(int)$gamefileid,[(int)$slot=>$data]);
         return response('', 200);
     }
 
-    private function persist($gamefileid, $slot, string $data): void
-    {
-        GamesSavegame::updateOrCreate([
-            'user_id' => \Auth::id(),
-            'gamefile_id' => $gamefileid,
-            'slot_id' => (int) $slot,
-        ], ['save_data' => $data]);
-    }
 }
