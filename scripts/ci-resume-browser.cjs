@@ -10,6 +10,13 @@ if (process.env.GITHUB_ACTIONS!=='true' || process.env.RMARCHIV_TEST_ISOLATED!==
 const f=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const player=(file,id,slot=3)=>'/player/'+file+'/play?load-game-id='+slot+'&resume-save-id='+id;
 const resume=id=>'/library/resume/'+id;
+// A draw call alone does not establish a composed, visible scene (#644).
+const canvasVisualReady=()=>{
+    const c=document.getElementById('canvas');
+    if (!c || c.tagName!=='CANVAS' || !c.isConnected || !c.width || !c.height || ABORT) return false;
+    const rect=c.getBoundingClientRect(),style=getComputedStyle(c);
+    return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.display!=='none';
+};
 const privateHeaders=response=>{
     assert.equal(response.headers()['x-rmarchiv-test-proxy'],'loopback-only');
     assert.match(response.headers()['cache-control']??'',/no-store/);
@@ -134,11 +141,36 @@ const privateHeaders=response=>{
                 const frame=await page.evaluate(()=>window.rmSyntheticDraws);
                 await page.waitForFunction(n=>window.rmSyntheticDraws>n+30&&!ABORT
                     &&document.getElementById('canvas')?.tagName==='CANVAS',frame,{timeout:15000});
+                // Deterministic failure-class regression: the real resumed engine can
+                // render while its containing layout is temporarily hidden. A draw
+                // counter must not make that state eligible for visual acceptance.
+                if (role==='admin') {
+                    const old=await page.evaluate(()=>{
+                        const viewport=document.getElementById('viewport');
+                        const value=viewport.style.display;
+                        viewport.style.display='none';
+                        return value;
+                    });
+                    try {
+                        assert.equal(await page.evaluate(canvasVisualReady),false);
+                        assert.equal(await page.locator('#canvas').isVisible(),false);
+                        await assert.rejects(page.waitForFunction(canvasVisualReady,{}, {timeout:600}),{name:'TimeoutError'});
+                        // Reproduce the original screenshot visibility failure, not just a mocked predicate.
+                        await assert.rejects(page.locator('#canvas').screenshot({timeout:600}),{name:'TimeoutError'});
+                    } finally {
+                        await page.evaluate(value=>document.getElementById('viewport').style.display=value,old);
+                    }
+                    await page.waitForFunction(canvasVisualReady,{}, {timeout:10000});
+                    const afterReveal=await page.evaluate(()=>window.rmSyntheticDraws);
+                    await page.waitForFunction(n=>window.rmSyntheticDraws>n+30&&!ABORT,afterReveal,{timeout:15000});
+                    console.log('Resume visibility regression: hidden real canvas rejected, restored layout and advancing frames PASS.');
+                }
                 // The engine can still be fading in when its first draw calls occur.
-                // Require a composed screenshot with the actual expected map color.
+                // Require positive backing/display geometry and the actual expected map color.
                 let visual=null;
                 for(let attempt=0;attempt<12;attempt++){
-                    const png=await page.locator('#canvas').screenshot();
+                    await page.waitForFunction(canvasVisualReady,{}, {timeout:10000});
+                    const png=await page.locator('#canvas').screenshot({timeout:15000});
                     visual=await page.evaluate(async base64=>{
                         const img=new Image();
                         img.src='data:image/png;base64,'+base64;
@@ -167,6 +199,17 @@ const privateHeaders=response=>{
             } catch(e) {
                 console.error('Synthetic resume diagnostics for '+role+': '+JSON.stringify(diagnostics.slice(-50)));
                 console.error('Synthetic runtime resources: '+JSON.stringify(resources.slice(-80)));
+                console.error('Synthetic canvas geometry: '+JSON.stringify(await page.evaluate(()=>{
+                    const canvas=document.getElementById('canvas');
+                    if (!canvas) return null;
+                    const chain=[];
+                    for(let node=canvas;node && chain.length<8;node=node.parentElement){
+                        const style=getComputedStyle(node),rect=node.getBoundingClientRect();
+                        chain.push({tag:node.tagName,id:node.id,display:style.display,visibility:style.visibility,
+                            width:rect.width,height:rect.height});
+                    }
+                    return {backingWidth:canvas.width,backingHeight:canvas.height,visibility:document.visibilityState,chain};
+                }).catch(()=>null)));
                 console.error('Synthetic engine state: '+JSON.stringify(await page.evaluate(()=>({status:document.getElementById('status')?.textContent,canvas:document.getElementById('canvas')?.tagName,frames:typeof Browser==='undefined'?null:Browser.mainLoop.currentFrameNumber,args:typeof Module==='undefined'?null:Module.arguments,abort:typeof ABORT==='undefined'?null:ABORT,cwd:typeof FS==='undefined'?null:FS.cwd(),files:typeof FS==='undefined'?null:FS.readdir('/easyrpg'),logs:typeof FS==='undefined'?null:['/easyrpg/easyrpg_log.txt','/easyrpg/Save/easyrpg_log.txt','/home/web_user/.config/EasyRPG/easyrpg_log.txt'].map(p=>{try{return [p,FS.readFile(p,{encoding:'utf8'}).slice(-6000)]}catch{return [p,null]}})})).catch(()=>null)));
                 throw e;
             } finally {await ctx.close();}

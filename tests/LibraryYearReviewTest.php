@@ -53,7 +53,7 @@ final class LibraryYearReviewTest extends TestCase
             $sessions->event($actor,$key,1,'end');
         };
         $run($owner,$a,1,'2025-12-31 23:59:40',20); // ends exactly at local midnight
-        $run($owner,$a,2,'2025-12-31 23:59:55',10); // crosses year, cannot allocate
+        $run($owner,$a,2,'2025-12-31 23:59:55',10); // five seconds in each Berlin year
         $run($owner,$b,3,'2026-01-01 00:00:30',30); // still previous UTC year
         $run($owner,$b,4,'2026-01-01 00:02:00',15);
         $run($owner,$hidden,5,'2026-01-01 00:03:00',25);
@@ -66,14 +66,14 @@ final class LibraryYearReviewTest extends TestCase
         $this->actingAs($owner)->get('/library')->assertOk()->assertSee('data-library-year-link',false);
         $this->get('/library/year?year=2025')->assertOk()
             ->assertSee('data-year-added="1"',false)->assertSee('data-year-saves="1"',false)
-            ->assertSee('data-year-seconds="20"',false)->assertSee('data-year-games="1"',false)
-            ->assertSee('data-year-unallocated="1"',false)->assertSee('Year fixture A')->assertDontSee('Year fixture B');
+            ->assertSee('data-year-seconds="25"',false)->assertSee('data-year-games="1"',false)
+            ->assertDontSee('data-year-unallocated',false)->assertSee('Year fixture A')->assertDontSee('Year fixture B');
         $this->get('/library/year')->assertOk()->assertHeader('Cache-Control','no-store, private')
             ->assertHeader('Referrer-Policy','no-referrer')->assertHeader('X-Robots-Tag','noindex, nofollow')
             ->assertDontSee('rel="canonical"',false)->assertSee('data-library-year="2026"',false)
             ->assertSee('data-year-added="1"',false)->assertSee('data-year-saves="1"',false)
-            ->assertSee('data-year-seconds="45"',false)->assertSee('data-year-games="1"',false)
-            ->assertSee('data-year-unallocated="1"',false)->assertSee('Year fixture B')
+            ->assertSee('data-year-seconds="50"',false)->assertSee('data-year-games="2"',false)
+            ->assertDontSee('data-year-unallocated',false)->assertSee('Year fixture B')->assertSee('Year fixture A')
             ->assertDontSee('Year hidden fixture')->assertDontSee('Year foreign fixture')
             ->assertDontSee('987654')->assertDontSee('PRIVATE YEAR NOTE')->assertDontSee('PRIVATE YEAR SAVE')
             ->assertSee('hidden data-year-share',false)
@@ -83,7 +83,7 @@ final class LibraryYearReviewTest extends TestCase
             ->assertSee('data-year-share-field="time"',false)
             ->assertDontSee('data-year-share-field="title"',false)
             ->assertSee('data-year-share-copy disabled',false)
-            ->assertSee('data-share-line="'.__('library.year_games').': 1"',false);
+            ->assertSee('data-share-line="'.__('library.year_games').': 2"',false);
         $this->get('/library/year?year=2024')->assertOk()->assertSee('data-year-empty',false)
             ->assertSee('data-year-seconds="0"',false)->assertDontSee('data-year-unallocated',false);
         foreach (['year=2027','year=1999','year[]=2025','year=20','user_id='.$other->id] as $query) {

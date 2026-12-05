@@ -215,7 +215,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `playtime/game/{game_id}/add` | `PlaytimeController@add` | web, auth, throttle | auth; feature enabled, own visible game, read-only form, private no-store, otherwise 501 |
 | POST | `playtime/game/{game_id}/store` | `PlaytimeController@store` | web, auth, throttle | auth; POST + CSRF; feature enabled, validated own absolute correction with revision, private no-store, otherwise 501; GET/HEAD 405 |
 | GET\|HEAD | `playtime/data/games/{game}` | `PlaytimeDataController@show` | web, auth, throttle | enabled; own manual/automatic totals, visible game, JSON, no-store |
-| GET\|HEAD | `playtime/data/export` | `PlaytimeDataController@export` | web, auth, throttle | own private time export also when tracking disabled, no catalog metadata, no-store |
+| GET\|HEAD | `playtime/data/export` | `PlaytimeDataController@export` | web, auth, throttle | own private time export also when tracking disabled, confirmed intervals per session when available, no replay IDs or catalog metadata, no-store |
 | GET\|HEAD | `playtime/data/privacy` | `PlaytimeDataController@privacy` | web, auth, throttle | own current deletion generation, also when collection disabled, no-store |
 | POST | `playtime/data/privacy/erase` | `PlaytimeDataController@erase` | web, auth, throttle | own full deletion, explicit confirmation and generation, CSRF, no-store |
 | GET\|HEAD | `playtime/privacy` | `PlaytimePrivacyController@show` | web, auth, throttle | own privacy form, available when tracking disabled, no-store |
@@ -543,7 +543,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `library` | `LibraryController@index` | web, auth, throttle | enabled; own states only; hidden games generic; private no-store |
 | GET\|HEAD | `library/export` | `LibraryController@export` | web, auth, throttle | own JSON data only even when disabled; private no-store |
 | GET\|HEAD | `library/privacy` | `LibraryController@privacy` | web, auth, throttle | own entry IDs only even when disabled; private no-store |
-| GET\|HEAD | `library/year` | `LibraryController@year` | web, auth, throttle | enabled; own visible retained data, bounded calendar year, private no-store |
+| GET\|HEAD | `library/year` | `LibraryController@year` | web, auth, throttle | enabled; own visible retained data, bounded Berlin calendar year and months, legacy incompleteness, private no-store |
 | GET\|HEAD | `library/resume/{save}` | `LibraryController@resume` | web, auth, throttle | enabled; own save, current play policy, exact indexed EasyRPG archive/slot; read-only redirect, private no-store |
 | GET\|HEAD | `library/games/{game}` | `LibraryController@edit` | web, auth, throttle | enabled; own state, currently visible game |
 | POST | `library/games/{game}` | `LibraryController@store` | web, auth, throttle | enabled; own state, current visibility, CSRF, validated fields |

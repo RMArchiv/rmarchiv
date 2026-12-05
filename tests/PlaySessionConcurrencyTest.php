@@ -38,6 +38,8 @@ final class PlaySessionConcurrencyTest extends TestCase
             $this->assertSame([200,200],array_column($r,'status'));
             $this->assertSame([20,20],array_column(array_column($r,'data'),'seconds'));
             $this->assertDatabaseHas('play_sessions',['session_key'=>self::A,'seconds'=>20,'last_sequence'=>1]);
+            $this->assertDatabaseCount('play_session_credits',1);
+            $this->assertDatabaseHas('play_session_credits',['start_epoch'=>$t,'end_epoch'=>$t+20,'sequence'=>1]);
 
             $r=$this->overlap($owner->id,[$start(self::B,$a,$t+25),$start(self::C,$b,$t+25)]);
             $this->assertSame([200,200],array_column($r,'status'));
@@ -54,6 +56,8 @@ final class PlaySessionConcurrencyTest extends TestCase
             $this->assertSame([200,409],$statuses);
             $this->assertDatabaseHas('play_sessions',['session_key'=>$key,'seconds'=>15,'last_sequence'=>1]);
             $this->assertSame(35,(int)DB::table('play_sessions')->sum('seconds'));
+            $this->assertDatabaseCount('play_session_credits',2);
+            $this->assertSame(35,(int)DB::table('play_session_credits')->selectRaw('SUM(end_epoch-start_epoch) AS total')->value('total'));
         } finally {
             $this->artisan('migrate:fresh')->assertExitCode(0);
             RefreshDatabaseState::$migrated=false;
@@ -96,6 +100,7 @@ final class PlaySessionConcurrencyTest extends TestCase
                     $this->assertContains($r[1]['status'],[200,409]);
                 }
                 $this->assertDatabaseMissing('play_sessions',['user_id'=>$owner->id]);
+                $this->assertDatabaseCount('play_session_credits',0);
                 $this->assertDatabaseMissing('user_manual_playtimes',['user_id'=>$owner->id]);
                 $this->assertDatabaseHas('user_manual_playtimes',['user_id'=>$other->id,'seconds'=>456]);
                 // A fresh explicit write is allowed; the old erasure must not remove it.

@@ -128,10 +128,56 @@ if ($mode==='setup') {
                 && (int)$row->gamefile_id===$f['files'][$expected['role']==='member'?0:1]
                 && $row->state==='ended' && (int)$row->seconds===$expected['seconds']
                 && (int)$row->last_sequence===$expected['sequence'],'Exact fixture session evidence mismatch.');
+            $credits=DB::table('play_session_credits')->where('session_id',$row->id)->orderBy('sequence')->get();
+            $total=0;$previous=(int)$row->started_at_epoch;
+            foreach ($credits as $credit) {
+                requireResume((int)$credit->start_epoch>=$previous && (int)$credit->end_epoch<=(int)$row->last_seen_epoch
+                    && (int)$credit->end_epoch>(int)$credit->start_epoch && (int)$credit->sequence<=(int)$row->last_sequence,
+                    'Invalid actual credit interval.');
+                $total+=(int)$credit->end_epoch-(int)$credit->start_epoch;
+                $previous=(int)$credit->end_epoch;
+            }
+            requireResume($total===(int)$row->seconds,'Actual interval total differs from confirmed seconds.');
         }
         requireResume(hash_equals($f['snapshot'],fixtureSnapshot($f)),'Savegame mutation during tracking.');
         echo "Exact two-account/version play_sessions rows, confirmed seconds and terminal states PASS.\n";
+        echo "Actual EasyRPG credited intervals match each session without overlap PASS.\n";
     }
+} elseif ($mode==='year-setup') {
+    // Additional data only after the actual runtime proof has been verified.
+    // The existing exact fixture cleanup removes these synthetic rows too.
+    $f=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
+    requireResume(config('playtime.enabled')===true && count($f['accounts'])===2,'Year fixture unavailable.');
+    $service=app(\App\Services\PlaySessions::class);
+    DB::transaction(function () use ($f,$service) {
+        $member=\App\Models\User::findOrFail($f['accounts']['member']['id']);
+        $admin=\App\Models\User::findOrFail($f['accounts']['admin']['id']);
+        $exact=function ($actor,int $index,string $start,string $end) use ($f,$service) {
+            $key=sprintf('00000000-0000-4000-8000-%012d',$index);
+            \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse($start)->utc());
+            $service->start($actor,$f['game'],$f['file'],$key);
+            \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse($end)->utc());
+            $service->event($actor,$key,1,'end');
+        };
+        try {
+            $exact($member,601,'2024-12-31T23:59:55+01:00','2025-01-01T00:00:05+01:00');
+            $exact($admin,602,'2025-01-01T00:01:00+01:00','2025-01-01T00:01:37+01:00');
+        } finally {\Carbon\Carbon::setTestNow();}
+        foreach ([
+            [603,'2024-12-31T23:59:50+01:00','2025-01-01T00:00:10+01:00',9],
+            [604,'2025-01-31T23:59:50+01:00','2025-02-01T00:00:10+01:00',7],
+            [605,'2025-02-03T12:00:00+01:00','2025-02-03T12:00:20+01:00',11],
+        ] as [$index,$start,$end,$seconds]) {
+            DB::table('play_sessions')->insert([
+                'user_id'=>$member->id,'game_id'=>$f['game'],'gamefile_id'=>$f['file'],
+                'session_key'=>sprintf('00000000-0000-4000-8000-%012d',$index),'state'=>'ended',
+                'seconds'=>$seconds,'last_sequence'=>1,'last_event'=>'end',
+                'started_at_epoch'=>\Carbon\Carbon::parse($start)->timestamp,
+                'last_seen_epoch'=>\Carbon\Carbon::parse($end)->timestamp,'created_at'=>now(),'updated_at'=>now(),
+            ]);
+        }
+    });
+    echo "Isolated Berlin year fixture ready: exact intervals and incomplete legacy time.\n";
 } elseif ($mode==='cleanup') {
     $f=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
     $game=(int)$f['game'];$files=array_map('intval',$f['files']);
@@ -142,8 +188,11 @@ if ($mode==='setup') {
     $unchanged=hash_equals($f['snapshot'],fixtureSnapshot($f));
     $accounts=array_column($f['accounts'],'id');
     DB::transaction(function () use ($game,$files,$accounts) {
-        DB::table('play_sessions')->where('game_id',$game)->whereIn('gamefile_id',$files)->whereIn('user_id',$accounts)->delete();
+        $sessions=DB::table('play_sessions')->where('game_id',$game)->whereIn('gamefile_id',$files)->whereIn('user_id',$accounts);
+        $ids=(clone $sessions)->pluck('id');
+        $sessions->delete();
         requireResume(!DB::table('play_sessions')->where('game_id',$game)->exists(),'Unexpected foreign fixture session.');
+        requireResume(!DB::table('play_session_credits')->whereIn('session_id',$ids)->exists(),'Fixture credit cascade failed.');
         DB::table('games_savegames')->whereIn('gamefile_id',$files)->whereIn('user_id',$accounts)->delete();
         requireResume(!DB::table('games_savegames')->whereIn('gamefile_id',$files)->exists(),'Unexpected foreign fixture save.');
         DB::table('user_game_states')->where('game_id',$game)->whereIn('user_id',$accounts)->delete();

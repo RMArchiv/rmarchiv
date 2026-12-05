@@ -290,6 +290,9 @@ jobs:
           done
           node "$RUNNER_TEMP/rm-browser/ci-easyrpg-playtime-browser.cjs" "$RUNNER_TEMP/rm-resume-fixture.json" on "$RUNNER_TEMP/rm-playtime-proof.json"
           php scripts/ci-resume-fixture.php tracking-verify
+          php scripts/ci-resume-fixture.php year-setup
+          cp scripts/ci-year-review-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          node "$RUNNER_TEMP/rm-browser/ci-year-review-browser.cjs" "$RUNNER_TEMP/rm-resume-fixture.json"
           php scripts/ci-resume-fixture.php cleanup
           rm -f "$RUNNER_TEMP/rm-playtime-proof.json"
           # B3 preview: only the disposable loopback process and synthetic cohorts.

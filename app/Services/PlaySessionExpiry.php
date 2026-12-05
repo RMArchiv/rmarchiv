@@ -24,7 +24,7 @@ final class PlaySessionExpiry
     public function expire(int $limit=500): int
     {
         if ($limit<1 || $limit>5000) throw new \InvalidArgumentException('Invalid expiry batch size.');
-        $now=now()->timestamp;
+        $now=now('UTC')->timestamp;
         $ids=$this->candidates($now)->orderBy('id')->limit($limit)->pluck('id');
         if ($ids->isEmpty()) return 0;
         return $this->candidates($now)->whereIn('id',$ids)->update(['state'=>'expired','updated_at'=>now()]);

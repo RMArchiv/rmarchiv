@@ -20,7 +20,7 @@ final class EasyRpgPlaytimeLaunch
             'session'=>hash('sha256',$request->session()->getId()),
             'game'=>(int)$file->game_id,
             'file'=>(int)$file->id,
-            'expires'=>now()->timestamp+PlaySessions::MAX_SESSION_SECONDS,
+            'expires'=>now('UTC')->timestamp+PlaySessions::MAX_SESSION_SECONDS,
         ],JSON_THROW_ON_ERROR));
     }
 
@@ -40,7 +40,7 @@ final class EasyRpgPlaytimeLaunch
             && is_string($data['session']??null)
             && hash_equals($data['session'],hash('sha256',$request->session()->getId()))
             && is_int($data['game']??null) && is_int($data['file']??null)
-            && is_int($data['expires']??null) && $data['expires']>now()->timestamp,404);
+            && is_int($data['expires']??null) && $data['expires']>now('UTC')->timestamp,404);
         return $data;
     }
 }

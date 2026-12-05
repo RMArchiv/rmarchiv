@@ -36,7 +36,7 @@ final class LibraryController extends Controller
     {
         $this->guard();
         abort_if(array_diff(array_keys($request->query()),['year']),422);
-        $year=$request->query('year',(string)now()->setTimezone(config('app.timezone'))->year);
+        $year=$request->query('year',(string)now('UTC')->setTimezone(\App\Services\LibraryYearReview::TIMEZONE)->year);
         abort_unless(is_string($year) && preg_match('/\\A[0-9]{4}\\z/',$year),422);
         return response()->view('library.year',$review->forYear($request->user(),(int)$year));
     }

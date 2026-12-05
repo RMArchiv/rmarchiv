@@ -61,7 +61,7 @@ final class PlaySessions
                 abort_unless((int)$row->game_id===$gameId && (int)$row->gamefile_id===$fileId,409);
                 return $this->snapshot($row);
             }
-            $now=now()->timestamp;
+            $now=now('UTC')->timestamp;
             $this->owned($actor)->whereIn('state',self::OPEN)->update(['state'=>'superseded','updated_at'=>now()]);
             DB::table('play_sessions')->insert([
                 'user_id'=>$actor->id,'game_id'=>$gameId,'gamefile_id'=>$fileId,'session_key'=>$key,
@@ -88,7 +88,7 @@ final class PlaySessions
             if ($sequence===$last && $event===$row->last_event) return $this->snapshot($row);
             abort_unless($sequence===$last+1 && in_array($row->state,self::OPEN,true),409);
 
-            $now=max(now()->timestamp,(int)$row->last_seen_epoch);
+            $now=max(now('UTC')->timestamp,(int)$row->last_seen_epoch);
             $elapsed=$now-(int)$row->last_seen_epoch;
             $age=$now-(int)$row->started_at_epoch;
             $state=$row->state;
@@ -97,7 +97,17 @@ final class PlaySessions
                 // A missing heartbeat never grants an unverified interval.
                 $state='expired';
             } elseif ($state==='active' && in_array($event,['heartbeat','pause','end'],true)) {
-                $seconds+=min($elapsed,self::MAX_SESSION_SECONDS-$seconds);
+                $credit=min($elapsed,self::MAX_SESSION_SECONDS-$seconds);
+                if ($credit>0) {
+                    // Same transaction/user lock as cumulative credit; no client timestamps.
+                    // Half-open UTC epoch interval, retained under A2. A retry never inserts again.
+                    DB::table('play_session_credits')->insert([
+                        'session_id'=>$row->id,'sequence'=>$sequence,
+                        'start_epoch'=>(int)$row->last_seen_epoch,
+                        'end_epoch'=>(int)$row->last_seen_epoch+$credit,
+                    ]);
+                }
+                $seconds+=$credit;
                 $state=match($event) {'pause'=>'paused','end'=>'ended',default=>'active'};
             } elseif ($state==='paused' && in_array($event,['resume','end'],true)) {
                 $state=$event==='resume'?'active':'ended';

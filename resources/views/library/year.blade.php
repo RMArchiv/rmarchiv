@@ -41,10 +41,27 @@
         <p class="small mb-0">{{ __('library.year_limits') }}</p>
         @if($unallocated>0)<p class="small mt-2 mb-0" data-year-unallocated="{{ $unallocated }}">{{ __('library.year_unallocated',['count'=>$unallocated]) }}</p>@endif
     </section>
+    <section class="card card-body mb-3" aria-labelledby="year-months-heading">
+        <h2 class="h5" id="year-months-heading">{{ __('library.year_months') }}</h2>
+        <p class="small">{{ __('library.year_month_help') }}</p>
+        <div class="row g-2" data-year-months>
+            @foreach($months as $number=>$month)
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <div class="border rounded p-2 h-100" data-year-month="{{ $number }}" data-month-seconds="{{ $month['seconds'] }}" data-month-status="{{ $month['status'] }}" data-month-unallocated="{{ $month['unallocated'] }}">
+                        <h3 class="h6 mb-1">{{ $month['label'] }}</h3>
+                        @if($month['status']!=='future' && ($month['seconds']>0 || $month['unallocated']>0))
+                            <p class="mb-1 text-break">{{ $duration($month['seconds']) }}</p>
+                        @endif
+                        <p class="small mb-0">{{ __('library.year_month_'.$month['status']) }}</p>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </section>
     <section class="card card-body mb-3" hidden data-year-share
         data-heading="{{ __('library.year_title') }} {{ $year }} · RMArchiv"
         data-period="{{ __('library.year_timezone',['zone'=>$timezone]) }}{{ $year===$currentYear ? ' '.__('library.year_running') : '' }}"
-        data-limits="{{ __('library.year_limits') }}"
+        data-limits="{{ __('library.year_limits') }}{{ $unallocated>0 ? ' '.__('library.year_unallocated',['count'=>$unallocated]) : '' }}"
         data-copy-success="{{ __('library.year_share_copied') }}" data-copy-failure="{{ __('library.year_share_copy_failed') }}">
         <h2 class="h5">{{ __('library.year_share_title') }}</h2>
         <p>{{ __('library.year_share_help') }}</p>
