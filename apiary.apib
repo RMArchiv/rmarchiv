@@ -6,6 +6,34 @@ HOST: http://rmarchiv.de/api/v3
 This API provides access to games, screenshots, gamefiles (download links),
 ratings, and savegames. Authentication uses a Bearer token obtained via login.
 
+### Public file integrity fields
+
+Game detail `data.gamefiles[]` and the gamefiles endpoint `data[]` contain two
+additive nullable fields per downloadable archive version:
+
+- `sha256` (string or null): lowercase 64-character hexadecimal SHA-256 of the
+  whole archived download.
+- `checksum_checked_at` (string or null): timestamp of the last successful
+  comparison, ISO 8601 with offset (not the release date).
+
+Both fields are present together or both null. Publication requires a currently
+public, non-QA, non-restricted, non-withdrawn and readable file with latest
+fixity status `matched` and a current file snapshot. Unchecked, first-reference,
+failed and stale checks do not publish a value. Files excluded by existing
+visibility rules remain excluded. No receipt IDs, request keys, historical
+checksums or private archive paths are returned. A checksum is not proof of
+authenticity or absence of malware. Responses containing file metadata use
+`Cache-Control: private, no-store`; re-fetch before use. Previously saved or
+copied checksums cannot be recalled.
+
+Legacy v1 `GET /api/games/{id}` exposes the same two fields on
+`game.gamefiles[<file-id>]`. The Client incremental game-metadata response
+`GET /api/client/games/{datetime}` contains no file/version objects and is
+unchanged: a new receipt or revocation is not necessarily a game update.
+Clients requiring a current checksum must fetch v3 gamefiles (or v1 detail)
+rather than cache a hash in their incremental game records. Existing catalog,
+legacy specialized decoder/hash and savegame routes are unchanged.
+
 ## Authentication [/auth/login]
 
 ### Login [POST]
@@ -174,6 +202,8 @@ ratings, and savegames. Authentication uses a Bearer token obtained via login.
                         "release_date": "2003-04-15",
                         "filesize": 12345678,
                         "extension": "zip",
+                        "sha256": null,
+                        "checksum_checked_at": null,
                         "language": { "id": 1, "name": "Deutsch", "short": "de" },
                         "download_url": "http://rmarchiv.de/games/download/200/1700000000"
                     }
@@ -223,6 +253,8 @@ ratings, and savegames. Authentication uses a Bearer token obtained via login.
                     "release_date": "2003-04-15",
                     "filesize": 12345678,
                     "extension": "zip",
+                    "sha256": null,
+                    "checksum_checked_at": null,
                     "language": { "id": 1, "name": "Deutsch", "short": "de" },
                     "download_url": "http://rmarchiv.de/games/download/200/1700000000"
                 }

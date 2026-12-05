@@ -21,6 +21,7 @@ final class GameReleaseOverview
     public function forVisibleGame(Game $game, ?User $viewer): array
     {
         $rows = collect();
+        $checksums = app(\App\Services\PublicArchiveChecksum::class)->forFiles($game->gamefiles, $viewer);
         foreach ($game->gamefiles as $file) {
             if ($file->trashed() || (int) $file->game_id !== (int) $game->id) continue;
             $state = match (true) {
@@ -33,6 +34,7 @@ final class GameReleaseOverview
                 'file' => $file,
                 'state' => $state,
                 'date' => self::date($file),
+                'checksum' => $state === 'available' ? ($checksums[$file->id] ?? null) : null,
             ]);
         }
         // Match the game's recorded language before date, never guess from version strings.

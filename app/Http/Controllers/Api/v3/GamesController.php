@@ -150,7 +150,7 @@ class GamesController extends Controller
             'status_code' => 200,
             'message' => 'Game details',
             'data' => $data,
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function search(Request $request)
@@ -247,6 +247,7 @@ class GamesController extends Controller
     private function formatGamefiles($gamefiles, int $timestamp)
     {
         $data = [];
+        $checksums = app(\App\Services\PublicArchiveChecksum::class)->forFiles($gamefiles, request()->user());
         foreach ($gamefiles as $gamefile) {
             $data[] = [
                 'id' => $gamefile->id,
@@ -259,6 +260,7 @@ class GamesController extends Controller
                 'release_date' => $gamefile->release_year . '-' . str_pad($gamefile->release_month, 2, '0', STR_PAD_LEFT) . '-' . str_pad($gamefile->release_day, 2, '0', STR_PAD_LEFT),
                 'filesize' => $gamefile->filesize,
                 'extension' => $gamefile->extension,
+                ...($checksums[$gamefile->id] ?? \App\Services\PublicArchiveChecksum::HIDDEN),
                 'language' => $gamefile->language ? [
                     'id' => $gamefile->language->id,
                     'name' => $gamefile->language->name,

@@ -24,6 +24,7 @@
                     <div><dt>{{ __('app.gamefiles_list.size') }}</dt><dd>{{ $f->filesize > 0 ? \App\Helpers\MiscHelper::getReadableBytes($f->filesize) : __('release_overview.unknown') }} · {{ strtoupper($f->extension ?? '') }}</dd></div>
                     <div><dt>{{ __('app.downloads') }}</dt><dd>{{ number_format((int) $f->downloadcount, 0, ',', ' ') }}</dd></div>
                 </dl>
+                <x-games.checksum :checksum="$row['checksum'] ?? null" :file-id="$f->id" />
                 @if($row['state'] === 'available')
                     <a class="btn {{ $recommended ? 'btn-primary' : 'btn-secondary' }} down_l rm-game-download-link" data-release-download href="{{ route('gamefiles.download', [$f->id,time()]) }}" aria-label="{{ __('app.download') }}: {{ $f->gamefiletype?->title }} {{ $f->release_version }}"><i class="fa fa-download" aria-hidden="true"></i> {{ __('app.download') }}</a>
                 @elseif($row['state'] === 'forbidden')

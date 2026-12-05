@@ -2,6 +2,7 @@
 
 return [
     'fixity_enabled'=>env('RMARCHIV_FIXITY_ENABLED',false),
+    'public_checksums_enabled'=>env('RMARCHIV_PUBLIC_CHECKSUMS_ENABLED',true),
     'fixity_batch_size'=>env('RMARCHIV_FIXITY_BATCH_SIZE',5),
     'fixity_recurring_enabled'=>env('RMARCHIV_FIXITY_RECURRING_ENABLED',false),
     'fixity_recurring_max_read_gib'=>env('RMARCHIV_FIXITY_RECURRING_MAX_READ_GIB',4),

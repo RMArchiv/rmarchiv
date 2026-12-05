@@ -122,14 +122,15 @@ class GameFileController extends Controller
         }
         $filetypes = GamesFilesType::get();
 
-        return view('games.gamefiles', [
+        return response()->view('games.gamefiles', [
+            'checksums' => app(\App\Services\PublicArchiveChecksum::class)->forFiles($gamefiles, request()->user()),
             'gamefiles' => $gamefiles,
             'withdrawn' => $withdrawn,
             'restorable' => $restorable,
             'game'      => $game,
             'filetypes' => $filetypes,
             'languages' => \App\Models\Language::orderBy('name')->get(),
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     /**

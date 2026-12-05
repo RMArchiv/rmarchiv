@@ -296,7 +296,8 @@ class GameController extends Controller
         if ($gameShare['restricted']) {
             $response->header('X-Robots-Tag','noindex, nofollow')->header('Cache-Control','private, no-store');
         }
-        if (\Auth::check()) $response->header('Cache-Control','private, no-store');
+        // Revocation and newer receipts must take effect on every request.
+        $response->header('Cache-Control','private, no-store');
         return $response;
     }
 

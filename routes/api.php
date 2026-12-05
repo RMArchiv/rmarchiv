@@ -21,7 +21,7 @@ $api = app('Dingo\Api\Routing\Router');
 
 $api->version('v1', function ($api) {
     $api->get('games', 'App\Http\Controllers\Api\v1\GameController@index');
-    $api->get('games/{id}', 'App\Http\Controllers\Api\v1\GameController@show');
+    $api->get('games/{id}', ['uses' => 'App\Http\Controllers\Api\v1\GameController@show', 'controller' => 'App\Http\Controllers\Api\v1\GameController@show', 'conditionalRequest' => false]);
     $api->get('games_app', 'App\Http\Controllers\Api\v1\GameController@show_app');
 
     $api->get('developer/{id}', 'App\Http\Controllers\Api\v1\DeveloperController@show');
@@ -64,9 +64,9 @@ $api->version('v1', function ($api) {
 
         $api->get('games', 'App\Http\Controllers\Api\v3\GamesController@index');
         $api->get('games/search', 'App\Http\Controllers\Api\v3\GamesController@search');
-        $api->get('games/{id}', 'App\Http\Controllers\Api\v3\GamesController@show');
+        $api->get('games/{id}', ['uses' => 'App\Http\Controllers\Api\v3\GamesController@show', 'controller' => 'App\Http\Controllers\Api\v3\GamesController@show', 'conditionalRequest' => false]);
         $api->get('games/{id}/screenshots', 'App\Http\Controllers\Api\v3\ScreenshotsController@index');
-        $api->get('games/{id}/gamefiles', 'App\Http\Controllers\Api\v3\GamefilesController@index');
+        $api->get('games/{id}/gamefiles', ['uses' => 'App\Http\Controllers\Api\v3\GamefilesController@index', 'controller' => 'App\Http\Controllers\Api\v3\GamefilesController@index', 'conditionalRequest' => false]);
         $api->get('games/{id}/awards', 'App\Http\Controllers\Api\v3\AwardsController@gameAwards');
         $api->get('games/{id}/cdcs', 'App\Http\Controllers\Api\v3\AwardsController@gameCdcs');
 

@@ -15,6 +15,7 @@
             <div><dt>{{ __('app.gamefiles_list.uploader') }}</dt><dd>@if($gf->user)<a href="{{ action('UserController@show', $gf->user->id) }}">{{ $gf->user->name }}</a>@else – @endif</dd></div>
             <div><dt>{{ __('app.gamefiles_list.added') }}</dt><dd>@if($gf->created_at)<time datetime="{{ $gf->created_at->toAtomString() }}">{{ $gf->created_at->copy()->locale(app()->getLocale())->isoFormat('LLL') }}</time>@else – @endif</dd></div>
         </dl>
+        <x-games.checksum :checksum="$checksums[$gf->id] ?? null" :file-id="$gf->id" />
         @if($gf->notes)<h4 class="h6">{{ __('app.gamefiles_list.notes') }}</h4><p class="rm-gamefile-notes">{{ $gf->notes }}</p>@endif
         @if($gf->forbidden && $gf->reason)<p class="rm-gamefile-notes">{{ $gf->reason }}</p>@endif
     </div>

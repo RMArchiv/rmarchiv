@@ -72,15 +72,18 @@ class GameController extends Controller
 
         //Lade Gamefiles
         $t_files = [];
-        foreach($game->gamefiles()->withoutTrashed()->where('forbidden', 0)->get() as $gf){
+        $files = $game->gamefiles()->withoutTrashed()->where('forbidden', 0)->get();
+        $checksums = app(\App\Services\PublicArchiveChecksum::class)->forFiles($files, request()->user());
+        foreach($files as $gf){
             $t_files[$gf->id]['release_type'] = $gf->gamefiletype?->title;
             $t_files[$gf->id]['release_version'] = $gf->release_version;
             $t_files[$gf->id]['release_date'] = $gf->release_year.'-'.str_pad($gf->release_month,2,0,STR_PAD_LEFT).'-'.str_pad($gf->release_day,2,0,STR_PAD_LEFT);
             $t_files[$gf->id]['release_language'] = $gf->language?->name;
+            $t_files[$gf->id] += $checksums[$gf->id] ?? \App\Services\PublicArchiveChecksum::HIDDEN;
         }
         $array['game']['gamefiles'] = $t_files;
 
-        return $array;
+        return response()->json($array)->header('Cache-Control', 'private, no-store');
     }
 
     public function show_app()

@@ -1,5 +1,5 @@
 function initializeGameShare() {
-    document.querySelectorAll('[data-game-share], [data-collection-share]').forEach(panel => {
+    document.querySelectorAll('[data-game-share], [data-collection-share], [data-checksum-copy-panel]').forEach(panel => {
         const input = panel.querySelector('[data-share-url]');
         const button = panel.querySelector('[data-share-copy]');
         const status = panel.querySelector('[data-share-status]');

@@ -322,3 +322,7 @@ Weiter offen: Sitemap, Empfehlungen, Statistiken, Sammlung #15, Shoutbox #3381, 
 ### Abschlussnachweis #609 / #620
 
 Beide CLOSED / DONE nach a24d02d8097e489523b0056d5c72677b7f3cc7c6 / CI 47463770397 success (verify und rar-worker, 371 Tests / 21.689 Assertions, 36/36 isolierte Browserprüfungen mit Review und Cleanup). Tatsächliche DEV-Abnahme #609: ein matched-Receipt und identischer Retry, Referenz/Metadaten erhalten, 12/12 QA-Matrix; #620: verifizierte Dateisystemkapazität, alle Exitcodes 0/1/2/3. #417 OPEN, keine Daueraktivierung oder öffentliche Hashfreigabe.
+
+
+## 2026-12-05 — P05-02.06
+[#621](https://github.com/RMArchiv/rmarchiv/issues/621) IN_PROGRESS bis Remote-CI: Variante C entschieden durch Marcel am 2026-12-05, zentrale öffentliche Prüfsummenregel, Web Classic/Modern de/en/es mit Copy, v3 und v1 Dateifelder, Client-Inkrementalliste bewusst unverändert, API-Doku. Isoliert 4/597 und Regression 27/744 PASS, DEV Browser 36/36 mit tatsächlichem Clipboard und 3 API-Antworten PASS. Keine neue Archivmutation, keine historische Klassifizierung, kein Produktionsrelease.

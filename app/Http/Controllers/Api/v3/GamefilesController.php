@@ -36,6 +36,7 @@ class GamefilesController extends Controller
             ->get();
 
         $data = [];
+        $checksums = app(\App\Services\PublicArchiveChecksum::class)->forFiles($gamefiles, request()->user());
         foreach ($gamefiles as $gamefile) {
             $data[] = [
                 'id' => $gamefile->id,
@@ -48,6 +49,7 @@ class GamefilesController extends Controller
                 'release_date' => $gamefile->release_year . '-' . str_pad($gamefile->release_month, 2, '0', STR_PAD_LEFT) . '-' . str_pad($gamefile->release_day, 2, '0', STR_PAD_LEFT),
                 'filesize' => $gamefile->filesize,
                 'extension' => $gamefile->extension,
+                ...($checksums[$gamefile->id] ?? \App\Services\PublicArchiveChecksum::HIDDEN),
                 'language' => $gamefile->language ? [
                     'id' => $gamefile->language->id,
                     'name' => $gamefile->language->name,
@@ -64,6 +66,6 @@ class GamefilesController extends Controller
             'status_code' => 200,
             'message' => 'Gamefiles',
             'data' => $data,
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 }
