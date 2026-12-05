@@ -122,8 +122,9 @@ if ($mode==='setup') {
         && !Storage::disk('local')->exists($filename),'Synthetic cleanup verification failed.');
     unlink($path);
     // The test-only game/account shells remain confined to the ephemeral runner DB.
+    echo "Isolated provenance cleanup PASS: zero fixture sources, receipts, version or archive bytes remain; private audit retained.\n";
     requireProvenanceFixture($expected,'Expected three exact private records, seven real actions, immutable bytes and independent reviewers.');
-    echo "Isolated provenance cleanup PASS: 3 source records, 2 receipts, 1 version and archive bytes removed; private audit retained.\n";
+    echo "Isolated provenance history PASS: 3 exact source records and 2 real fixity receipts verified before cleanup.\n";
 } else {
     throw new RuntimeException('Expected setup or cleanup.');
 }

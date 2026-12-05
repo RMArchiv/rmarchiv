@@ -141,18 +141,34 @@ let stage='setup';
   }
   async function rejectedPost(s,path,fields,status){
    const token=await csrf(s);
-   // Browser fetch (not Node APIRequestContext) uses the pinned loopback
-   // resolver and the same exact-path route guard as positive submissions.
+   // Forge only this exact synthetic negative action as a native form.
+   // Native navigation preserves the HTTP redirect chain even for guests;
+   // fetch redirect:manual may hide the intermediate response from Playwright.
    s.armed={path,fields,positive:false};
-   const [res]=await Promise.all([
-    s.page.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='POST'),
-    s.page.evaluate(async ({path,fields,token})=>{
-     await fetch(path,{method:'POST',body:new URLSearchParams({...fields,_token:token}),redirect:'manual'});
-    },{path,fields,token})
+   await s.page.evaluate(({path,fields,token})=>{
+    const form=document.createElement('form');
+    form.method='POST';form.action=path;form.id='ci-denied-provenance-form';
+    for(const [name,value] of Object.entries({...fields,_token:token})){
+     const input=document.createElement('input');
+     input.type='hidden';input.name=name;input.value=String(value);form.append(input);
+    }
+    const button=document.createElement('button');
+    button.type='submit';button.textContent='CI forbidden action';form.append(button);
+    document.querySelector('main').prepend(form);
+   },{path,fields,token});
+   const [navigation]=await Promise.all([
+    s.page.waitForNavigation({waitUntil:'domcontentloaded'}),
+    s.page.locator('#ci-denied-provenance-form button').click()
    ]);
    assert.equal(s.armed,null);
+   const request=status===302?navigation.request().redirectedFrom():navigation.request();
+   assert.ok(request);
+   assert.equal(request.method(),'POST');
+   assert.equal(new URL(request.url()).pathname,path);
+   const res=await request.response();
    assert.equal(res.headers()['x-rmarchiv-test-proxy'],'loopback-only');
    assert.equal(res.status(),status);
+   if(status===302)assert.equal(new URL(s.page.url()).pathname,'/login');
   }
   async function privacy(s){
    const response=await go(s,publicPath);
@@ -178,6 +194,7 @@ let stage='setup';
   await score(owner,'unknown');
   stage='forbidden roles';
   for(const s of [moderator,member,guest]){
+   stage='forbidden read '+s.role;
    for(const p of [base,sources,sources+'/create',sources+'/'+first+'/correct']){
     const response=await s.page.goto(origin+p,{waitUntil:'domcontentloaded'});
     if(s.role==='guest'){
@@ -191,7 +208,9 @@ let stage='setup';
     assert.equal(response.headers()['x-rmarchiv-test-proxy'],'loopback-only');
     assert.ok(!(await response.text()).includes('CI PRIVATE 608'));
    }
+   stage='forbidden review '+s.role;
    await rejectedPost(s,sources+'/'+first+'/review',{revision:'1',decision:'approve'},s.role==='guest'?302:403);
+   stage='public privacy '+s.role;
    await privacy(s);
    results.push({role:s.role,read:'DENIED',write:'DENIED',publicPrivacy:'PASS'});
   }
