@@ -2,11 +2,15 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const {X509Certificate,createHash}=require('node:crypto');
 const origin='https://dev.rmarchiv.de:8443';
 if (process.env.GITHUB_ACTIONS!=='true'||process.env.RMARCHIV_TEST_ISOLATED!=='1'||process.env.APP_URL!==origin) throw new Error('Disposable CI only.');
 const f=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const mode=process.argv[3];
 assert.ok(['off','on'].includes(mode));
+// Trust only the ephemeral loopback certificate even after the page target closes.
+const cert=new X509Certificate(fs.readFileSync(process.env.RMARCHIV_CI_TLS_CERT));
+const pin=createHash('sha256').update(cert.publicKey.export({type:'spki',format:'der'})).digest('base64');
 const prefix='/playtime/data/sessions/';
 const proof=[];
 const log=[];
@@ -55,10 +59,11 @@ const observe=async(page,kind,event,action)=>{
         // bypasses the deliberately unusable loopback proxy.
         '--host-resolver-rules=MAP dev.rmarchiv.de 127.0.0.1, MAP * ~NOTFOUND',
         '--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=dev.rmarchiv.de:8443;<-loopback>',
+        '--ignore-certificate-errors-spki-list='+pin,
         '--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
     ]});
     async function context(role) {
-        const ctx=await browser.newContext({locale:'en-US',ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false,viewport:{width:1280,height:960}});
+        const ctx=await browser.newContext({locale:'en-US',serviceWorkers:'block',acceptDownloads:false,viewport:{width:1280,height:960}});
         // Do not trap native keepalive during teardown in a disposed page's CDP route.
         // Only this exact loopback-origin POST endpoint bypasses test interception;
         // auth, CSRF, capability, file and generation checks remain on the server.
@@ -71,14 +76,24 @@ const observe=async(page,kind,event,action)=>{
             if(/\/(?:download|export)(?:\/|$)/.test(u.pathname)) return route.abort();
             return route.continue();
         });
-        const page=await ctx.newPage();
+        let page=await ctx.newPage();
         // Register once: launch() can navigate this same page more than once.
         page.on('dialog',d=>d.dismiss());
         await page.goto(origin+'/login',{waitUntil:'domcontentloaded'});
         await page.locator('input[name=email]').fill(f.accounts[role].email);
         await page.locator('input[name=password]').fill(f.password);
         await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('form').filter({has:page.locator('input[name=password]')}).locator('button[type=submit]').click()]);
-        return {ctx,page};
+        const opener=page;
+        if(role==='admin' && mode==='on') {
+            // A script-opened real browser tab may close itself natively. This
+            // avoids DevTools forcibly disposing the renderer during unload.
+            const popup=ctx.waitForEvent('page');
+            await opener.evaluate(()=>{window.open('about:blank','_blank');});
+            page=await popup;
+            assert.equal(await page.opener(),opener);
+            page.on('dialog',d=>d.dismiss());
+        }
+        return {ctx,page,opener};
     }
     async function launch(page,role) {
         const msgs=[];
@@ -127,9 +142,12 @@ const observe=async(page,kind,event,action)=>{
     try {
         let memberKey,memberHeaders,memberStart;
         for(const role of ['member','admin']) {
-            const {ctx,page}=await context(role);
+            const {ctx,page,opener}=await context(role);
             const requests=[];
             ctx.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname.startsWith(prefix)) requests.push(new URL(r.url()).pathname);});
+            // Status only: never print headers, cookies, launch capabilities or payloads.
+            ctx.on('response',r=>{if(isMutation(r,'close')) console.log('Close HTTP response: '+r.status());});
+            ctx.on('requestfailed',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname===prefix+'close') console.log('Close network failure: '+(r.failure()?.errorText??'unknown'));});
             try {
                 await launch(page,role);
                 if(mode==='off'){
@@ -200,15 +218,17 @@ const observe=async(page,kind,event,action)=>{
                     assert.equal((await post(page,'event',{session_key:memberKey,sequence:1,event:'heartbeat',generation:started.body.generation},own)).status,404);
                     assert.equal((await post(page,'start',memberStart,{...own,'X-RM-Playtime-Launch':memberHeaders['X-RM-Playtime-Launch']})).status,404);
                     assert.equal((await totals(page)).automatic_seconds,heartbeat.data.seconds);
-                    // Keep a second real tab alive. Return focus to the player before
-                    // closing it, then read the terminal receipt through the other tab.
-                    // CDP interception must be detached before native unload delivery;
-                    // the Chromium loopback-only egress barrier remains in force.
-                    const replacement=await ctx.newPage();
+                    // Native close of the actual script-opened player tab. No
+                    // synthetic pagehide or manual close request is permitted.
+                    // Keep the opener alive and remove CDP interception immediately
+                    // before close, with the loopback egress and pinned TLS intact.
+                    const replacement=opener;
                     await page.bringToFront();
                     await ctx.unrouteAll({behavior:'wait'});
-                    await page.close({runBeforeUnload:true});
-                    if(!page.isClosed()) await page.waitForEvent('close',{timeout:15000});
+                    const closed=page.waitForEvent('close',{timeout:15000});
+                    await page.evaluate(()=>{setTimeout(()=>window.close(),50);});
+                    await closed;
+                    assert.ok(page.isClosed() && !replacement.isClosed());
                     await replacement.goto(origin+playerPath(role),{waitUntil:'domcontentloaded'});
                     await panel(replacement).waitFor({state:'visible'});
                     const replacementHeaders=await headers(replacement);

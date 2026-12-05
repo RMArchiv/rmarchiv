@@ -264,6 +264,7 @@ jobs:
           php scripts/ci-resume-fixture.php setup
           node "$RUNNER_TEMP/rm-browser/ci-resume-browser.cjs" "$RUNNER_TEMP/rm-resume-fixture.json"
           cp scripts/ci-easyrpg-playtime-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          export RMARCHIV_CI_TLS_CERT="$RUNNER_TEMP/test-tls.crt"
           # Restart only the disposable loopback web process. Keep the same database/fixture.
           # Parent flags on, engine flag off: actual playable runtime must record nothing.
           kill "$web_pid"

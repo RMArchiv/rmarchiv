@@ -15,6 +15,9 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         if self.headers.get("Host") != HOST or not self.path.startswith("/") or self.path.startswith("//"):
             self.send_error(400)
             return
+        terminal = self.command == "POST" and self.path == "/playtime/data/sessions/close"
+        if terminal:
+            print("CI terminal close reached loopback proxy", flush=True)
         length = int(self.headers.get("Content-Length", "0"))
         if length < 0 or length > 1024 * 1024:
             self.send_error(413)
@@ -31,6 +34,8 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         try:
             connection.request(self.command, self.path, body, headers)
             response = connection.getresponse()
+            if terminal:
+                print(f"CI terminal close backend HTTP {response.status}", flush=True)
             data = response.read()
             self.send_response(response.status)
             for key, value in response.getheaders():
