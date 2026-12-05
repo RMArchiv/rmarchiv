@@ -234,8 +234,8 @@ final class PlayerIndexBuilderTest extends TestCase
         $response->assertOk();
         $this->assertSame((int)$ldb->id,$response->json()['./rpg_rt.ldb']);
         $this->assertSame((int)$picture->id,$response->json()['picture/fixture']);
-        $this->get('/player/'.$id.'/games/default/'.$ldb->id)->assertOk()->assertContent('synthetic database');
-        $this->get('/player/'.$id.'/games/default/'.$picture->id)->assertOk()->assertContent('synthetic picture bytes');
+        $this->get('/player/'.$id.'/games/default/'.$ldb->id)->assertOk()->assertHeader('X-RM-Player-Path','rpg_rt.ldb')->assertContent('synthetic database');
+        $this->get('/player/'.$id.'/games/default/'.$picture->id)->assertOk()->assertHeader('X-RM-Player-Path','picture%2Ffixture.png')->assertContent('synthetic picture bytes');
         $after = (clone $table)->orderBy('id')->get();
         $this->artisan('player:createinfo',['file'=>(string)$id,'--reconcile'=>true,
             '--confirm-reconcile'=>$preview['confirmation']])->assertExitCode(1);

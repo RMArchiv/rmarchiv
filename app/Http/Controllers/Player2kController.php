@@ -58,11 +58,14 @@ class Player2kController extends Controller
 
         $fp = app(\App\Services\PlayerArchive::class)->member($gf->filename, $file->filename);
 
-        return response($fp, 200, [
+        $headers = [
             'Content-Type' => 'application/octet-stream',
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
-        ]);
+        ];
+        $runtimePath=\App\Services\EasyRpgRuntimePath::forMember($file->key,$file->filename);
+        if ($runtimePath!==null) $headers['X-RM-Player-Path']=rawurlencode($runtimePath);
+        return response($fp, 200, $headers);
     }
 
     public function deliver_rtp($gamefileid, $filename)

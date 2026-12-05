@@ -44,12 +44,29 @@ const privateHeaders=response=>{
         } finally {await guest.close();}
         for (const [role,other,map] of [['member','admin',2],['admin','member',3]]) {
             const ctx=await newContext();
+            await ctx.addInitScript(()=>{
+                // Count real renderer calls, without replacing the game or its responses.
+                window.rmSyntheticDraws=0;
+                for (const [type,names] of [
+                    [window.WebGLRenderingContext,['drawArrays','drawElements']],
+                    [window.WebGL2RenderingContext,['drawArrays','drawElements']],
+                    [window.CanvasRenderingContext2D,['putImageData','drawImage']],
+                ]) if(type) for(const name of names) {
+                    const original=type.prototype[name];
+                    if(typeof original!=='function') continue;
+                    type.prototype[name]=function(...args){
+                        const result=original.apply(this,args);
+                        if(this.canvas?.id==='canvas') window.rmSyntheticDraws++;
+                        return result;
+                    };
+                }
+            });
             const page=await ctx.newPage();
             const diagnostics=[];
             const resources=[];
             page.on('response',r=>{const u=new URL(r.url());if(u.origin===origin && (u.pathname.startsWith('/player/') || /\.(wasm|js)$/.test(u.pathname))) resources.push([u.pathname,r.status()]);});
             page.on('requestfailed',r=>{const u=new URL(r.url());if(u.origin===origin) diagnostics.push('request failed '+u.pathname+' '+r.failure()?.errorText);});
-            page.on('console',m=>{if (['warning','error','log'].includes(m.type())) diagnostics.push(m.text().slice(0,500));});
+            page.on('console',m=>{if (['warning','error','log','debug','info'].includes(m.type())) diagnostics.push(m.text().slice(0,500));});
             page.on('pageerror',e=>diagnostics.push(e.message.slice(0,500)));
             page.on('dialog',d=>{diagnostics.push('dialog: '+d.message().slice(0,300));d.dismiss();});
             try {
@@ -110,10 +127,10 @@ const privateHeaders=response=>{
                 if (!seen.has(mapPath)) await page.waitForResponse(r=>new URL(r.url()).pathname===mapPath&&r.status()===200,{timeout:45000});
                 assert.ok(seen.has(mapPath),'Exact saved map not delivered.');
                 assert.ok(!seen.has('/player/'+f.file+'/games/default/'+f.mapMembers[map===2?3:2]),'Other account map fetched.');
-                await page.waitForFunction(()=>typeof Browser!=='undefined'&&Browser.mainLoop.currentFrameNumber>10
-                    &&document.getElementById('canvas')?.tagName==='CANVAS'&&!ABORT,{},{timeout:30000});
-                const frame=await page.evaluate(()=>Browser.mainLoop.currentFrameNumber);
-                await page.waitForFunction(n=>Browser.mainLoop.currentFrameNumber>n+30&&!ABORT
+                await page.waitForFunction(map=>FS.analyzePath('/easyrpg/map'+String(map).padStart(4,'0')+'.lmu').exists,map,{timeout:10000});
+                await page.waitForFunction(()=>window.rmSyntheticDraws>10&&document.getElementById('canvas')?.tagName==='CANVAS'&&!ABORT,{},{timeout:30000});
+                const frame=await page.evaluate(()=>window.rmSyntheticDraws);
+                await page.waitForFunction(n=>window.rmSyntheticDraws>n+30&&!ABORT
                     &&document.getElementById('canvas')?.tagName==='CANVAS',frame,{timeout:15000});
                 const png=await page.locator('#canvas').screenshot();
                 const rendered=await page.evaluate(async base64=>{
