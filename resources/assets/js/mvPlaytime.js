@@ -29,7 +29,7 @@ function setup() {
     function pause() {signal.reset();void client.tick(false);}
     function fail() {
         signal.reset();
-        if (['arming','waiting','active','paused'].includes(client.state)) client.fail();
+        if (['arming','waiting','active','paused'].includes(client.state)) client.close(true);
     }
     function poll() {
         const now=clock();
@@ -43,7 +43,9 @@ function setup() {
     document.addEventListener('visibilitychange',pause);
     window.addEventListener('blur',pause);
     window.addEventListener('offline',fail);
-    window.addEventListener('pagehide',()=>{signal.reset();void client.stop();});
+    function teardown() {signal.reset();client.close(false,true);}
+    window.addEventListener('pagehide',teardown);
+    window.addEventListener('beforeunload',teardown);
     // A replacement document must not inherit tracking consent.
     frame.addEventListener('load',()=>{
         if (frame.dataset.runtimeState==='failed') fail();

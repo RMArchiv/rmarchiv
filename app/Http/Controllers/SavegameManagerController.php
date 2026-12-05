@@ -61,6 +61,7 @@ class SavegameManagerController extends Controller
                 'savegames'   => $array,
                 'gamefile_id' => $gamefile_id,
                 'gamefile'    => $gamefile,
+                'resumeIds'   => app(\App\Services\LibraryResume::class)->forFile(\Auth::user(),$gamefile),
             ]);
         } else {
             return redirect()->action('IndexController@index');

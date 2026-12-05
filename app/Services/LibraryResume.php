@@ -59,6 +59,16 @@ final class LibraryResume
         return $result;
     }
 
+    /** Metadata-qualified exact rows for the legacy save manager, not a promise of engine compatibility. */
+    public function forFile(User $actor,GamesFile $file): array
+    {
+        if (!Gate::forUser($actor)->allows('viewAny',UserGameState::class)
+            || !Gate::forUser($actor)->allows('play',$file)
+            || !app(ArchiveLifecycle::class)->available($file)) return [];
+        return $this->candidates($actor,[(int)$file->game_id])->where('f.id',$file->id)->pluck('s.id')
+            ->map(fn($id)=>(int)$id)->all();
+    }
+
     /** Revalidate the exact selection; never substitute a different slot or file. */
     public function launch(User $actor,int $saveId): array
     {

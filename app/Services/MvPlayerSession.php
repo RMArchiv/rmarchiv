@@ -19,7 +19,8 @@ final class MvPlayerSession
         abort_unless(config('player.mv_runtime_enabled') && config('session.driver') === 'database', 503);
         $ticket = bin2hex(random_bytes(32));
         $bridge = bin2hex(random_bytes(32));
-        $record = ['user' => $user->id, 'file' => $file->id, 'bridge' => $bridge, 'session' => $sessionId, 'archive' => hash('sha256', $file->filename ?? '')];
+        $record = ['user' => $user->id, 'file' => $file->id, 'bridge' => $bridge, 'session' => $sessionId, 'archive' => hash('sha256', $file->filename ?? ''),
+            'generation' => app(PlaytimeGeneration::class)->current($user)];
         // Read-only, single archive capability; never a website/session credential.
         Cache::put(self::PREFIX.hash('sha256', $ticket), $record, now()->addHours(2));
         return ['ticket' => $ticket, 'bridge' => $bridge];
@@ -42,14 +43,17 @@ final class MvPlayerSession
         return [$file, $record['bridge'], $record];
     }
 
-    public function authorizeBridge(Request $request, string $fileId): void
+    public function authorizeBridge(Request $request, string $fileId, ?string $closeTicket=null, ?string $closeBridge=null): int
     {
-        $ticket = $request->header('X-MV-Ticket', '');
-        $bridge = $request->header('X-MV-Bridge', '');
+        $ticket = $closeTicket ?? $request->header('X-MV-Ticket', '');
+        $bridge = $closeBridge ?? $request->header('X-MV-Bridge', '');
         [, $expected, $record] = $this->resolve($ticket, $fileId);
         abort_unless($request->user() !== null
             && (string) $request->user()->id === (string) $record['user']
             && hash_equals($record['session'], $request->session()->getId())
             && hash_equals($expected, $bridge), 403);
+        abort_unless(is_int($record['generation'] ?? null),409);
+        app(PlaytimeGeneration::class)->requireCurrent($request->user(),$record['generation']);
+        return $record['generation'];
     }
 }

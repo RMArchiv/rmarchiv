@@ -45,6 +45,8 @@ class Player2kController extends Controller
                 'playtimeTracking' => $track,
                 'playtimeLaunch' => $track ? app(\App\Services\EasyRpgPlaytimeLaunch::class)->issue(request(),$gamefile) : null,
                 'resumeSave' => $resume,
+                // Stable, opaque browser namespace. Never auto-attribute old shared saves.
+                'storageScope' => hash_hmac('sha256', 'easyrpg-local-v1:'.\Auth::id().':'.$gamefile->game_id.':'.$gamefile->id.':'.$gamefile->filename, (string)config('app.key')),
             ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer')->header('X-Robots-Tag','noindex, nofollow');
         } else {
             return redirect()->action('IndexController@index');

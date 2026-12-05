@@ -84,4 +84,11 @@ return [
     'year_share_copied' => 'Text copied to clipboard.',
     'year_share_copy_failed' => 'Automatic copying is unavailable. Select and copy the preview manually.',
     'year_share_nojs' => 'Without JavaScript you can manually copy the desired figures above. Nothing is published.',
+    'local_save_scope' => 'Normal saves stay in this browser, separated by account and file version. Old shared browser saves are not automatically imported. Use the savegame manager for server saves.',
+    'local_save_failed' => 'Local saves could not be loaded. The player was not started to protect your data.',
+    'local_download_title' => 'Download save from player',
+    'local_download_slot' => 'Save slot',
+    'local_download' => 'Download',
+    'local_download_missing' => 'No readable save is present in this slot.',
+    'local_download_help' => 'Download the file for upload in the savegame manager. Server import: up to 47 KiB.',
 ];

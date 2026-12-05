@@ -141,12 +141,25 @@ final class MvPlayerIsolationTest extends TestCase
         $this->postJson($base.'/event',$event,$headers)->assertNotFound();
         $this->postJson($base.'/event',array_replace($event,['session_key'=>$key,'sequence'=>2]),$headers)->assertConflict();
         $this->postJson($base.'/start',$start,array_replace($headers,['X-MV-Bridge'=>'wrong']))->assertForbidden();
+        // Native unload is terminal and does not credit the unconfirmed tail.
+        $this->postJson($base.'/close',['session_key'=>$foreignKey,'generation'=>0],$headers)->assertNotFound();
+        $newKey='00000000-0000-4000-8000-000000000003';
+        $this->postJson($base.'/start',array_replace($start,['session_key'=>$newKey]),$headers)->assertOk();
+        $this->travel(15)->seconds();
+        $this->postJson($base.'/event',['session_key'=>$newKey,'sequence'=>1,'event'=>'heartbeat','generation'=>0],$headers)
+            ->assertOk()->assertJsonPath('data.seconds',15);
+        $this->travel(7)->seconds();
+        $close=['session_key'=>$newKey,'generation'=>0,'_token'=>'fixture-csrf-token','ticket'=>$ticket,'bridge'=>$launch->viewData('bridge')];
+        $this->postJson($base.'/close',array_replace($close,['_token'=>'wrong']))->assertStatus(419);
+        $this->postJson($base.'/close',array_replace($close,['bridge'=>'wrong']))->assertForbidden();
+        $this->postJson($base.'/close',$close)->assertOk()->assertJsonPath('data.state','ended')->assertJsonPath('data.seconds',15);
+        $this->postJson($base.'/close',$close)->assertOk()->assertJsonPath('data.seconds',15);
         config(['playtime.mv_tracking_enabled'=>false]);
         $this->postJson($base.'/event',$event,$headers)->assertNotFound();
         config(['playtime.mv_tracking_enabled'=>true]);
         $this->travel(121)->minutes();
         $this->postJson($base.'/event',$event,$headers)->assertNotFound();
-        $this->assertDatabaseCount('play_sessions',2);
+        $this->assertDatabaseCount('play_sessions',3);
     }
 
     public function test_save_bridge_requires_current_account_session_csrf_and_file(): void
@@ -179,6 +192,14 @@ final class MvPlayerIsolationTest extends TestCase
         $this->assertDatabaseMissing('games_savegames',['user_id'=>$user->id,'gamefile_id'=>$game['file'],'slot_id'=>2]);
         $this->postJson('/mv-player/'.$foreign['file'].'/saves/1',$payload,$headers)->assertNotFound();
         $this->postJson($url.'/1',$payload,array_replace($headers,['X-MV-Bridge'=>'wrong']))->assertForbidden();
+        // Full P04 erasure revokes the already issued bridge, even with a new body generation.
+        app(\App\Services\P04Privacy::class)->erase($user,0);
+        $this->postJson($url.'/1',$payload,$headers)->assertConflict();
+        $this->postJson($url,[],$headers)->assertConflict();
+        $this->assertDatabaseMissing('games_savegames',['user_id'=>$user->id,'gamefile_id'=>$game['file']]);
+        $fresh=$this->get('/playermv/'.$game['file'].'/play')->assertOk();
+        $freshHeaders=array_replace($headers,['X-MV-Ticket'=>$fresh->viewData('ticket'),'X-MV-Bridge'=>$fresh->viewData('bridge')]);
+        $this->postJson($url,[],$freshHeaders)->assertOk()->assertExactJson([]);
         $this->actingAs($other)->postJson($url,[],$headers)->assertForbidden();
         $this->assertDatabaseMissing('games_savegames',['user_id'=>$other->id,'gamefile_id'=>$game['file']]);
     }

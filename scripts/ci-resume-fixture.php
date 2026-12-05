@@ -178,6 +178,27 @@ if ($mode==='setup') {
         }
     });
     echo "Isolated Berlin year fixture ready: exact intervals and incomplete legacy time.\n";
+} elseif ($mode==='legacy-verify') {
+    $f=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
+    $proof=json_decode(file_get_contents(rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-legacy-proof.json'),true,512,JSON_THROW_ON_ERROR);
+    requireResume(count($proof)===2 && array_column($proof,'role')===['member','admin'],'Expected two actual legacy receipts.');
+    DB::transaction(function () use ($f,$proof) {
+        foreach ($proof as $entry) {
+            $actor=$f['accounts'][$entry['role']]['id'];
+            $save=DB::table('games_savegames')->where('id',$entry['id'])->where('user_id',$actor)
+                ->where('gamefile_id',$f['file'])->where('slot_id',1)->first();
+            requireResume($save && hash_equals($entry['hash'],hash('sha256',base64_decode($save->save_data,true))),'Actual uploaded bytes mismatch.');
+            $session=DB::table('play_sessions')->where('user_id',$actor)->where('gamefile_id',$f['file'])
+                ->where('game_id',$f['game'])->where('session_key',$entry['key'])->first();
+            requireResume($session && $session->state==='ended' && (int)$session->seconds===$entry['seconds']
+                && (int)$session->last_sequence===$entry['sequence'] && $entry['seconds']>=14,'Actual legacy time receipt mismatch.');
+            $sum=DB::table('play_session_credits')->where('session_id',$session->id)->selectRaw('SUM(end_epoch-start_epoch) AS total')->first();
+            requireResume((int)$sum->total===$entry['seconds'],'Legacy credit interval mismatch.');
+            requireResume(DB::table('games_savegames')->where('id',$save->id)->where('user_id',$actor)->delete()===1,'Exact synthetic slot cleanup failed.');
+        }
+        requireResume(hash_equals($f['snapshot'],fixtureSnapshot($f)),'Original fixture saves changed.');
+    });
+    echo "Legacy actual save bytes and two terminal time receipts PASS. Exact uploaded-slot cleanup PASS.\n";
 } elseif ($mode==='cleanup') {
     $f=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
     $game=(int)$f['game'];$files=array_map('intval',$f['files']);

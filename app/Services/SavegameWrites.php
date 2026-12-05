@@ -11,9 +11,9 @@ use Illuminate\Support\Facades\DB;
 final class SavegameWrites
 {
     /** Preserve legacy payload/slot semantics, serialize with P04 erasure. */
-    public function store(User $actor,int $file,array $slots): int
+    public function store(User $actor,int $file,array $slots,?int $expectedGeneration=null): int
     {
-        $generation=app(PlaytimeGeneration::class)->current($actor);
+        $generation=$expectedGeneration ?? app(PlaytimeGeneration::class)->current($actor);
         return DB::transaction(function () use ($actor,$file,$slots,$generation) {
             $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
             abort_if($fresh->isBanned(),403);

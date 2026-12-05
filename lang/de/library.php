@@ -84,4 +84,11 @@ return [
     'year_share_copied' => 'Text in die Zwischenablage kopiert.',
     'year_share_copy_failed' => 'Automatisches Kopieren nicht möglich. Markiere und kopiere den Vorschautext manuell.',
     'year_share_nojs' => 'Ohne JavaScript kannst du die gewünschten Zahlen oben manuell kopieren. Es wird nichts veröffentlicht.',
+    'local_save_scope' => 'Normale Spielstände bleiben lokal in diesem Browser, getrennt nach Konto und Dateiversion. Alte gemeinsame Browser-Spielstände werden nicht automatisch übernommen. Nutze den Spielstand-Manager für Server-Spielstände.',
+    'local_save_failed' => 'Lokale Spielstände konnten nicht geladen werden. Der Player wurde zum Schutz deiner Daten nicht gestartet.',
+    'local_download_title' => 'Spielstand aus dem Player herunterladen',
+    'local_download_slot' => 'Spielstandplatz',
+    'local_download' => 'Herunterladen',
+    'local_download_missing' => 'In diesem Spielstandplatz ist kein lesbarer Spielstand vorhanden.',
+    'local_download_help' => 'Datei zum Hochladen im Spielstand-Manager herunterladen. Server-Import: maximal 47 KiB.',
 ];

@@ -18,6 +18,7 @@
                             data-channel="{{ $bridge }}" data-ticket="{{ $ticket }}"
                             data-start-url="{{ route('playtime.data.mv.start',$gamefileid,false) }}"
                             data-event-url="{{ route('playtime.data.mv.event',$gamefileid,false) }}"
+                            data-close-url="{{ route('playtime.data.mv.close',$gamefileid,false) }}"
                             data-csrf="{{ csrf_token() }}"
                             @foreach(['off','arming','waiting','active','paused','stopped','failed','enable','disable'] as $label)
                                 data-{{ $label }}-label="{{ __('playtime.tracking_'.$label) }}"
@@ -69,7 +70,7 @@
         } else if (message.type === 'initialized' && loaded) {
             clearTimeout(timeout);
             if (frame.dataset.runtimeState !== 'failed') frame.dataset.runtimeState = 'initialized';
-            status.textContent = '';
+            if (frame.dataset.runtimeState === 'initialized') status.textContent = '';
         } else if (message.type === 'init-failed') {
             clearTimeout(timeout);
             failRuntime();
@@ -78,7 +79,7 @@
                 status.textContent = errors[0];
                 reply({type:'save-failed', id:message.id});
             };
-            if (!loaded || !Number.isInteger(message.slot) || message.slot < 1 || message.slot > 99
+            if (!loaded || frame.dataset.runtimeState !== 'initialized' || !Number.isInteger(message.slot) || message.slot < 1 || message.slot > 99
                 || typeof message.data !== 'string' || message.data.length > 65535
                 || new TextEncoder().encode(message.data).length > 65535
                 || !Number.isInteger(message.id) || pending >= 4) { reject(); return; }
@@ -89,6 +90,7 @@
             pending++;
             queue = queue.then(async () => {
             try {
+                if (frame.dataset.runtimeState !== 'initialized') throw new Error('runtime');
                 const response = await fetch(saveUrl + '/' + message.slot, {
                     method:'POST', credentials:'same-origin', redirect:'error',
                     headers,

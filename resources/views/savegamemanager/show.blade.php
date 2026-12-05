@@ -30,9 +30,9 @@
                 </div>
                 <div class="card-footer rm-form-actions">
                     <a class="btn btn-secondary" href="{{ action('SavegameManagerController@download',$s['id']) }}">{{ __('app.download') }}</a>
-                    @can('play',$gamefile)
-                        <a class="btn btn-primary" href="{{ action('Player2kController@index',$gamefile_id).'?load-game-id='.$s['slot'] }}">{{ __('app.play_in_browser') }}</a>
-                    @endcan
+                    @if(in_array((int)$s['id'],$resumeIds??[],true))
+                        <a class="btn btn-primary" data-save-manager-resume href="{{ route('library.resume',$s['id']) }}">{{ __('app.play_in_browser') }}</a>
+                    @endif
                     <x-common.confirm-delete :action="action('SavegameManagerController@delete',$s['id'])" />
                 </div>
             </article>

@@ -107,13 +107,15 @@ class PlayerMvController extends Controller
 
     public function saveSlot(Request $request, string $gamefileid, string $slot)
     {
-        app(MvPlayerSession::class)->authorizeBridge($request, $gamefileid);
+        $generation=app(MvPlayerSession::class)->authorizeBridge($request, $gamefileid);
         abort_unless(ctype_digit($slot) && (int) $slot >= 1 && (int) $slot <= 99
             && \App\Services\SavegamePayload::validData($request->getContent()), 422);
         $data = json_decode($request->getContent(), true);
         abort_unless(is_array($data) && is_string($data['global'] ?? null)
             && is_string($data['save'] ?? null), 422);
-        return app(SavegameController::class)->api_save_slot($request, $gamefileid, $slot);
+        app(\App\Services\SavegameWrites::class)->store($request->user(),(int)$gamefileid,
+            [(int)$slot=>$request->getContent()],$generation);
+        return response('',200);
     }
 
     private function read(GamesFile $file, string $filename): string

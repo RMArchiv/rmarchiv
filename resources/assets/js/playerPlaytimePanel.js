@@ -11,9 +11,13 @@ export function panelClient(panel,clock,mutationHeaders={}) {
             if (url.origin !== location.origin) throw new Error('origin');
             // Native unload delivery is independent of page fetch promises.
             // Only the terminal, zero-credit close accepts this JSON body.
-            if (kind==='close' && unloading && mutationHeaders['X-RM-Playtime-Launch'] && navigator.sendBeacon) {
+            const capability=mutationHeaders['X-RM-Playtime-Launch']
+                ? {launch:mutationHeaders['X-RM-Playtime-Launch']}
+                : mutationHeaders['X-MV-Ticket'] && mutationHeaders['X-MV-Bridge']
+                    ? {ticket:mutationHeaders['X-MV-Ticket'],bridge:mutationHeaders['X-MV-Bridge']} : null;
+            if (kind==='close' && unloading && capability && navigator.sendBeacon) {
                 try {
-                    const payload={...body,_token:panel.dataset.csrf,launch:mutationHeaders['X-RM-Playtime-Launch']};
+                    const payload={...body,_token:panel.dataset.csrf,...capability};
                     if (navigator.sendBeacon(url,new Blob([JSON.stringify(payload)],{type:'application/json'}))) return;
                 } catch (_) { /* Fall back to the same-origin keepalive request. */ }
             }

@@ -84,4 +84,11 @@ return [
     'year_share_copied' => 'Texto copiado al portapapeles.',
     'year_share_copy_failed' => 'No se puede copiar automáticamente. Selecciona y copia el texto manualmente.',
     'year_share_nojs' => 'Sin JavaScript puedes copiar manualmente las cifras que quieras. No se publica nada.',
+    'local_save_scope' => 'Las partidas normales se guardan en este navegador, separadas por cuenta y versión de archivo. No se importan automáticamente las partidas compartidas antiguas. Usa el gestor de partidas para las partidas del servidor.',
+    'local_save_failed' => 'No se pudieron cargar las partidas locales. El reproductor no se inició para proteger tus datos.',
+    'local_download_title' => 'Descargar partida del reproductor',
+    'local_download_slot' => 'Ranura de guardado',
+    'local_download' => 'Descargar',
+    'local_download_missing' => 'No hay una partida legible en esta ranura.',
+    'local_download_help' => 'Descarga el archivo para subirlo en el gestor de partidas. Importación al servidor: hasta 47 KiB.',
 ];

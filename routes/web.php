@@ -407,6 +407,7 @@ Route::middleware('auth')->prefix('playtime/data')->group(function () {
     Route::post('sessions/close', 'PlaytimeDataController@close')->middleware('throttle:60,1,playtime-event')->name('playtime.data.close');
     Route::post('mv/{file}/start', 'PlaytimeDataController@mvStart')->whereNumber('file')->middleware('throttle:12,1,playtime-start')->name('playtime.data.mv.start');
     Route::post('mv/{file}/event', 'PlaytimeDataController@mvEvent')->whereNumber('file')->middleware('throttle:60,1,playtime-event')->name('playtime.data.mv.event');
+    Route::post('mv/{file}/close', 'PlaytimeDataController@mvClose')->whereNumber('file')->middleware('throttle:60,1,playtime-event')->name('playtime.data.mv.close');
 });
 
 Route::get('playtime/privacy', 'PlaytimePrivacyController@show')->middleware(['auth','throttle:30,1,playtime-privacy'])->name('playtime.privacy');

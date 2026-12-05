@@ -82,7 +82,18 @@ final class LibraryResumeTest extends TestCase
         $this->get('/player/'.$game['file'].'/play?load-game-id=4&resume-save-id='.$chosen)->assertNotFound();
         $this->get('/player/'.$game['file'].'/play?load-game-id=3&resume-save-id='.$chosen.'&game=other')->assertNotFound();
         $this->get('/player/'.$noIndex.'/play?load-game-id=3&resume-save-id='.$chosen)->assertNotFound();
-        $this->get('/player/'.$game['file'].'/play')->assertOk()->assertDontSee('rm-easyrpg-resume',false);
+        $legacy=$this->get('/player/'.$game['file'].'/play')->assertOk()->assertDontSee('rm-easyrpg-resume',false)
+            ->assertDontSee('stats.rmarchiv.de')->assertSee('data-local-save-export',false);
+        $scope=$legacy->viewData('storageScope');
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/',$scope);
+        $this->assertSame($scope,$this->get('/player/'.$game['file'].'/play?load-game-id=3')->viewData('storageScope'));
+        $this->assertNotSame($scope,$this->get('/player/'.$noIndex.'/play')->viewData('storageScope'));
+        $manager=$this->get('/savegames/manager/game/'.$game['file'])->assertOk()
+            ->assertSee('data-save-manager-resume',false)->assertSee($path,false)->assertDontSee('/library/resume/'.$foreign,false)
+            ->assertDontSee('/library/resume/'.$duplicate,false)->assertDontSee('/library/resume/'.$invalid,false);
+        $this->actingAs($other);
+        $this->assertNotSame($scope,$this->get('/player/'.$game['file'].'/play')->viewData('storageScope'));
+        $this->actingAs($owner);
         foreach ([$invalid,$duplicate,$withdrawn,$unindexed,$foreign] as $id) $this->get('/library/resume/'.$id)->assertNotFound();
         $this->get($path.'?slot=9')->assertNotFound();
         $this->assertSame($before,DB::table('games_savegames')->orderBy('id')->get()->toJson());

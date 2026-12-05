@@ -80,9 +80,48 @@
                     <p class="alert alert-info" data-resume-session-notice>{{ __('library.resume_session_only') }}</p>
                     <div id="rm-easyrpg-resume" hidden data-slot="{{ $resumeSave['slot'] }}" data-save="{{ $resumeSave['payload'] }}"></div>
                 @endif
-                <script async type="text/javascript" src="/index.js"></script>
+                <p class="alert alert-info" data-legacy-save-notice>{{ __('library.local_save_scope') }}</p>
+                <section class="card card-body mb-3" data-local-save-export>
+                    <h2 class="h5">{{ __('library.local_download_title') }}</h2>
+                    <p>{{ __('library.local_download_help') }}</p>
+                    <div class="d-flex flex-wrap gap-2 align-items-end">
+                        <div>
+                            <label for="rm-local-save-slot" class="form-label">{{ __('library.local_download_slot') }}</label>
+                            <select class="form-select" id="rm-local-save-slot">
+                                @for($slot=1;$slot<=15;$slot++)
+                                    <option value="{{ $slot }}">{{ $slot }}</option>
+                                @endfor
+                            </select>
+                        </div>
+                        <button type="button" class="btn btn-secondary" id="rm-local-save-download">{{ __('library.local_download') }}</button>
+                        <a class="btn btn-secondary" href="{{ url('/savegames/manager/game/'.$gamefileid) }}">{{ __('app.savegame_manager') }}</a>
+                    </div>
+                    <p class="mt-2 mb-0" role="status" id="rm-local-save-status" data-missing="{{ __('library.local_download_missing') }}"></p>
+                </section>
+                <div id="rm-easyrpg-storage" hidden data-scope="{{ $storageScope }}" data-failure="{{ __('library.local_save_failed') }}"></div>
+                <script async type="text/javascript" src="/index.js?v=rm-local-v1"></script>
 
                 <script>
+                    document.getElementById('rm-local-save-download').addEventListener('click', event => {
+                        if (!event.isTrusted) return;
+                        const status = document.getElementById('rm-local-save-status');
+                        try {
+                            const slot = Number(document.getElementById('rm-local-save-slot').value);
+                            if (!Number.isInteger(slot) || slot < 1 || slot > 15
+                                || typeof FS === 'undefined' || typeof Module === 'undefined' || !Module.calledRun || ABORT) throw new Error('not ready');
+                            const name = 'Save'+String(slot).padStart(2,'0')+'.lsd';
+                            const bytes = FS.readFile('Save/'+name);
+                            if (bytes.length < 13 || bytes[0] !== 11
+                                || new TextDecoder().decode(bytes.subarray(1,12)) !== 'LcfSaveData') throw new Error('invalid save');
+                            const url = URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
+                            const link = document.createElement('a');
+                            link.href = url; link.download = name;
+                            document.body.appendChild(link);
+                            link.click(); link.remove();
+                            setTimeout(()=>URL.revokeObjectURL(url),1000);
+                            status.textContent = '';
+                        } catch (_) { status.textContent = status.dataset.missing; }
+                    });
                     const hasTouchscreen = window.matchMedia('(hover: none), (pointer: coarse)').matches;
                     const preventNativeKeys = ['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', ' '];
                     const keys = new Map();

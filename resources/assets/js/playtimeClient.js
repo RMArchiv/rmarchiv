@@ -47,7 +47,7 @@ export class PlaytimeClient {
         return this.tick(false);
     }
 
-    // Only the EasyRPG adapter uses this no-credit teardown contract.
+    // The isolated player adapters use this no-credit teardown contract.
     // Send synchronously before pagehide returns, even if a normal event is in flight.
     close(failed = false, unloading = false) {
         if (!['arming','waiting','active','paused'].includes(this.state)) return;

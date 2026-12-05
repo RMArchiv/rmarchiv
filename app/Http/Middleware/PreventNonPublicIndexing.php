@@ -15,14 +15,14 @@ final class PreventNonPublicIndexing
             $request->headers->set('Accept','application/json');
             \Debugbar::disable();
         }
-        if ($request->is('preservation','preservation/*','library/privacy','library/privacy/*','library/export','lists/export')) \Debugbar::disable();
+        if ($request->is('player/*','playermv/*','mv-runtime/*','mv-player/*','savegames/*','savegame/*','preservation','preservation/*','library/privacy','library/privacy/*','library/export','lists/export')) \Debugbar::disable();
         $response = $next($request);
 
         if (!SiteEnvironment::isPublic($request) || $response->getStatusCode() >= 400) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
 
-        if ($request->is('player/*','preservation','preservation/*','playtime','playtime/*','library','library/*','lists','lists/*','api/v3/lists','api/v3/lists/*','api/v3/users/me/lists','api/v3/users/me/lists/*','api/v3/users/*/lists')) {
+        if ($request->is('player/*','playermv/*','mv-runtime/*','mv-player/*','savegames/*','savegame/*','preservation','preservation/*','playtime','playtime/*','library','library/*','lists','lists/*','api/v3/lists','api/v3/lists/*','api/v3/users/me/lists','api/v3/users/me/lists/*','api/v3/users/*/lists')) {
             $response->headers->set('Cache-Control','private, no-store');
             $response->headers->set('X-Robots-Tag','noindex, nofollow');
             $response->headers->set('Referrer-Policy','no-referrer');
