@@ -1,0 +1,134 @@
+'use strict';
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+
+const origin='https://dev.rmarchiv.de:8443';
+if (process.env.GITHUB_ACTIONS!=='true' || process.env.RMARCHIV_TEST_ISOLATED!=='1' || process.env.APP_URL!==origin) {
+    throw new Error('Disposable CI only.');
+}
+const f=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+const player=(file,id,slot=3)=>'/player/'+file+'/play?load-game-id='+slot+'&resume-save-id='+id;
+const resume=id=>'/library/resume/'+id;
+const privateHeaders=response=>{
+    assert.equal(response.headers()['x-rmarchiv-test-proxy'],'loopback-only');
+    assert.match(response.headers()['cache-control']??'',/no-store/);
+    assert.equal(response.headers()['referrer-policy'],'no-referrer');
+};
+
+(async()=>{
+    const browser=await chromium.launch({headless:true,args:[
+        '--host-resolver-rules=MAP dev.rmarchiv.de 127.0.0.1, EXCLUDE localhost',
+        '--no-proxy-server','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
+    ]});
+    try {
+        const newContext=async()=>{
+            const ctx=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false,viewport:{width:1280,height:960}});
+            await ctx.route('**/*',route=>{
+                const req=route.request(),u=new URL(req.url());
+                if (u.origin!==origin) return route.abort();
+                if (req.method()==='POST' && u.pathname==='/login') return route.continue();
+                if (!['GET','HEAD'].includes(req.method())) return route.abort();
+                if (/^\/player\//.test(u.pathname) && !f.files.some(id=>u.pathname.startsWith('/player/'+id+'/'))) return route.abort();
+                if (/\/(?:download|export)(?:\/|$)/.test(u.pathname)) return route.abort();
+                return route.continue();
+            });
+            return ctx;
+        };
+        const guest=await newContext();
+        try {
+            const page=await guest.newPage();
+            await page.goto(origin+resume(f.saves.member),{waitUntil:'domcontentloaded'});
+            assert.equal(new URL(page.url()).pathname,'/login');
+            console.log('Resume guest denied.');
+        } finally {await guest.close();}
+        for (const [role,other,map] of [['member','admin',2],['admin','member',3]]) {
+            const ctx=await newContext();
+            const page=await ctx.newPage();
+            const diagnostics=[];
+            page.on('console',m=>{if (['warning','error','log'].includes(m.type())) diagnostics.push(m.text().slice(0,500));});
+            page.on('pageerror',e=>diagnostics.push(e.message.slice(0,500)));
+            page.on('dialog',d=>{diagnostics.push('dialog: '+d.message().slice(0,300));d.dismiss();});
+            try {
+                await page.goto(origin+'/login',{waitUntil:'domcontentloaded'});
+                await page.locator('input[name=email]').fill(f.accounts[role].email);
+                await page.locator('input[name=password]').fill(f.password);
+                await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('form').filter({has:page.locator('input[name=password]')}).locator('button[type=submit]').click()]);
+                const deny=async(path)=>{
+                    const r=await page.goto(origin+path,{waitUntil:'domcontentloaded'});
+                    assert.equal(r.status(),404,path);
+                    privateHeaders(r);
+                    assert.equal(await page.locator('[data-resume-session-notice]').count(),0);
+                };
+                await deny(resume(f.saves[other]));
+                await deny(player(f.file,f.saves[other]));
+                await deny(player(f.files[1],f.saves[role]));
+                await deny(player(f.file,f.saves[role],4));
+                if (role==='member') {
+                    await deny(resume(f.bad));
+                    await deny(player(f.file,f.bad,4));
+                }
+                console.log(role+': foreign save, direct launch, wrong version and slot denied'+(role==='member'?', incompatible map denied.':'.'));
+                const library=await page.goto(origin+'/library',{waitUntil:'domcontentloaded'});
+                assert.equal(library.status(),200);
+                const link=page.locator('[data-library-resume]');
+                assert.equal(await link.count(),1);
+                assert.ok((await link.getAttribute('href')).endsWith(resume(f.saves[role])));
+                const seen=new Set();
+                page.on('response',r=>{
+                    const u=new URL(r.url());
+                    if (u.origin===origin && r.status()===200) seen.add(u.pathname);
+                });
+                const [launch]=await Promise.all([
+                    page.waitForResponse(r=>new URL(r.url()).pathname==='/player/'+f.file+'/play'&&r.request().isNavigationRequest()),
+                    link.click(),
+                ]);
+                assert.equal(launch.status(),200);
+                privateHeaders(launch);
+                assert.equal(new URL(launch.url()).searchParams.get('load-game-id'),'3');
+                assert.equal(new URL(launch.url()).searchParams.get('resume-save-id'),String(f.saves[role]));
+                assert.equal(await page.locator('[data-resume-session-notice]').count(),1);
+                assert.equal(await page.locator('link[rel=canonical]').count(),0);
+                await page.waitForFunction(()=>typeof FS!=='undefined'&&typeof Module!=='undefined'&&Module.calledRun
+                    &&document.getElementById('rm-easyrpg-resume')&&!document.getElementById('rm-easyrpg-resume').hasAttribute('data-save'),{},{timeout:30000});
+                const proof=await page.evaluate(async()=>{
+                    const bytes=FS.readFile('/easyrpg/Save/Save03.lsd');
+                    const digest=await crypto.subtle.digest('SHA-256',bytes);
+                    return {hash:Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join(''),
+                        entries:FS.readdir('/easyrpg/Save').filter(n=>n!=='.'&&n!=='..'),
+                        volatile:FS.lookupPath('/easyrpg/Save').node.mount.type===MEMFS};
+                });
+                assert.equal(proof.hash,f.saveHashes[role]);
+                assert.deepEqual(proof.entries,['Save03.lsd']);
+                assert.equal(proof.volatile,true);
+                const mapPath='/player/'+f.file+'/games/default/'+f.mapMembers[map];
+                await page.waitForFunction(path=>performance.getEntriesByType('resource').some(r=>new URL(r.name).pathname===path),mapPath,{timeout:45000});
+                assert.ok(seen.has(mapPath),'Exact saved map not delivered.');
+                assert.ok(!seen.has('/player/'+f.file+'/games/default/'+f.mapMembers[map===2?3:2]),'Other account map fetched.');
+                await page.waitForFunction(()=>typeof Browser!=='undefined'&&Browser.mainLoop.currentFrameNumber>10
+                    &&document.getElementById('canvas')?.tagName==='CANVAS'&&!ABORT,{},{timeout:30000});
+                const frame=await page.evaluate(()=>Browser.mainLoop.currentFrameNumber);
+                await page.waitForFunction(n=>Browser.mainLoop.currentFrameNumber>n+30&&!ABORT
+                    &&document.getElementById('canvas')?.tagName==='CANVAS',frame,{timeout:15000});
+                const png=await page.locator('#canvas').screenshot();
+                const rendered=await page.evaluate(async base64=>{
+                    const img=new Image();
+                    img.src='data:image/png;base64,'+base64;
+                    await img.decode();
+                    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+                    const x=c.getContext('2d');x.drawImage(img,0,0);
+                    const pixels=x.getImageData(0,0,c.width,c.height).data;
+                    let colored=0;
+                    for(let i=0;i<pixels.length;i+=4) if(Math.max(pixels[i],pixels[i+1],pixels[i+2])-Math.min(pixels[i],pixels[i+1],pixels[i+2])>30) colored++;
+                    return colored>c.width*c.height/20;
+                },png.toString('base64'));
+                assert.ok(rendered,'No rendered colored game scene.');
+                console.log(role+': actual EasyRPG WASM resumed own slot 3, version 1, map '+map+', exact SHA-256, volatile filesystem and advancing rendered frames PASS.');
+            } catch(e) {
+                console.error('Synthetic resume diagnostics for '+role+': '+JSON.stringify(diagnostics.slice(-30)));
+                throw e;
+            } finally {await ctx.close();}
+        }
+        console.log('Isolated EasyRPG resume browser PASS: two accounts, distinct saved maps, foreign/incompatible/forged launches denied.');
+    } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

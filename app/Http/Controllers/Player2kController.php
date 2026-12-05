@@ -25,14 +25,25 @@ class Player2kController extends Controller
             $game = Game::whereId($gamefile->game_id)->first();
 
             $query=request()->query();
+            $resume=null;
+            if (array_key_exists('resume-save-id',$query)) {
+                \Debugbar::disable();
+                abort_unless(count($query)===2 && isset($query['load-game-id'])
+                    && is_string($query['resume-save-id']) && preg_match('/\A[1-9][0-9]{0,9}\z/',$query['resume-save-id'])
+                    && (int)$query['resume-save-id']<=4294967295
+                    && is_string($query['load-game-id']) && preg_match('/\A(?:[1-9]|1[0-5])\z/',$query['load-game-id']),404);
+                $resume=app(\App\Services\LibraryResume::class)->launch(\Auth::user(),(int)$query['resume-save-id']);
+                abort_unless($resume['file_id']===(int)$gamefileid && $resume['slot']===(int)$query['load-game-id'],404);
+            }
             $track=config('library.enabled')===true && config('playtime.enabled')===true
                 && config('playtime.sessions_http_enabled')===true && config('playtime.easyrpg_tracking_enabled')===true
-                && ($query===[] || (array_keys($query)===['load-game-id'] && is_string($query['load-game-id'])
+                && ($resume!==null || $query===[] || (array_keys($query)===['load-game-id'] && is_string($query['load-game-id'])
                     && preg_match('/\\A[1-9][0-9]?\\z/',$query['load-game-id'])));
             return response()->view('player.index', [
                 'gamefileid' => $gamefileid,
                 'game'       => $game,
                 'playtimeTracking' => $track,
+                'resumeSave' => $resume,
             ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer')->header('X-Robots-Tag','noindex, nofollow');
         } else {
             return redirect()->action('IndexController@index');

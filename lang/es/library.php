@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'resume_session_only' => 'Este inicio usa solo la partida seleccionada del servidor. Las nuevas partidas de esta sesión no se guardan automáticamente. La partida original no cambia.',
+    'resume_session_help' => 'Al iniciar, se comprueba de nuevo tu partida para esta versión. Las nuevas partidas permanecen en esta sesión.',
     'privacy_title' => 'Gestionar datos de la biblioteca',
     'privacy_help' => 'Exporta o elimina entradas individuales incluso si la biblioteca está desactivada. Los juegos, las colecciones y el tiempo de juego se conservan.',
     'entry_id' => 'ID de juego :id',

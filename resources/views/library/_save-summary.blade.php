@@ -20,7 +20,7 @@
         @if(isset($resumeCandidates[$state->game_id]))
             @php($resume = $resumeCandidates[$state->game_id])
             <p class="small mb-2" data-library-resume-details>{{ __('library.resume_slot',['slot'=>$resume['slot'],'file'=>$resume['file_id']]) }}@if($resume['version']) · {{ $resume['version'] }}@endif</p>
-            <p class="small text-muted">{{ __('library.resume_check') }}</p>
+            <p class="small text-muted">{{ __('library.resume_check') }} {{ __('library.resume_session_help') }}</p>
             <a class="btn btn-primary" data-library-resume href="{{ route('library.resume',$resume['save_id']) }}"><i class="fa fa-gamepad" aria-hidden="true"></i> {{ __('library.resume') }}</a>
         @else
             <p class="small text-muted mb-2">{{ __('library.resume_unverified') }}</p>

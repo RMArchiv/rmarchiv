@@ -75,6 +75,10 @@
                     </div>
                 </div>
 
+                @if(isset($resumeSave))
+                    <p class="alert alert-info" data-resume-session-notice>{{ __('library.resume_session_only') }}</p>
+                    <div id="rm-easyrpg-resume" hidden data-slot="{{ $resumeSave['slot'] }}" data-save="{{ $resumeSave['payload'] }}"></div>
+                @endif
                 <script async type="text/javascript" src="/index.js"></script>
 
                 <script>

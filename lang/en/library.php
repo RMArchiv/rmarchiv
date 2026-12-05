@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'resume_session_only' => 'This launch uses only the selected server save. New saves in this session are not persisted automatically. The original save remains unchanged.',
+    'resume_session_help' => 'Your save for this version is checked again on launch. New saves remain in this session.',
     'privacy_title' => 'Manage library data',
     'privacy_help' => 'Export or remove individual library entries even when the library is disabled. Games, collections and playtime are retained.',
     'entry_id' => 'Game ID :id',

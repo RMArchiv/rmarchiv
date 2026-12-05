@@ -68,7 +68,7 @@ class Handler extends ExceptionHandler
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
 
-        if ($request->is('preservation','preservation/*','playtime','playtime/*','library','library/*','lists','lists/*','api/v3/lists','api/v3/lists/*','api/v3/users/me/lists','api/v3/users/me/lists/*','api/v3/users/*/lists')) {
+        if ($request->is('player/*','preservation','preservation/*','playtime','playtime/*','library','library/*','lists','lists/*','api/v3/lists','api/v3/lists/*','api/v3/users/me/lists','api/v3/users/me/lists/*','api/v3/users/*/lists')) {
             $response->headers->set('Cache-Control','private, no-store');
             $response->headers->set('X-Robots-Tag','noindex, nofollow');
             $response->headers->set('Referrer-Policy','no-referrer');

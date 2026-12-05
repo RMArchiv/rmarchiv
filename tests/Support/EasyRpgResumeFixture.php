@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+/**
+ * Original synthetic, asset-free-in-origin RPG2000 game data.
+ * Format reference: https://wiki.easyrpg.org/development/data-structure-reference
+ * Chunk identifiers checked against liblcf's published format headers.
+ * All artwork is generated here; no distributed game, RTP, or external fixture.
+ */
+final class EasyRpgResumeFixture
+{
+    private static function ber(int $n): string
+    {
+        $out=chr($n&127);
+        while (($n >>= 7)>0) $out=chr(($n&127)|128).$out;
+        return $out;
+    }
+
+    private static function fields(array $fields): string
+    {
+        $out='';
+        foreach ($fields as $id=>$value) {
+            $bytes=is_int($value)?self::ber($value):$value;
+            $out.=self::ber($id).self::ber(strlen($bytes)).$bytes;
+        }
+        return $out."\0";
+    }
+
+    private static function records(array $rows): string
+    {
+        $out=self::ber(count($rows));
+        foreach ($rows as $id=>$fields) $out.=self::ber($id).self::fields($fields);
+        return $out;
+    }
+
+    private static function png(int $w,int $h,string $kind): string
+    {
+        $im=imagecreate($w,$h);
+        $transparent=imagecolorallocate($im,255,0,255);
+        imagecolortransparent($im,$transparent);
+        $green=imagecolorallocate($im,20,180,60);
+        $blue=imagecolorallocate($im,20,80,220);
+        $red=imagecolorallocate($im,210,40,30);
+        $white=imagecolorallocate($im,245,245,245);
+        if ($kind==='chipset') {
+            // Different opaque tiles, with a transparent first upper-layer tile.
+            imagefilledrectangle($im,0,0,$w-1,$h-1,$green);
+            imagefilledrectangle($im,0,0,287,255,$blue);
+            imagefilledrectangle($im,288,0,383,255,$red);
+            imagefilledrectangle($im,384,0,399,15,$transparent);
+        } elseif ($kind==='charset') {
+            // Every frame is a simple visible synthetic sprite.
+            for ($x=0;$x<$w;$x+=24) for ($y=0;$y<$h;$y+=32)
+                imagefilledrectangle($im,$x+8,$y+8,$x+15,$y+23,$white);
+        } else {
+            imagefilledrectangle($im,0,0,$w-1,$h-1,$blue);
+        }
+        ob_start();
+        imagepng($im);
+        $bytes=ob_get_clean();
+        imagedestroy($im);
+        if (!is_string($bytes)) throw new \RuntimeException('Fixture image failed.');
+        return $bytes;
+    }
+
+    public static function members(): array
+    {
+        $actor=[1=>'QA Hero',3=>'QA',7=>1,8=>50,31=>str_repeat(pack('v',100),300)];
+        $chipset=[1=>'QA tiles',2=>'QA',3=>str_repeat(pack('v',1),162),
+            4=>str_repeat(chr(15),162),5=>str_repeat(chr(15),144)];
+        $system=[19=>'QA',21=>1,22=>pack('v',1)];
+        $database="\x0bLcfDataBase".self::fields([
+            11=>self::records([1=>$actor]),16=>self::records([1=>[1=>'QA terrain']]),
+            20=>self::records([1=>$chipset]),21=>self::fields([]),22=>self::fields($system),
+        ]);
+        $maps=[0=>[1=>'QA Test'],1=>[1=>'Start',4=>1,31=>2,32=>2,33=>2],
+            2=>[1=>'Saved A',4=>1,31=>2,32=>2,33=>2],3=>[1=>'Saved B',4=>1,31=>2,32=>2,33=>2]];
+        $tree="\x0aLcfMapTree".self::records($maps).self::ber(4)."\x00\x01\x02\x03".self::ber(1)
+            .self::fields([1=>1,2=>5,3=>5]);
+        $files=['RPG_RT.ldb'=>$database,'RPG_RT.lmt'=>$tree,
+            'ChipSet/QA.png'=>self::png(480,256,'chipset'),
+            'CharSet/QA.png'=>self::png(288,256,'charset'),
+            'System/QA.png'=>self::png(160,80,'system'),
+        ];
+        foreach ([1,2,3] as $map) {
+            $files[sprintf('Map%04d.lmu',$map)]="\x0aLcfMapUnit".self::fields([
+                1=>1,2=>20,3=>15,71=>str_repeat(pack('v',5000+$map-1),300),
+                72=>str_repeat(pack('v',10000),300),81=>self::records([]),
+            ]);
+        }
+        return $files;
+    }
+
+    public static function save(int $map,string $name): string
+    {
+        $substitutions=implode('',array_map('chr',range(0,143)));
+        return base64_encode("\x0bLcfSaveData".self::fields([
+            100=>self::fields([1=>pack('e',46000.0),11=>$name,12=>1,13=>100]),
+            101=>self::fields([21=>'QA',121=>1,122=>1,123=>1,124=>1,131=>1]),
+            104=>self::fields([1=>1,11=>$map,12=>5,13=>5,21=>2,22=>2,37=>4,73=>'QA']),
+            108=>self::records([1=>[1=>$name,11=>'QA',31=>1,71=>100,72=>100]]),
+            109=>self::fields([1=>1,2=>pack('v',1),21=>10*$map]),
+            111=>self::fields([1=>0,2=>0,5=>1,11=>self::records([]),21=>$substitutions,22=>$substitutions]),
+        ]));
+    }
+}

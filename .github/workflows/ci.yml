@@ -230,6 +230,7 @@ jobs:
           MAIL_MAILER: array
           DEBUGBAR_ENABLED: "false"
           MODEL_CACHE_ENABLED: "false"
+          RMARCHIV_LIBRARY_ENABLED: "true"
         run: |
           fixture_output=$(php scripts/ci-session-fixture.php)
           test "$fixture_output" = 'Isolated browser fixture ready'
@@ -258,6 +259,11 @@ jobs:
           php scripts/ci-provenance-fixture.php setup
           node "$RUNNER_TEMP/rm-browser/ci-provenance-browser.cjs" "$RUNNER_TEMP/rm-provenance-fixture.json"
           php scripts/ci-provenance-fixture.php cleanup
+          cp scripts/ci-resume-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          trap 'if [ -f "$RUNNER_TEMP/rm-resume-fixture.json" ]; then php scripts/ci-resume-fixture.php cleanup || true; fi; kill "$web_pid" "$proxy_pid" 2>/dev/null || true' EXIT
+          php scripts/ci-resume-fixture.php setup
+          node "$RUNNER_TEMP/rm-browser/ci-resume-browser.cjs" "$RUNNER_TEMP/rm-resume-fixture.json"
+          php scripts/ci-resume-fixture.php cleanup
       - name: Composer security audit
         if: always()
         run: composer audit --locked

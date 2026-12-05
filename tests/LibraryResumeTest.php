@@ -16,9 +16,9 @@ final class LibraryResumeTest extends TestCase
 
     private function index(int $file): void
     {
-        foreach (['ldb','lmt'] as $extension) {
-            $key='.\\/rpg_rt.'.$extension;
-            DB::table('player_indexjson')->insert(['gamefile_id'=>$file,'key'=>$key,'value'=>$key,'filename'=>'game/RPG_RT.'.strtoupper($extension)]);
+        foreach (['rpg_rt.ldb','rpg_rt.lmt','map0001.lmu'] as $name) {
+            $key='.\\/'.$name;
+            DB::table('player_indexjson')->insert(['gamefile_id'=>$file,'key'=>$key,'value'=>$key,'filename'=>'game/'.strtoupper($name)]);
         }
     }
 
@@ -26,7 +26,7 @@ final class LibraryResumeTest extends TestCase
     {
         $id=ArchiveFixtures::savegame($actor,$file,$slot);
         DB::table('games_savegames')->where('id',$id)->update(['updated_at'=>$date,
-            'save_data'=>$payload??base64_encode("\x0bLcfSaveData\x00")]);
+            'save_data'=>$payload??base64_encode("\x0bLcfSaveData\x68\x04\x0b\x01\x01\x00\x00")]);
         return $id;
     }
 
@@ -46,6 +46,7 @@ final class LibraryResumeTest extends TestCase
         $this->assertTrue($zip->open($disk->path($archive),\ZipArchive::CREATE|\ZipArchive::OVERWRITE));
         $zip->addFromString('game/RPG_RT.LDB',"\x0bLcfDataBase\x00");
         $zip->addFromString('game/RPG_RT.LMT',"\x0aLcfMapTree\x00");
+        $zip->addFromString('game/MAP0001.LMU',"\x0aLcfMapUnit\x00");
         $this->assertTrue($zip->close());
         DB::table('games_files')->where('id',$game['file'])->update(['filename'=>$archive]);
         $this->index($game['file']);
@@ -71,18 +72,35 @@ final class LibraryResumeTest extends TestCase
         $response->assertSee('data-library-resume',false)->assertSee($path,false)
             ->assertSee(__('library.resume_slot',['slot'=>3,'file'=>$game['file']]))
             ->assertDontSee('/library/resume/'.$foreign,false);
-        $this->get($path)->assertRedirect('/player/'.$game['file'].'/play?load-game-id=3')
+        $player='/player/'.$game['file'].'/play?load-game-id=3&resume-save-id='.$chosen;
+        $this->get($path)->assertRedirect($player)
             ->assertHeader('Cache-Control','no-store, private')->assertHeader('Referrer-Policy','no-referrer');
+        $this->get($player)->assertOk()->assertSee('id="rm-easyrpg-resume"',false)
+            ->assertSee(base64_encode("\x0bLcfSaveData\x68\x04\x0b\x01\x01\x00\x00"),false)
+            ->assertHeader('Cache-Control','no-store, private')->assertHeader('Referrer-Policy','no-referrer')
+            ->assertDontSee('rel="canonical"',false)->assertDontSee('stats.rmarchiv.de');
+        $this->get('/player/'.$game['file'].'/play?load-game-id=4&resume-save-id='.$chosen)->assertNotFound();
+        $this->get('/player/'.$game['file'].'/play?load-game-id=3&resume-save-id='.$chosen.'&game=other')->assertNotFound();
+        $this->get('/player/'.$noIndex.'/play?load-game-id=3&resume-save-id='.$chosen)->assertNotFound();
+        $this->get('/player/'.$game['file'].'/play')->assertOk()->assertDontSee('rm-easyrpg-resume',false);
         foreach ([$invalid,$duplicate,$withdrawn,$unindexed,$foreign] as $id) $this->get('/library/resume/'.$id)->assertNotFound();
         $this->get($path.'?slot=9')->assertNotFound();
         $this->assertSame($before,DB::table('games_savegames')->orderBy('id')->get()->toJson());
         $this->actingAs($other)->get($path)->assertNotFound();
+        $this->get($player)->assertNotFound()->assertHeader('Cache-Control','no-store, private');
         $this->get('/library')->assertOk()->assertSee('/library/resume/'.$foreign,false)->assertDontSee($path,false);
         $this->actingAs($owner);
         DB::table('games_files')->where('id',$game['file'])->update(['forbidden'=>1]);
         $this->get($path)->assertForbidden();
         $this->get('/library')->assertOk()->assertDontSee('data-library-resume href',false);
         DB::table('games_files')->where('id',$game['file'])->update(['forbidden'=>0]);
+        $this->travel(61)->seconds();
+        foreach (["\x0bLcfSaveData\x00", "\x0bLcfSaveData\x68\x04\x0b\x01\x02\x00\x00", "\x0bLcfSaveData\x68\xff"] as $invalidBytes) {
+            $invalidId=$this->save($owner,$game['file'],7,'2026-01-01 10:00:00',base64_encode($invalidBytes));
+            $this->get('/library/resume/'.$invalidId)->assertNotFound();
+            $this->get('/player/'.$game['file'].'/play?load-game-id=7&resume-save-id='.$invalidId)->assertNotFound();
+            DB::table('games_savegames')->where('id',$invalidId)->delete();
+        }
         $bad=$this->save($owner,$game['file'],6,'2026-01-01 10:00:00',base64_encode("\x0bLcfSaveData").'!!!!');
         $this->get('/library/resume/'.$bad)->assertNotFound();
         DB::table('games_savegames')->where('id',$bad)->delete();

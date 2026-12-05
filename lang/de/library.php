@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'resume_session_only' => 'Dieser Start verwendet nur den ausgewählten Server-Spielstand. Neue Spielstände in dieser Sitzung werden nicht automatisch gespeichert. Der ursprüngliche Spielstand bleibt unverändert.',
+    'resume_session_help' => 'Beim Start wird der eigene Spielstand für diese Version erneut geprüft. Neue Spielstände bleiben in dieser Sitzung.',
     'privacy_title' => 'Bibliotheksdaten verwalten',
     'privacy_help' => 'Hier kannst du deine Einträge exportieren oder einzeln entfernen, auch wenn die Bibliothek deaktiviert ist. Die Spiele, Sammlungen und Spielzeiten bleiben erhalten.',
     'entry_id' => 'Spiel-ID :id',

@@ -72,7 +72,8 @@ final class LibraryResume
             ->first(['s.slot_id','s.save_data','f.id as file_id']);
         abort_unless($save,404);
         $decoded=base64_decode($save->save_data,true);
-        abort_unless(is_string($decoded) && strlen($decoded)>12 && str_starts_with($decoded,"\x0bLcfSaveData"),404);
+        $map=is_string($decoded)?LcfResumeSave::mapId($decoded):null;
+        abort_unless($map!==null,404);
         $roots=DB::table('player_indexjson')->where('gamefile_id',$file->id)->whereIn('key',self::ROOTS)
             ->limit(3)->get(['key','filename']);
         abort_unless($roots->count()===2 && $roots->pluck('key')->sort()->values()->all()===self::ROOTS,404);
@@ -85,6 +86,12 @@ final class LibraryResume
         $reader=app(PlayerArchive::class);
         abort_unless(str_starts_with($reader->member($file->filename,$ldb),"\x0bLcfDataBase")
             && str_starts_with($reader->member($file->filename,$lmt),"\x0aLcfMapTree"),404);
-        return ['file_id'=>(int)$file->id,'slot'=>(int)$save->slot_id];
+        $mapKey=sprintf('.\\/map%04d.lmu',$map);
+        $members=DB::table('player_indexjson')->where('gamefile_id',$file->id)->where('key',$mapKey)->limit(2)->pluck('filename');
+        abort_unless($members->count()===1 && is_string($members[0])
+            && strtolower(basename($members[0]))===sprintf('map%04d.lmu',$map)
+            && dirname($members[0])===dirname($ldb)
+            && str_starts_with($reader->member($file->filename,$members[0]),"\x0aLcfMapUnit"),404);
+        return ['file_id'=>(int)$file->id,'slot'=>(int)$save->slot_id,'payload'=>base64_encode($decoded)];
     }
 }
