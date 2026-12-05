@@ -107,6 +107,22 @@ test('page teardown sends independent no-credit close during an in-flight event 
     assert.equal(f.calls.filter(c=>c[0]==='close').length,1);
 });
 
+test('native page teardown and observable runtime abort use distinct close transports only once',async()=>{
+    for (const [failed,unloading] of [[false,true],[true,false]]) {
+        const f=fixture(),c=f.client;
+        const original=c.request,closes=[];
+        c.request=(kind,body,native)=>{
+            if(kind==='close') closes.push([body,native]);
+            return original(kind,body);
+        };
+        await c.arm();await c.tick(true);
+        c.close(failed,unloading);c.close(failed,unloading);
+        await c.tick(true);
+        assert.equal(c.state,failed?'failed':'stopped');
+        assert.deepEqual(closes,[[{session_key:'fixture-key',generation:4},unloading]]);
+    }
+});
+
 test('EasyRPG readiness needs actual advancing renderer calls and canvas',()=>{
     const canvas={tagName:'CANVAS',isConnected:true};
     const sample={frame:null,changed:-Infinity};
