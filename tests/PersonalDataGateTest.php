@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Tests;
 
-use IlluminateFoundationTestingRefreshDatabase;
-use IlluminateSupportFacadesAuth;
-use IlluminateSupportFacadesDB;
-use TestsSupportArchiveFixtures;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\ArchiveFixtures;
 
 /** P04-06: synthetic HTTP journey, never on a deployed database. */
 final class PersonalDataGateTest extends TestCase

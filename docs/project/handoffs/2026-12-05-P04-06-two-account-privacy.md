@@ -15,3 +15,5 @@ Vor Push noch keine Remote-CI, bewusst keine lokale Schreibtest-Ausführung. Nac
 ## Entscheidungen und Rückrolle
 
 #599 (ADR-0013) und #606 (ADR-0014) laut Auftraggeber Marcel vorgelegt; bis Entscheidung automatische Löschungen und Community-Statistiken weiter aus. Keine Migration, keine Änderungen an .env/Flags, keine tatsächlichen Datenmutationen auf DEV/Produktion. Bei Rückrolle gezielten Codecommit revertieren; keine private Sichtbarkeitsgrenze aufweichen, keine gespeicherten Daten entfernen. Backup-Retention/Restore-Löschbarriere, echte Player-/Resume-/Tracking-Abnahme und alle vorgelagerten Gates bleiben offen. #415 nicht DONE, #416 bleibt formal abhängig.
+
+CI 47534146614 (c958c62f): verify vor Testausführung bei Discovery mit fehlenden PHP-Namespace-Trennzeichen in PersonalDataGateTest abgebrochen. #628 vor Korrektur angelegt; Imports korrigiert, keine Assertions oder Anwendungspolicies abgeschwächt. Vollständige neue CI erforderlich, #625–628 offen.

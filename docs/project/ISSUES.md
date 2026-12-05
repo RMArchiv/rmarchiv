@@ -359,3 +359,5 @@ Alle vier DONE/CLOSED nach 1021906e + 475d138d + c764f145 / [CI 47472811650](htt
 | P04-06.04 | [#627](https://github.com/RMArchiv/rmarchiv/issues/627) | #415/#410 | Bibliotheksexport und bestätigte Einzelentfernung unabhängig vom Erfassungsflag |
 
 #625/#626/#627 IN_PROGRESS bis Remote-CI. Keine DEV-Schreibtests oder realen Personendaten; #599/#606 Entscheidungen weiter ausstehend.
+
+CI 47534146614 (c958c62f): verify vor Testausführung bei Discovery mit fehlenden PHP-Namespace-Trennzeichen in PersonalDataGateTest abgebrochen. #628 vor Korrektur angelegt; Imports korrigiert, keine Assertions oder Anwendungspolicies abgeschwächt. Vollständige neue CI erforderlich, #625–628 offen.
