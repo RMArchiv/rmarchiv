@@ -247,6 +247,11 @@ jobs:
             sleep 1
           done
           node "$RUNNER_TEMP/rm-browser/browser-session-ci.cjs"
+          cp scripts/ci-duplicate-review-browser.cjs scripts/dev-duplicate-review-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          php scripts/ci-duplicate-fixture.php setup
+          node "$RUNNER_TEMP/rm-browser/ci-duplicate-review-browser.cjs" "$RUNNER_TEMP/rm-duplicate-fixture.json"
+          node "$RUNNER_TEMP/rm-browser/dev-duplicate-review-browser.cjs" "$RUNNER_TEMP/rm-duplicate-fixture.json" --ci-isolated
+          php scripts/ci-duplicate-fixture.php cleanup
       - name: Composer security audit
         if: always()
         run: composer audit --locked

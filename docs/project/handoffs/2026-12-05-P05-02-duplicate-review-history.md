@@ -23,3 +23,7 @@ Neues Skript `scripts/dev-duplicate-review-browser.cjs` aus bestehender lokaler 
 | es | PASS / blockiert / blockiert | PASS / blockiert / blockiert | PASS / blockiert / blockiert | PASS / blockiert / blockiert |
 
 Reihenfolge: Liste / Paar / History. Tatsächlicher HTML-Locale geprüft; Desktop 1440×900, Mobil 390×844. Jeweils eine Seite ohne sichtbare Paare und History; Gastredirect, Privacy-Header bestanden. Keine echte Interaktion mit fehlenden Elementen behauptet. #612 bleibt IN_PROGRESS. Vorherige CI 47447696517 success; kein neuer Commit/Push mangels vollständiger Matrix. Nächster Schritt: synthetische isolierte Browser-Fixture oder separat autorisierte geschützte DEV-Fixture, nicht bestehende reale Archivdaten verändern. Rollback: uncommittete eigene Skript-/Dokumentationsänderungen gezielt prüfen und zurücknehmen, kein DB-Rollback erforderlich.
+
+
+## Nachtrag: versionierter Matrix-Schnitt
+Commit e300f81120c0efd2e544efbb497b5e536a2a247a auf origin/dev, Remote-CI 47455321773 vollständig success. Exitcode 2 für fehlende Fixture statt Assertionfehler 1 wurde im echten DEV-Lauf bestätigt; 12/12 Liste PASS, Paar/History 0/12 prüfbar, keine Mutation. Folgearbeit #618 im neuen [Handoff](2026-12-05-P05-02-qa-duplicate-fixture.md).

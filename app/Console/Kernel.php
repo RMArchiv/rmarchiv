@@ -39,6 +39,7 @@ class Kernel extends ConsoleKernel
         Commands\BackfillArchiveFixity::class,
         Commands\MarkInternalQaGame::class,
         Commands\UnmarkInternalQaGame::class,
+        Commands\QaDuplicateFixture::class,
     ];
 
     /**

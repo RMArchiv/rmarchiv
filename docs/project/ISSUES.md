@@ -296,3 +296,7 @@ Weiter offen: Sitemap, Empfehlungen, Statistiken, Sammlung #15, Shoutbox #3381, 
 | P05-02.03 | [#612](https://github.com/RMArchiv/rmarchiv/issues/612) | IN_PROGRESS: unabhängige Umsetzung nach ADR-0007 wieder freigegeben, Review-Historie mit isolierten Tests ergänzt; Remote-CI und Browserabnahme im aktuellen Schnitt noch nachzuweisen |
 
 #609 ist bei GitHub weiterhin OPEN trotz vorliegender grüner CI für den ersten Fixity-Schnitt; ohne vollständige fachliche Restabnahme nicht geschlossen. #611 CLOSED. Keine DEV-Bestandsfixture markiert oder gelöscht, keine Produktivaktion.
+
+
+## 2026-12-05 — P05-02.03 Fixture-Abnahme
+[#618](https://github.com/RMArchiv/rmarchiv/issues/618) IN_PROGRESS: Guarded `qa:duplicate-fixture`, reale synthetische Prüfsummen, Cleanup und Audit, isolierte Browserabnahme. #612 IN_PROGRESS, DEV-Liste 12/12 grün, Paar-/History-Abnahme auf DEV blockiert durch fehlende interne Klassifikation der beiden historischen QA-Spiele. #617 unverändert separat. Matrix-Commit e300f811 / CI 47455321773 success.
