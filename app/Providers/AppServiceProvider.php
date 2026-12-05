@@ -36,12 +36,23 @@ class AppServiceProvider extends ServiceProvider
                 }
                 return redirect()->guest('login')->withHeaders($headers);
             });
+        // Dingo may have installed its handler for an earlier API request.
+        // Match Laravel's CSRF status without exposing the token or request.
+        $this->app->make(\Dingo\Api\Contract\Debug\ExceptionHandler::class)
+            ->register(function (\Illuminate\Session\TokenMismatchException $exception) {
+                $headers = ['Cache-Control'=>'private, no-store','X-Robots-Tag'=>'noindex, nofollow','Referrer-Policy'=>'no-referrer'];
+                if (request()->expectsJson() || request()->is('api','api/*')) {
+                    return response()->json(['message'=>'Page Expired','status_code'=>419],419,$headers);
+                }
+                return response()->view('errors.419',[],419,$headers);
+            });
         $this->app->make(\Dingo\Api\Contract\Debug\ExceptionHandler::class)
             ->register(function (\Throwable $exception) {
                 if (config('app.debug', false)
                     || $exception instanceof \Illuminate\Validation\ValidationException
                     || $exception instanceof \Illuminate\Auth\AuthenticationException
-                    || $exception instanceof \Illuminate\Auth\Access\AuthorizationException) {
+                    || $exception instanceof \Illuminate\Auth\Access\AuthorizationException
+                    || $exception instanceof \Illuminate\Session\TokenMismatchException) {
                     return null;
                 }
 

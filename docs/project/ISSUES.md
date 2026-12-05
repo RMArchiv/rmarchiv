@@ -361,3 +361,5 @@ Alle vier DONE/CLOSED nach 1021906e + 475d138d + c764f145 / [CI 47472811650](htt
 #625/#626/#627 IN_PROGRESS bis Remote-CI. Keine DEV-Schreibtests oder realen Personendaten; #599/#606 Entscheidungen weiter ausstehend.
 
 CI 47534146614 (c958c62f): verify vor Testausführung bei Discovery mit fehlenden PHP-Namespace-Trennzeichen in PersonalDataGateTest abgebrochen. #628 vor Korrektur angelegt; Imports korrigiert, keine Assertions oder Anwendungspolicies abgeschwächt. Vollständige neue CI erforderlich, #625–628 offen.
+
+CI 47534476866 (1234b9af): 379 Tests / 22.772 Assertions, ein Fehler in PersonalDataGateTest am echten CSRF-Negativtest nach Bearer-API-Aufrufen: 500 statt 419. #629 angelegt. Dingo-Handler ergänzt um expliziten generischen 419-Vertrag für TokenMismatchException, ohne Token/Details und mit privaten Headern; fokussierte Dingo-Regression erweitert. Integrierte CSRF-Assertion unverändert. DEV lesend: 90 Layouts (3 Ansichten × de/en/es × Classic/Modern × 5 Breiten), 36 scoped axe-Audits, 30 Löschdialog-Auf-/Zuklappprüfungen erfolgreich; kein Download, keine Löschung, keine Testdatenmutation. Neue vollständige CI erforderlich, #625–629 offen.
