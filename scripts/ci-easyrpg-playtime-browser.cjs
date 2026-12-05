@@ -56,7 +56,10 @@ const observe=async(page,kind,event,action)=>{
     ]});
     async function context(role) {
         const ctx=await browser.newContext({locale:'en-US',ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false,viewport:{width:1280,height:960}});
-        await ctx.route('**/*',route=>{
+        // Do not trap native keepalive during teardown in a disposed page's CDP route.
+        // Only this exact loopback-origin POST endpoint bypasses test interception;
+        // auth, CSRF, capability, file and generation checks remain on the server.
+        await ctx.route(u=>u.origin!==origin||u.pathname!==prefix+'close'||u.search!=='',route=>{
             const req=route.request(),u=new URL(req.url());
             if(u.origin!==origin) return route.abort();
             if(req.method()==='POST' && (u.pathname==='/login'||['start','event','close'].some(k=>u.pathname===prefix+k))) return route.continue();
@@ -208,7 +211,7 @@ const observe=async(page,kind,event,action)=>{
                         if(replay.data.state==='ended') break;
                         await sleep(700);
                     }
-                    assert.equal(replay.data.state,'ended','Real tab close must reach terminal server state');
+                    assert.equal(replay.data.state,'ended','Real tab close must reach terminal server state; observed close requests: '+requests.filter(p=>p===prefix+'close').length);
                     assert.ok(replay.data.seconds>=heartbeat.data.seconds&&replay.data.seconds<=heartbeat.data.seconds+10);
                     record(role,replay.data);
                     const t=await totals(replacement);

@@ -15,7 +15,7 @@ export function panelClient(panel,clock,mutationHeaders={}) {
                 const response = await fetch(url,{
                     method:body ? 'POST' : 'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
                     headers:{'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':panel.dataset.csrf,...(body?mutationHeaders:{})},
-                    body:body ? JSON.stringify(body) : undefined,signal:controller.signal,
+                    body:body ? JSON.stringify(body) : undefined,signal:kind==='close'?undefined:controller.signal,
                     keepalive:kind==='close' || (kind==='event' && body.event==='end')
                 });
                 if (!response.ok) throw new Error('request');

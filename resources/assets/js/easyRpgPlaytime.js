@@ -50,7 +50,10 @@ function setup() {
     document.addEventListener('visibilitychange',pause);
     window.addEventListener('blur',pause);
     window.addEventListener('offline',()=>{if (['arming','waiting','active','paused'].includes(client.state)) client.fail();});
-    window.addEventListener('pagehide',()=>{lastInput=-Infinity;client.close();});
+    function teardown() {lastInput=-Infinity;client.close();}
+    window.addEventListener('pagehide',teardown);
+    // Chromium can run beforeunload without pagehide on tab disposal. Idempotent.
+    window.addEventListener('beforeunload',teardown);
     window.addEventListener('error',()=>client.close(true));
     window.addEventListener('unhandledrejection',()=>client.close(true));
     viewport.addEventListener('webglcontextlost',()=>client.close(true),true);
