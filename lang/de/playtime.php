@@ -60,5 +60,8 @@ return [
     'community_unavailable' => 'Neue Einwilligungen sind derzeit nicht verfügbar.',
     'community_revoke' => 'Einwilligung widerrufen',
     'community_confirm' => 'Ich willige freiwillig in die beschriebene Verwendung meiner automatischen Spielzeitdaten ein.',
+    'retention_help' => 'Automatische Spielsessions bleiben gespeichert, bis du deine Spielzeitdaten löschst oder dein Konto gelöscht wird. Es gibt keine automatische Löschung oder Verdichtung nach Alter.',
+    'community_average' => 'Ca. :minutes Minuten durchschnittliche Spielzeit',
+    'community_average_help' => 'Gerundeter Durchschnitt bestätigter automatischer Zeiten freiwillig teilnehmender Konten. Kein individueller Wert und keine Aussage zur Spiellänge.',
     'community_enable' => 'Teilnahme erlauben',
 ];

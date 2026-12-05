@@ -78,6 +78,17 @@
                                         <x-games.information :game="$game" :votes="$gameVotes" :release-date="$releaseDate" :popularity="$popularity" />
                                     </div>
                                 </div>
+                                @if(isset($communityPlaytime))
+                                    <section class="col-12" data-community-playtime aria-labelledby="community-playtime-heading">
+                                        <div class="card">
+                                            <h2 class="card-header h5 mb-0" id="community-playtime-heading">{{ __('playtime.community_title') }}</h2>
+                                            <div class="card-body">
+                                                <p class="mb-1" data-community-average>{{ __('playtime.community_average', ['minutes' => $communityPlaytime['average_minutes']]) }}</p>
+                                                <p class="text-muted small mb-0">{{ __('playtime.community_average_help') }}</p>
+                                            </div>
+                                        </div>
+                                    </section>
+                                @endif
                                 <div class="col-12 rm-detail-section" id="game-downloads" tabindex="-1">
                                     <x-games.releases :game="$game" :overview="$releaseOverview" />
                                 </div>

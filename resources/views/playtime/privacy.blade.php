@@ -18,6 +18,7 @@
     <section class="card card-body mb-3">
         <h2 class="h5">{{ __('playtime.export_title') }}</h2>
         <p>{{ __('playtime.export_help') }}</p>
+        <p data-playtime-retention>{{ __('playtime.retention_help') }}</p>
         <a class="btn btn-primary align-self-start" data-playtime-export href="{{ route('playtime.data.export') }}"><i class="fa fa-download" aria-hidden="true"></i> {{ __('playtime.export_action') }}</a>
     </section>
     <section class="card card-body mb-3" data-community-consent>

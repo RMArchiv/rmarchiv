@@ -60,5 +60,8 @@ return [
     'community_unavailable' => 'New consent is currently unavailable.',
     'community_revoke' => 'Withdraw consent',
     'community_confirm' => 'I voluntarily consent to the described use of my automatic playtime data.',
+    'retention_help' => 'Automatic play sessions are retained until you erase your playtime data or your account is deleted. There is no automatic deletion or compaction based on age.',
+    'community_average' => 'Approx. :minutes minutes average playtime',
+    'community_average_help' => 'Rounded average of confirmed automatic playtime from voluntarily participating accounts. Not an individual value or an estimate of game length.',
     'community_enable' => 'Allow participation',
 ];

@@ -7,10 +7,17 @@ namespace App\Services;
 use App\Support\GameVisibility;
 use Illuminate\Support\Facades\DB;
 
-/** Internal candidate only. No controller, public rendering or shared cache. */
+/** B3 candidate. Publication is separately gated and must remain off until privacy approval. */
 final class CommunityPlaytime
 {
     public const MIN_ACCOUNTS=20;
+
+    /** The only public presentation contract: no raw count, user, time or filter. */
+    public function forPublicGame(int $gameId): ?array
+    {
+        if (config('playtime.community_public_enabled')!==true) return null;
+        return $this->candidate($gameId);
+    }
 
     public function candidate(int $gameId): ?array
     {

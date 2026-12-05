@@ -278,6 +278,7 @@ class GameController extends Controller
         $libraryMarkers = app(\App\Services\PersonalLibrary::class)->markers(\Auth::user(),[$game->id]);
         $response = response()->view('games.show', [
             'libraryMarkers' => $libraryMarkers,
+            'communityPlaytime' => app(\App\Services\CommunityPlaytime::class)->forPublicGame((int)$game->id),
             'libraryReturn' => route('games.show',$game->id,false),
             'game' => $game,
             'screenshots' => $screenshots,

@@ -60,5 +60,8 @@ return [
     'community_unavailable' => 'Por ahora no se puede otorgar un nuevo consentimiento.',
     'community_revoke' => 'Retirar consentimiento',
     'community_confirm' => 'Consiento voluntariamente el uso descrito de mis datos automáticos de tiempo de juego.',
+    'retention_help' => 'Las sesiones automáticas se conservan hasta que elimines tus datos de tiempo de juego o se elimine tu cuenta. No se eliminan ni se condensan automáticamente por antigüedad.',
+    'community_average' => 'Tiempo de juego medio: aprox. :minutes minutos',
+    'community_average_help' => 'Promedio redondeado del tiempo automático confirmado de las cuentas que participan voluntariamente. No es un valor individual ni una estimación de la duración del juego.',
     'community_enable' => 'Permitir participación',
 ];

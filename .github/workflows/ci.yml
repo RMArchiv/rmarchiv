@@ -270,7 +270,7 @@ jobs:
           kill "$web_pid"
           wait "$web_pid" || true
           export RMARCHIV_PLAYTIME_ENABLED=true RMARCHIV_PLAYTIME_SESSIONS_HTTP_ENABLED=true RMARCHIV_PLAYTIME_EASYRPG_ENABLED=false
-          export RMARCHIV_PLAYTIME_MAINTENANCE_ENABLED=false RMARCHIV_PLAYTIME_COMMUNITY_CONSENT_ENABLED=false RMARCHIV_PLAYTIME_COMMUNITY_AGGREGATION_ENABLED=false RMARCHIV_PLAYTIME_MV_ENABLED=false
+          export RMARCHIV_PLAYTIME_MAINTENANCE_ENABLED=false RMARCHIV_PLAYTIME_COMMUNITY_CONSENT_ENABLED=false RMARCHIV_PLAYTIME_COMMUNITY_AGGREGATION_ENABLED=false RMARCHIV_PLAYTIME_COMMUNITY_PUBLIC_ENABLED=false RMARCHIV_PLAYTIME_MV_ENABLED=false
           php -S 127.0.0.1:8000 -t public server.php >"$RUNNER_TEMP/playtime-web.log" 2>&1 &
           web_pid=$!
           for i in {1..20}; do
@@ -292,6 +292,22 @@ jobs:
           php scripts/ci-resume-fixture.php tracking-verify
           php scripts/ci-resume-fixture.php cleanup
           rm -f "$RUNNER_TEMP/rm-playtime-proof.json"
+          # B3 preview: only the disposable loopback process and synthetic cohorts.
+          php scripts/ci-community-playtime-fixture.php
+          cp scripts/ci-community-playtime-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          node "$RUNNER_TEMP/rm-browser/ci-community-playtime-browser.cjs" "$RUNNER_TEMP/rm-community-playtime-fixture.json" off
+          kill "$web_pid"
+          wait "$web_pid" || true
+          export RMARCHIV_PLAYTIME_EASYRPG_ENABLED=false RMARCHIV_PLAYTIME_SESSIONS_HTTP_ENABLED=false
+          export RMARCHIV_PLAYTIME_COMMUNITY_CONSENT_ENABLED=true RMARCHIV_PLAYTIME_COMMUNITY_AGGREGATION_ENABLED=true RMARCHIV_PLAYTIME_COMMUNITY_PUBLIC_ENABLED=true
+          php -S 127.0.0.1:8000 -t public server.php >"$RUNNER_TEMP/community-preview-web.log" 2>&1 &
+          web_pid=$!
+          for i in {1..20}; do
+            if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
+            sleep 1
+          done
+          node "$RUNNER_TEMP/rm-browser/ci-community-playtime-browser.cjs" "$RUNNER_TEMP/rm-community-playtime-fixture.json" on
+          rm -f "$RUNNER_TEMP/rm-community-playtime-fixture.json"
       - name: Composer security audit
         if: always()
         run: composer audit --locked
