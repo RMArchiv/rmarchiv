@@ -107,6 +107,8 @@ const privateHeaders=response=>{
                 privateHeaders(launch);
                 assert.equal(new URL(launch.url()).searchParams.get('load-game-id'),'3');
                 assert.equal(new URL(launch.url()).searchParams.get('resume-save-id'),String(f.saves[role]));
+                await page.waitForURL(launch.url(),{waitUntil:'domcontentloaded',timeout:15000});
+                await page.locator('[data-resume-session-notice]').waitFor({state:'visible',timeout:15000});
                 assert.equal(await page.locator('[data-resume-session-notice]').count(),1);
                 assert.equal(await page.locator('link[rel=canonical]').count(),0);
                 await page.waitForFunction(()=>typeof FS!=='undefined'&&typeof Module!=='undefined'&&Module.calledRun
