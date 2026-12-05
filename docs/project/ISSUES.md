@@ -317,3 +317,8 @@ Weiter offen: Sitemap, Empfehlungen, Statistiken, Sammlung #15, Shoutbox #3381, 
 | [#619](https://github.com/RMArchiv/rmarchiv/issues/619) | DONE/CLOSED, 900cd36b / CI 47460533207 success; 364/21.582, Browser 36/36 und Cleanup. |
 | [#609](https://github.com/RMArchiv/rmarchiv/issues/609) | IN_PROGRESS bis Remote-CI des Abnahmeschnitts: globaler Einzel-CLI-/Fixture-Fence, echter Read-Race, DEV matched/Retry unveränderte Referenz, 12/12 QA-Matrix. |
 | [#620](https://github.com/RMArchiv/rmarchiv/issues/620) | IN_PROGRESS bis Remote-CI: lesender Kapazitätscheck für verifiziertes DB-Dateisystem und Storage/Archiv, Exit 0/1/2/3, isolierte Tests und DEV-Messungen. |
+
+
+### Abschlussnachweis #609 / #620
+
+Beide CLOSED / DONE nach a24d02d8097e489523b0056d5c72677b7f3cc7c6 / CI 47463770397 success (verify und rar-worker, 371 Tests / 21.689 Assertions, 36/36 isolierte Browserprüfungen mit Review und Cleanup). Tatsächliche DEV-Abnahme #609: ein matched-Receipt und identischer Retry, Referenz/Metadaten erhalten, 12/12 QA-Matrix; #620: verifizierte Dateisystemkapazität, alle Exitcodes 0/1/2/3. #417 OPEN, keine Daueraktivierung oder öffentliche Hashfreigabe.
