@@ -263,7 +263,34 @@ jobs:
           trap 'if [ -f "$RUNNER_TEMP/rm-resume-fixture.json" ]; then php scripts/ci-resume-fixture.php cleanup || true; fi; kill "$web_pid" "$proxy_pid" 2>/dev/null || true' EXIT
           php scripts/ci-resume-fixture.php setup
           node "$RUNNER_TEMP/rm-browser/ci-resume-browser.cjs" "$RUNNER_TEMP/rm-resume-fixture.json"
+          cp scripts/ci-easyrpg-playtime-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          # Restart only the disposable loopback web process. Keep the same database/fixture.
+          # Parent flags on, engine flag off: actual playable runtime must record nothing.
+          kill "$web_pid"
+          wait "$web_pid" || true
+          export RMARCHIV_PLAYTIME_ENABLED=true RMARCHIV_PLAYTIME_SESSIONS_HTTP_ENABLED=true RMARCHIV_PLAYTIME_EASYRPG_ENABLED=false
+          export RMARCHIV_PLAYTIME_MAINTENANCE_ENABLED=false RMARCHIV_PLAYTIME_COMMUNITY_CONSENT_ENABLED=false RMARCHIV_PLAYTIME_COMMUNITY_AGGREGATION_ENABLED=false RMARCHIV_PLAYTIME_MV_ENABLED=false
+          php -S 127.0.0.1:8000 -t public server.php >"$RUNNER_TEMP/playtime-web.log" 2>&1 &
+          web_pid=$!
+          for i in {1..20}; do
+            if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
+            sleep 1
+          done
+          node "$RUNNER_TEMP/rm-browser/ci-easyrpg-playtime-browser.cjs" "$RUNNER_TEMP/rm-resume-fixture.json" off
+          php scripts/ci-resume-fixture.php tracking-empty
+          kill "$web_pid"
+          wait "$web_pid" || true
+          export RMARCHIV_PLAYTIME_EASYRPG_ENABLED=true
+          php -S 127.0.0.1:8000 -t public server.php >"$RUNNER_TEMP/playtime-web.log" 2>&1 &
+          web_pid=$!
+          for i in {1..20}; do
+            if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
+            sleep 1
+          done
+          node "$RUNNER_TEMP/rm-browser/ci-easyrpg-playtime-browser.cjs" "$RUNNER_TEMP/rm-resume-fixture.json" on "$RUNNER_TEMP/rm-playtime-proof.json"
+          php scripts/ci-resume-fixture.php tracking-verify
           php scripts/ci-resume-fixture.php cleanup
+          rm -f "$RUNNER_TEMP/rm-playtime-proof.json"
       - name: Composer security audit
         if: always()
         run: composer audit --locked

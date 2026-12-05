@@ -12,7 +12,7 @@ use Tests\Support\ArchiveFixtures;
 
 final class PlaytimePrivacyTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, \Tests\Support\EasyRpgTrackingHeaders;
 
     private const A='00000000-0000-4000-8000-000000000001';
     private const B='00000000-0000-4000-8000-000000000002';
@@ -91,7 +91,8 @@ final class PlaytimePrivacyTest extends TestCase
         $this->assertDatabaseHas('play_sessions',['user_id'=>$other->id,'session_key'=>self::A]);
         $this->assertDatabaseHas('games',['id'=>$hidden['game']]);
         $this->assertSame('[]',$this->get('/playtime/data/export')->assertOk()->streamedContent());
-        config(['library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true]);
+        config(['library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true,'playtime.easyrpg_tracking_enabled'=>true]);
+        $this->withHeaders($this->trackingHeaders($game));
         $path='/playtime/data/games/'.$game['game'];
         $start=['game_id'=>$game['game'],'gamefile_id'=>$game['file'],'session_key'=>self::A,'generation'=>0];
         $event=['session_key'=>self::A,'sequence'=>1,'event'=>'heartbeat','generation'=>0];

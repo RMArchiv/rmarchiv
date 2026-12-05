@@ -11,7 +11,7 @@ use Tests\Support\ArchiveFixtures;
 
 final class PlaytimeHttpTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, \Tests\Support\EasyRpgTrackingHeaders;
 
     private const KEY='00000000-0000-4000-8000-000000000001';
     private const START='/playtime/data/sessions/start';
@@ -19,7 +19,7 @@ final class PlaytimeHttpTest extends TestCase
 
     private function enable(): void
     {
-        config(['library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true]);
+        config(['library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true,'playtime.easyrpg_tracking_enabled'=>true]);
     }
 
     private function csrf(): void
@@ -42,6 +42,8 @@ final class PlaytimeHttpTest extends TestCase
         $this->get($url)->assertUnauthorized()->assertHeader('Cache-Control','no-store, private');
         $this->postJson(self::START,$start)->assertUnauthorized();
         $this->actingAs($owner);
+        $headers=$this->trackingHeaders($game);
+        $this->withHeaders($headers);
         $this->get($url)->assertOk()->assertHeader('Cache-Control','no-store, private')
             ->assertHeader('Referrer-Policy','no-referrer')->assertHeader('X-Robots-Tag','noindex, nofollow')
             ->assertJsonPath('data.manual.seconds',0)->assertJsonPath('data.automatic_seconds',0);
@@ -57,6 +59,8 @@ final class PlaytimeHttpTest extends TestCase
         $this->getJson($url)->assertOk()->assertJsonPath('data.manual.seconds',120)
             ->assertJsonPath('data.automatic_seconds',20)->assertJsonPath('data.files.'.$game['file'],20);
         $this->actingAs($other)->getJson($url)->assertOk()->assertJsonPath('data.manual.seconds',0)->assertJsonPath('data.automatic_seconds',0);
+        $this->postJson(self::EVENT,$event)->assertNotFound(); // Stolen launch capability.
+        $this->withHeaders($this->trackingHeaders($game));
         $this->postJson(self::EVENT,$event)->assertNotFound()->assertDontSee(self::KEY);
         $this->assertDatabaseCount('play_sessions',1);
         $this->assertDatabaseCount('user_manual_playtimes',1);
@@ -78,7 +82,13 @@ final class PlaytimeHttpTest extends TestCase
         $this->postJson(self::START,$start)->assertNotFound();
         $this->getJson($url)->assertOk();
         config(['playtime.sessions_http_enabled'=>true]);
-        foreach ([$url.'/manual',self::START,self::EVENT] as $path) {
+        $this->withHeaders($this->trackingHeaders($game));
+        config(['playtime.easyrpg_tracking_enabled'=>false]);
+        $this->postJson(self::START,$start)->assertNotFound();
+        $this->postJson(self::EVENT,['session_key'=>self::KEY,'sequence'=>1,'event'=>'end','generation'=>0])->assertNotFound();
+        $this->postJson('/playtime/data/sessions/close',['session_key'=>self::KEY,'generation'=>0])->assertNotFound();
+        config(['playtime.easyrpg_tracking_enabled'=>true]);
+        foreach ([$url.'/manual',self::START,self::EVENT,'/playtime/data/sessions/close'] as $path) {
             $this->getJson($path)->assertStatus(405);
             $this->postJson($path,[],['X-CSRF-TOKEN'=>'wrong'])->assertStatus(419);
         }

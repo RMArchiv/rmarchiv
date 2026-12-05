@@ -84,10 +84,13 @@ if ($mode==='setup') {
             $saves[$role]=$id;
             $hashes[$role]=hash('sha256',base64_decode($payload,true));
         }
+        $adminSecond=ArchiveFixtures::savegame(\App\Models\User::findOrFail($accounts['admin']['id']),$files[1],3);
+        DB::table('games_savegames')->where('id',$adminSecond)->update(['save_data'=>EasyRpgResumeFixture::save(3,'QA admin second version'),'updated_at'=>'2019-01-01 10:00:00']);
         $bad=ArchiveFixtures::savegame(\App\Models\User::findOrFail($accounts['member']['id']),$files[0],4);
         DB::table('games_savegames')->where('id',$bad)->update(['save_data'=>EasyRpgResumeFixture::save(9999,'QA incompatible'),'updated_at'=>'2020-01-01 10:00:00']);
         return $entry+['files'=>$files,'accounts'=>$accounts,'password'=>'fixture-password-not-for-deployment',
-            'mapMembers'=>$mapMembers,'saves'=>$saves,'saveHashes'=>$hashes,'bad'=>$bad];
+            'mapMembers'=>$mapMembers,'saves'=>$saves,'saveHashes'=>$hashes,'bad'=>$bad,
+            'trackingSaves'=>['member'=>$saves['member'],'admin'=>$adminSecond]];
     });
     $f['snapshot']=fixtureSnapshot($f);
     $previous=umask(0077);
@@ -110,6 +113,25 @@ if ($mode==='setup') {
         DB::table('games_files')->where('id',$f['files'][$i])->update(['filesize'=>$disk->size($filename)]);
     }
     echo "Isolated resume fixture ready: original LCF game, two versions, two accounts, distinct saves and incompatible map.\n";
+} elseif ($mode==='tracking-empty' || $mode==='tracking-verify') {
+    $f=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
+    $rows=DB::table('play_sessions')->where('game_id',$f['game'])->orderBy('id')->get();
+    if ($mode==='tracking-empty') {
+        requireResume($rows->isEmpty(),'Disabled/unarmed player unexpectedly recorded time.');
+        echo "Disabled EasyRPG tracking: zero fixture sessions PASS.\n";
+    } else {
+        $proof=json_decode(file_get_contents(rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-playtime-proof.json'),true,512,JSON_THROW_ON_ERROR);
+        requireResume($rows->count()===count($proof) && count($proof)===3,'Unexpected fixture session count.');
+        foreach ($proof as $expected) {
+            $row=$rows->firstWhere('session_key',$expected['key']);
+            requireResume($row && (int)$row->user_id===$f['accounts'][$expected['role']]['id']
+                && (int)$row->gamefile_id===$f['files'][$expected['role']==='member'?0:1]
+                && $row->state==='ended' && (int)$row->seconds===$expected['seconds']
+                && (int)$row->last_sequence===$expected['sequence'],'Exact fixture session evidence mismatch.');
+        }
+        requireResume(hash_equals($f['snapshot'],fixtureSnapshot($f)),'Savegame mutation during tracking.');
+        echo "Exact two-account/version play_sessions rows, confirmed seconds and terminal states PASS.\n";
+    }
 } elseif ($mode==='cleanup') {
     $f=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
     $game=(int)$f['game'];$files=array_map('intval',$f['files']);
@@ -120,6 +142,8 @@ if ($mode==='setup') {
     $unchanged=hash_equals($f['snapshot'],fixtureSnapshot($f));
     $accounts=array_column($f['accounts'],'id');
     DB::transaction(function () use ($game,$files,$accounts) {
+        DB::table('play_sessions')->where('game_id',$game)->whereIn('gamefile_id',$files)->whereIn('user_id',$accounts)->delete();
+        requireResume(!DB::table('play_sessions')->where('game_id',$game)->exists(),'Unexpected foreign fixture session.');
         DB::table('games_savegames')->whereIn('gamefile_id',$files)->whereIn('user_id',$accounts)->delete();
         requireResume(!DB::table('games_savegames')->whereIn('gamefile_id',$files)->exists(),'Unexpected foreign fixture save.');
         DB::table('user_game_states')->where('game_id',$game)->whereIn('user_id',$accounts)->delete();

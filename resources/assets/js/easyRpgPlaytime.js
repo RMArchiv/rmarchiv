@@ -14,10 +14,11 @@ function setup() {
     const runtimeReady = now => easyRpgReady({
         initialized: window.runtimeInitialized === true && window.Module?.calledRun === true,
         aborted: window.ABORT === true || window.runtimeExited === true,
-        loop: window.Browser?.mainLoop
+        frame: typeof window.rmEasyRpgRenderFrame==='function' ? window.rmEasyRpgRenderFrame() : null
     }, document.getElementById('canvas'), sample, now);
 
-    const client = panelClient(panel,clock);
+    if (!panel.dataset.launchToken) return;
+    const client = panelClient(panel,clock,{'X-RM-Playtime-Launch':panel.dataset.launchToken});
 
     button.addEventListener('click',event=>{
         if (!event.isTrusted) return;
@@ -33,7 +34,8 @@ function setup() {
     for (const type of ['pointerdown','touchstart','keydown']) viewport.addEventListener(type,input,{capture:true,passive:true});
     function poll() {
         const now=clock();
-        if (now-lastPoll>20000 && ['waiting','active','paused'].includes(client.state)) client.fail();
+        if (now-lastPoll>20000 && ['waiting','active','paused'].includes(client.state)) client.close(true);
+        if (window.ABORT===true || window.runtimeExited===true || document.getElementById('canvas')?.tagName!=='CANVAS') client.close(true);
         lastPoll=now;
         const ready=runtimeReady(now);
         if (!visible() || !ready) lastInput=-Infinity;
@@ -48,10 +50,10 @@ function setup() {
     document.addEventListener('visibilitychange',pause);
     window.addEventListener('blur',pause);
     window.addEventListener('offline',()=>{if (['arming','waiting','active','paused'].includes(client.state)) client.fail();});
-    window.addEventListener('pagehide',()=>{lastInput=-Infinity;void client.stop();});
-    window.addEventListener('error',()=>{if (['arming','waiting','active','paused'].includes(client.state)) client.fail();});
-    window.addEventListener('unhandledrejection',()=>{if (['arming','waiting','active','paused'].includes(client.state)) client.fail();});
-    viewport.addEventListener('webglcontextlost',()=>client.fail(),true);
+    window.addEventListener('pagehide',()=>{lastInput=-Infinity;client.close();});
+    window.addEventListener('error',()=>client.close(true));
+    window.addEventListener('unhandledrejection',()=>client.close(true));
+    viewport.addEventListener('webglcontextlost',()=>client.close(true),true);
     setInterval(poll,1000);
     panel.hidden=false;
 }

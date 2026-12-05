@@ -110,6 +110,26 @@ final class PlaySessions
         },3);
     }
 
+    /** Page teardown or runtime interruption: terminal, idempotent and no unconfirmed time. */
+    public function abandon(User $actor,string $key,int $generation,int $expectedFileId): array
+    {
+        $key=$this->key($key);
+        return DB::transaction(function () use ($actor,$key,$generation,$expectedFileId) {
+            $actor=$this->actor($actor,true);
+            app(PlaytimeGeneration::class)->requireCurrent($actor,$generation);
+            $query=$this->owned($actor)->where('session_key',$key);
+            $row=$query->lockForUpdate()->first();
+            abort_unless($row && (int)$row->gamefile_id===$expectedFileId,404);
+            $this->file($actor,(int)$row->game_id,(int)$row->gamefile_id);
+            if (!in_array($row->state,self::OPEN,true)) return $this->snapshot($row);
+            // Do not credit the tail, even when a heartbeat was in flight at teardown.
+            // A delayed normal mutation cannot revive this terminal row.
+            $query->update(['state'=>'ended','last_sequence'=>min(4294967295,(int)$row->last_sequence+1),
+                'last_event'=>'end','updated_at'=>now()]);
+            return $this->snapshot($query->first());
+        },3);
+    }
+
     /** Separate automatic game/file totals; manual time never assigned to a file. */
     public function totals(User $actor,int $gameId): array
     {

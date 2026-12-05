@@ -43,6 +43,7 @@ class Player2kController extends Controller
                 'gamefileid' => $gamefileid,
                 'game'       => $game,
                 'playtimeTracking' => $track,
+                'playtimeLaunch' => $track ? app(\App\Services\EasyRpgPlaytimeLaunch::class)->issue(request(),$gamefile) : null,
                 'resumeSave' => $resume,
             ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer')->header('X-Robots-Tag','noindex, nofollow');
         } else {

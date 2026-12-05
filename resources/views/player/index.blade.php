@@ -60,7 +60,8 @@
                             data-privacy-url="{{ route('playtime.data.privacy',[],false) }}"
                             data-start-url="{{ route('playtime.data.start',[],false) }}"
                             data-event-url="{{ route('playtime.data.event',[],false) }}"
-                            data-csrf="{{ csrf_token() }}"
+                            data-close-url="{{ route('playtime.data.close',[],false) }}"
+                            data-csrf="{{ csrf_token() }}" data-launch-token="{{ $playtimeLaunch }}"
                             @foreach(['off','arming','waiting','active','paused','stopped','failed','enable','disable'] as $label)
                                 data-{{ $label }}-label="{{ __('playtime.tracking_'.$label) }}"
                             @endforeach>

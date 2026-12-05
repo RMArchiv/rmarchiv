@@ -222,8 +222,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `playtime/privacy/erase` | `PlaytimePrivacyController@erase` | web, auth, throttle | own confirmed deletion, generation, CSRF, no-store |
 | POST | `playtime/privacy/community` | `CommunityPlaytimeConsentController@store` | web, auth, throttle | own versioned consent/revocation, CSRF, generation/revision, grant gated, private no-store |
 | POST | `playtime/data/games/{game}/manual` | `PlaytimeDataController@manual` | web, auth, throttle | enabled; own absolute correction, revision, JSON, CSRF, no-store |
-| POST | `playtime/data/sessions/start` | `PlaytimeDataController@start` | web, auth, throttle | separate session opt-in; own game/file, play policy, JSON, CSRF, no-store |
-| POST | `playtime/data/sessions/event` | `PlaytimeDataController@event` | web, auth, throttle | separate session opt-in; own session, sequence, intent, JSON, CSRF, no-store |
+| POST | `playtime/data/sessions/start` | `PlaytimeDataController@start` | web, auth, throttle | EasyRPG and session flags; account/session/file launch capability, play policy, JSON, CSRF, no-store |
+| POST | `playtime/data/sessions/event` | `PlaytimeDataController@event` | web, auth, throttle | EasyRPG and session flags; launch capability, own exact file/session, sequence, generation, JSON, CSRF, no-store |
+| POST | `playtime/data/sessions/close` | `PlaytimeDataController@close` | web, auth, throttle | EasyRPG and session flags; launch capability, own exact file/session, generation, terminal no-credit teardown, JSON, CSRF, no-store |
 | POST | `playtime/data/mv/{file}/start` | `PlaytimeDataController@mvStart` | web, auth, throttle | tracking opt-in flags; current MV runtime bridge/account/session/file, CSRF, own start, no-store |
 | POST | `playtime/data/mv/{file}/event` | `PlaytimeDataController@mvEvent` | web, auth, throttle | tracking opt-in flags; current MV runtime bridge/account/session/file, CSRF, own session bound to file, no-store |
 | GET\|HEAD | `reference` | `Closure` | web, permission:admin-user | admin-user middleware; static reference; authenticated live check pending |

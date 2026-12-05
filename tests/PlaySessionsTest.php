@@ -108,6 +108,31 @@ final class PlaySessionsTest extends TestCase
         $this->assertDatabaseCount('play_sessions',2);
     }
 
+    public function test_teardown_is_idempotent_terminal_and_never_credits_unconfirmed_tail(): void
+    {
+        config(['library.enabled'=>true,'playtime.enabled'=>true]);
+        $owner=ArchiveFixtures::account('close-session-owner');
+        $other=ArchiveFixtures::account('close-session-other','admin');
+        $game=ArchiveFixtures::game($owner);
+        $service=app(PlaySessions::class);
+        $this->freezeSecond();
+        $service->start($owner,$game['game'],$game['file'],self::A);
+        $this->travel(15)->seconds();
+        $service->event($owner,self::A,1,'heartbeat');
+        $this->travel(12)->seconds();
+        $this->failure(404,fn()=>$service->abandon($other,self::A,0,$game['file']));
+        $this->failure(404,fn()=>$service->abandon($owner,self::A,0,$game['file']+1));
+        $this->failure(409,fn()=>$service->abandon($owner,self::A,1,$game['file']));
+        $closed=$service->abandon($owner,self::A,0,$game['file']);
+        $this->assertSame(['session_key'=>self::A,'state'=>'ended','seconds'=>15,'sequence'=>2],$closed);
+        $this->travel(10)->seconds();
+        $this->assertSame($closed,$service->abandon($owner,self::A,0,$game['file']));
+        $this->assertSame($closed,$service->start($owner,$game['game'],$game['file'],self::A));
+        $this->failure(409,fn()=>$service->event($owner,self::A,2,'heartbeat'));
+        $this->failure(409,fn()=>$service->event($owner,self::A,3,'resume'));
+        $this->assertSame(15,$service->totals($owner,$game['game'])['automatic_seconds']);
+    }
+
     public function test_multiple_files_of_one_game_have_separate_totals(): void
     {
         config(['library.enabled'=>true,'playtime.enabled'=>true]);

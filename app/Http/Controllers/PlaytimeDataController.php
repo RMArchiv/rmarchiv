@@ -133,22 +133,34 @@ final class PlaytimeDataController extends Controller
 
     public function start(Request $request,PlaySessions $sessions): JsonResponse
     {
-        return $this->startFor($request,$sessions);
+        $this->guard($request,true);
+        $launch=app(\App\Services\EasyRpgPlaytimeLaunch::class)->authorize($request);
+        return $this->startFor($request,$sessions,$launch['file'],$launch['game']);
     }
 
-    private function startFor(Request $request,PlaySessions $sessions,?int $file=null): JsonResponse
+    private function startFor(Request $request,PlaySessions $sessions,?int $file=null,?int $game=null): JsonResponse
     {
         $this->guard($request,true);
         $input=$this->payload($request,['game_id'=>'integer','gamefile_id'=>'integer','session_key'=>'string','generation'=>'integer']);
         abort_unless($input['game_id']>0 && $input['game_id']<=4294967295
             && $input['gamefile_id']>0 && $input['gamefile_id']<=4294967295,422);
-        abort_unless($file===null || $file===$input['gamefile_id'],404);
+        abort_unless(($file===null || $file===$input['gamefile_id']) && ($game===null || $game===$input['game_id']),404);
         return response()->json(['data'=>$sessions->start($request->user(),$input['game_id'],$input['gamefile_id'],$input['session_key'],$input['generation'])]);
     }
 
     public function event(Request $request,PlaySessions $sessions): JsonResponse
     {
-        return $this->eventFor($request,$sessions);
+        $this->guard($request,true);
+        $launch=app(\App\Services\EasyRpgPlaytimeLaunch::class)->authorize($request);
+        return $this->eventFor($request,$sessions,$launch['file']);
+    }
+
+    public function close(Request $request,PlaySessions $sessions): JsonResponse
+    {
+        $this->guard($request,true);
+        $launch=app(\App\Services\EasyRpgPlaytimeLaunch::class)->authorize($request);
+        $input=$this->payload($request,['session_key'=>'string','generation'=>'integer']);
+        return response()->json(['data'=>$sessions->abandon($request->user(),$input['session_key'],$input['generation'],$launch['file'])]);
     }
 
     private function eventFor(Request $request,PlaySessions $sessions,?int $file=null): JsonResponse

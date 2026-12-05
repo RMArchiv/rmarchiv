@@ -47,6 +47,19 @@ export class PlaytimeClient {
         return this.tick(false);
     }
 
+    // Only the EasyRPG adapter uses this no-credit teardown contract.
+    // Send synchronously before pagehide returns, even if a normal event is in flight.
+    close(failed = false) {
+        if (!['arming','waiting','active','paused'].includes(this.state)) return;
+        const mayHaveSession = ['active','paused'].includes(this.state) || (this.state==='waiting' && this.busy);
+        this.stopping=true;
+        this.eligible=false;
+        this.setState(failed?'failed':'stopped');
+        if (mayHaveSession) {
+            void this.request('close',{session_key:this.key,generation:this.generation}).catch(()=>{});
+        }
+    }
+
     async tick(eligible) {
         this.eligible = eligible;
         if (!['waiting', 'active', 'paused'].includes(this.state)) return;
@@ -74,7 +87,7 @@ export class PlaytimeClient {
             const data = await this.request(event === 'start' ? 'start' : 'event', event === 'start'
                 ? {game_id: this.gameId, gamefile_id: this.fileId, session_key: this.key, generation: this.generation}
                 : {session_key: this.key, sequence, event, generation: this.generation});
-            if (this.state === 'failed') return;
+            if (['failed','stopped'].includes(this.state)) return;
             if (data.session_key !== this.key || data.sequence !== sequence
                 || !Number.isSafeInteger(data.seconds) || data.seconds < 0) throw new Error('response');
             const expected = {start:'active', heartbeat:'active', pause:'paused', resume:'active', end:'ended'}[event];
@@ -83,7 +96,7 @@ export class PlaytimeClient {
             this.lastSent = now;
             this.setState(event === 'end' ? 'stopped' : expected);
         } catch (_) {
-            this.fail();
+            if (this.state !== 'stopped') this.fail();
         } finally {
             this.busy = false;
         }
@@ -95,16 +108,16 @@ export class PlaytimeClient {
 }
 
 export function easyRpgReady(runtime, canvas, sample, now) {
-    // The pinned Emscripten wrapper exposes the running main-loop frame counter.
-    // Unknown wrapper versions, loader-only states and stopped loops fail closed.
+    // The pinned Asyncify build draws without advancing Browser.mainLoop.
+    // Only successful renderer calls on the actual player canvas count.
     if (!canvas || canvas.tagName !== 'CANVAS' || !canvas.isConnected
         || !runtime || !runtime.initialized || runtime.aborted
-        || !runtime.loop?.scheduler || !Number.isInteger(runtime.loop.currentFrameNumber)) {
+        || !Number.isSafeInteger(runtime.frame) || runtime.frame < 1) {
         sample.frame = null;
         sample.changed = -Infinity;
         return false;
     }
-    const frame = runtime.loop.currentFrameNumber;
+    const frame = runtime.frame;
     if (sample.frame !== null && sample.frame !== frame) sample.changed = now;
     sample.frame = frame;
     return now - sample.changed <= 2000;

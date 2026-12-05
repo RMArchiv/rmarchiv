@@ -401,6 +401,7 @@ Route::middleware('auth')->prefix('playtime/data')->group(function () {
     Route::post('games/{game}/manual', 'PlaytimeDataController@manual')->whereNumber('game')->middleware('throttle:30,1,playtime-manual')->name('playtime.data.manual');
     Route::post('sessions/start', 'PlaytimeDataController@start')->middleware('throttle:12,1,playtime-start')->name('playtime.data.start');
     Route::post('sessions/event', 'PlaytimeDataController@event')->middleware('throttle:60,1,playtime-event')->name('playtime.data.event');
+    Route::post('sessions/close', 'PlaytimeDataController@close')->middleware('throttle:60,1,playtime-event')->name('playtime.data.close');
     Route::post('mv/{file}/start', 'PlaytimeDataController@mvStart')->whereNumber('file')->middleware('throttle:12,1,playtime-start')->name('playtime.data.mv.start');
     Route::post('mv/{file}/event', 'PlaytimeDataController@mvEvent')->whereNumber('file')->middleware('throttle:60,1,playtime-event')->name('playtime.data.mv.event');
 });

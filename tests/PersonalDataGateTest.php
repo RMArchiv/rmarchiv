@@ -11,7 +11,7 @@ use Tests\Support\ArchiveFixtures;
 /** P04-06: synthetic HTTP journey, never on a deployed database. */
 final class PersonalDataGateTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, \Tests\Support\EasyRpgTrackingHeaders;
 
     protected function setUp(): void
     {
@@ -33,7 +33,7 @@ final class PersonalDataGateTest extends TestCase
     public function test_two_accounts_keep_personal_data_separate_through_export_and_explicit_deletion(): void
     {
         config([
-            'library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true,
+            'library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true,'playtime.easyrpg_tracking_enabled'=>true,
             'playtime.maintenance_enabled'=>false,'playtime.community_consent_enabled'=>false,
             'playtime.community_aggregation_enabled'=>false,
         ]);
@@ -83,9 +83,10 @@ final class PersonalDataGateTest extends TestCase
             $this->get($path)->assertOk()->assertSee($notes[$i])->assertDontSee($notes[1-$i]);
             $this->postJson($time.'/manual',['seconds'=>123+333*$i,'revision'=>0,'generation'=>0])->assertOk();
             $start = ['game_id'=>$g,'gamefile_id'=>$game['file'],'session_key'=>$keys[$i],'generation'=>0];
-            $this->postJson('/playtime/data/sessions/start',$start)->assertOk();
+            $launch=$this->trackingHeaders($game);
+            $this->postJson('/playtime/data/sessions/start',$start,$launch)->assertOk();
             $this->travel(15+10*$i)->seconds();
-            $this->postJson('/playtime/data/sessions/event',['session_key'=>$keys[$i],'sequence'=>1,'event'=>'end','generation'=>0])
+            $this->postJson('/playtime/data/sessions/event',['session_key'=>$keys[$i],'sequence'=>1,'event'=>'end','generation'=>0],$launch)
                 ->assertOk()->assertJsonPath('data.seconds',15+10*$i);
             DB::table('users')->where('id',$account->id)->update(['api_token'=>hash('sha256','gate625-token-'.$i)]);
             $headers = ['Authorization'=>'Bearer gate625-token-'.$i];
@@ -128,7 +129,7 @@ final class PersonalDataGateTest extends TestCase
             $this->get($time)->assertOk()->assertJsonPath('data.manual.seconds',123+333*$i)
                 ->assertJsonPath('data.automatic_seconds',15+10*$i)
                 ->assertJsonPath('data.files.'.$game['file'],15+10*$i);
-            $this->postJson('/playtime/data/sessions/event',['session_key'=>$keys[1-$i],'sequence'=>2,'event'=>'end','generation'=>0])->assertNotFound();
+            $this->postJson('/playtime/data/sessions/event',['session_key'=>$keys[1-$i],'sequence'=>2,'event'=>'end','generation'=>0],$this->trackingHeaders($game))->assertNotFound();
             $this->get('/lists/'.$account->id.'/show/'.$ids[$i])->assertOk()->assertSee($titles[$i])->assertDontSee($titles[1-$i]);
             $this->get('/lists/'.$other->id.'/show/'.$ids[1-$i])->assertNotFound();
             $this->get('/lists/'.$other->id)->assertOk()->assertDontSee($titles[1-$i])->assertDontSee('data-collections-export',false);
@@ -230,7 +231,7 @@ final class PersonalDataGateTest extends TestCase
 
         config(['library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true]);
         $this->actingAs($a)->postJson($time.'/manual',['seconds'=>123,'revision'=>0,'generation'=>0])->assertConflict();
-        $this->postJson('/playtime/data/sessions/start',['game_id'=>$g,'gamefile_id'=>$game['file'],'session_key'=>$keys[0],'generation'=>0])->assertConflict();
+        $this->postJson('/playtime/data/sessions/start',['game_id'=>$g,'gamefile_id'=>$game['file'],'session_key'=>$keys[0],'generation'=>0],$this->trackingHeaders($game))->assertConflict();
         $this->assertDatabaseMissing('user_manual_playtimes',['user_id'=>$a->id]);
         $this->assertDatabaseMissing('play_sessions',['user_id'=>$a->id]);
         // Positive bearer deletion of B's private collection. The public legacy list survives.

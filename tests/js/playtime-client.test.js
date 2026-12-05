@@ -89,15 +89,33 @@ test('stop while arming does not start a session',async()=>{
     assert.equal(c.state,'stopped');
 });
 
-test('EasyRPG readiness needs actual advancing frame counter and canvas',()=>{
+test('page teardown sends independent no-credit close during an in-flight event and ignores late acknowledgement',async()=>{
+    const f=fixture(),c=f.client;
+    await c.arm();await c.tick(true);
+    let release;
+    const original=c.request;
+    c.request=(kind,body)=>kind==='event'?new Promise(resolve=>{release=resolve;}):original(kind,body);
+    f.advance(15000);
+    const pending=c.tick(true);
+    c.close();
+    assert.equal(c.state,'stopped');
+    assert.deepEqual(f.calls.at(-1),['close',{session_key:'fixture-key',generation:4}]);
+    release({session_key:'fixture-key',sequence:1,seconds:15,state:'active'});
+    await pending;
+    await c.tick(true);c.close();
+    assert.equal(c.state,'stopped');
+    assert.equal(f.calls.filter(c=>c[0]==='close').length,1);
+});
+
+test('EasyRPG readiness needs actual advancing renderer calls and canvas',()=>{
     const canvas={tagName:'CANVAS',isConnected:true};
     const sample={frame:null,changed:-Infinity};
-    const runtime={initialized:true,aborted:false,loop:{scheduler:()=>{},currentFrameNumber:0}};
+    const runtime={initialized:true,aborted:false,frame:1};
     assert.equal(easyRpgReady(runtime,canvas,sample,0),false);
-    runtime.loop.currentFrameNumber++;
+    runtime.frame++;
     assert.equal(easyRpgReady(runtime,canvas,sample,1000),true);
     assert.equal(easyRpgReady(runtime,canvas,sample,3001),false);
-    runtime.loop.currentFrameNumber++;
+    runtime.frame++;
     assert.equal(easyRpgReady(runtime,canvas,sample,4000),true);
     runtime.aborted=true;
     assert.equal(easyRpgReady(runtime,canvas,sample,4001),false);
