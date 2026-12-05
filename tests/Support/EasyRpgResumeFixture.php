@@ -50,7 +50,10 @@ final class EasyRpgResumeFixture
             imagefilledrectangle($im,0,0,$w-1,$h-1,$green);
             imagefilledrectangle($im,0,0,287,255,$blue);
             imagefilledrectangle($im,288,0,383,255,$red);
-            imagefilledrectangle($im,384,0,399,15,$transparent);
+            // Block E tiles 1/2 (maps A/B) and transparent block F tile 0.
+            imagefilledrectangle($im,208,0,223,15,$green);
+            imagefilledrectangle($im,224,0,239,15,$red);
+            imagefilledrectangle($im,288,128,303,143,$transparent);
         } elseif ($kind==='charset') {
             // Every frame is a simple visible synthetic sprite.
             for ($x=0;$x<$w;$x+=24) for ($y=0;$y<$h;$y+=32)
@@ -100,6 +103,8 @@ final class EasyRpgResumeFixture
         return base64_encode("\x0bLcfSaveData".self::fields([
             100=>self::fields([1=>pack('e',46000.0),11=>$name,12=>1,13=>100]),
             101=>self::fields([21=>'QA',121=>1,122=>1,123=>1,124=>1,131=>1]),
+            // Explicit neutral screen tint in the stored game state.
+            102=>self::fields([1=>100,2=>100,3=>100,4=>100,11=>pack('e',100.0),12=>pack('e',100.0),13=>pack('e',100.0),14=>pack('e',100.0)]),
             104=>self::fields([1=>1,11=>$map,12=>5,13=>5,21=>2,22=>2,37=>4,73=>'QA']),
             108=>self::records([1=>[1=>$name,11=>'QA',31=>1,71=>100,72=>100]]),
             109=>self::fields([1=>1,2=>pack('v',1),21=>10*$map]),

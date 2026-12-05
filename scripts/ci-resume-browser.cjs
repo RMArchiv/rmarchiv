@@ -134,19 +134,35 @@ const privateHeaders=response=>{
                 const frame=await page.evaluate(()=>window.rmSyntheticDraws);
                 await page.waitForFunction(n=>window.rmSyntheticDraws>n+30&&!ABORT
                     &&document.getElementById('canvas')?.tagName==='CANVAS',frame,{timeout:15000});
-                const png=await page.locator('#canvas').screenshot();
-                const rendered=await page.evaluate(async base64=>{
-                    const img=new Image();
-                    img.src='data:image/png;base64,'+base64;
-                    await img.decode();
-                    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
-                    const x=c.getContext('2d');x.drawImage(img,0,0);
-                    const pixels=x.getImageData(0,0,c.width,c.height).data;
-                    let colored=0;
-                    for(let i=0;i<pixels.length;i+=4) if(Math.max(pixels[i],pixels[i+1],pixels[i+2])-Math.min(pixels[i],pixels[i+1],pixels[i+2])>30) colored++;
-                    return colored>c.width*c.height/20;
-                },png.toString('base64'));
-                assert.ok(rendered,'No rendered colored game scene.');
+                // The engine can still be fading in when its first draw calls occur.
+                // Require a composed screenshot with the actual expected map color.
+                let visual=null;
+                for(let attempt=0;attempt<12;attempt++){
+                    const png=await page.locator('#canvas').screenshot();
+                    visual=await page.evaluate(async base64=>{
+                        const img=new Image();
+                        img.src='data:image/png;base64,'+base64;
+                        await img.decode();
+                        const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+                        const x=c.getContext('2d');x.drawImage(img,0,0);
+                        const pixels=x.getImageData(0,0,c.width,c.height).data;
+                        let green=0,red=0,colored=0,lit=0;
+                        for(let i=0;i<pixels.length;i+=4){
+                            const [r,g,b]=[pixels[i],pixels[i+1],pixels[i+2]];
+                            if(g>r+40&&g>b+40) green++;
+                            if(r>g+40&&r>b+40) red++;
+                            if(Math.max(r,g,b)-Math.min(r,g,b)>30) colored++;
+                            if(Math.max(r,g,b)>30) lit++;
+                        }
+                        return {green,red,colored,lit,total:c.width*c.height};
+                    },png.toString('base64'));
+                    if(visual[map===2?'green':'red']>visual.total/20) break;
+                    const draws=await page.evaluate(()=>window.rmSyntheticDraws);
+                    await page.waitForFunction(n=>window.rmSyntheticDraws>n+60&&!ABORT,draws,{timeout:10000});
+                }
+                assert.ok(visual[map===2?'green':'red']>visual.total/20,'Expected colored game scene not rendered: '+JSON.stringify(visual));
+                assert.ok(diagnostics.includes('Loaded Map Map'+String(map).padStart(4,'0')+'.lmu'),'Missing actual engine map-load confirmation.');
+                assert.ok(!diagnostics.includes('Loaded Map Map'+String(map===2?3:2).padStart(4,'0')+'.lmu'),'Engine loaded other account map.');
                 console.log(role+': actual EasyRPG WASM resumed own slot 3, version 1, map '+map+', exact SHA-256, volatile filesystem and advancing rendered frames PASS.');
             } catch(e) {
                 console.error('Synthetic resume diagnostics for '+role+': '+JSON.stringify(diagnostics.slice(-50)));
