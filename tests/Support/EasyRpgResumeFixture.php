@@ -78,27 +78,30 @@ final class EasyRpgResumeFixture
         $database="\x0bLcfDataBase".self::fields([
             11=>self::records([1=>$actor]),16=>self::records([1=>[1=>'QA terrain']]),
             20=>self::records([1=>$chipset]),21=>self::fields([]),22=>self::fields($system),
+            23=>self::records([1=>[1=>'QA save point visited']]),
         ]);
         $maps=[0=>[1=>'QA Test'],1=>[1=>'Start',4=>1,31=>2,32=>2,33=>2],
-            2=>[1=>'Saved A',4=>1,31=>2,32=>2,33=>2],3=>[1=>'Saved B',4=>1,31=>2,32=>2,33=>2]];
-        $tree="\x0aLcfMapTree".self::records($maps).self::ber(4)."\x00\x01\x02\x03".self::ber(1)
+            2=>[1=>'Saved A',4=>1,31=>2,32=>2,33=>2],3=>[1=>'Saved B',4=>1,31=>2,32=>2,33=>2],
+            4=>[1=>'Save point A',4=>1,31=>2,32=>2,33=>2],5=>[1=>'Save point B',4=>1,31=>2,32=>2,33=>2]];
+        $tree="\x0aLcfMapTree".self::records($maps).self::ber(6)."\x00\x01\x02\x03\x04\x05".self::ber(1)
             .self::fields([1=>1,2=>5,3=>5]);
         $files=['RPG_RT.ldb'=>$database,'RPG_RT.lmt'=>$tree,
             'ChipSet/QA.png'=>self::png(480,256,'chipset'),
             'CharSet/QA.png'=>self::png(288,256,'charset'),
             'System/QA.png'=>self::png(160,80,'system'),
         ];
-        // Original action-button save point at the party start tile. LCF event
-        // command 11910 (OpenSaveMenu), zero indent/string/parameters and end.
-        // No debug key or injected save file is required for the runtime test.
-        $saveCommand=self::ber(11910).str_repeat("\0",7);
+        // Dedicated maps 4/5: a one-shot autorun opens the real engine save menu.
+        // LCF ControlSwitches(10210): direct switch 1 ON, then OpenSaveMenu(11910).
+        // The higher page with switch_a condition prevents retrigger after load.
+        $saveCommand=self::ber(10210)."\0\0\x04\x00\x01\x01\x00".self::ber(11910).str_repeat("\0",7);
         $savePoint=[1=>[1=>'QA save point',2=>5,3=>5,5=>self::records([
-            1=>[2=>self::fields([]),33=>0,34=>0,51=>strlen($saveCommand),52=>$saveCommand],
+            1=>[2=>self::fields([]),33=>3,34=>0,51=>strlen($saveCommand),52=>$saveCommand],
+            2=>[2=>self::fields([1=>1,2=>1]),33=>0,34=>0],
         ])]];
-        foreach ([1,2,3] as $map) {
+        foreach ([1,2,3,4,5] as $map) {
             $files[sprintf('Map%04d.lmu',$map)]="\x0aLcfMapUnit".self::fields([
                 1=>1,2=>20,3=>15,71=>str_repeat(pack('v',5000+$map-1),300),
-                72=>str_repeat(pack('v',10000),300),81=>self::records($map===1?[]:$savePoint),
+                72=>str_repeat(pack('v',10000),300),81=>self::records($map>=4?$savePoint:[]),
             ]);
         }
         return $files;

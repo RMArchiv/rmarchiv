@@ -47,14 +47,14 @@ let stage='setup';
   const state=name=>page.waitForFunction(name=>{const p=document.querySelector('[data-easyrpg-playtime]');return p?.querySelector('[role=status]')?.textContent===p?.dataset[name+'Label'];},name,{timeout:15000});
   const observe=(kind,event)=>page.waitForResponse(r=>new URL(r.url()).pathname==='/playtime/data/sessions/'+kind&&r.request().method()==='POST'&&(!event||r.request().postDataJSON().event===event),{timeout:25000});
   let previousScope,previousHash;
-  for(const [role,map] of [['member',2],['admin',3]]){
+  for(const [role,map] of [['member',4],['admin',5]]){
    stage=role+' login';
    await page.goto(origin+'/login');
    await page.locator('#email').fill(f.accounts[role].email);
    await page.locator('#password').fill(f.password);
    await Promise.all([page.waitForNavigation(),page.locator('form[action$="/login"] button[type=submit]').click()]);
    stage=role+' actual new game';
-   // Original synthetic LCF fixture, action-button save point at (5,5).
+   // Dedicated original synthetic LCF map with one-shot autorun save menu.
    await launch(path+'?new-game&test-play&start-map-id='+map,map);
    const scope=await page.locator('#rm-easyrpg-storage').getAttribute('data-scope');
    assert.match(scope,/^[a-f0-9]{64}$/);
@@ -63,7 +63,6 @@ let stage='setup';
    const canvas=page.locator('#canvas');
    stage=role+' engine save menu';
    await canvas.focus();
-   await page.keyboard.press('Enter',{delay:150});
    await sleep(1200);
    await page.keyboard.press('Enter',{delay:150});
    try {
