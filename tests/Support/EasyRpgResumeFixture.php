@@ -88,10 +88,17 @@ final class EasyRpgResumeFixture
             'CharSet/QA.png'=>self::png(288,256,'charset'),
             'System/QA.png'=>self::png(160,80,'system'),
         ];
+        // Original action-button save point at the party start tile. LCF event
+        // command 11910 (OpenSaveMenu), zero indent/string/parameters and end.
+        // No debug key or injected save file is required for the runtime test.
+        $saveCommand=self::ber(11910).str_repeat("\0",7);
+        $savePoint=[1=>[1=>'QA save point',2=>5,3=>5,5=>self::records([
+            1=>[2=>self::fields([]),33=>0,34=>0,51=>strlen($saveCommand),52=>$saveCommand],
+        ])]];
         foreach ([1,2,3] as $map) {
             $files[sprintf('Map%04d.lmu',$map)]="\x0aLcfMapUnit".self::fields([
                 1=>1,2=>20,3=>15,71=>str_repeat(pack('v',5000+$map-1),300),
-                72=>str_repeat(pack('v',10000),300),81=>self::records([]),
+                72=>str_repeat(pack('v',10000),300),81=>self::records($map===1?[]:$savePoint),
             ]);
         }
         return $files;

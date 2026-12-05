@@ -54,7 +54,7 @@ let stage='setup';
    await page.locator('#password').fill(f.password);
    await Promise.all([page.waitForNavigation(),page.locator('form[action$="/login"] button[type=submit]').click()]);
    stage=role+' actual new game';
-   // Original synthetic LCF fixture. EasyRPG's documented test-play save-menu shortcut F11.
+   // Original synthetic LCF fixture, action-button save point at (5,5).
    await launch(path+'?new-game&test-play&start-map-id='+map,map);
    const scope=await page.locator('#rm-easyrpg-storage').getAttribute('data-scope');
    assert.match(scope,/^[a-f0-9]{64}$/);
@@ -63,10 +63,16 @@ let stage='setup';
    const canvas=page.locator('#canvas');
    stage=role+' engine save menu';
    await canvas.focus();
-   await canvas.press('F11',{delay:120});
-   await sleep(900);
-   await canvas.press('Enter',{delay:150});
-   await page.waitForFunction(()=>FS.analyzePath('Save/Save01.lsd').exists,{},{timeout:15000});
+   await page.keyboard.press('Enter',{delay:150});
+   await sleep(1200);
+   await page.keyboard.press('Enter',{delay:150});
+   try {
+    await page.waitForFunction(()=>FS.analyzePath('Save/Save01.lsd').exists,{},{timeout:15000});
+   } catch (error) {
+    console.error('Synthetic save diagnostics: '+JSON.stringify(await page.evaluate(()=>({aborted:!!window.ABORT,frames:window.rmEasyRpgRenderFrame?.(),files:FS.readdir('Save')}))));
+    console.error('Synthetic engine messages: '+messages.filter(m=>/Loaded Map|Loading Save|Saving/.test(m)).join(' / '));
+    throw error;
+   }
    const generated=Buffer.from(await bytes());
    assert.equal(generated.subarray(0,12).toString('latin1'),'\x0bLcfSaveData');
    assert.notEqual(sha(generated),previousHash);
