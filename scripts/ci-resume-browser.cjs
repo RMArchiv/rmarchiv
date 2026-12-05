@@ -46,6 +46,9 @@ const privateHeaders=response=>{
             const ctx=await newContext();
             const page=await ctx.newPage();
             const diagnostics=[];
+            const resources=[];
+            page.on('response',r=>{const u=new URL(r.url());if(u.origin===origin && (u.pathname.startsWith('/player/') || /\.(wasm|js)$/.test(u.pathname))) resources.push([u.pathname,r.status()]);});
+            page.on('requestfailed',r=>{const u=new URL(r.url());if(u.origin===origin) diagnostics.push('request failed '+u.pathname+' '+r.failure()?.errorText);});
             page.on('console',m=>{if (['warning','error','log'].includes(m.type())) diagnostics.push(m.text().slice(0,500));});
             page.on('pageerror',e=>diagnostics.push(e.message.slice(0,500)));
             page.on('dialog',d=>{diagnostics.push('dialog: '+d.message().slice(0,300));d.dismiss();});
@@ -102,7 +105,9 @@ const privateHeaders=response=>{
                 assert.deepEqual(proof.entries,['Save03.lsd']);
                 assert.equal(proof.volatile,true);
                 const mapPath='/player/'+f.file+'/games/default/'+f.mapMembers[map];
-                await page.waitForFunction(path=>performance.getEntriesByType('resource').some(r=>new URL(r.name).pathname===path),mapPath,{timeout:45000});
+                await page.bringToFront();
+                await page.locator('#canvas').click({timeout:10000});
+                if (!seen.has(mapPath)) await page.waitForResponse(r=>new URL(r.url()).pathname===mapPath&&r.status()===200,{timeout:45000});
                 assert.ok(seen.has(mapPath),'Exact saved map not delivered.');
                 assert.ok(!seen.has('/player/'+f.file+'/games/default/'+f.mapMembers[map===2?3:2]),'Other account map fetched.');
                 await page.waitForFunction(()=>typeof Browser!=='undefined'&&Browser.mainLoop.currentFrameNumber>10
@@ -125,7 +130,9 @@ const privateHeaders=response=>{
                 assert.ok(rendered,'No rendered colored game scene.');
                 console.log(role+': actual EasyRPG WASM resumed own slot 3, version 1, map '+map+', exact SHA-256, volatile filesystem and advancing rendered frames PASS.');
             } catch(e) {
-                console.error('Synthetic resume diagnostics for '+role+': '+JSON.stringify(diagnostics.slice(-30)));
+                console.error('Synthetic resume diagnostics for '+role+': '+JSON.stringify(diagnostics.slice(-50)));
+                console.error('Synthetic runtime resources: '+JSON.stringify(resources.slice(-80)));
+                console.error('Synthetic engine state: '+JSON.stringify(await page.evaluate(()=>({status:document.getElementById('status')?.textContent,canvas:document.getElementById('canvas')?.tagName,frames:typeof Browser==='undefined'?null:Browser.mainLoop.currentFrameNumber,args:typeof Module==='undefined'?null:Module.arguments,abort:typeof ABORT==='undefined'?null:ABORT,cwd:typeof FS==='undefined'?null:FS.cwd(),files:typeof FS==='undefined'?null:FS.readdir('/easyrpg'),logs:typeof FS==='undefined'?null:['/easyrpg/easyrpg_log.txt','/easyrpg/Save/easyrpg_log.txt','/home/web_user/.config/EasyRPG/easyrpg_log.txt'].map(p=>{try{return [p,FS.readFile(p,{encoding:'utf8'}).slice(-6000)]}catch{return [p,null]}})})).catch(()=>null)));
                 throw e;
             } finally {await ctx.close();}
         }
