@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'privacy_title' => 'Bibliotheksdaten verwalten',
+    'privacy_help' => 'Hier kannst du deine Einträge exportieren oder einzeln entfernen, auch wenn die Bibliothek deaktiviert ist. Die Spiele, Sammlungen und Spielzeiten bleiben erhalten.',
+    'entry_id' => 'Spiel-ID :id',
     'title' => 'Meine Spielebibliothek',
     'private' => 'Nur du kannst deine persönlichen Bibliothekseinträge sehen. Öffentliche Listen bleiben unabhängig.',
     'edit' => 'Bibliothekseintrag bearbeiten',

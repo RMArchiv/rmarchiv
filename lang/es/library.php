@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'privacy_title' => 'Gestionar datos de la biblioteca',
+    'privacy_help' => 'Exporta o elimina entradas individuales incluso si la biblioteca está desactivada. Los juegos, las colecciones y el tiempo de juego se conservan.',
+    'entry_id' => 'ID de juego :id',
     'title' => 'Mi biblioteca de juegos',
     'private' => 'Solo tú puedes ver las entradas de tu biblioteca personal. Las listas públicas son independientes.',
     'edit' => 'Editar entrada de la biblioteca',

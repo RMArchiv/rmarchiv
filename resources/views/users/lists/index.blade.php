@@ -6,6 +6,7 @@
             <x-slot:actions>
                 @if(Auth::check() && (int) Auth::id() === (int) $owner->id)
                     @can('create', \App\Models\UserList::class)
+                        <a class="btn btn-secondary" href="{{ route('lists.export') }}" data-collections-export>{{ __('collections.export') }}</a>
                         <x-common.iconbutton class="btn-primary" icon="fa fa-plus" :href="url('lists/create')">{{ __('app.create_userlist') }}</x-common.iconbutton>
                     @endcan
                 @endif

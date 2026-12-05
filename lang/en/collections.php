@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'export' => 'Export my collections (JSON)',
     'share' => 'Share collection',
     'share_help' => 'This collection is public. Anyone with the link can open it while it remains public.',
     'share_url' => 'Public link',

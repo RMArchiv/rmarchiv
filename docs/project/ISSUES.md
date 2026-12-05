@@ -349,3 +349,13 @@ Alle vier DONE/CLOSED nach 1021906e + 475d138d + c764f145 / [CI 47472811650](htt
 | P04-06.01 | [#624](https://github.com/RMArchiv/rmarchiv/issues/624) | [#415](https://github.com/RMArchiv/rmarchiv/issues/415), [#413](https://github.com/RMArchiv/rmarchiv/issues/413) | Fail-closed-Regression für alle manuellen Spielzeit-UI-Routen bei deaktivierten Parent-Flags |
 
 #415 ist IN_PROGRESS, nicht DONE. [Abnahmematrix](P04-06-ACCEPTANCE.md) trennt vorhandene Komponentenbelege von noch fehlender integrierter Zwei-Konten-/Player-/Resume-/Export-/Erasure-Abnahme. #624 bleibt bis grüner Remote-CI offen. #409 P03-06 bleibt OPEN. ADR-0013 Retention und ADR-0014 Community-Spielzeit benötigen Betreiberentscheidung; keine automatische Löschung, Trackingaktivierung oder öffentliche Statistik.
+
+
+## 2026-12-05 — P04-06 integrierte Datenabnahme
+#624 CLOSED nach e12a52a6 / CI 47476443905 success, vom Auftraggeber bestätigt.
+
+| P04-06.02 | [#625](https://github.com/RMArchiv/rmarchiv/issues/625) | #415 | Integrierte CI-only Zwei-Konten-Web-/Bearer-API-Journey mit Export und Löschung |
+| P04-06.03 | [#626](https://github.com/RMArchiv/rmarchiv/issues/626) | #415/#412 | Eigener Sammlungsexport inklusive geordneter privater/historischer Items |
+| P04-06.04 | [#627](https://github.com/RMArchiv/rmarchiv/issues/627) | #415/#410 | Bibliotheksexport und bestätigte Einzelentfernung unabhängig vom Erfassungsflag |
+
+#625/#626/#627 IN_PROGRESS bis Remote-CI. Keine DEV-Schreibtests oder realen Personendaten; #599/#606 Entscheidungen weiter ausstehend.

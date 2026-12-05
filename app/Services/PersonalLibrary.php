@@ -35,6 +35,13 @@ final class PersonalLibrary
         return $fresh;
     }
 
+    private function privacyActor(User $actor, bool $lock = false): User
+    {
+        $fresh = User::query()->when($lock, fn ($q) => $q->lockForUpdate())->findOrFail($actor->id);
+        Gate::forUser($fresh)->authorize('export',UserGameState::class);
+        return $fresh;
+    }
+
     public function find(User $actor, int $gameId): ?UserGameState
     {
         $actor = $this->freshActor($actor);
@@ -174,18 +181,25 @@ final class PersonalLibrary
     public function remove(User $actor, int $gameId): void
     {
         DB::transaction(function () use ($actor,$gameId) {
-            $actor = $this->freshActor($actor,true);
+            $actor = $this->privacyActor($actor,true);
             $state = $this->owned($actor)->where('game_id',$gameId)->lockForUpdate()->first();
             if (!$state) return;
-            Gate::forUser($actor)->authorize('delete',$state);
+            Gate::forUser($actor)->authorize('removeOwn',$state);
             $state->delete();
         },3);
+    }
+
+    /** Minimal self-service removal list, also available when collection is disabled. */
+    public function privacyEntries(User $actor)
+    {
+        $actor = $this->privacyActor($actor);
+        return DB::table('user_game_states')->where('user_id',$actor->id)->orderBy('game_id')->paginate(20,['game_id']);
     }
 
     /** Explicit owner-only data export, without resolving hidden catalog metadata. */
     public function export(User $actor): iterable
     {
-        $actor = $this->freshActor($actor);
+        $actor = $this->privacyActor($actor);
         foreach ($this->owned($actor)->lazyById(200) as $state) {
             yield [
                 'game_id'=>(int)$state->game_id,

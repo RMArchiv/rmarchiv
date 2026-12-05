@@ -102,17 +102,26 @@ final class LibraryController extends Controller
         return redirect()->to($back.'#library-marker-'.$game)->with('library_marker_saved',$game);
     }
 
+    public function privacy(Request $request, PersonalLibrary $library)
+    {
+        Gate::authorize('export',UserGameState::class);
+        abort_if(array_diff(array_keys($request->query()),['page']),422);
+        return response()->view('library.privacy',['entries'=>$library->privacyEntries($request->user())]);
+    }
+
     public function remove(Request $request, int $game, PersonalLibrary $library)
     {
-        $this->guard();
+        Gate::authorize('export',UserGameState::class);
+        abort_if($request->query() !== [] || array_diff(array_keys($request->all()),['_token','confirm']),422);
         abort_unless($request->input('confirm') === '1',422);
         $library->remove($request->user(),$game);
-        return redirect()->route('library.index')->with('library_removed',true);
+        return redirect()->route(config('library.enabled') === true ? 'library.index' : 'library.privacy')->with('library_removed',true);
     }
 
     public function export(Request $request, PersonalLibrary $library)
     {
-        $this->guard();
+        Gate::authorize('export',UserGameState::class);
+        abort_if($request->query() !== [],422);
         $rows = $library->export($request->user());
         $rows->rewind(); // authorize before sending headers
         return response()->streamDownload(function () use ($rows) {

@@ -14,6 +14,16 @@ final class UserGameStatePolicy
         return config('library.enabled') === true && !$user->isBanned();
     }
 
+    public function export(User $user): bool
+    {
+        return !$user->isBanned();
+    }
+
+    public function removeOwn(User $user, UserGameState $state): bool
+    {
+        return $this->export($user) && (int)$state->user_id === (int)$user->id;
+    }
+
     public function create(User $user): bool
     {
         return $this->viewAny($user);

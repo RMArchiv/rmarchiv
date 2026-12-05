@@ -161,6 +161,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `history/game/{id}` | `HistoryController@index` | web | public change-field names for existing game; no raw activity payload; missing game 404; visibility P01-05 |
 | GET\|HEAD | `impressum` | `Closure` | web | public static view; no domain mutation |
 | GET\|HEAD | `langeliste` | `HomeController@index` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
+| GET\|HEAD | `lists/export` | `UserListController@export` | web, auth, throttle | own collections only, private no-store, no target account parameter |
 | GET\|HEAD | `lists/create` | `UserListController@create` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
 | POST | `lists/create` | `UserListController@store` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists |
 | POST | `lists/delete/{listid}` | `UserListController@delete` | web, auth | UserListPolicy (update/delete); create/store auth, store ban guard; show owner URL check; public lists; POST + CSRF |
@@ -539,12 +540,13 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 - 131 Tests/1750 Assertions im isolierten Testcontainer mit 384 MiB RAM, 1 CPU, 64 Prozessen, no-new-privileges, internem Testnetz. Dev-Vorschau als www-data: 453 Zuordnungen, 451 eindeutige fehlende Blobs; keine Dev-Publikation, keine echten Daten verändert. 319 Routen unverändert, HTTP-Smoke 200. #473 CI prüfen; dauerhafte isolierte Worker-/Last-/Spielabnahme #452, Altindex-Abgleich #474 und RAR #470 offen.
 
 | GET\|HEAD | `library` | `LibraryController@index` | web, auth, throttle | enabled; own states only; hidden games generic; private no-store |
-| GET\|HEAD | `library/export` | `LibraryController@export` | web, auth, throttle | enabled; own JSON data only; private no-store |
+| GET\|HEAD | `library/export` | `LibraryController@export` | web, auth, throttle | own JSON data only even when disabled; private no-store |
+| GET\|HEAD | `library/privacy` | `LibraryController@privacy` | web, auth, throttle | own entry IDs only even when disabled; private no-store |
 | GET\|HEAD | `library/year` | `LibraryController@year` | web, auth, throttle | enabled; own visible retained data, bounded calendar year, private no-store |
 | GET\|HEAD | `library/resume/{save}` | `LibraryController@resume` | web, auth, throttle | enabled; own save, current play policy, exact indexed EasyRPG archive/slot; read-only redirect, private no-store |
 | GET\|HEAD | `library/games/{game}` | `LibraryController@edit` | web, auth, throttle | enabled; own state, currently visible game |
 | POST | `library/games/{game}` | `LibraryController@store` | web, auth, throttle | enabled; own state, current visibility, CSRF, validated fields |
-| POST | `library/games/{game}/remove` | `LibraryController@remove` | web, auth, throttle | enabled; own entry only, CSRF, explicit confirmation |
+| POST | `library/games/{game}/remove` | `LibraryController@remove` | web, auth, throttle | own entry only even when disabled, CSRF, explicit confirmation |
 
 | POST | `library/games/{game}/mark` | `LibraryController@mark` | web, auth, throttle | enabled; own visible game, CSRF, one explicit marker, safe catalog return |
 

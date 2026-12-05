@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'privacy_title' => 'Manage library data',
+    'privacy_help' => 'Export or remove individual library entries even when the library is disabled. Games, collections and playtime are retained.',
+    'entry_id' => 'Game ID :id',
     'title' => 'My game library',
     'private' => 'Only you can see your personal library entries. Public lists remain separate.',
     'edit' => 'Edit library entry',

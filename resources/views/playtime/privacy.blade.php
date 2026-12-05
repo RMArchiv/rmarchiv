@@ -7,6 +7,7 @@
             @can('viewAny', \App\Models\UserGameState::class)
                 <a class="btn btn-secondary" href="{{ route('library.index') }}">{{ __('library.title') }}</a>
             @endcan
+            <a class="btn btn-secondary" href="{{ route('library.privacy') }}">{{ __('library.privacy_title') }}</a>
             <a class="btn btn-secondary" href="{{ url('/user_settings') }}">{{ __('app.user_settings') }}</a>
         </x-slot:actions>
     </x-common.page-heading>

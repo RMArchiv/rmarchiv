@@ -16,6 +16,40 @@ use Illuminate\Http\Request;
 
 class UserListController extends Controller
 {
+    /** Owner export, independent of the public collection API. No catalog joins. */
+    public function export(Request $request)
+    {
+        $actor = User::findOrFail($request->user()->id);
+        $this->authorizeForUser($actor,'create',UserList::class);
+        abort_if($request->query() !== [],422);
+        $lists = UserList::query()->where('user_id',$actor->id)->lazyById(100);
+        return response()->streamDownload(function () use ($lists) {
+            echo '[';
+            $first = true;
+            foreach ($lists as $list) {
+                if (!$first) echo ',';
+                $first = false;
+                $metadata = json_encode([
+                    'id'=>(int)$list->id,'title'=>$list->title,'description'=>$list->desc_md,
+                    'is_public'=>(bool)$list->is_public,'created_at'=>$list->created_at?->toAtomString(),
+                    'updated_at'=>$list->updated_at?->toAtomString(),
+                ],JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                echo substr($metadata,0,-1).',"items":[';
+                $firstItem = true;
+                // Include hidden and historical items without resolving catalog or actor data.
+                $items = \App\Services\CollectionItems::ordered(\DB::table('user_list_items')->where('list_id',$list->id))
+                    ->select(['id','content_id','content_type','position','created_at','updated_at'])->cursor();
+                foreach ($items as $item) {
+                    if (!$firstItem) echo ',';
+                    $firstItem = false;
+                    echo json_encode($item,JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                }
+                echo ']}';
+            }
+            echo ']';
+        },'rmarchiv-collections.json',['Content-Type'=>'application/json; charset=UTF-8']);
+    }
+
     public function create()
     {
         $this->authorize('create', UserList::class);

@@ -16,15 +16,15 @@ Stand: 2026-12-05. **Gate #415 bleibt IN_PROGRESS.** Die vorhandenen grünen Tei
 
 | Kriterium | Belegter Stand | Gate-Status |
 |---|---|---|
-| Zwei synthetische Konten und keine Ownership-Leaks | Zahlreiche isolierte Featuretests verwenden getrennte Owner-/Fremdkonten (Bibliothek, Sammlungen, Spielzeit, Saves, Resume, Export/Löschung). Es gibt noch keine einzige integrierte Gate-Journey über alle Datenbereiche. | PARTIAL |
+| Zwei synthetische Konten und keine Ownership-Leaks | #625 integriert Web und Bearer-API mit zwei synthetischen Konten (Member/Admin), gemeinsamem Spiel, unterschiedlichen Markern/Notizen/Sammlungen und Spielzeiten, drei getrennten Exporten und gezielter Löschung. CI-only mit RefreshDatabase; kein echter Runtime-/Save-Start. | IN_PROGRESS bis CI; danach Teilabnahme der getesteten Datenbereiche |
 | Alte Listen und historische Items unverändert | #589/#591 vergleichen Altlisten und Itembestände vor/nach additiven Migrationen; bestehende öffentliche/private Verträge und historische Duplikate bleiben erhalten. | PASS für die belegten Migrationen |
 | Status und persönliche Notiz | #584/#585/#586: Statuswechsel, Favorit, Unicode-Notiz, Idempotenz, Export/Entfernung und Eigentümergrenze isoliert geprüft; DEV QA-Datensatz war ausdrücklich synthetisch. | PASS auf Komponentenebene |
 | Sessions und Spielzeit | #594–#596/#598/#599: Session-/Zeitmodell, HTTP, CSRF, Sequenz/Generation, Zeitgrenzen, Export, Löschung und parallele Mutation getestet. | PARTIAL — reale Playeraktivität/Runtime und Retention offen |
 | Private Listen | #589–#593: privat/public, Profil/API/Anhangsgrenzen, explizite Freigabe, Widerruf, CSRF/IDOR und historische Listen geprüft. | PASS auf Komponentenebene |
 | Weiterspielen | #603 prüft Owner, exakte Version/Datei/Slot, ZIP-/LDB-/LMT-Struktur, Revalidierung und unveränderte Save-Daten. | PARTIAL — positiver echter Engine-/Browserstart fehlt |
-| Datenauskunft und Löschung | Private Bibliotheks- und Spielzeitexporte sowie bestätigte Löschung, Generation/Replay-Schutz und Erasure-Parallelität isoliert geprüft; fremde Daten bleiben erhalten. | PARTIAL — keine integrierte Zwei-Konten-Gesamtauskunft, Backup-/Restore-Löschbarriere und Retention-Freigabe |
+| Datenauskunft und Löschung | #625/#626/#627 ergänzen eigenen Sammlungsexport (private und öffentliche eigene Metadaten/Items), Bibliotheks-Export/Einzelentfernung auch bei deaktiviertem Flag sowie gemeinsame Zwei-Konten-Regression. Keine automatische Löschung. | IN_PROGRESS bis CI; danach Teilabnahme der drei Datenbereiche, Backup-/Restore-Löschbarriere und Retention-Freigabe bleiben offen |
 | Regression alter Savegames/Player | Bestehende Savegame-Manager-, ZIP-/Index- und MV-Sandbox-Regressionen laufen in den Teiltests. | PARTIAL — keine positive End-to-End-Spielstartabnahme alter Saves |
-| Keine unvollständigen Spielzeitmethoden öffentlich erreichbar | Vorhandene Einzelprüfung testete nur GET der manuellen Spielzeitansicht. #624 ergänzt die vollständige manuelle UI-Routenmatrix: Gastgrenze sowie GET Index/Show/Add und POST Store mit jeweils deaktiviertem Parent-Flag, ohne Datenmutation. | IN_PROGRESS bis Remote-CI |
+| Keine unvollständigen Spielzeitmethoden öffentlich erreichbar | #624 (e12a52a6, CI 47476443905 success, Issue geschlossen) belegt Gastgrenze und alle vier manuellen UI-Routen bei jeweils deaktiviertem Parent-Flag. | PASS im geprüften Umfang |
 
 ## Neue Gate-Teilaufgabe #624
 
@@ -36,7 +36,7 @@ Die bestehende Implementierung ist fail-closed, wenn entweder `library.enabled` 
 - Gesperrte POSTs erzeugen weder manuelle Spielzeit noch Sessiondaten.
 - Privacy-/Export-/Erasure-Routen bleiben separat und unabhängig von Erfassungsflags; deren vorhandene Tests werden nicht verändert.
 
-Lokaler Lauf ausschließlich im bestehenden isolierten Testcontainer: `PlaytimeUiTest` — 2 Tests / 57 Assertions PASS. Kein DEV- oder Produktions-Schreibtest. Remote-CI nach Commit ist noch ausstehend; #624 und Gate-Kriterium bleiben bis dahin offen.
+Lokaler Lauf ausschließlich im bestehenden isolierten Testcontainer: `PlaytimeUiTest` — 2 Tests / 57 Assertions PASS. Kein DEV- oder Produktions-Schreibtest. Remote-CI 47476443905 für e12a52a6 vollständig success, vom Auftraggeber bestätigt; #624 geschlossen.
 
 ## Offene Betreiberentscheidungen
 
@@ -65,3 +65,12 @@ Die vorhandene Mindeststichprobe 20 und Rundung auf 15 Minuten sind ausdrücklic
 ## Abschlussbedingung
 
 #415 bleibt OPEN, bis P04-01 bis P04-05 und die vorgelagerten Abhängigkeiten einschließlich #409 tatsächlich abgenommen sind, alle Gate-Kriterien PASS haben, die offenen Betreiberentscheidungen geklärt und die vollständige integrierte Zwei-Konten-/Savegame-/Player-/Export-/Erasure-Regression samt Remote-CI grün ist. Keine Produktionsfreigabe.
+
+
+## 2026-12-05 — Integrierte Datenabnahme #625 / #626 / #627
+
+- #625: `PersonalDataGateTest` als HTTP-Journey mit zwei synthetischen Konten (Member/Admin), tatsächlichen Web-/Bearer-API-Mutationen, CSRF, eigener und fremder Liste, gemeinsamem Spiel mit unterschiedlichen Zuständen und Notizen, getrennten Spielzeiten/Session-IDs, öffentlichen Web-/API-Projektionen, Fremd-ID-Ablehnung, drei exakten JSON-Exporten, expliziter Einzelentfernung/Löschung, Generation-Replay-Schutz und unverändertem zweitem Konto/Altlisten-/Archivbestand. `RefreshDatabase` transaktionales Cleanup, bestehende Test-DB-Guards und zusätzliche GitHub-Actions-Bedingung vor Testaufbau. Kein lokaler oder DEV-Schreibtest.
+- #626: fehlende Auskunft über eigene Sammlungen ergänzt. GET /lists/export, auth/Throttle, keine Zielnutzer-ID/Query, no-store/noindex/no-referrer, Debugbar aus. Eigenes JSON aus kanonischem Markdown, Sichtbarkeit, IDs/Zeitstempeln und geordneten Items (auch verborgene/historische), ohne fremde Konten- oder Katalogprojektion. Unicode über vorhandenen CollectionBuilder; öffentliche API-GETs bleiben public-only. Kein Binäranhang- oder vollständiger Kontoexport, keine Änderungen an alten öffentlichen Listen.
+- #627: Bibliotheks-Export und bestätigte Einzelentfernung sind unabhängig vom Erfassungsflag zugänglich (frischer Actor, eigene Zeilen, keine Admin-Ausnahme). GET /library/privacy bietet paginierte eigene Spiel-IDs ohne Katalogdaten, Export und native bestätigte POST-Entfernung auch bei deaktivierter Bibliothek. Zugriff von bestehender Spielzeit-Datenschutzseite, DE/EN/ES, private Header. Normale Bibliotheks-/Playtime-Erfassungsrouten bleiben flag-gated. Keine Massenlöschung oder Löschung von Spielen, Saves, Sammlungen oder Zeiten durch Bibliotheksentfernung.
+- Betreiberentscheidungen #599 und #606 wurden laut Auftraggeber Marcel vorgelegt, stehen noch aus; automatische Löschung, Consent-/Community-Aggregation bleiben aus. Keine Flag-/DB-/Schemaänderung auf DEV, keine Produktion.
+- Remote-CI noch ausstehend vor Push. Gate #415 bleibt IN_PROGRESS: echte Player-/Resume-/Savegame-Laufzeit, Retention-/Backup-/Restore-/Community-Entscheidungen und vorgelagerte Paketgates sind separat offen. Kein Anspruch auf vollständige DSGVO-Auskunft oder Löschung außerhalb der drei geprüften Datenbereiche.
