@@ -12,3 +12,8 @@
 - Rollback: bei aktivem synthetischem Paar zuerst kontrollierter Cleanup, keine destruktive Migration und keine Auditlöschung. Bei unklarer Dateikollision nicht überschreiben oder löschen, private Sicherung und Audit prüfen. In DEV aktuell kein Rollback erforderlich.
 - Git: erster Matrix-Commit e300f811 auf origin/dev, CI 47455321773 success. Zweiter Code-Commit/Push und CI zu verifizieren; #612/#618 nicht schließen ohne dokumentierte Abnahme.
 - Nächste Aktion: neue Remote-CI (inkl. isolierter Browser-Matrix) prüfen. Live-DEV-Fixture erst nach expliziter Auflösung der Klassifikations-/Sichtbarkeitsgrenze #617, keine implizite Änderung. #612 und P05-02 weiterhin IN_PROGRESS.
+
+
+## Abnahme-Nachtrag 2026-12-05
+
+4e74532fcb3ca7f0b473851fd716b4b974f45a0d / CI 47457403979 vollständig success. Logs: 360 Tests, 21.510 Assertions; zwei echte Fixity-Receipts, genau ein synthetischer Review-POST, Revision 1, zwölf Matrixzeilen jeweils list/pair/history PASS, danach null Versionen/Receipts/Reviews und Audit erhalten. Betreiber akzeptiert diese isolierte Schreib- und Browserabnahme plus DEV-Liste 12/12 als vollständigen #612-Nachweis. #612 DONE/CLOSED, #618 nur noch Live-Nachprüfung zusammen mit #617 offen; historische Klassifizierung ausdrücklich nicht ausführen. Kein DEV-Backup/Fixture-Force/Cleanup erforderlich, keine Fixture-Migration ausgeführt. Neue Scheduler-Migration #619 separat.

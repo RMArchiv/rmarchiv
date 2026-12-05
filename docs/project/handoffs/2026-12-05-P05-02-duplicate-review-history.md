@@ -27,3 +27,8 @@ Reihenfolge: Liste / Paar / History. Tatsächlicher HTML-Locale geprüft; Deskto
 
 ## Nachtrag: versionierter Matrix-Schnitt
 Commit e300f81120c0efd2e544efbb497b5e536a2a247a auf origin/dev, Remote-CI 47455321773 vollständig success. Exitcode 2 für fehlende Fixture statt Assertionfehler 1 wurde im echten DEV-Lauf bestätigt; 12/12 Liste PASS, Paar/History 0/12 prüfbar, keine Mutation. Folgearbeit #618 im neuen [Handoff](2026-12-05-P05-02-qa-duplicate-fixture.md).
+
+
+## Abschluss nach Betreiberabnahme 2026-12-05
+
+#612 **DONE / CLOSED**. Commit e300f811 / CI 47455321773 success, 4e74532f / CI 47457403979 success (verify und rar-worker). Gesamt 360 Tests / 21.510 Assertions; isolierter echter UI-POST mit Revision 1, Liste/Paar/History je 12/12, vollständiger Cleanup, Audit erhalten. DEV-QA-Owner-Liste 12/12 mit Exit 2 mangels Paar/History. Betreiber akzeptiert isolierte Schreib-/Interaktionsabnahme ausdrücklich als vorgesehene Umgebung; spätere Live-Paar-/History-Nachprüfung nach #617/#618 übertragen. Keine Markierung oder Fixture-Mutation auf DEV. GitHub #612 geschlossen, #617/#618 kommentiert. Nächster Code-Schnitt #619.

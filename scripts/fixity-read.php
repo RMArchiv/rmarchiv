@@ -49,8 +49,9 @@ try {
     if ($stat['size']>2147483648) $fail('limit');
     $hash=hash_init('sha256');
     $read=0;
-    while (!feof($handle)) {
-        $chunk=@fread($handle,1048576);
+    // Read no more than the originally validated size, even if a file grows.
+    while ($read < $stat['size'] && !feof($handle)) {
+        $chunk=@fread($handle,min(1048576,$stat['size']-$read));
         if ($chunk===false || ($chunk==='' && !feof($handle))) $fail('unreadable');
         $read+=strlen($chunk);
         if ($read>$stat['size']) $fail('changed');

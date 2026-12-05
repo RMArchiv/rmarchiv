@@ -37,6 +37,7 @@ class Kernel extends ConsoleKernel
         Commands\ExpirePlaySessions::class,
         Commands\CheckArchiveFixity::class,
         Commands\BackfillArchiveFixity::class,
+        Commands\RecurringArchiveFixity::class,
         Commands\MarkInternalQaGame::class,
         Commands\UnmarkInternalQaGame::class,
         Commands\QaDuplicateFixture::class,
@@ -51,6 +52,12 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
+        // The default web container is not a supported fixity worker.
+        if (config('preservation.fixity_recurring_enabled') === true
+            && config('preservation.fixity_enabled') === true
+            && \App\Services\ArchiveFixity::workerEnvironmentReady()) {
+            $schedule->command('archive:recurring-fixity')->everyFiveMinutes()->timezone('UTC');
+        }
         $schedule->command('ban:delete-expired')->everyMinute();
         $schedule->command('debug:missingfiles')->everyFiveMinutes();
         if (config('playtime.maintenance_enabled') === true) {
