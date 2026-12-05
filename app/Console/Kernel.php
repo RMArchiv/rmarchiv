@@ -38,6 +38,7 @@ class Kernel extends ConsoleKernel
         Commands\CheckArchiveFixity::class,
         Commands\BackfillArchiveFixity::class,
         Commands\RecurringArchiveFixity::class,
+        Commands\ArchiveCapacityHealth::class,
         Commands\MarkInternalQaGame::class,
         Commands\UnmarkInternalQaGame::class,
         Commands\QaDuplicateFixture::class,

@@ -96,6 +96,17 @@ final class QaDuplicateFixtureLifecycle
 
     public function run(bool $cleanup, bool $force): array
     {
+        if (!$force) return $this->withFixtureLock($cleanup, false);
+        return app(ArchiveFixitySweepLock::class)->run(function (callable $assertOwned) use ($cleanup): array {
+            $assertOwned();
+            $result = $this->withFixtureLock($cleanup, true);
+            $assertOwned();
+            return $result;
+        });
+    }
+
+    private function withFixtureLock(bool $cleanup, bool $force): array
+    {
         // Serialize the entire SQL + filesystem lifecycle, including post-commit
         // unlink and retry, not merely the database transaction.
         $connection = DB::connection();

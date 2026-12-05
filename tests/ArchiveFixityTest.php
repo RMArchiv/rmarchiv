@@ -67,6 +67,33 @@ final class ArchiveFixityTest extends TestCase
         $this->assertDatabaseCount('archive_file_checks',5);
     }
 
+    public function test_single_check_and_backfill_share_global_fence(): void
+    {
+        config(['preservation.fixity_enabled'=>true]);
+        $file=ArchiveFixtures::game(ArchiveFixtures::account('fixity-single-fence','owner'))['file'];
+        Storage::disk('local')->put('games/single-fence.zip','synthetic fence');
+        DB::table('games_files')->where('id',$file)->update(['filename'=>'games/single-fence.zip']);
+        config(['database.connections.single_peer'=>config('database.connections.mysql')]);
+        $peer=DB::connection('single_peer');
+        $lock='rmarchiv.fixity.'.substr(hash('sha256',DB::connection()->getDatabaseName()),0,40);
+        try {
+            $this->assertSame(1,(int)$peer->selectOne('SELECT GET_LOCK(?,0) AS acquired',[$lock])->acquired);
+            $args=['file'=>(string)$file,'request-key'=>$this->key(1)];
+            $this->artisan('archive:check-fixity',$args)->expectsOutput('Another fixity sweep is active.')->assertFailed();
+            $this->assertDatabaseCount('archive_file_checks',0);
+            $peer->selectOne('SELECT RELEASE_LOCK(?) AS released',[$lock]);
+            $this->artisan('archive:check-fixity',$args)->assertSuccessful();
+            $this->artisan('archive:check-fixity',$args)->assertSuccessful();
+            $this->assertDatabaseCount('archive_file_checks',1);
+            $this->assertDatabaseHas('archive_file_checks',['gamefile_id'=>$file,'status'=>'reference','sha256'=>hash('sha256','synthetic fence')]);
+            $this->assertSame('synthetic fence',Storage::disk('local')->get('games/single-fence.zip'));
+            $this->assertSame(1,(int)$peer->selectOne('SELECT GET_LOCK(?,0) AS acquired',[$lock])->acquired);
+        } finally {
+            $peer->selectOne('SELECT RELEASE_LOCK(?) AS released',[$lock]);
+            DB::purge('single_peer');
+        }
+    }
+
     public function test_missing_invalid_empty_and_oversize_never_create_reference(): void
     {
         config(['preservation.fixity_enabled'=>true]);

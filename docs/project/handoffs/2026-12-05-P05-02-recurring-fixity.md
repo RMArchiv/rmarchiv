@@ -8,3 +8,7 @@
 - Restrisiken/Betriebsgrenzen: Disk-Headroom ist keine DB-Quota, byte budget gilt für Nutzdaten nicht physische IO, kein Mehrhostbetrieb, Kernel-I/O und DB-Verfügbarkeit getrennt. Betreiberfreigabe für dauerhaften Betrieb und Monitoring/Ressourcennachweis weiterhin erforderlich; #609 nicht schließen. P05-01-/P04-Gates unverändert. Kein Claim über tatsächlich aktiven Timer.
 - Öffentliche Prüfsummen: ausschließlich CHECKSUM-PUBLICATION-DECISION.md, Empfehlung B unter aktueller öffentlicher Downloadfreigabe und Match; keine Freigabe/Implementierung.
 - Rollback: Timer aus/Flags false, Lock und Audit/Receipts erhalten, ggf. Code-Revert ohne destruktives down. Additive Migration bleibt erhalten. Git-Commit/Push und Remote-CI #619 prüfen, bei Fehler beheben, CI-Evidenz in Issue ergänzen. Nächste Aktion: Codeabnahme, Betreiberentscheidung öffentliche Prüfsummen und getrennte Betriebs-/Paketgates.
+
+
+## CI-/Betreiberabnahme
+900cd36ba7ce47dd63a29e00785445f0d68f5807 / CI 47460533207 vollständig success (verify und rar-worker); 364 Tests/21.582 Assertions, isolierte Browsermatrix 36/36, genau ein synthetischer Review-POST und Cleanup. Betreiber bestätigt #619, DONE/CLOSED. Default-off bleibt bestehen. Health-Check-Folgeissue #620, Einzel-Fixity-Abnahme #609 siehe [Handoff](2026-12-05-P05-02-fixity-acceptance-capacity.md). Entscheidung öffentliche Prüfsummen liegt bei Marcel, keine Freigabe/Implementierung.

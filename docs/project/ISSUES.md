@@ -309,3 +309,11 @@ Weiter offen: Sitemap, Empfehlungen, Statistiken, Sammlung #15, Shoutbox #3381, 
 | P05-02.03 | [#612](https://github.com/RMArchiv/rmarchiv/issues/612) | DONE/CLOSED nach ausdrücklicher Abnahme: e300f811/47455321773, 4e74532f/47457403979 success; isolierte UI/Matrix 36/36, Cleanup, DEV-Liste 12/12. |
 | P05-02.03b | [#617](https://github.com/RMArchiv/rmarchiv/issues/617), [#618](https://github.com/RMArchiv/rmarchiv/issues/618) | Offen: historische Fixture-Klassifikation und geschützte Live-Paar-/History-Matrix; kein Markieren jetzt. |
 | P05-02.04 | [#619](https://github.com/RMArchiv/rmarchiv/issues/619) | IN_PROGRESS: Scheduler/Command und Limits, abhängig von #611, unabhängiger ADR-0007-Schnitt; neue Remote-CI prüfen. Keine Aktivierung. |
+
+
+## 2026-12-05 — P05-02.01 und .05
+| Issue | Status / Evidenz |
+|---|---|
+| [#619](https://github.com/RMArchiv/rmarchiv/issues/619) | DONE/CLOSED, 900cd36b / CI 47460533207 success; 364/21.582, Browser 36/36 und Cleanup. |
+| [#609](https://github.com/RMArchiv/rmarchiv/issues/609) | IN_PROGRESS bis Remote-CI des Abnahmeschnitts: globaler Einzel-CLI-/Fixture-Fence, echter Read-Race, DEV matched/Retry unveränderte Referenz, 12/12 QA-Matrix. |
+| [#620](https://github.com/RMArchiv/rmarchiv/issues/620) | IN_PROGRESS bis Remote-CI: lesender Kapazitätscheck für verifiziertes DB-Dateisystem und Storage/Archiv, Exit 0/1/2/3, isolierte Tests und DEV-Messungen. |

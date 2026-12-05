@@ -50,3 +50,43 @@ Batchgröße = min(configured batch size, floor(read GiB / 2 GiB)). Die maximale
 Persistenter interner Audit in archive_fixity_sweeps: UUID pro Sweep, obere Datei-ID zu Beginn (neue Dateien erst im nächsten Sweep), Cursor, Anzahl Versuche/Dateien/Befunde, Start/letzter Versuch/Abschluss. Versuche werden vor dem ersten Lesen persistent reserviert, auch ein abgebrochener Versuch unterliegt dem Mindestabstand. Gleicher Run und Datei ergeben die gleiche Receipt-ID; ein Receipt nach Crash vor Cursor-Commit wird wiederverwendet. Cursor, Anzahl Dateien und Findings werden gemeinsam aktualisiert. Nicht erfolgreiche Befunde (missing/mismatch/unreadable/limit/changed) bleiben Receipts und zählen als Findings, nicht als erfolgreiche Integrität. Nächster Sweep 30 Tage nach Abschluss (kein Nachholen unbegrenzter verpasster Intervalle). Exit 0: deaktiviert, nicht fällig, Cooldown, Lock belegt oder Batch verarbeitet; Exit 1: fehlende Betriebsbedingung, Speicherpause oder Unterbrechung; Exit 2: ungültige Limits. CLI meldet keine Hashes, Dateinamen oder Pfade. Zustand intern über Audit/Receipts überwachen; keine öffentliche Ausgabe.
 
 Rollback: Timer stoppen, beide Flags für diesen CLI-Kontext deaktivieren, bestehenden Lock-Inode/Receipts/Audit erhalten. Nach Unterbrechung nächste fällige Batch-Ausführung fortsetzen, kein Reset des Cursors und keine Löschung. Additive Tabelle bleibt auch bei Code-Revert erhalten. Keine ungeprüfte Wiederherstellung. DEV-Migration in Batch 98 geprüft, keine Aktivierung und keine zusätzlichen Receipts. Betriebliche Kapazitäts-/Mehrhost-/DB-Volumen-Grenzen separat vor Freigabe.
+
+
+## Einzelprüfung und Kapazitäts-Health-Check (P05-02.01 / #609 und P05-02.05 / #620)
+
+`archive:check-fixity {file} {request-key}` verwendet jetzt denselben lokalen Lock-Inode und DB-Fence wie Backfill und Wiederholungsprüfung. Auch der explizite Force-Fixture-Lebenszyklus hält diesen Lock. Die CLI bleibt default-off und init-gebunden, einzelne Prüfbefunde und Referenzen bleiben additiv und privat. Ein belegter aktiver Sweep führt zum Abbruch, keine zweite parallele Prüfung aus einem unterstützten CLI-Einstieg. Race-Test: nach tatsächlicher Reader-Öffnung atomarer Pfadaustausch bei gestopptem Reader, Wiederaufnahme liefert changed ohne Hash, neuer Run liefert Referenz der neuen Bytes. Kein Anspruch auf Schutz vor beliebiger adversarieller gleichzeitiger lokaler Mutation oder nicht unterbrechbarem Kernel-I/O.
+
+### Kapazitätsprüfung
+
+`php artisan archive:capacity-health` liefert genau eine JSON-Zeile mit Gesamtzustand, Exitcode sowie DB-, Storage- und Archivmessungen in Bytes und Prozent (gerundete Anzeige, Schwellenvergleich ungerundet). Keine HTTP-Route, keine Mutation, kein Scheduler und keine Queue. Das DB-Dateisystem darf **nicht** aus dem lokalen Web-/Archiv-Dateisystem abgeleitet werden. Für den unterstützten Single-Host-Docker-Betrieb:
+
+1. Effektive DB-Verbindung und tatsächliches MariaDB-Datadir im korrekten Umgebungscontainer prüfen, Host-Bind-Mount des Datadirs und Host-Dateisystem anhand Geräte-ID/df verifizieren. Andere Volumes (z.B. separate Logs/Temp/Tablespaces) separat überwachen.
+2. Leeres, privates Probe-Verzeichnis auf genau demselben Dateisystem wie das DB-Datadir bereitstellen; hostseitig `stat -c '%d' <datadir-host-pfad> <probe-host-pfad>` vergleichen, Kapazität gegen `df -B1` im DB-Container verifizieren. Nicht das DB-Datenverzeichnis selbst in den App-Container mounten. Bei abweichendem Device, nicht belegbarer Zuordnung oder Remote-DB auf anderem Host keinen positiven Health-Status behaupten. Keine Docker-Socket-Freigabe an die Anwendung.
+3. Separater CLI-Container wie oben mit read-only Webroot, korrektem DB-Netz und zusätzlichem read-only Bind-Mount des Probe-Verzeichnisses auf **/run/rmarchiv-db-space**. Kein Lock-Mount für den Health-Check nötig. Identitätsvariablen nur aus der verifizierten Betriebsumgebung setzen, keine Secrets in CLI/Logs. Beispiel (Hostvariablen vom Betreiber):
+```bash
+docker run --rm --init --read-only --network "$DEV_NETWORK" \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
+  --mount "type=bind,src=$DEV_WEBROOT,dst=/var/www,readonly" \
+  --mount "type=bind,src=$DB_SPACE_PROBE,dst=/run/rmarchiv-db-space,readonly" \
+  -w /var/www -e RMARCHIV_HEALTH_DB_HOSTNAME="$VERIFIED_DB_HOSTNAME" \
+  -e RMARCHIV_HEALTH_DB_DATADIR="$VERIFIED_DB_DATADIR" \
+  -e RMARCHIV_HEALTH_DB_DEVICE="$VERIFIED_DB_DEVICE" \
+  --entrypoint php "$DEV_IMAGE" artisan archive:capacity-health
+```
+Fehlender, nicht eindeutig read-only gemounteter, falscher Device/DB-Identität oder nicht messbarer Probe => unknown (Exit 3). Die Anwendung prüft Mount, Geräte-ID und die laufende DB-Identität; die Zuordnung des Host-Probe-Verzeichnisses zum tatsächlichen Datadir-Dateisystem muss der Betreiber nach jedem Mount-/DB-Wechsel erneut verifizieren. Keine Datenbankdateien werden gelesen. Storage ist storage/app, Archiv der tatsächlich konfigurierte lokale games-Ordner; bei gemeinsamem Dateisystem sind die Werte nicht zu addieren.
+
+| Schlüssel | Default | Bereich |
+|---|---:|---|
+| RMARCHIV_HEALTH_DB_HOSTNAME | nicht gesetzt | erwarteter tatsächlicher DB-Hostname |
+| RMARCHIV_HEALTH_DB_DATADIR | nicht gesetzt | erwartetes absolutes DB-Datadir |
+| RMARCHIV_HEALTH_DB_DEVICE | nicht gesetzt | dezimale Geräte-ID des verifizierten Host-Datadir-Dateisystems |
+| RMARCHIV_HEALTH_DB_WARN_MIB | 2048 | 1–1048576 |
+| RMARCHIV_HEALTH_DB_CRITICAL_MIB | 512 | 1–1048576 |
+| RMARCHIV_HEALTH_STORAGE_WARN_MIB | 1024 | 1–1048576 |
+| RMARCHIV_HEALTH_STORAGE_CRITICAL_MIB | 128 | 1–1048576 |
+| RMARCHIV_HEALTH_WARN_PERCENT | 10 | 1–100 |
+| RMARCHIV_HEALTH_CRITICAL_PERCENT | 5 | 1–100 |
+
+Critical jeweils strikt kleiner als Warn. Eine erreichte oder unterschrittene Byte- **oder** Prozentgrenze löst die entsprechende Stufe aus. Exit 0 = alle Messungen ok, 1 = mindestens Warnung, 2 = mindestens kritisch, 3 = mindestens unbekannt oder Konfiguration ungültig (höchste Priorität; einzelne kritische Befunde bleiben im JSON sichtbar). Operator-Monitoring soll jeden Nichtnull-Exit alarmieren und vor geplanter Fixity-Ausführung auf Exit 0 bestehen. Zeitlimit für den Aufruf durch externen Runner, kein unbegrenztes Job-Backlog. Kein automatischer Timer installiert und kein stillschweigendes Aktivieren des bestehenden Schedulers. Freie Bytes sind Dateisystem-Headroom, keine Garantie über DB-Quota, Tablespace-Grenzen, freie Inodes, separate Mounts, Reservations oder Wachstum/Retention. Vor Dauerbetrieb diese Ressourcen und Audit-/Receipt-Wachstum samt Schwellen und Reaktionsweg gesondert prüfen.
+
+DEV-Nachweis: tatsächlich gemessener DB-/Storage-/Archiv-Headroom jeweils 73,76 % (ein gemeinsames Dateisystem, unabhängiges df im DB-Container). Standardgrenzen Exit 0, temporär angepasste Prozentgrenzen Exit 1 und 2 ohne Speicherfüllung, fehlender Probe-Mount/falsches Device/falscher DB-Hostname jeweils Exit 3. Keine dauerhafte Konfiguration geändert. Rollback: Aufruf weglassen, optional Code-Revert, keine Schemaänderung; private Backups und Fixity-Receipts erhalten.

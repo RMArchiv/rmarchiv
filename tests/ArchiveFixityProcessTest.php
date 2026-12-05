@@ -132,6 +132,52 @@ final class ArchiveFixityProcessTest extends TestCase
         }
     }
 
+    public function test_atomic_path_replacement_during_real_read_is_changed_without_hash(): void
+    {
+        $this->artisan('migrate:fresh')->assertSuccessful();
+        RefreshDatabaseState::$migrated=false;
+        $root=storage_path('framework/testing/disks/fixity-process/games');
+        if (!is_dir($root)) mkdir($root,0775,true);
+        $path=$root.'/synthetic-race-'.bin2hex(random_bytes(8)).'.zip';
+        $replacement=$path.'.replacement';
+        $worker=null;
+        $reader=0;
+        try {
+            $fp=fopen($path,'xb');
+            $this->assertIsResource($fp);
+            $this->assertTrue(ftruncate($fp,256*1024*1024));
+            fclose($fp);
+            $fp=fopen($replacement,'xb');
+            $this->assertIsResource($fp);
+            $this->assertTrue(ftruncate($fp,256*1024*1024));
+            $this->assertSame(1,fwrite($fp,'X'));
+            fclose($fp);
+            $file=ArchiveFixtures::game(ArchiveFixtures::account('fixity-race-owner','owner'))['file'];
+            DB::table('games_files')->where('id',$file)->update(['filename'=>'games/'.basename($path)]);
+            $worker=$this->worker();
+            $worker->start();
+            [$reader,$watchdog]=$this->stopReader($worker,$path);
+            $this->assertTrue(rename($replacement,$path));
+            $this->assertTrue(posix_kill($reader,SIGCONT));
+            $this->assertSame(0,$worker->wait(),$worker->getErrorOutput());
+            $this->waitForExit($reader,$watchdog);
+            $reader=0;
+            $this->assertDatabaseCount('archive_file_checks',1);
+            $this->assertDatabaseHas('archive_file_checks',['gamefile_id'=>$file,'status'=>'changed','sha256'=>null,'byte_size'=>null,'snapshot'=>null]);
+            $this->assertSame('X',file_get_contents($path,false,null,0,1));
+            $retry=$this->worker('66666666-6666-4666-8666-666666666666');
+            $this->assertSame(0,$retry->run(),$retry->getErrorOutput());
+            $this->assertDatabaseHas('archive_file_checks',['gamefile_id'=>$file,'status'=>'reference','sha256'=>hash_file('sha256',$path)]);
+        } finally {
+            if ($reader>0 && $this->live($reader)) posix_kill($reader,SIGKILL);
+            if ($worker && $worker->isRunning()) $worker->stop(0,9);
+            if (is_file($path)) unlink($path);
+            if (is_file($replacement)) unlink($replacement);
+            $this->artisan('migrate:fresh')->assertSuccessful();
+            RefreshDatabaseState::$migrated=false;
+        }
+    }
+
     private function children(int $pid): array
     {
         $raw=@file_get_contents('/proc/'.$pid.'/task/'.$pid.'/children');
