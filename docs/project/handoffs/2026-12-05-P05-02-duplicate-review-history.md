@@ -11,3 +11,15 @@
 - **Rollback:** gezielter Revert des Code-/Doku-Commits; bestehende Tabelle `archive_duplicate_reviews` und alle historischen Entscheidungen erhalten. Keine Schemaänderung, kein Archivzugriff/Bestandsumbau.
 - **Git/Push/CI:** Vor Abschluss dieses Dokuments nicht erfolgt; nach Commit und Push den tatsächlichen Hash, CI-Lauf/Resultat im Issue #612 und STATUS-Nachtrag festhalten. Keine eigene reine Dokumentationsrunde.
 - **Nächster Schritt:** Code-/Dokumentationscommit, regulärer Push origin dev, grüner Remote-CI-Nachweis. Danach autorisierte, rein synthetische Browser-/Review-Abnahme, ggf. eindeutige offene Befunde als eigene Issues, vollständige #612-Paketabnahme erst mit allen Kriterien. #617 separat bearbeiten.
+
+## Nachtrag: tatsächlicher lesender DEV-Browserlauf
+
+Neues Skript `scripts/dev-duplicate-review-browser.cjs` aus bestehender lokaler QA-Probe erweitert. Ein einzelner Docker-Playwright-Aufruf (Image mcr.microsoft.com/playwright:v1.56.1-noble, read-only Mounts für Skript, vorhandene node_modules und private QA-Credentials) ausgeführt, keine Shelloperatoren. Nur GET/HEAD und Login-POST zugelassen, keine Review-Schreiboperation, keine Downloads. Ergebnis Exitcode 1:
+
+| Locale | Classic Desktop | Modern Desktop | Classic Mobil | Modern Mobil |
+|---|---|---|---|---|
+| de | PASS / blockiert / blockiert | PASS / blockiert / blockiert | PASS / blockiert / blockiert | PASS / blockiert / blockiert |
+| en | PASS / blockiert / blockiert | PASS / blockiert / blockiert | PASS / blockiert / blockiert | PASS / blockiert / blockiert |
+| es | PASS / blockiert / blockiert | PASS / blockiert / blockiert | PASS / blockiert / blockiert | PASS / blockiert / blockiert |
+
+Reihenfolge: Liste / Paar / History. Tatsächlicher HTML-Locale geprüft; Desktop 1440×900, Mobil 390×844. Jeweils eine Seite ohne sichtbare Paare und History; Gastredirect, Privacy-Header bestanden. Keine echte Interaktion mit fehlenden Elementen behauptet. #612 bleibt IN_PROGRESS. Vorherige CI 47447696517 success; kein neuer Commit/Push mangels vollständiger Matrix. Nächster Schritt: synthetische isolierte Browser-Fixture oder separat autorisierte geschützte DEV-Fixture, nicht bestehende reale Archivdaten verändern. Rollback: uncommittete eigene Skript-/Dokumentationsänderungen gezielt prüfen und zurücknehmen, kein DB-Rollback erforderlich.
