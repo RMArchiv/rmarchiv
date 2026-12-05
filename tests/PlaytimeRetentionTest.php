@@ -7,6 +7,8 @@ namespace Tests;
 use App\Services\CommunityPlaytimeConsent;
 use App\Services\ManualPlaytime;
 use App\Services\PlaytimePrivacy;
+use App\Services\PlaySessions;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\ArchiveFixtures;
@@ -80,6 +82,38 @@ final class PlaytimeRetentionTest extends TestCase
         unset($row);
         $this->actingAs($other);
         $this->assertSame($foreign,$export());
+    }
+
+    public function test_removed_catalog_keeps_history_but_cannot_receive_new_time_or_replays(): void
+    {
+        $catalog=ArchiveFixtures::account('retention-removed-catalog');
+        $player=ArchiveFixtures::account('retention-removed-player');
+        $game=ArchiveFixtures::game($catalog);
+        config(['library.enabled'=>true,'playtime.enabled'=>true]);
+        $sessions=app(PlaySessions::class);
+        $key='00000000-0000-4000-8000-000000000001';
+        $this->freezeSecond();
+        $sessions->start($player,$game['game'],$game['file'],$key);
+        $this->travel(15)->seconds();
+        $sessions->event($player,$key,1,'heartbeat');
+        $before=iterator_to_array(app(PlaytimePrivacy::class)->records($player),false);
+        DB::table('games_files')->where('id',$game['file'])->delete();
+        foreach ([fn()=>$sessions->start($player,$game['game'],$game['file'],$key),
+            fn()=>$sessions->start($player,$game['game'],$game['file'],'00000000-0000-4000-8000-000000000002'),
+            fn()=>$sessions->event($player,$key,2,'heartbeat'),
+            fn()=>$sessions->abandon($player,$key,0,$game['file'])] as $mutate) {
+            try {
+                $mutate();
+                $this->fail('Removed catalog accepted a playtime mutation.');
+            } catch (ModelNotFoundException $e) {
+                $this->assertSame(15,$before[0]['seconds']);
+            }
+        }
+        $this->assertSame($before,iterator_to_array(app(PlaytimePrivacy::class)->records($player),false));
+        $this->assertDatabaseCount('play_sessions',1);
+        DB::table('games')->where('id',$game['game'])->delete();
+        DB::table('users')->where('id',$player->id)->delete();
+        $this->assertDatabaseCount('play_sessions',0);
     }
 
     public function test_physical_account_deletion_cascades_all_playtime_data_and_replay_barriers(): void
