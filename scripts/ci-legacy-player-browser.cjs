@@ -126,8 +126,10 @@ let stage='setup';
    proof.push({role,id,hash:sha(generated),key:receipt.session_key,seconds:receipt.seconds,sequence:receipt.sequence});
    previousScope=scope;previousHash=sha(generated);
    stage=role+' logout';
-   const csrf=await page.locator('form[action$="/logout"] input[name="_token"]').first().inputValue();
-   assert.equal((await ctx.request.post(origin+'/logout',{form:{_token:csrf},maxRedirects:0})).status(),302);
+   const logout=page.waitForResponse(r=>new URL(r.url()).pathname==='/logout'&&r.request().method()==='POST');
+   await page.locator('form[action$="/logout"]').evaluate(form=>form.requestSubmit());
+   assert.equal((await logout).status(),302);
+   await page.waitForURL(origin+'/');
    console.log(role+': actual engine new game, local save/download, local reload, tracked heartbeat/end, version isolation and explicit server upload/resume PASS');
   }
   await ctx.close();

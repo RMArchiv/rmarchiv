@@ -208,7 +208,8 @@ final class PrivateContentPolicyTest extends TestCase
         $this->get($path)->assertOk()->assertSee('class="card rm-savegame-slot"',false)
             ->assertSee(__('savegames_ui.metadata_unavailable'))->assertSee('for="file"',false)
             ->assertSee('for="slot"',false);
-        $this->from($path)->post('/savegame/manager/save/upload',['gamefile_id'=>$game['file'],'slot'=>2],['Accept'=>'text/html'])
+        $this->get('/savegames/manager/save/'.$save.'/download')->assertOk();
+        $this->post('/savegame/manager/save/upload',['gamefile_id'=>$game['file'],'slot'=>2],['Accept'=>'text/html'])
             ->assertRedirect($path)->assertSessionHasErrors('file');
         $this->get($path)->assertOk()->assertSee('id="savegame-file-error"',false)
             ->assertSee('value="2" selected',false);

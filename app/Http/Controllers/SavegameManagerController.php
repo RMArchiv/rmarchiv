@@ -167,16 +167,24 @@ class SavegameManagerController extends Controller
     public function store(Request $request)
     {
         if (\Auth::check()) {
-            $this->validate($request, [
-                'slot'        => 'required|integer|min:1|max:15',
-                'file'        => 'required|file|max:47',
-                'gamefile_id' => 'required|integer',
-            ]);
+            // No-referrer is intentional for private saves. A prior download
+            // can be the session's previous URL, so never redirect back to it.
+            $fileId=filter_var($request->input('gamefile_id'),FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>4294967295]]);
+            $returnTo=$fileId ? action('SavegameManagerController@show',$fileId) : action('SavegameManagerController@index');
+            try {
+                $this->validate($request, [
+                    'slot'        => 'required|integer|min:1|max:15',
+                    'file'        => 'required|file|max:47',
+                    'gamefile_id' => 'required|integer',
+                ]);
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                throw $e->redirectTo($returnTo);
+            }
 
             GamesFile::findOrFail($request->input('gamefile_id'));
             $data = file_get_contents($request->file('file')->getRealPath());
             if (!is_string($data) || !str_starts_with($data, "\x0bLcfSaveData") || !\App\Services\SavegamePayload::validData(base64_encode($data))) {
-                return redirect()->back()->withErrors(['file' => __('app.invalid_savegame')]);
+                return redirect()->to($returnTo)->withInput($request->only('slot'))->withErrors(['file' => __('app.invalid_savegame')]);
             }
 
             if (PlayerHelper::getSavegameValidation($data) == true) {
