@@ -326,3 +326,8 @@ Beide CLOSED / DONE nach a24d02d8097e489523b0056d5c72677b7f3cc7c6 / CI 474637703
 
 ## 2026-12-05 — P05-02.06
 [#621](https://github.com/RMArchiv/rmarchiv/issues/621) IN_PROGRESS bis Remote-CI: Variante C entschieden durch Marcel am 2026-12-05, zentrale öffentliche Prüfsummenregel, Web Classic/Modern de/en/es mit Copy, v3 und v1 Dateifelder, Client-Inkrementalliste bewusst unverändert, API-Doku. Isoliert 4/597 und Regression 27/744 PASS, DEV Browser 36/36 mit tatsächlichem Clipboard und 3 API-Antworten PASS. Keine neue Archivmutation, keine historische Klassifizierung, kein Produktionsrelease.
+
+
+### Abschluss #621
+
+DONE/CLOSED nach 11a500bb / CI 47467526434 success (verify und rar-worker, 375 Tests / 22.340 Assertions). Variante C, entschieden durch Marcel am 2026-12-05. DEV 36/36 Browser mit Copy, 3 öffentliche API-Antworten, isoliert 4/597 und Regression 27/744. Keine Produktionsänderung. Parent #417 OPEN.
