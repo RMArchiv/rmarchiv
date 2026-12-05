@@ -335,3 +335,5 @@ DONE/CLOSED nach 11a500bb / CI 47467526434 success (verify und rar-worker, 375 T
 
 ## 2026-12-05 — P05-01 Abschlussabnahme
 [#622](https://github.com/RMArchiv/rmarchiv/issues/622) P05-01.03, Parent #416, Originalbelegbindung an aktuelle bestätigte Fixity-Beobachtung. #607/#608/#622 IN_PROGRESS bis Remote-CI; isolierte Regression 20/1025 PASS, reale lesende DEV 36/36 + 36 axe, additive Migration mit Vorher-/Nachher-Beleg. Positiver CI-Mehrkonten-Workflow mit 7 UI-Aktionen, History und Cleanup eingebunden, Ergebnis nach Push prüfen. #415 und #416 offen.
+
+[#623](https://github.com/RMArchiv/rmarchiv/issues/623) P05-02.07, deterministische byteidentische ZIP-Duplikat-Test-Fixture, IN_PROGRESS nach CI 47471945357. Reuse derselben ZIP-Bytes und echte Receipt-Assertions, lokal isoliert 6/265 PASS. Kein Anwendungslogikwechsel.

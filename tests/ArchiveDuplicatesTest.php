@@ -30,17 +30,23 @@ final class ArchiveDuplicatesTest extends TestCase
         $different=ArchiveFixtures::game($owner);
         $disk=Storage::disk('local');
         $disk->makeDirectory('games');
+        // Equal member text is not necessarily equal ZIP bytes: entry timestamps
+        // can differ across independent archive creation at a clock boundary.
+        $matchingBytes=ArchiveFixtures::zipBytes('matching archive');
+        $differentBytes=ArchiveFixtures::zipBytes('different archive');
         foreach ([$a,$b,$different] as $idx=>$game) {
             $name='games/duplicate-synthetic-'.$game['file'].'.zip';
-            $disk->put($name,ArchiveFixtures::zipBytes($idx===2?'different archive':'matching archive'));
+            $disk->put($name,$idx===2?$differentBytes:$matchingBytes);
             DB::table('games_files')->where('id',$game['file'])->update(['filename'=>$name]);
         }
         config(['preservation.fixity_enabled'=>true]);
         $fixity=app(ArchiveFixity::class);
         $receipts=[];
         foreach ([$a,$b,$different] as $idx=>$game) {
-            $fixity->check($game['file'],$this->key($idx+1));
-            $receipts[]=$fixity->check($game['file'],$this->key($idx+11));
+            $this->assertSame('reference',$fixity->check($game['file'],$this->key($idx+1))['status']);
+            $matched=$fixity->check($game['file'],$this->key($idx+11));
+            $this->assertSame('matched',$matched['status']);
+            $receipts[]=$matched;
         }
         return compact('owner','other','member','a','b','different','receipts','disk');
     }
