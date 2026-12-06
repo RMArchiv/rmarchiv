@@ -160,6 +160,8 @@ const readSaves=page=>page.evaluate(async path=>{
      'MV GameCanvas center has an unexpected in-frame overlay: '+JSON.stringify({
       hitTag:inner.hitTag,hitId:inner.hitId,emptyEngineErrorPrinter:inner.hitIsEmptyEngineErrorPrinter,errorShown:inner.errorShown
      }));
+    if(inner.hitIsEmptyEngineErrorPrinter)console.log('B1 GameCanvas center overlay: exact empty CoreScript ErrorPrinter (no engine error) PASS');
+    else console.log('B1 GameCanvas center target: '+JSON.stringify({hitTag:inner.hitTag,hitId:inner.hitId}));
     // Focus the iframe browsing context and use trusted keyboard input. Do not
     // rely on a canvas click at a coordinate which may be covered or stale.
     await iframe.focus();

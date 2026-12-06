@@ -507,3 +507,12 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 
 - [#684](https://github.com/RMArchiv/rmarchiv/issues/684) (Parent #663/#675/#415): B1-Canvas-Hit-Test. CI 47644864053 bestätigt als reguläres MIT-CoreScript-Overlay das leere engine-eigene `#ErrorPrinter` (z-index 99, 40px Höhe). Nur dieser konkrete Knoten ist bei fehlerfreiem Enginezustand und leerem Inhalt erlaubt; iframe-Fokus und trusted keyboard bleiben unverändert. #684 IN_PROGRESS bis neuer grüner Gesamt-CI. MV bleibt deaktiviert; #468 separat.
+
+
+## 2026-12-06 — B1 echte MV-Engine abgenommen / #653 Schutz unregistrierter Dateien
+
+[CI 47648737827](https://github.com/RMArchiv/rmarchiv/actions/runs/47648737827) auf `ba42583f` completed/success: genuine B1 MV `community-1.3b`, disabled/off/on, Member/Admin, echtes New Game/Bewegung/Heartbeat/End, Save-Menü, LZString/JsonEx, Reload/Continue, konto-getrennte persistierte Saves/terminale Receipts und Fixture-Cleanup PASS. #663/#675/#682/#683/#684 CLOSED; MV bleibt im Betrieb deaktiviert und #468 separat.
+
+#653 bleibt für reale unbekannte Altdateien und Nicht-P04-Abhängigkeiten offen. Der bekannte historische technische Scope ist abgenommen; #680/#681 sind synthetisch geschlossen. Zusätzliche Testregression in diesem Commit: unregistrierte private und öffentliche Dateien bleiben auch nach erfolgreicher isolierter physischer Kontolöschung bytegenau erhalten; keine Zuordnung oder Löschung. Vollständige CI dieses Commits erforderlich. Keine reale Bestandsinspektion/Produktionslöschung ohne Betreiberfreigabe.
+
+[#685](https://github.com/RMArchiv/rmarchiv/issues/685): orphaned SB Admin 2 gitlink ohne `.gitmodules` verursacht einen nicht-blockierenden actions/checkout-Cleanup-Warnhinweis; URL/Lizenz prüfen, nicht implizit fetch/entfernen.

@@ -367,6 +367,12 @@ final class P04PrivacyTest extends TestCase
         $this->attachment($a,$name,$la->id,'owned bytes');
         $foreignName='00000000-0000-4000-8000-000000000082.png';
         $this->attachment($b,$foreignName,$lb->id,'foreign bytes');
+        // Unregistered private/public bytes have no ownership evidence and must
+        // survive even a successful synthetic physical-account deletion.
+        $unregisteredPrivate='00000000-0000-4000-8000-000000000083.png';
+        Storage::disk(ContentAttachments::DISK)->put('images/'.$unregisteredPrivate,'unregistered private bytes');
+        $unregisteredPublic='attachments/ci-unregistered-public-083.png';
+        Storage::disk('local')->put($unregisteredPublic,'unregistered public bytes');
         $ownSave=ArchiveFixtures::savegame($a,$game['file'],3);
         $foreignSave=ArchiveFixtures::savegame($b,$game['file'],3);
         DB::table('sessions')->insert(['id'=>'ci-account-erasure-session','user_id'=>$a->id,'payload'=>'synthetic','last_activity'=>1]);
@@ -379,6 +385,9 @@ final class P04PrivacyTest extends TestCase
         $this->assertDatabaseCount('play_session_credits',0);
         $this->assertDatabaseMissing('games_savegames',['id'=>$ownSave]);
         Storage::disk(ContentAttachments::DISK)->assertMissing('images/'.$name);
+        $this->assertDatabaseMissing('content_attachments',['filename'=>$unregisteredPrivate]);
+        $this->assertSame('unregistered private bytes',Storage::disk(ContentAttachments::DISK)->get('images/'.$unregisteredPrivate));
+        $this->assertSame('unregistered public bytes',Storage::disk('local')->get($unregisteredPublic));
         $this->assertDatabaseHas('users',['id'=>$b->id]);
         $this->assertDatabaseHas('user_lists',['id'=>$lb->id,'is_public'=>true]);
         $this->assertDatabaseHas('games_files',['id'=>$game['file']]);
