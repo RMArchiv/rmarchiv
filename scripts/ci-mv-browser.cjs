@@ -194,13 +194,15 @@ let stage='setup';
     assert.equal((await request(page,time+'event','POST',fault.headers,JSON.stringify({session_key:fault.body.session_key,generation:fault.body.generation,sequence:faultTerminal.sequence+1,event:'heartbeat'}))).status,409);
     record('runtime-fault',faultTerminal);
     console.log('MV sandbox observable uncaught runtime error: zero-credit terminal receipt and no restart PASS');
-    stage='admin native tab close';
+    stage='admin native tab open';
     const opening=ctx.waitForEvent('page');
     await page.evaluate(()=>{window.open('about:blank','_blank');});
     const popup=await opening;
     assert.equal(await popup.opener(),page);
+    stage='admin native tab lifecycle start and heartbeat';
     const tab=await armLifecycle(popup);
     await sleep(2200);
+    stage='admin native tab browser disposal';
     // Browser-native unload: no synthetic events, no direct test close mutation.
     const closed=popup.waitForEvent('close',{timeout:15000});
     const countBefore=requests.filter(p=>p===time+'close').length;
@@ -208,15 +210,22 @@ let stage='setup';
     await closed;
     assert.ok(popup.isClosed()&&!page.isClosed());
     await page.bringToFront();
+    // Chromium's native beacon can outlive the popup and its observation on
+    // the context may arrive after the server receipt. Allow bounded delivery
+    // without generating a close request or granting any unconfirmed time.
+    stage='admin native tab terminal replay delivery';
     let terminal;
-    for(let i=0;i<8;i++){
+    const deadline=Date.now()+10000;
+    do{
      const replay=await request(page,time+'start','POST',tab.headers,JSON.stringify(tab.body));
      assert.equal(replay.status,200);
      terminal=replay.data.data;
-     if(terminal.state==='ended')break;
+     if(terminal.state==='ended'&&requests.filter(p=>p===time+'close').length>countBefore)break;
      await sleep(400);
-    }
+    }while(Date.now()<deadline);
+    stage='admin native tab exact terminal receipt';
     exactTerminal(terminal,tab.heartbeat);
+    stage='admin native tab context request observed';
     assert.ok(requests.filter(p=>p===time+'close').length>countBefore,'Native unload close not observed');
     record('tab-close',terminal);
     console.log('MV sandbox native tab close: terminal server replay and zero-credit tail PASS');
