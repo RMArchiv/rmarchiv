@@ -85,6 +85,10 @@ const readSaves=page=>page.evaluate(async path=>{
     assert.match(r.headers()['cache-control'],/no-store/);
     if(mode==='disabled'){assert.equal(await page.locator('#mv-frame').count(),0);return null;}
     stage=mode+' '+role+' save-load handshake';
+    const iframe=page.locator('#mv-frame');
+    assert.equal(await iframe.getAttribute('sandbox'),'allow-scripts');
+    const frame=await (await iframe.elementHandle()).contentFrame();
+    currentFrame=frame;
     assert.equal(loaded.status(),200,'Expected real version-bound save-load response');
     assert.equal(loading.status(),200,'Expected original fixture loading image');
     assert.equal(skin.status(),200,'Expected real window skin response');
@@ -93,13 +97,12 @@ const readSaves=page=>page.evaluate(async path=>{
      assert.ok(!('access-control-allow-credentials' in response.headers()));
      const headers=await response.request().allHeaders();
      assert.equal(headers.origin,'null');
-     assert.equal(headers['sec-fetch-mode'],'cors');
+     // The route-intercepted Playwright request omits optional Fetch Metadata.
+     // Require the independent actual loopback request proof, not an API guess.
+     assert.equal(response.headers()['x-rmarchiv-test-anonymous-image'],'origin-null-no-credentials');
+     assert.ok(headers['sec-fetch-mode']===undefined||headers['sec-fetch-mode']==='cors');
      assert.ok(!('cookie' in headers)&&!('authorization' in headers),'Anonymous runtime image must not send credentials');
     }
-    const iframe=page.locator('#mv-frame');
-    assert.equal(await iframe.getAttribute('sandbox'),'allow-scripts');
-    const frame=await (await iframe.elementHandle()).contentFrame();
-    currentFrame=frame;
     await frame.waitForFunction(()=>window.Utils?.RPGMAKER_NAME==='MV'&&window.Utils?.RPGMAKER_ENGINE==='community-1.3b'&&window.PIXI?.VERSION==='4.5.4',null,{timeout:25000});
     await page.waitForFunction(()=>document.querySelector('#mv-frame')?.dataset.runtimeState==='initialized',null,{timeout:15000});
     stage=mode+' '+role+' real title';

@@ -1,0 +1,9 @@
+# Übergabe — 2026-12-06 / P04-06
+
+- Status: IN_PROGRESS (#415, #663, #675, #682, #683); dev, Ausgang `dcbb4fde`, sauber. CI 47640286151 rot, RAR/PHPUnit/Restore/Builder und MV-Adapter PASS. Letzte grüne Gesamt-CI 47626804244.
+- Befund #682: B1 Bildanfrage Origin null, HTTP 200, kein Ressourcenfehler. Playwright allHeaders zeigte kein Sec-Fetch-Mode; optionales Browser-Metadatum ist nicht der Sicherheitsvertrag. CI-Proxy bestätigt direkt Origin null, keine Cookie/Authorization und CORS-Antwort ohne Credentials für die exakten beiden Bildpfade. Keine Headerwerte gespeichert, keine Änderung an Runtime/CSP/Autorisierung. Echte Pixel-/Canvas-/Sandbox-Assertions bleiben.
+- Befund #683: Legacy zweiter Login scheiterte nach erfolgreichem Member-Lauf und Logout. Exakte Ursache mangels alter Diagnose unbekannt. Neuer Tab im selben Kontext nach bestätigtem Logout und Disposal, tatsächliche HTTP-/Navigationsbelege, begrenzte Fehlerdiagnose. Keine Wiederholungen oder Änderung der ursprünglichen Account-/Save-/IDB-/Credit-/Cleanup-Anforderungen. Exakte Fixture-Bereinigung im alten Lauf PASS, Snapshot-Prüfung zu Recht rot wegen unverifiziertem Upload.
+- Dateien: scripts/ci-https-proxy.py, ci-mv-b1-browser.cjs, ci-legacy-player-browser.cjs. Keine Migration, Flags, neuen Fremdlizenzen oder Produktionsarbeiten. ADR-0004/0007/0015 unverändert.
+- Tests: git diff --check und DEV /login HTTP 200 PASS, keine Live-Schreibtests oder sichtbare UI-Änderung. Neue Gesamt-CI erforderlich.
+- Blocker: B1 vollständige Abnahme noch offen, #653 unbekannte Bestände/Nicht-P04-Abhängigkeiten; #647/#677/#652 Betreiberpunkte Marcel; #646/#468 separate Freigaben. Rückrolle gezielter Revert auf dev, keine Datenänderung.
+- Nächste Aktion: kurze gh run view bis Endergebnis; Fehler beheben, nach Grün B1-Abnahme dokumentieren, danach #653 Restpunkte.

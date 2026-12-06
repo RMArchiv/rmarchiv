@@ -11,6 +11,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const proof=[];
 let stage='setup';
+const authDiagnostics=[];
+const networkCode=s=>String(s??'').match(/(?:net::)?ERR_[A-Z_]+/)?.[0]??'unclassified';
 (async()=>{
  const browser=await chromium.launch({args:['--host-resolver-rules=MAP dev.rmarchiv.de 127.0.0.1, MAP * ~NOTFOUND','--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=dev.rmarchiv.de:8443;<-loopback>','--ignore-certificate-errors-spki-list='+pin,'--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try {
@@ -25,10 +27,22 @@ let stage='setup';
    if(!['GET','HEAD'].includes(req.method()))return r.abort();
    return r.continue();
   });
-  const page=await ctx.newPage();
-  page.on('dialog',d=>d.dismiss());
   const messages=[];
-  page.on('console',m=>{if(/Loaded Map|Loading Save|Saving|Error/.test(m.text()))messages.push(m.text().slice(0,200));});
+  const newPage=async()=>{
+   const tab=await ctx.newPage();
+   tab.on('dialog',d=>d.dismiss());
+   tab.on('console',m=>{if(/Loaded Map|Loading Save|Saving|Error/.test(m.text()))messages.push(m.text().slice(0,200));});
+   tab.on('response',r=>{
+    const u=new URL(r.url());
+    if(u.origin===origin&&['/login','/logout'].includes(u.pathname)&&authDiagnostics.length<20)authDiagnostics.push([u.pathname,r.request().method(),r.status()]);
+   });
+   tab.on('requestfailed',r=>{
+    const u=new URL(r.url());
+    if(u.origin===origin&&['/login','/logout','/'].includes(u.pathname)&&authDiagnostics.length<20)authDiagnostics.push([u.pathname,r.method(),networkCode(r.failure()?.errorText)]);
+   });
+   return tab;
+  };
+  let page=await newPage();
   const launch=async(path,map)=>{
    messages.length=0;
    const res=await page.goto(origin+path,{waitUntil:'domcontentloaded'});
@@ -98,10 +112,15 @@ let stage='setup';
   let previousScope,previousHash;
   for(const [role,map] of [['member',4],['admin',5]]){
    stage=role+' login';
-   await page.goto(origin+'/login');
+   const loginPage=await page.goto(origin+'/login',{waitUntil:'domcontentloaded'});
+   assert.equal(loginPage.status(),200);
    await page.locator('#email').fill(f.accounts[role].email);
    await page.locator('#password').fill(f.password);
-   await Promise.all([page.waitForNavigation(),page.locator('form[action$="/login"] button[type=submit]').click()]);
+   stage=role+' login submission';
+   const login=page.waitForResponse(r=>new URL(r.url()).origin===origin&&new URL(r.url()).pathname==='/login'&&r.request().method()==='POST');
+   const [loginResponse]=await Promise.all([login,page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('form[action$="/login"] button[type=submit]').click()]);
+   assert.equal(loginResponse.status(),302);
+   assert.equal(await page.locator('form[action$="/login"]').count(),0);
    stage=role+' actual new game';
    // Dedicated original synthetic LCF map with ordinary save permission.
    await launch(path+'?new-game&start-map-id='+map,map);
@@ -209,13 +228,21 @@ let stage='setup';
    proof.push({role,id,hash:sha(generated),key:receipt.session_key,seconds:receipt.seconds,sequence:receipt.sequence});
    previousScope=scope;previousHash=sha(generated);
    stage=role+' logout';
-   const logout=page.waitForResponse(r=>new URL(r.url()).pathname==='/logout'&&r.request().method()==='POST');
+   const logout=page.waitForResponse(r=>new URL(r.url()).origin===origin&&new URL(r.url()).pathname==='/logout'&&r.request().method()==='POST');
+   const redirected=page.waitForURL(origin+'/',{waitUntil:'domcontentloaded'});
    await page.locator('form[action$="/logout"]').evaluate(form=>form.requestSubmit());
-   assert.equal((await logout).status(),302);
-   await page.waitForURL(origin+'/');
+   const [logoutResponse]=await Promise.all([logout,redirected]);
+   assert.equal(logoutResponse.status(),302);
    console.log(role+': actual engine new game, local save/download, local reload, tracked heartbeat/end, version isolation and explicit server upload/resume PASS');
+   // Same context preserves IndexedDB and cookies; do not reuse a completed
+   // WASM document with pending navigation/unload work for the next login.
+   if(role==='member'){
+    stage='member completed tab disposal';
+    await page.close();
+    page=await newPage();
+   }
   }
   await ctx.close();
   fs.writeFileSync(process.argv[3],JSON.stringify(proof),{flag:'wx',mode:0o600});
  } finally {await browser.close();}
-})().catch(e=>{console.error('Legacy stage: '+stage+' ('+e.name+')');process.exitCode=1;});
+})().catch(e=>{console.error('Legacy stage: '+stage+' ('+e.name+', '+networkCode(e.message)+') auth observations '+JSON.stringify(authDiagnostics));process.exitCode=1;});
