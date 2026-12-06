@@ -555,3 +555,8 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 ## 2026-12-06 — #615 isolierte Upgradeprobe
 
 #615: ERROR 1558 im echten synthetischen 11.2.2→13.0.2-Wechsel nachgewiesen; `mariadb-upgrade --force` repariert Systemtabellen, Routine/Metadaten wieder nutzbar. Neue CI-Probe inklusive Vor-Upgrade-Dump, Neustart und logischem Rollback; Remote-CI ausstehend. Tatsächliche DEV-Wartung separat nach Backup-/Restore-Freigabe; kein PROD-Zugriff.
+
+
+## 2026-12-06 — #618 / #686 Fixture-Dateiidentität
+
+[#686](https://github.com/RMArchiv/rmarchiv/issues/686) Kind von #618: aktive und unterbrochene Fixture-Bereinigung an aufgezeichnete Dateiidentität binden, abgeschlossenes Cleanup kann keine künftigen Bytes legitimieren. Isolierte Negativtests, Audit-/Retry-/Browsernachweis nach Cleanup ergänzt; Remote-CI ausstehend. #618 Live-Rest erst nach #617.

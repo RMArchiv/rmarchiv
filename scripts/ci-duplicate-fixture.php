@@ -79,14 +79,22 @@ if ($mode === 'setup') {
     requireFixture(!DB::table('games_files')->whereIn('id', $ids)->exists()
         && !DB::table('archive_file_checks')->whereIn('gamefile_id', $ids)->exists()
         && !DB::table('archive_duplicate_reviews')->whereIn('left_file_id', $ids)->orWhereIn('right_file_id', $ids)->exists()
-        && DB::table('qa_duplicate_fixture_events')->count() === 2, 'Cleanup evidence mismatch.');
+        && DB::table('qa_duplicate_fixture_events')->count() === 3, 'Cleanup evidence mismatch.');
     foreach ([3794, 3795] as $id) {
         requireFixture(!Storage::disk('local')->exists('games/RMArchiv-QA-TEST-duplicate-612-'.$id.'.zip'), 'Synthetic bytes remain.');
     }
-    $audit = DB::table('qa_duplicate_fixture_events')->where('action', 'cleaned')->first();
+    $audit = DB::table('qa_duplicate_fixture_events')->where('action', 'cleaned')->orderBy('id')->first();
     $evidence = json_decode($audit->evidence, true, 512, JSON_THROW_ON_ERROR);
-    requireFixture(count($evidence['reviews']) === 1 && count($evidence['checks']) === 2, 'Removed evidence not preserved.');
-    unlink($path);
+    requireFixture($evidence['phase'] === 'sql_committed' && count($evidence['reviews']) === 1
+        && count($evidence['checks']) === 2 && count($evidence['files']) === 2
+        && isset($evidence['files'][0]['identity']['ino'], $evidence['files'][1]['identity']['ino']), 'Removed evidence not preserved.');
+    $completed = DB::table('qa_duplicate_fixture_events')->orderByDesc('id')->first();
+    requireFixture($completed->action === 'cleaned'
+        && json_decode($completed->evidence, true, 512, JSON_THROW_ON_ERROR)['phase'] === 'bytes_removed',
+        'Physical cleanup completion not recorded.');
+    requireFixture(Artisan::call('qa:duplicate-fixture', ['--cleanup' => true, '--force' => true]) === 0
+        && DB::table('qa_duplicate_fixture_events')->count() === 3, 'Cleanup retry must be idempotent.');
+    // Keep the disposable browser config until the post-cleanup UI proof removes it.
     echo "Isolated duplicate fixture cleaned: zero versions, receipts or reviews remain, audit retained.\n";
 } else {
     throw new RuntimeException('Expected setup or cleanup.');

@@ -67,6 +67,22 @@ final class QaDuplicateFixtureLifecycle
             && file_get_contents($path) === $this->bytes();
     }
 
+    private function identity(string $path): ?array
+    {
+        clearstatcache(true, $path);
+        $stat = @lstat($path);
+        if (!is_array($stat) || ($stat['mode'] & 0170000) !== 0100000 || $stat['nlink'] !== 1) {
+            return null;
+        }
+        return array_intersect_key($stat, array_flip(['dev', 'ino', 'ctime', 'mtime']));
+    }
+
+    private function ownsRecordedFile(string $path, ?array $identity): bool
+    {
+        return $identity !== null && $this->identity($path) === $identity
+            && $this->ownedBytes($path) && $this->identity($path) === $identity;
+    }
+
     private function assertParents(): array
     {
         $games = DB::table('games')->whereIn('id', array_keys(self::GAMES))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -136,13 +152,21 @@ final class QaDuplicateFixtureLifecycle
                 if ($cleanup) {
                     if (!$active) {
                         $this->require(!$this->reservedRows()->exists(), 'Unexpected reserved database rows; refusing cleanup.');
-                        foreach ($paths as $path) {
+                        $pending = $latest && $latest->action === 'cleaned'
+                            && ($evidence['phase'] ?? null) === 'sql_committed';
+                        $identities = [];
+                        foreach ($evidence['files'] ?? [] as $entry) {
+                            $identities[$entry['game_id']] = $entry['identity'] ?? null;
+                        }
+                        foreach ($paths as $game => $path) {
                             if ($this->exists($path)) {
-                                $this->require($latest && $latest->action === 'cleaned' && $this->ownedBytes($path),
+                                $this->require($pending
+                                    && $this->ownsRecordedFile($path, $identities[$game] ?? null),
                                     'Unowned reserved file; refusing cleanup.');
                             }
                         }
-                        return ['changed' => false, 'cleanup_paths' => $paths, 'mode' => $force ? 'apply' : 'dry-run'];
+                        return ['changed' => false, 'cleanup_paths' => $paths, 'cleanup_identities' => $identities,
+                            'finalize_cleanup' => $pending, 'mode' => $force ? 'apply' : 'dry-run'];
                     }
                     $ids = $this->verifyActive($evidence, $paths);
                     $reviews = DB::table('archive_duplicate_reviews')->whereIn('left_file_id', $ids)
@@ -163,17 +187,22 @@ final class QaDuplicateFixtureLifecycle
                         // Only the recorded synthetic IDs and their marked review may be removed.
                         // Preserve exact receipts/review in the lifecycle audit before removal.
                         $checks = DB::table('archive_file_checks')->whereIn('gamefile_id', $ids)->get();
-                        $this->audit('cleaned', ['files' => $evidence['files'], 'checks' => $checks->all(), 'reviews' => $reviews->all()]);
+                        $this->audit('cleaned', ['phase' => 'sql_committed', 'files' => $evidence['files'],
+                            'checks' => $checks->all(), 'reviews' => $reviews->all()]);
                         DB::table('archive_duplicate_reviews')->whereIn('id', $reviews->pluck('id'))->delete();
                         DB::table('archive_file_checks')->whereIn('gamefile_id', $ids)->delete();
                         $this->require(DB::table('games_files')->whereIn('id', $ids)->delete() === 2, 'Fixture rows changed during cleanup.');
                     }
-                    return ['changed' => $force, 'cleanup_paths' => $paths, 'mode' => $force ? 'apply' : 'dry-run', 'files' => $ids, 'reviews' => $reviews->count()];
+                    return ['changed' => $force, 'cleanup_paths' => $paths,
+                        'cleanup_identities' => array_column($evidence['files'], 'identity', 'game_id'),
+                        'finalize_cleanup' => $force,
+                        'mode' => $force ? 'apply' : 'dry-run', 'files' => $ids, 'reviews' => $reviews->count()];
                 }
                 if ($active) {
                     $ids = $this->verifyActive($evidence, $paths);
                     return ['mode' => $force ? 'apply' : 'dry-run', 'changed' => false, 'files' => $ids];
                 }
+                $this->require(($evidence['phase'] ?? null) !== 'sql_committed', 'Finish the previous cleanup before creating another fixture.');
                 $this->require(!$this->reservedRows()->exists(), 'Reserved database rows already exist without an active audit.');
                 foreach ($paths as $path) {
                     $this->require(!$this->exists($path), 'Reserved file already exists; refusing overwrite.');
@@ -196,7 +225,10 @@ final class QaDuplicateFixtureLifecycle
                     } finally {
                         fclose($fp);
                     }
-                    $this->require($this->ownedBytes($path), 'Fixture file verification failed.');
+                    $recordedIdentity = $this->identity($path);
+                    $this->require($recordedIdentity !== null && $recordedIdentity['dev'] === $identity['dev']
+                        && $recordedIdentity['ino'] === $identity['ino']
+                        && $this->ownsRecordedFile($path, $recordedIdentity), 'Fixture file verification failed.');
                     $fileId = DB::table('games_files')->insertGetId([
                         'game_id' => $id, 'filesize' => strlen($this->bytes()), 'extension' => 'zip',
                         'release_type' => 1, 'release_version' => self::MARKER,
@@ -207,7 +239,8 @@ final class QaDuplicateFixtureLifecycle
                     ]);
                     $receipt = $this->fixity->check($fileId, (string) Str::uuid());
                     $this->require($receipt['status'] === 'reference', 'Real synthetic fixity observation failed.');
-                    $files[] = ['game_id' => (int) $id, 'file_id' => (int) $fileId, 'check_id' => $receipt['id']];
+                    $files[] = ['game_id' => (int) $id, 'file_id' => (int) $fileId, 'check_id' => $receipt['id'],
+                        'identity' => $recordedIdentity];
                 }
                 $this->verifyActive(['files' => $files], $paths);
                 $this->audit('created', ['files' => $files]);
@@ -237,14 +270,20 @@ final class QaDuplicateFixtureLifecycle
         if ($cleanup && $force) {
             // SQL is already committed. A failed unlink is recoverable by repeating
             // cleanup against the retained audit, never by deleting unknown files.
-            foreach ($result['cleanup_paths'] as $path) {
+            foreach ($result['cleanup_paths'] as $game => $path) {
                 if ($this->exists($path)) {
-                    $this->require($this->ownedBytes($path) && @unlink($path) && !$this->exists($path),
+                    $this->require($this->ownsRecordedFile($path, $result['cleanup_identities'][$game] ?? null)
+                        && @unlink($path) && !$this->exists($path),
                         'Database cleanup committed but reserved byte cleanup needs retry.');
                 }
             }
+            if ($result['finalize_cleanup']) {
+                // A completed lifecycle never authorizes removal of any future
+                // byte-identical file at the reserved path.
+                $this->audit('cleaned', ['phase' => 'bytes_removed']);
+            }
         }
-        unset($result['cleanup_paths']);
+        unset($result['cleanup_paths'], $result['cleanup_identities'], $result['finalize_cleanup']);
         return $result;
     }
 
@@ -268,7 +307,7 @@ final class QaDuplicateFixtureLifecycle
                 && $row->release_version === self::MARKER && (int) $row->forbidden === 1 && $row->deleted_at === null
                 && $check && (int) $check->id === $entry['check_id'] && $check->status === 'reference'
                 && $check->sha256 === hash('sha256', $this->bytes()) && (int) $check->byte_size === strlen($this->bytes())
-                && $this->ownedBytes($paths[$game]), 'Fixture evidence or ownership mismatch.');
+                && $this->ownsRecordedFile($paths[$game], $entry['identity'] ?? null), 'Fixture evidence or ownership mismatch.');
         }
         $this->require(!DB::table('archive_file_checks')
             ->whereNotIn('gamefile_id', $ids)->where('sha256', hash('sha256', $this->bytes()))

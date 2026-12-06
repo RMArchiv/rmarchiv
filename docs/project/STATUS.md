@@ -673,3 +673,8 @@ Keine offenen Child-Codeissues für P04-04/05 verbleiben. #415 bleibt IN_PROGRES
 ## 2026-12-06 — #615 MariaDB-Systemtabellen (unabhängiger ADR-0007-Schnitt)
 
 Realer isolierter 11.2.2 → 13.0.2 Wechsel ohne Systemtabellenupgrade reproduziert ERROR 1558 bei Routine-Metadaten und Routine-Dump (21 statt 22 Spalten). `mariadb-upgrade --force` auf dem ausschließlich synthetischen Testvolume erfolgreich; Prozedur (42) und Metadaten wieder lesbar. Testvolume entfernt; DEV `/login` 200. Neuer gepinnter CI-Upgrade-/Restart-/Rollback-Test in `scripts/ci-mariadb-1558.py`, Remote-Nachweis ausstehend. #615 IN_PROGRESS; tatsächliche DEV-Wartung separat mit Snapshot/Restore und Betreiberfreigabe, PROD unbekannt/unberührt. [Handoff](handoffs/2026-12-06-P01-04-mariadb-1558.md). Danach #618, #617; #415 und alle Freigabegates unverändert.
+
+
+## 2026-12-06 — #618 / #686 Fixture-Lifecycle-Identität
+
+#615: neuer isolierter Upgrade-Job in CI 47671838321 success, Gesamt-CI noch ausstehend. #618/#686: exklusive Anlage bindet die Dateisystemidentität an den Audit-Beleg; Bytegleichheit allein genügt weder aktiver noch unterbrochener Bereinigung. Separater append-only Abschlussbeleg verhindert spätere Löschung gleichlautender neuer Dateien. Zwei isolierte Negativtests, CI-Cleanup-Retry und positiver Browser-Read-only-Nachweis nach Cleanup ergänzt; 12er Review-Matrix unverändert. PHP-Lint/diff --check und DEV /login 200. Gesamt-CI ausstehend; Live-Paar weiterhin erst nach #617-Schutzabnahme, keine DEV-Bestandsmutation. [Handoff](handoffs/2026-12-06-P05-02-duplicate-cleanup-identity.md). #415 unverändert.

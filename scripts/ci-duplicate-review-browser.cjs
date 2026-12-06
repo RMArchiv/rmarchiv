@@ -6,6 +6,7 @@ if(process.env.GITHUB_ACTIONS!=='true'||process.env.RMARCHIV_TEST_ISOLATED!=='1'
 const origin='https://dev.rmarchiv.de:8443';
 (async()=>{
  const credentials=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+ const cleaned=process.argv[3]==='--cleaned';
  assert.match(credentials.pair,/^[1-9]\d*-[1-9]\d*$/);
  const [left,right]=credentials.pair.split('-');
  const path='/preservation/duplicates';
@@ -20,7 +21,7 @@ const origin='https://dev.rmarchiv.de:8443';
    const u=new URL(r.request().url()),method=r.request().method();
    if(u.origin!==origin)return r.abort();
    if(method==='GET'||method==='HEAD'||(method==='POST'&&u.pathname==='/login'))return r.continue();
-   if(armed&&method==='POST'&&u.pathname===reviewPath&&posts===0){
+   if(!cleaned&&armed&&method==='POST'&&u.pathname===reviewPath&&posts===0){
     const data=new URLSearchParams(r.request().postData()??'');
     if(data.get('revision')!=='0'||data.get('decision')!=='needs_investigation'||data.get('reason')!==reason||data.get('confirm')!=='1')return r.abort();
     posts++;
@@ -40,6 +41,14 @@ const origin='https://dev.rmarchiv.de:8443';
   assert.equal(response.status(),200);
   assert.equal(response.headers()['x-rmarchiv-test-proxy'],'loopback-only');
   const pair=page.locator('[data-duplicate-pair="'+credentials.pair+'"]');
+  if(cleaned){
+   assert.equal(await pair.count(),0);
+   assert.equal(await page.locator('form[action$="'+reviewPath+'"]').count(),0);
+   assert.equal(posts,0);
+   fs.unlinkSync(process.argv[2]);
+   console.log('Isolated UI after cleanup: exact synthetic pair and review action absent; no review POST.');
+   return;
+  }
   assert.equal(await pair.count(),1);
   const title=await pair.locator('h3').innerText();
   assert.ok(title.includes('RMArchiv-QA-TEST-570 GAME')&&title.includes('RMArchiv-QA-TEST-581 VOTE ONLY'));
