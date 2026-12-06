@@ -569,3 +569,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 #689: reservierte QA-Shout-Marker auf normalem POST vor Persistenz und Obyx zurückweisen; Regression für Cache und öffentliche Alternativpfade. Keine DEV-Schreibtests. #617 tatsächliche Überführung weiterhin gesperrt.
 
 #691 (Parent #615): kalte Kopie des bereits inkompatiblen Datadirs, isolierte Clone-Reparatur und vollständige Restore-Probe, operatorseitiges Runbook. DEV-Wartung ausdrücklich nicht freigegeben. #690 (Parent #617): historische Matrix und abgesicherte Überführung nur isoliert, DEV-Dry-Run erlaubt.
+
+#615: autorisierte DEV-Wartung 2026-12-06 nach vollständiger kalter Sicherung, isoliertem Rollback, vollständigem Vorab-Dump/Restore. 8 Upgradephasen OK, 22 mysql.proc-Spalten, 53 Systemroutinen, 89/89 Tabellenprüfsummen über Original-Neustart und Vor-/Nach-Restore gleich. DEV Browser 210 Layouts/22 Seiten erfolgreich. Runbook enthält Evidenz. Remote-CI des Abnahmecommits ausstehend; keine Produktion und keine tatsächliche #617-Überführung.
