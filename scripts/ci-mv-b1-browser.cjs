@@ -14,15 +14,24 @@ const base='/playermv/'+f.file+'/play', saves='/mv-player/'+f.file+'/saves', tim
 const proof={};
 let stage='setup', currentFrame=null;
 const diagnostics=[], resourceErrors=[];
+const bootMembers=[...['Actors','Classes','Skills','Items','Weapons','Armors','Enemies','Troops','States','Animations','Tilesets','CommonEvents','System','MapInfos'].map(n=>'data/'+n+'.json'),...['Window','Loading','IconSet','Balloon','Shadow1','Shadow2','Damage','States','Weapons1','Weapons2','Weapons3','ButtonSet'].map(n=>'img/system/'+n+'.png'),'img/titles1/B1Title.png'];
 // Never log the launch capability or an arbitrary request URL.
 const fixtureMember=url=>{
  const u=new URL(url), prefix='/mv-runtime/'+f.file+'/';
  if(u.origin!==origin||!u.pathname.startsWith(prefix))return null;
- const member=u.pathname.slice(prefix.length).split('/').slice(1).join('/');
- return /^(?:data\/[A-Za-z0-9]+\.json|img\/[A-Za-z0-9]+\/[A-Za-z0-9_$%.-]+\.png|js\/[A-Za-z0-9_./-]+\.js)$/.test(member)?member:null;
+ let member;
+ try{member=decodeURIComponent(u.pathname.slice(prefix.length).split('/').slice(1).join('/'));}catch(_){return null;}
+ return /^(?:data\/[A-Za-z0-9]+\.json|img\/[A-Za-z0-9]+\/[A-Za-z0-9_$.-]+\.png|js\/[A-Za-z0-9_./-]+\.js|audio\/[A-Za-z0-9]+\/[A-Za-z0-9_.-]+\.(?:ogg|m4a|wav|mp3)|fonts\/[A-Za-z0-9_.-]+\.(?:ttf|otf|woff2?))$/.test(member)?member:null;
 };
 const scrub=s=>String(s).replace(/https?:\/\/[^\s<>"']+/g,'[url]').replace(/\/mv-runtime\/[^\s<>"']+/g,'[runtime]').replace(/[a-f0-9]{24,}/gi,'[redacted]').slice(0,250);
-const scene=(frame,name)=>frame.waitForFunction(name=>window.SceneManager?._scene?.constructor?.name===name&&SceneManager.isCurrentSceneStarted()&&SceneManager._scene.isActive(),name,{timeout:35000});
+const scene=async(frame,name)=>{
+ const result=await frame.waitForFunction(name=>{
+  if(window.Graphics?._errorShowed||window.SceneManager?._stopped)return 'engine stopped';
+  return window.SceneManager?._scene?.constructor?.name===name&&SceneManager.isCurrentSceneStarted()&&SceneManager._scene.isActive()?'ready':false;
+ },name,{timeout:35000});
+ assert.equal(await result.jsonValue(),'ready','Real MV engine must not stop before '+name);
+ await result.dispose();
+};
 const command=(frame,symbol)=>frame.waitForFunction(symbol=>SceneManager._scene?._commandWindow?.isOpenAndActive()&&SceneManager._scene._commandWindow.currentSymbol()===symbol,symbol,{timeout:10000});
 const position=frame=>frame.evaluate(()=>[$gamePlayer.x,$gamePlayer.y]);
 const readSaves=page=>page.evaluate(async path=>{
@@ -50,9 +59,11 @@ const readSaves=page=>page.evaluate(async path=>{
    const requests=[];
    ctx.on('request',r=>{const u=new URL(r.url());if(r.method()==='POST'&&u.origin===origin&&u.pathname.startsWith(time))requests.push(u.pathname);});
    const page=await ctx.newPage();
-   page.on('response',r=>{const member=fixtureMember(r.url());if(member&&r.status()>=400&&resourceErrors.length<20)resourceErrors.push([member,r.status()]);});
+   const seen=new Set();
+   page.on('response',r=>{const member=fixtureMember(r.url());if(!member)return;if(r.status()===200)seen.add(member);else if(r.status()>=400&&resourceErrors.length<20)resourceErrors.push([member,r.status()]);});
+   page.on('console',m=>{if(['error','warning'].includes(m.type())&&diagnostics.length<30)diagnostics.push(scrub(m.type()+': '+m.text()));});
    page.on('requestfailed',r=>{const member=fixtureMember(r.url());if(member&&resourceErrors.length<20)resourceErrors.push([member,'request failed']);});
-   page.on('pageerror',e=>{if(diagnostics.length<8)diagnostics.push(scrub(e.name+': '+e.message));});
+   page.on('pageerror',e=>{if(diagnostics.length<30)diagnostics.push(scrub(e.name+': '+e.message));});
    await page.goto(origin+'/login');
    await page.locator('#email').fill(f.accounts[role].email);
    await page.locator('#password').fill(f.password);
@@ -61,19 +72,30 @@ const readSaves=page=>page.evaluate(async path=>{
    const press=async k=>{await page.keyboard.press(k,{delay:100});await sleep(100);};
    const launch=async()=>{
     stage=mode+' '+role+' launch';
+    seen.clear();resourceErrors.length=0;diagnostics.length=0;currentFrame=null;
+    const skinResponse=mode==='disabled'?null:page.waitForResponse(r=>fixtureMember(r.url())==='img/system/Window.png',{timeout:25000});
     const loadingImage=mode==='disabled'?null:page.waitForResponse(r=>fixtureMember(r.url())==='img/system/Loading.png',{timeout:25000});
     const load=mode==='disabled'?null:page.waitForResponse(r=>{
      const u=new URL(r.url());
      return u.origin===origin&&u.pathname===saves&&u.search===''&&r.request().method()==='POST';
     },{timeout:25000});
     // Register before navigation so a fast handshake cannot escape observation.
-    const [r,loaded,loading]=await Promise.all([page.goto(origin+base,{waitUntil:'domcontentloaded'}),load,loadingImage]);
+    const [r,loaded,loading,skin]=await Promise.all([page.goto(origin+base,{waitUntil:'domcontentloaded'}),load,loadingImage,skinResponse]);
     assert.equal(r.status(),mode==='disabled'?503:200);
     assert.match(r.headers()['cache-control'],/no-store/);
     if(mode==='disabled'){assert.equal(await page.locator('#mv-frame').count(),0);return null;}
     stage=mode+' '+role+' save-load handshake';
     assert.equal(loaded.status(),200,'Expected real version-bound save-load response');
     assert.equal(loading.status(),200,'Expected original fixture loading image');
+    assert.equal(skin.status(),200,'Expected real window skin response');
+    for(const response of [loading,skin]){
+     assert.equal(response.headers()['access-control-allow-origin'],'*');
+     assert.ok(!('access-control-allow-credentials' in response.headers()));
+     const headers=await response.request().allHeaders();
+     assert.equal(headers.origin,'null');
+     assert.equal(headers['sec-fetch-mode'],'cors');
+     assert.ok(!('cookie' in headers)&&!('authorization' in headers),'Anonymous runtime image must not send credentials');
+    }
     const iframe=page.locator('#mv-frame');
     assert.equal(await iframe.getAttribute('sandbox'),'allow-scripts');
     const frame=await (await iframe.elementHandle()).contentFrame();
@@ -87,6 +109,9 @@ const readSaves=page=>page.evaluate(async path=>{
     assert.equal(await frame.evaluate(()=>Graphics.isWebGL()),false,'Expected genuine MV canvas renderer');
     const first=await frame.evaluate(()=>Graphics.frameCount);
     await frame.waitForFunction(n=>Graphics.frameCount>n+3,first);
+    // Real core reads the window skin and draws the title, not a simulated canvas.
+    assert.deepEqual(await frame.evaluate(()=>({color:ImageManager.loadSystem('Window').getPixel(102,150),anonymous:Graphics._loadingImage.crossOrigin,readable:Graphics._canvas.getContext('2d').getImageData(0,0,1,1).data.length,font:Graphics.isFontLoaded('GameFont')})),{color:'#f0f5fa',anonymous:'anonymous',readable:4,font:true});
+    assert.deepEqual(bootMembers.filter(n=>!seen.has(n)),[],'Missing actual boot resource responses');
     assert.deepEqual(await frame.evaluate(async()=>{
       const checks={};
       for(const [name,fn] of Object.entries({parent:()=>parent.document.body,cookie:()=>document.cookie,storage:()=>localStorage.length,indexedDB:()=>indexedDB.open('forbidden')})){
@@ -107,7 +132,7 @@ const readSaves=page=>page.evaluate(async path=>{
     assert.equal(await frame.evaluate(()=>document.hasFocus()&&!document.hidden),true);
    };
    const move=async(frame)=>{
-    await frame.waitForFunction(()=>SceneManager._scene.isActive()&&!SceneManager._scene.isBusy()&&!$gamePlayer.isMoving());
+    await frame.waitForFunction(()=>SceneManager._scene.isActive()&&!SceneManager._scene.isBusy()&&!$gamePlayer.isMoving()&&$gamePlayer.canMove());
     const old=await position(frame);
     await press(key);
     await frame.waitForFunction(old=>$gamePlayer.x!==old[0]||$gamePlayer.y!==old[1],old,{timeout:10000});
@@ -125,6 +150,9 @@ const readSaves=page=>page.evaluate(async path=>{
    assert.equal(await frame.evaluate(()=>$gameMap.mapId()),1);
    assert.deepEqual(await position(frame),[3,3]);
    await move(frame);
+   assert.deepEqual(['data/Map001.json','img/tilesets/B1Ground.png','img/characters/$B1Hero.png'].filter(n=>!seen.has(n)),[],'Missing actual map resource responses');
+   assert.ok(!Array.from(seen).some(n=>/^(audio|fonts)\//.test(n)),'Silent fixture must use no audio or font network files');
+   assert.deepEqual(resourceErrors,[],'Unexpected fixture resource errors');
    const panel=page.locator('[data-mv-playtime]');
    if(mode==='off'){
     assert.equal(await panel.count(),0);
@@ -161,6 +189,8 @@ const readSaves=page=>page.evaluate(async path=>{
     await press('ArrowDown');
    }
    await command(frame,'save');await press('Enter');
+   assert.ok(seen.has('img/faces/B1Face.png'),'Expected actual actor face response');
+   assert.deepEqual(resourceErrors,[],'Unexpected fixture resource errors during save menu');
    await scene(frame,'Scene_Save');
    await frame.waitForFunction(()=>SceneManager._scene._listWindow?.isOpenAndActive()&&SceneManager._scene.savefileId()===1);
    const saving=page.waitForResponse(r=>new URL(r.url()).pathname===saves+'/1'&&r.request().method()==='POST',{timeout:20000});
@@ -186,6 +216,9 @@ const readSaves=page=>page.evaluate(async path=>{
    assert.deepEqual(await position(frame),savedPosition);
    assert.equal(await frame.evaluate(()=>$gameSystem.saveCount()),1);
    assert.equal((await readSaves(page))[1],saved);
+   assert.deepEqual(['data/Map001.json','img/tilesets/B1Ground.png','img/characters/$B1Hero.png','img/faces/B1Face.png'].filter(n=>!seen.has(n)),[],'Missing actual continue resource responses');
+   assert.ok(!Array.from(seen).some(n=>/^(audio|fonts)\//.test(n)));
+   assert.deepEqual(resourceErrors,[],'Unexpected fixture resource errors during continue');
    proof[role]={position:savedPosition,hash:createHash('sha256').update(saved).digest('hex'),key:receipt.session_key,seconds:receipt.seconds,sequence:receipt.sequence};
    retained[role]={page,saved};
    console.log('B1 '+role+': actual MV new game, movement, heartbeat, save menu, LZString/JsonEx, reload/continue PASS');

@@ -31,6 +31,7 @@ final class MvPlayerIsolationTest extends TestCase
         $zip->addFromString('www/index.html', '<p id="untrusted-fixture">Synthetic MV frame</p>');
         $zip->addFromString('www/js/fixture.js', '/* fixture script */');
         $zip->addFromString('www/data/fixture.json', '{"fixture":true}');
+        $zip->addFromString('www/img/system/Window.png', 'synthetic image response bytes');
         $zip->addFromString('www/other.html', '<p>Non-entry HTML fixture</p>');
         $this->assertTrue($zip->close());
         DB::table('games_files')->where('id', $game['file'])->update(['filename' => $path]);
@@ -76,6 +77,12 @@ final class MvPlayerIsolationTest extends TestCase
         $this->assertStringContainsString('connect-src ', $res->headers->get('Content-Security-Policy'));
         $this->get($base.'/js/fixture.js')->assertOk()->assertHeader('Content-Type','application/javascript');
         $this->get($base.'/data/fixture.json')->assertOk()->assertJson(['fixture'=>true]);
+        $image=$this->get($base.'/img/system/Window.png',['Origin'=>'null'])->assertOk()
+            ->assertHeader('Content-Type','image/png')->assertHeader('Access-Control-Allow-Origin','*')
+            ->assertHeaderMissing('Access-Control-Allow-Credentials')->assertHeaderMissing('Set-Cookie')
+            ->assertHeader('Cache-Control','no-store, private');
+        $this->assertSame('synthetic image response bytes',$image->getContent());
+        $this->get('/mv-runtime/'.$foreign['file'].'/'.$cap['ticket'].'/img/system/Window.png',['Origin'=>'null'])->assertNotFound();
         $this->get($base.'/other.html')->assertOk()->assertHeader('Content-Disposition','attachment');
         $this->getJson('/mv-runtime/'.$foreign['file'].'/'.$cap['ticket'].'/index.html')->assertNotFound();
         $this->getJson($base.'/missing.js')->assertNotFound();

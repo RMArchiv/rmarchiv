@@ -51,6 +51,17 @@
             StorageManager.restoreBackup = slot => { if (backups.has(Number(slot))) { memory.set(Number(slot), backups.get(Number(slot))); backups.delete(Number(slot)); } };
             StorageManager.cleanBackup = slot => backups.delete(Number(slot));
             DataManager.saveGlobalInfo(globalInfo);
+            // An opaque-origin sandbox makes even the archive's HTTPS images cross-origin.
+            // MV Bitmap/Graphics use new Image() and read back pixels from their canvases.
+            // Set anonymous CORS before assigning src; the existing read-only runtime
+            // responses already permit it without credentials. Never relax CSP or sandbox.
+            window.Image = new Proxy(window.Image, {
+                construct(target, args, newTarget) {
+                    const image = Reflect.construct(target, args, newTarget);
+                    image.crossOrigin = 'anonymous';
+                    return image;
+                }
+            });
             if (typeof start === 'function') start.call(window);
             send({type:'initialized'});
             @if($playtimeTracking ?? false)

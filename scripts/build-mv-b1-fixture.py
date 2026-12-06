@@ -10,6 +10,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import struct
 import tarfile
 import urllib.request
@@ -117,7 +118,7 @@ silent = dict(name="", volume=0, pitch=100, pan=0)
 vehicle = dict(startMapId=0, startX=0, startY=0, characterName="", characterIndex=0, bgm=silent)
 commands = ["Fight", "Escape", "Attack", "Guard", "Item", "Skill", "Equip", "Status",
             "Formation", "Save", "Game End", "Options", "Weapon", "Armor", "Key Item", "Equip",
-            "Optimize", "Clear", "New Game", "Continue", "", "To Title", "Cancel", "Buy", "Sell"]
+            "Optimize", "Clear", "New Game", "Continue", "", "To Title", "Cancel", "", "Buy", "Sell"]
 data("System", dict(gameTitle="RMArchiv B1 - Green Room", locale="en_US", versionId=1,
     partyMembers=[1], startMapId=1, startX=3, startY=3, title1Name="B1Title", title2Name="",
     optDrawTitle=True, optTransparent=False, optFollowers=False, optSideView=False,
@@ -183,6 +184,45 @@ add("img/tilesets/B1Ground.png",png(768,768,lambda x,y:(38+(x%48==0)*10,100+(y%4
 add("img/characters/$B1Hero.png",png(144,192,lambda x,y:(246,182,77,255) if 9<=x%48<39 and 8<=y%48<43 else (0,0,0,0)))
 add("img/faces/B1Face.png",png(576,288,lambda x,y:(246,182,77,255) if 28<=x%144<116 and 25<=y%144<119 else (19,45,63,255)))
 add("licenses/ORIGINAL-ASSETS.txt","RMArchiv B1 original fixture data, geometric PNGs, HTML and namespace aliases: CC0-1.0, dedicated for unrestricted redistribution. No RTP, game archive, fonts, music or third-party plugins included. https://creativecommons.org/publicdomain/zero/1.0/\n")
+# Derive the boot inventory from the actual pinned engine, not from assumptions
+# about RTP. Add every non-empty image name referenced by this fixture.
+boot_source = member(core, prefix + "js/rpg_scenes/Scene_Boot.js").decode()
+scene_source = member(core, prefix + "js/rpg_managers/SceneManager.js").decode()
+data_source = member(core, prefix + "js/rpg_managers/DataManager.js").decode()
+db_block = data_source.split("DataManager._databaseFiles = [", 1)[1].split("];", 1)[0]
+required = {"data/" + name for name in re.findall(r"src:\s*'([^']+\.json)'", db_block)}
+assert len(required) == 14, "Unexpected CoreScript database inventory"
+required.update("img/system/" + name + ".png" for name in re.findall(r"ImageManager\.reserveSystem\('([^']+)'\)", boot_source))
+required.update(re.findall(r"Graphics\.setLoadingImage\('([^']+)'\)", scene_source))
+system = json.loads(files["data/System.json"])
+required.add("data/Map%03d.json" % system["startMapId"])
+for key, folder in (("title1Name", "titles1"), ("title2Name", "titles2")):
+    if system[key]:
+        required.add("img/" + folder + "/" + system[key] + ".png")
+for actor in json.loads(files["data/Actors.json"])[1:]:
+    for key, folder in (("characterName", "characters"), ("faceName", "faces"), ("battlerName", "sv_actors")):
+        if actor[key]:
+            required.add("img/" + folder + "/" + actor[key] + ".png")
+for tileset in json.loads(files["data/Tilesets.json"])[1:]:
+    required.update("img/tilesets/" + name + ".png" for name in tileset["tilesetNames"] if name)
+assert required <= files.keys(), "Missing required original MV fixture member"
+def verify_silence(value):
+    if isinstance(value, dict):
+        if {"name", "volume", "pitch", "pan"} <= value.keys():
+            assert value["name"] == "", "Unexpected audio dependency"
+        for child in value.values():
+            verify_silence(child)
+    elif isinstance(value, list):
+        for child in value:
+            verify_silence(child)
+for name in required:
+    if name.startswith("data/"):
+        verify_silence(json.loads(files[name]))
+assert b'src:local("Liberation Sans")' in files["index.html"] and b"url(" not in files["index.html"]
+assert not any(name.startswith(("audio/", "fonts/")) for name in files)
+assert not system["hasEncryptedImages"] and not system["hasEncryptedAudio"]
+assert files["js/plugins.js"] == b"var $plugins = [];\n"
+print("B1 required database and original image inventory verified:", len(required), "members; no audio/font network dependencies")
 add("licenses/SOURCES.json",json.dumps(lock,indent=2)+"\n")
 add("licenses/FILE-SHA256.json",json.dumps({name:digest(content) for name,content in sorted(files.items())},indent=2)+"\n")
 with zipfile.ZipFile(out,"x",compression=zipfile.ZIP_DEFLATED) as z:
