@@ -215,6 +215,52 @@ jobs:
           fi
           php artisan view:clear
       - run: vendor/bin/phpunit
+      - name: Isolated MariaDB playtime backup and restore erasure proof
+        env:
+          APP_URL: http://localhost
+          APP_DEBUG: "false"
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          DB_TEST_DATABASE: rmarchiv_test
+          DB_TEST_USERNAME: rmarchiv_test
+          DB_TEST_PASSWORD: rmarchiv-test-only
+          MAIL_DRIVER: array
+          MAIL_MAILER: array
+          DEBUGBAR_ENABLED: "false"
+          MODEL_CACHE_ENABLED: "false"
+          RMARCHIV_RESTORE_CI: "1"
+          CI_MARIADB_ID: ${{ job.services.mariadb.id }}
+        run: |
+          # Only the disposable service for this job. Never a deployed DB or external backup.
+          test "$GITHUB_ACTIONS" = true
+          test "$RMARCHIV_TEST_ISOLATED" = 1
+          test "$DB_HOST" = 127.0.0.1
+          test "$DB_DATABASE" = rmarchiv_test
+          test "$DB_USERNAME" = rmarchiv_test
+          [[ "$CI_MARIADB_ID" =~ ^[0-9a-f]{64}$ ]]
+          test "$(docker inspect --format '{{.Config.Image}}' "$CI_MARIADB_ID")" = mariadb:10.11
+          umask 077
+          dir="$RUNNER_TEMP/rm-playtime-restore"
+          mkdir -m 700 "$dir"
+          trap 'rm -f "$dir/empty.sql" "$dir/older.sql" "$dir/fixture.json" "$dir/current-checkpoint.json" "$dir/current-checkpoint.sha256"; rmdir "$dir"' EXIT
+          php -l scripts/ci-playtime-restore.php
+          php scripts/ci-playtime-restore.php empty
+          dump_test_db() {
+            docker exec -e MYSQL_PWD="$DB_PASSWORD" "$CI_MARIADB_ID" mariadb-dump --single-transaction --skip-lock-tables --hex-blob --no-tablespaces -u "$DB_USERNAME" "$DB_DATABASE"
+          }
+          import_test_db() {
+            docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$CI_MARIADB_ID" mariadb -u "$DB_USERNAME" "$DB_DATABASE"
+          }
+          dump_test_db > "$dir/empty.sql"
+          php scripts/ci-playtime-restore.php prepare
+          dump_test_db > "$dir/older.sql"
+          php scripts/ci-playtime-restore.php erase
+          # Actual older SQL restore, with independently retained current checkpoint.
+          # No application web process is running in this step.
+          import_test_db < "$dir/older.sql"
+          php scripts/ci-playtime-restore.php reconcile
+          # Restore exact pre-fixture database before the independent browser suite.
+          import_test_db < "$dir/empty.sql"
+          php scripts/ci-playtime-restore.php empty
       - name: Isolated HTTPS browser session regression
         env:
           CACHE_DRIVER: file

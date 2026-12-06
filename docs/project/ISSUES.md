@@ -470,3 +470,6 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - 2026-12-06: #663 Variante B durch Marcel entschieden. [#675](https://github.com/RMArchiv/rmarchiv/issues/675) Rechteketten-Befund: vollständiges redistributables MV-Spiel nicht nachgewiesen. Kandidaten/Quellen und Entscheidungsoptionen siehe [MV-FIXTURE-LICENSE-REVIEW.md](MV-FIXTURE-LICENSE-REVIEW.md). #663/#675 offen, keine Übernahme unklar lizenzierter Dateien, echte Engine-Abnahme und #468 Freigabe offen.
 
 - #662 / [#676](https://github.com/RMArchiv/rmarchiv/issues/676): observable MV runtime fault und native Tab-Schließung, terminaler no-credit Close; synthetischer Browser-/DB-Nachweis in Arbeit, keine echte Engine-Abnahme. #663/#675 BLOCKED, MV aus.
+
+- #662/#676 CLOSED (synthetische Runtime-Abnahme): 3ec86438, CI 47602046087 grün, echte Exception/nativer Tab-Close und exakte DB-Credit-Receipts PASS. Echte MV-Engine #663/#675 BLOCKED.
+- #647 / [#677](https://github.com/RMArchiv/rmarchiv/issues/677): technischer Offline-Reconciliation-Kandidat mit tatsächlicher isolierter MariaDB-Backup-/Restore-Probe; [Vertrag](PLAYTIME-RESTORE.md). CI-Nachweis dieses Commits ausstehend; reale Betriebs-/Retention-/Aktualitätsfreigabe offen.
