@@ -117,7 +117,7 @@ silent = dict(name="", volume=0, pitch=100, pan=0)
 vehicle = dict(startMapId=0, startX=0, startY=0, characterName="", characterIndex=0, bgm=silent)
 commands = ["Fight", "Escape", "Attack", "Guard", "Item", "Skill", "Equip", "Status",
             "Formation", "Save", "Game End", "Options", "Weapon", "Armor", "Key Item", "Equip",
-            "Optimize", "Clear", "New Game", "Continue", "To Title", "Cancel", "Buy", "Sell"]
+            "Optimize", "Clear", "New Game", "Continue", "", "To Title", "Cancel", "Buy", "Sell"]
 data("System", dict(gameTitle="RMArchiv B1 - Green Room", locale="en_US", versionId=1,
     partyMembers=[1], startMapId=1, startX=3, startY=3, title1Name="B1Title", title2Name="",
     optDrawTitle=True, optTransparent=False, optFollowers=False, optSideView=False,

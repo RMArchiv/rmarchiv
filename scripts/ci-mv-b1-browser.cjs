@@ -15,7 +15,7 @@ const proof={};
 let stage='setup', currentFrame=null;
 const diagnostics=[];
 const scrub=s=>String(s).replace(/https?:\/\/[^\s<>"']+/g,'[url]').replace(/\/mv-runtime\/[^\s<>"']+/g,'[runtime]').replace(/[a-f0-9]{24,}/gi,'[redacted]').slice(0,250);
-const scene=(frame,name)=>frame.waitForFunction(name=>window.SceneManager?._scene?.constructor?.name===name&&SceneManager._scene.isStarted(),name,{timeout:35000});
+const scene=(frame,name)=>frame.waitForFunction(name=>window.SceneManager?._scene?.constructor?.name===name&&SceneManager.isCurrentSceneStarted()&&SceneManager._scene.isActive(),name,{timeout:35000});
 const command=(frame,symbol)=>frame.waitForFunction(symbol=>SceneManager._scene?._commandWindow?.isOpenAndActive()&&SceneManager._scene._commandWindow.currentSymbol()===symbol,symbol,{timeout:10000});
 const position=frame=>frame.evaluate(()=>[$gamePlayer.x,$gamePlayer.y]);
 const readSaves=page=>page.evaluate(async path=>{

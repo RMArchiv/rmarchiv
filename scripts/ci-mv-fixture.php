@@ -72,7 +72,7 @@ window.onload=async()=>{
     const asset=await (await fetch('data/fixture.json',{credentials:'omit'})).json();
     const canvas=document.getElementById('fixture-canvas');
     window.Graphics={_canvas:canvas,frameCount:0};
-    window.SceneManager={_scene:{isStarted:()=>true}};
+    window.SceneManager={_scene:{isActive:()=>true},isCurrentSceneStarted:()=>true};
     const context=canvas.getContext('2d');
     function draw(){Graphics.frameCount++;context.fillStyle='#267b42';context.fillRect(0,0,160,90);requestAnimationFrame(draw);}
     draw();

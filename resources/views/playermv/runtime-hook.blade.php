@@ -59,9 +59,11 @@
             let lastInput = -Infinity, lastFrame = null, lastFrameChange = -Infinity;
             let terminal = false;
             const running = () => {
-                const scene = window.SceneManager?._scene;
+                const manager = window.SceneManager;
+                const scene = manager?._scene;
                 const graphics = window.Graphics;
-                return !!scene && !!scene.isStarted?.() && !!graphics?._canvas
+                // Official MV CoreScripts expose readiness on SceneManager, not Scene_Base.
+                return !!scene && !!manager.isCurrentSceneStarted?.() && !!scene.isActive?.() && !!graphics?._canvas
                     && graphics._canvas.isConnected && Number.isFinite(graphics.frameCount);
             };
             for (const type of ['pointerdown','touchstart','keydown']) {
