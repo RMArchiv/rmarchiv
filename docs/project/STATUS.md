@@ -701,3 +701,5 @@ Realer isolierter 11.2.2 → 13.0.2 Wechsel ohne Systemtabellenupgrade reproduzi
 - #697: Historischer CI-Setup-Lauf 47683115277 las Artisan-Ausgabe zweimal. Vorschau puffert Ausgabe einmal, Setup/Verify prüfen zusätzlich Fixture-Datei als Erfolgskriterium. Nur isolierte CI; keine DEV-Wartung oder Klassifikation.
 
 - #698: 47683584918 bestätigte historische Vorher-Probe und isolierte Überführung inkl. unveränderter Bytes/Audit/Idempotenz. Die anschließende Owner-Ansicht (320px Modern) scheiterte; getrennte Geometrie- und axe-Diagnostik zur Ursachenklärung ergänzt.
+
+- #698: 47683915931 isolierte Diagnose weist axe link-in-text-block beim Kommentarlink im Bewertungsblock (Modern, Kontrast zum Umgebungstext 1,12:1) nach. Dauerhafte Unterstreichung ergänzt; gleiche axe-Prüfung bleibt bestehen.

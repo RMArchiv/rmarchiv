@@ -30,7 +30,7 @@
                                 <button class="btn btn-secondary" type="submit" name="rating" value="down"><i class="fa fa-thumbs-down" aria-hidden="true"></i> {{ __('game_reviews.negative') }}</button>
                             </div>
                         </fieldset>
-                        <p class="small text-muted mt-2 mb-0">{{ __('game_reviews.vote_only') }} <a href="#game-comments">{{ __('app.comments') }}</a></p>
+                        <p class="small text-muted mt-2 mb-0">{{ __('game_reviews.vote_only') }} <a class="text-decoration-underline" href="#game-comments">{{ __('app.comments') }}</a></p>
                     </form>
                 @endif
             @else
