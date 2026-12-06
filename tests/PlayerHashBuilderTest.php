@@ -154,7 +154,13 @@ final class PlayerHashBuilderTest extends TestCase
         $hash = sha1('synthetic database');
         $this->getJson('/api/easyrpg')->assertOk()->assertJsonPath('count',1)
             ->assertJsonPath('data.0.filehash',$hash);
+        $ownerId = DB::table('games')->where('id',$game['game'])->value('user_id');
+        foreach (['Public hash developer'=>0,'Private hash developer'=>1] as $name=>$qa) {
+            $developer = DB::table('developer')->insertGetId(['name'=>$name,'short'=>'','website_url'=>'','user_id'=>$ownerId,'internal_qa'=>$qa]);
+            DB::table('games_developer')->insert(['game_id'=>$game['game'],'developer_id'=>$developer,'user_id'=>$ownerId]);
+        }
         $this->getJson('/api/easyrpg/'.$hash)->assertOk()->assertJsonPath('data.identifier',$hash)
+            ->assertJsonPath('data.developers',['Public hash developer'])
             ->assertJsonFragment(['picture\/fixture'=>sha1('same asset')]);
         $response = $this->get('/easyrpg/download/'.$hash)->assertOk()->assertDownload($hash);
         $this->assertSame('synthetic database',file_get_contents($response->baseResponse->getFile()->getPathname()));

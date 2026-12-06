@@ -22,6 +22,7 @@ class ShoutboxController extends Controller
             'shout' => 'required|string|max:300',
         ]);
 
+        abort_if(Shoutbox::hasQaMarker($request->input('shout')), 422);
         $html = (string) \Markdown::convert($request->input('shout'));
         abort_if(mb_strlen($html) > 1024, 422);
         \DB::table('shoutbox')

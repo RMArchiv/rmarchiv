@@ -42,6 +42,11 @@ class Shoutbox extends Model
     public const HOME_CACHE_KEY = 'home.shoutbox.qa-safe-v1';
     public const QA_PREFIX = '[RMArchiv-QA TEST DEV]';
 
+    public static function hasQaMarker(string $message): bool
+    {
+        return strncasecmp($message, self::QA_PREFIX, strlen(self::QA_PREFIX)) === 0;
+    }
+
     public function scopePubliclyVisible($query)
     {
         return $query->where('shout_md', 'not like', self::QA_PREFIX.'%');

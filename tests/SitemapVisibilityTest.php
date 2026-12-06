@@ -78,9 +78,11 @@ final class SitemapVisibilityTest extends TestCase
         $base = ['name' => 'Fixture developer', 'short' => '', 'website_url' => '', 'user_id' => $owner->id, 'created_at' => now()];
         $visible = DB::table('developer')->insertGetId($base);
         $deleted = DB::table('developer')->insertGetId([...$base, 'deleted_at' => now()]);
+        $qa = DB::table('developer')->insertGetId([...$base, 'internal_qa' => 1]);
         $this->get('https://rmarchiv.de/sitemap/developer')->assertOk()
             ->assertSee('https://rmarchiv.de/developer/'.$visible.'</loc>', false)
-            ->assertDontSee('https://rmarchiv.de/developer/'.$deleted.'</loc>', false);
+            ->assertDontSee('https://rmarchiv.de/developer/'.$deleted.'</loc>', false)
+            ->assertDontSee('https://rmarchiv.de/developer/'.$qa.'</loc>', false);
     }
 
     public function test_public_user_sitemap_excludes_banned_accounts(): void

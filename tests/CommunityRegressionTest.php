@@ -141,6 +141,9 @@ final class CommunityRegressionTest extends TestCase
         \Cache::put('home.unrelated.fixture', 'unchanged', 600);
 
         $this->actingAs($admin)->postJson('/shoutbox', ['shout' => ''])->assertUnprocessable();
+        $this->postJson('/shoutbox', ['shout' => '[rmarchiv-qa test dev] forbidden fixture'])->assertUnprocessable();
+        $this->assertDatabaseCount('shoutbox',0);
+        Event::assertNotDispatched(Obyx::class);
         $this->assertTrue(\Cache::has($key));
 
         $this->post('/shoutbox', ['shout' => 'Fresh shout fixture'])->assertRedirect(route('home'));

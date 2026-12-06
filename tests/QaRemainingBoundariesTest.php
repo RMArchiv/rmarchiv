@@ -90,6 +90,9 @@ final class QaRemainingBoundariesTest extends TestCase
         foreach ([$qaShout,'Ordinary public shout'] as $shout) {
             DB::table('shoutbox')->insert(['user_id'=>$owner->id,'shout_md'=>$shout,'shout_html'=>$shout,'created_at'=>now()]);
         }
+        \Cache::put('home.shoutbox', Shoutbox::with('user:id,name')->get(),600);
+        $this->actingAs($owner)->get('/')->assertOk()->assertDontSee($qaShout)->assertSee('Ordinary public shout');
+        $this->actingAs($member)->get('/')->assertOk()->assertDontSee($qaShout)->assertSee('Ordinary public shout');
         $path='/lists/'.$owner->id.'/show/'.$id;
         $this->actingAs($owner)->get($path)->assertOk()->assertSee($title)->assertDontSee('data-collection-share',false)->assertDontSee('data-list-visibility-form',false);
         $this->postJson('/lists/'.$id.'/visibility',['visibility'=>'public','confirm'=>'1'])->assertUnprocessable();

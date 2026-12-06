@@ -565,3 +565,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 ## 2026-12-06 — #615/#618 Evidenz und #617 Restschnitt
 
 #615 0b323e90 / 47671838321 vollständig grün (isolierter Upgrade und Restore); tatsächliches DEV-Wartungsfenster und Sicherung ausstehend. #618/#686 54e9238b / 47672467109 vollständig grün, geschlossen. #687 und #688 als Teilgrenzen von #617 erfasst, Code- und isolierte Testabnahme in Arbeit. Kein tatsächlicher historischer DEV-Transfer, #617 bleibt offen. Keine Produktion, keine Änderung #415.
+
+#689: reservierte QA-Shout-Marker auf normalem POST vor Persistenz und Obyx zurückweisen; Regression für Cache und öffentliche Alternativpfade. Keine DEV-Schreibtests. #617 tatsächliche Überführung weiterhin gesperrt.
