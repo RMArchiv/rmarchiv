@@ -573,3 +573,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 #615: autorisierte DEV-Wartung 2026-12-06 nach vollständiger kalter Sicherung, isoliertem Rollback, vollständigem Vorab-Dump/Restore. 8 Upgradephasen OK, 22 mysql.proc-Spalten, 53 Systemroutinen, 89/89 Tabellenprüfsummen über Original-Neustart und Vor-/Nach-Restore gleich. DEV Browser 210 Layouts/22 Seiten erfolgreich. Runbook enthält Evidenz. Remote-CI des Abnahmecommits ausstehend; keine Produktion und keine tatsächliche #617-Überführung.
 
 - 2026-12-06: #696 Nutzerentscheidung umgesetzt (separates Staff-Archiv, öffentliche QA-Ausschlussgrenze rollenunabhängig); #690 Vorher-/Nachher- und Byte-Probe erweitert. Beide bis Gesamt-CI/Abnahme offen; #617 reale Klassifikation gesperrt. #699 Batch 102/103 bestätigt, noch offen.
+
+- [#700](https://github.com/RMArchiv/rmarchiv/issues/700) (Parent #696): missing StaffArchive route inventory entry, CI 47707584823 verify failure; strict matrix preserved, API absence regression added. New CI pending.

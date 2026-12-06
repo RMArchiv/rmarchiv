@@ -43,6 +43,8 @@ final class InternalQaVisibilityTest extends TestCase
             if ($staff) $archive->assertOk()->assertSee('data-staff-game="'.$qa['game'].'"',false)->assertHeader('Cache-Control','no-store, private');
             else $archive->assertNotFound();
             $this->getJson('/ac_search_new/'.$title.'?category=games')->assertOk()->assertExactJson([]);
+            $this->getJson('/api/staff/archive')->assertNotFound();
+            $this->getJson('/api/v3/staff/archive')->assertNotFound();
             $response=$this->get($detail);
             if ($staff) $response->assertOk()->assertSee($title)->assertHeader('Cache-Control','no-store, private');
             else $response->assertNotFound();

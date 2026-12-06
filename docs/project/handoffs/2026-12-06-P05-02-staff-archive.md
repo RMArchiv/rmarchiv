@@ -11,3 +11,6 @@ Marcel entschied: normale Kataloge und Suchpfade schließen klassifizierte QA-Sp
 
 ## Test und Rollback
 Keine Schemaänderung in diesem Schnitt. Code-Rollback nur über regulären Revert auf dev, keine Datenrollback-Aktion. Isolierte Tests ausschließlich synthetische DB/Storage. Live-Browserprüfung read-only, nach Netzwerkabbrüchen nicht vollständig; keine Zugangsdaten protokolliert. Neue Remote-CI nach Push prüfen, Fehler beheben und erst dann Abnahmen schließen. Vollständigkeit der historischen Skriptmatrix einzeln nachweisen. Keine PROD-Änderung, keine echte Überführung.
+
+## CI follow-up #700
+47707584823: verify failed only RouteInventoryTest, all other jobs including isolated historical browser green. New route documented with exact middleware and controller gate. Added negative API path tests, unchanged inventory assertion. New commit/CI pending.

@@ -277,6 +277,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `sitemap/games` | `SitemapController@games` | web | public sitemap URLs; approved news only for news sitemap; visibility/SEO P01-05/P01-06 |
 | GET\|HEAD | `sitemap/news` | `SitemapController@news` | web | public sitemap URLs; approved news only for news sitemap; visibility/SEO P01-05/P01-06 |
 | GET\|HEAD | `sitemap/users` | `SitemapController@users` | web | public sitemap URLs; approved news only for news sitemap; visibility/SEO P01-05/P01-06 |
+| GET\|HEAD | `staff/archive` | `StaffArchiveController@index` | web | non-banned admin or owner only via controller GameVisibility gate, guest/member 404; private QA game/developer inventory, bounded filter and pagination, no-store/noindex/no-referrer; no API route or mutation |
 | GET\|HEAD | `stats` | `StatisticsController@show` | web | public aggregate archive statistics; visibility/performance P01-05/P01-07 |
 | GET\|HEAD | `submit` | `SubmitController@index` | web, auth | auth |
 | GET\|HEAD | `submit/logo` | `SubmitController@logo_index` | web, auth | auth |
