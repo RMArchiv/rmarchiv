@@ -541,3 +541,12 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 - CI 47660031941: echter Resume-Browser (#644), EasyRPG, Jahresrückblick, Legacy-Player und exakter 10-Session-Manifestbuilder PASS. Private Playtime-Browser: member DE/EN PASS, member ES HTTP 429.
 - Root cause: unnötige Reloads für jede Responsive-Kombination überschritten das aktive globale `throttle:60,1`. Keine App-Sicherheitsgrenze lockern. Test refaktoriert: je Konto/Locale Detail- und Overview-Seite einmal laden, danach Viewport und Theme ohne Navigation variieren; weiterhin 120 Layoutassertions. Neue Gesamt-CI ausstehend; #597/#600 bleiben offen, #644 bleibt bis grüner Gesamt-CI offen.
+
+
+## 2026-12-06 — #597/#600/#644 abgeschlossen; P04-04/05 Child-Code fertig
+
+- #597 CLOSED: echte isolierte HTTPS-Korrekturabnahme mit zwei Konten, manueller Korrektur, CSRF, stale-revision 409, getrennten Game-/File-Totals und Entry-Links.
+- #600 CLOSED: private Übersicht mit getrennten manuellen/automatischen Summen, zehn exakt verifizierten automatischen Sessionbelegen, Suche/Sortierung, Privacy-Headern und 120 Locale-/Theme-/Viewport-Layouts.
+- #644 CLOSED: tatsächlicher 0px-Resume-Canvas-Auslöser behoben; echte Save-/Map-/Continue-/Screenshot-/Pixelabnahme in grüner CI.
+- Commits: 011d1cbb, 25942ece, c1e61bd6, 710df812. Remote CI [47662122214](https://github.com/RMArchiv/rmarchiv/actions/runs/47662122214) vollständig success (verify und rar-worker). Frühere rote Läufe 47655692271 (unvollständiger Sollwert), 47658439083 (0px Canvas) und 47660031941 (120 Reloads/60-minute throttle) wurden jeweils ursächlich korrigiert, nicht durch Abschwächung oder Abschalten von Schutzmaßnahmen.
+- #415 bleibt IN_PROGRESS. Keine offenen P04-04/05 Child-Codeissues mehr. Offen bleiben die realen Betreiberbelege #647/#652/#677, #646 B3 (Flags AUS), #468 MV-Deployment/Logging sowie manuelle/vorgelagerte Parent-Abnahmen #409–414. Produktion unberührt.
