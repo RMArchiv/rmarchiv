@@ -98,6 +98,7 @@ final class HistoricalQaFixtures
         foreach (array_merge(range(274756,274760),range(353145,353148)) as $i=>$id) {
             DB::table('user_download_log')->insert(['id'=>$id,'user_id'=>$owner->id,'gamefile_id'=>Inventory::FILES[$i%5],'created_at'=>now()]);
         }
-        return ['publicGame'=>$base['game'],'publicFile'=>$base['file'],'publicRelated'=>$publicRelated['game'],'publicDeveloper'=>$publicDeveloper,'hashes'=>$hashes];
+        return ['publicGame'=>$base['game'],'publicFile'=>$base['file'],'publicRelated'=>$publicRelated['game'],'publicDeveloper'=>$publicDeveloper,
+            'publicMaker'=>(int)$game['maker_id'],'publicLanguage'=>(int)$game['lang_id'],'hashes'=>$hashes];
     }
 }

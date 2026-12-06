@@ -137,13 +137,15 @@ if ($mode==='setup') {
         && DB::table('internal_qa_audit')->count()===2 && DB::table('internal_qa_developer_audit')->count()===2
         && DB::table('games')->where('id',$config['publicGame'])->where('internal_qa',0)->exists(),
         'Classification or unrelated public fixture changed.');
-    requireHistorical(DB::table('user_lists')->where('id',15)->where('is_public',0)->exists()
+    requireHistorical(DB::table('user_lists')->where('id',15)->where('is_public',0)
+        ->where('title','RMArchiv-QA-TEST-589 COLLECTION (synthetic)')->where('desc_md','Original synthetic collection description')->exists()
         && DB::table('shoutbox')->where('id',3381)->exists()
         && DB::table('user_list_items')->where('list_id',15)->count()===2,
         'Historical rows were lost or published.');
     $owner=(int)$config['ownerId'];
     requireHistorical(DB::table('user_game_states')->where('user_id',$owner)->where('game_id',3795)->where('status','playing')
-        ->where('favorite',1)->where('note','Historical private note fixture')->exists(),'Library baseline not restored.');
+        ->where('favorite',1)->where('note','Historical private note fixture')->exists()
+        && DB::table('user_game_states')->count()===1,'Library baseline not restored.');
     requireHistorical(DB::table('user_manual_playtimes')->where('user_id',$owner)->where('game_id',3795)->where('seconds',0)->exists(),
         'Manual time baseline not restored.');
     requireHistorical(DB::table('user_list_items')->where('list_id',15)->orderByRaw('COALESCE(position,id)')->pluck('content_id')->map(fn ($id)=>(int)$id)->all()===[3794,3795],
