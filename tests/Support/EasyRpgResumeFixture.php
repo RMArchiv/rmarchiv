@@ -88,6 +88,8 @@ final class EasyRpgResumeFixture
         $tree="\x0aLcfMapTree".self::records($maps).self::ber(6)."\x00\x01\x02\x03\x04\x05".self::ber(1)
             .self::fields([1=>1,2=>5,3=>5]);
         $files=['RPG_RT.ldb'=>$database,'RPG_RT.lmt'=>$tree,
+            // All authored strings are ASCII/UTF-8; do not let ICU guess a legacy codepage.
+            'RPG_RT.ini'=>"[RPG_RT]\r\nGameTitle=RMArchiv QA\r\nFullPackageFlag=1\r\n[EasyRPG]\r\nEncoding=65001\r\n",
             'ChipSet/QA.png'=>self::png(480,256,'chipset'),
             'CharSet/QA.png'=>self::png(288,256,'charset'),
             'System/QA.png'=>self::png(160,80,'system'),

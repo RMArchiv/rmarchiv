@@ -460,3 +460,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - CI `47578009221` (`6cff2bbe`) erneut rot bei #669: Map0002, 936 Renderframes, kein ABORT, Save-Verzeichnis leer. Bestehende Resume-/Tracking-/Jahresnachweise, PHP/RAR/Audits erfolgreich. Dedizierte synthetische Karten 4/5 mit einmaligem Autorun-Speichermenü (LCF 10210/11910 und Switch-Bedingung), bestehende Karten 1–3 ohne Event. #670: unabhängige MV-Adapterprüfung auch bei Legacy-Fehler, exakte Fixture-Bereinigung und finale zwingende Legacy-Statusprüfung bleiben erforderlich. Kein Akzeptanzkriterium reduziert. Neue CI ausstehend.
 
 - #671 [MV-Adapter Save/Reload Timeout](https://github.com/RMArchiv/rmarchiv/issues/671): IN_PROGRESS, reproduzierter Receiver-Fehler im synthetischen Harness korrigiert, Remote-Abnahme ausstehend. #669/#670 weiterhin offen; siehe STATUS/Handoff 2026-12-06.
+
+- #672: synthetische LCF-Encoding-Autodetektion nach Menülabels, IN_PROGRESS, explizite UTF-8-Deklaration; Remote-Abnahme ausstehend.

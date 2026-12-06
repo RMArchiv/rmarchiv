@@ -11,3 +11,5 @@
 - Rollback: gezielter Revert dieses Test-/Doku-Commits, keine Datenmigration oder Flagänderung.
 - Git: vor Beginn sauber, ausschließlich dev, regulärer Push nach Syntaxprüfung vorgesehen. CI-Ergebnis separat nachweisen; keine Issues ohne grünen Lauf schließen.
 - Nächste Aktion: neuen CI-Lauf prüfen, Legacy und synthetischen MV-Harness vollständig nachweisen, DEV-Shell lesend prüfen. #415 bleibt IN_PROGRESS, #416 formal abhängig.
+
+- CI 47589978396 (`4d834c44`) failure: PHPUnit, RAR, Audits PASS. Frühere Resume-Probe scheitert vor Legacy-/MV-Neutests an ICU-Autodetektion ISO-8859-9 (fehlender Converter). #672 vor Änderung angelegt; originale ASCII-Fixture deklariert Encoding=65001 in eigener RPG_RT.ini, bestehender Index erfasst sie. Keine Runtime-/Sicherheitsänderung. PHP-Lint PASS, Remote-Abnahme ausstehend. #663 Entscheidung beim Betreiber, MV bleibt aus. DEV 60 Layouts PASS (noch nicht alle Locales).
