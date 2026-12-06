@@ -50,7 +50,7 @@ B3 ist von Marcel als Zielrichtung angenommen: öffentliche aggregierte Statisti
 
 ### DEV-Laufzeitabnahmen
 
-#597/#600 positiver Browsernachweis ausschließlich im disposable HTTPS-CI-Prozess; UI-Flags nur für synthetische Konten, automatische EasyRPG-/MV-Erfassung während des manuellen UI-Tests aus. CI 47662122214 vollständig grün (verify und rar-worker), einschließlich 120 Locale-/Theme-/Viewport-Layouts. #644 4:3-Viewport-Geometrie und Layout-Check vor Engine-Boot ebenfalls bestanden und geschlossen. Keine DEV-Flagänderung oder QA-Bestandsmutation. #602 ist mit den isolierten Bridge-/Pulse-/B1-Engine-Nachweisen technisch geschlossen. #468 bleibt separate Dev-Deployment-/Logging-Freigabe für MV; bis dahin bleibt MV in DEV/PROD aus.
+#597/#600 positiver Browsernachweis im disposable HTTPS-CI-Prozess; UI-Flags nur für synthetische Konten, automatische EasyRPG-/MV-Erfassung während des manuellen UI-Tests aus. CI 47662122214 vollständig grün (verify und rar-worker), einschließlich 120 Locale-/Theme-/Viewport-Layouts. #644 4:3-Viewport-Geometrie und Layout-Check vor Engine-Boot ebenfalls bestanden und geschlossen. Zusätzlicher Live-DEV-Smoke mit RMArchiv-QA Owner: read-only Library-Saves-Browser PASS (10 Layouts, 4 axe-Audits, Gastgrenze, keine Writes). /playtime bleibt bei absichtlich ausgeschalteten Parent-Flags HTTP 501; keine Flagaktivierung. Kein playerfähiger QA-Link im geprüften Kandidatensatz, daher Resume-Liveprüfung ausschließlich in isolierter CI. Keine DEV-Flagänderung oder QA-Bestandsmutation. #602 ist mit den isolierten Bridge-/Pulse-/B1-Engine-Nachweisen technisch geschlossen. #468 bleibt separate Dev-Deployment-/Logging-Freigabe für MV; bis dahin bleibt MV in DEV/PROD aus.
 
 ## Abschlussbedingung
 
