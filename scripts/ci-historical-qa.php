@@ -57,8 +57,7 @@ function byteProof(array $config): array
 }
 
 if ($mode==='setup') {
-    // All preceding browser evidence has already been collected. This reset is
-    // restricted to the disposable job DB, never the DEV instance or storage.
+    // Dedicated disposable CI database. Never the DEV instance or storage.
     requireHistorical(!file_exists($path),'Existing historical CI configuration.');
     requireHistorical(Artisan::call('migrate:fresh',['--force'=>true])===0,'Disposable database rebuild failed.');
     requireHistorical(!DB::table('users')->exists(),'Expected empty synthetic database.');
@@ -112,6 +111,15 @@ if ($mode==='setup') {
         && DB::table('shoutbox')->where('id',3381)->exists()
         && DB::table('user_list_items')->where('list_id',15)->count()===2,
         'Historical rows were lost or published.');
+    $owner=(int)$config['ownerId'];
+    requireHistorical(DB::table('user_game_states')->where('user_id',$owner)->where('game_id',3795)->where('status','playing')
+        ->where('favorite',1)->where('note','Historical private note fixture')->exists(),'Library baseline not restored.');
+    requireHistorical(DB::table('user_manual_playtimes')->where('user_id',$owner)->where('game_id',3795)->where('seconds',0)->exists(),
+        'Manual time baseline not restored.');
+    requireHistorical(DB::table('user_list_items')->where('list_id',15)->orderByRaw('COALESCE(position,id)')->pluck('content_id')->map(fn ($id)=>(int)$id)->all()===[3794,3795],
+        'Collection order not restored.');
+    requireHistorical(DB::table('user_download_log')->whereIn('gamefile_id',HistoricalQaInventory::FILES)->count()===10,
+        'Expected exactly one isolated QA download in addition to nine historical receipts.');
     unlink($path);
     echo "Historical browser postconditions PASS: original archive bytes, classifications, public reference, private collection and shout retained.\n";
 } else throw new RuntimeException('Expected setup, apply or verify.');

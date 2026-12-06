@@ -2,21 +2,27 @@
 const {chromium}=require('playwright');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.RMARCHIV_TEST_ISOLATED!=='1')throw Error('Isolated CI only');
 const origin='https://dev.rmarchiv.de:8443';
 const c=JSON.parse(fs.readFileSync(process.argv[2],'utf8')), mode=process.argv[3];
 assert.ok(['before','after'].includes(mode));
-const locales={de:'de-DE',en:'en-US',es:'es-ES'}, counts={roles:0,layouts:0,checks:0};
+const locales={de:'de-DE',en:'en-US',es:'es-ES'}, counts={roles:0,layouts:0,checks:0,downloads:0,parity:0,mutations:0,audits:0,noJs:0};
 let stage='setup';
 (async()=>{let browser;try{
  browser=await chromium.launch({args:['--host-resolver-rules=MAP dev.rmarchiv.de 127.0.0.1, EXCLUDE localhost','--no-proxy-server']});
  for(const locale of (mode==='before'?['de']:Object.keys(locales)))for(const role of (mode==='before'?['guest']:['guest','member','owner'])){
   const owner=role==='owner', guest=role==='guest';
-  const ctx=await browser.newContext({locale:locales[locale],viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false,reducedMotion:'reduce'});
+  const ctx=await browser.newContext({locale:locales[locale],viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:owner,reducedMotion:'reduce'});
   try{
    await ctx.route('**/*',r=>{
     const u=new URL(r.request().url()),m=r.request().method();
-    if(u.origin!==origin||/^\/(?:player|playermv|mv-runtime|savegames)\//.test(u.pathname)||u.pathname.startsWith('/games/download/')||u.pathname.includes('/export'))return r.abort();
+    if(u.origin!==origin||/^\/(?:player|playermv|mv-runtime|savegames)\//.test(u.pathname)||u.pathname.includes('/export'))return r.abort();
+    if(u.pathname.startsWith('/games/download/')){
+     const exact=/^\/games\/download\/(511[6-9]|5120)\/[0-9]+$/.test(u.pathname);
+     return exact&&(m==='HEAD'||(owner&&locale==='de'&&mode==='after'&&m==='GET'&&u.pathname.startsWith('/games/download/5117/')))?r.continue():r.abort();
+    }
+    if(owner&&locale==='de'&&mode==='after'&&m==='POST'&&['/lists/15/move/3795','/library/games/3795','/playtime/game/3795/store'].includes(u.pathname))return r.continue();
     return m==='GET'||m==='HEAD'||(!guest&&m==='POST'&&u.pathname==='/login')||(m==='POST'&&u.pathname==='/search')?r.continue():r.abort();
    });
    const page=await ctx.newPage();
@@ -36,7 +42,15 @@ let stage='setup';
      await page.locator('#rm-theme-footer').selectOption(theme);
      await page.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),stage+' '+width+' '+theme);
+     assert.ok(!(await main()).includes('@props('),stage+' raw props');
      counts.layouts++;
+     if(locale==='de'&&[320,1440].includes(width)&&(
+      stage.endsWith('/games/'+c.publicGame)||stage.endsWith('/library/games/3795')||
+      stage.endsWith('/playtime/game/3795')||stage.endsWith('/lists/'+c.ownerId+'/show/15'))){
+      await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+      const violations=await page.evaluate(async()=> (await axe.run('main',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));
+      assert.deepEqual(violations,[],stage+' '+width+' '+theme);counts.audits++;
+     }
     }
    };
    const count=async(sel,n)=>assert.equal(await page.locator(sel).count(),n,stage+' '+sel);
@@ -64,7 +78,13 @@ let stage='setup';
     assert.ok((await request('/api/games/3794')).includes('RMArchiv-QA-TEST-570 GAME'));
     continue;
    }
-   // Discovery / share / related / gallery: ordinary archive remains public.
+   // Discovery / catalogue parity / share / related / gallery: ordinary archive remains public.
+   await go('/');await excludes('RMArchiv-QA-TEST-570 GAME');await excludes('RMArchiv-QA-TEST-581 VOTE ONLY');
+   await excludes('Historical synthetic shout');await layout();
+   await go('/games?letter=F&file_available=1&view=list');
+   const catalogIds=()=>page.locator('[data-catalog-game]').evaluateAll(es=>es.map(e=>Number(e.dataset.catalogGame)));
+   const listIds=await catalogIds();assert.deepEqual(listIds,[c.publicGame]);await layout();
+   await go('/games?letter=F&file_available=1&view=grid');assert.deepEqual(await catalogIds(),listIds);counts.parity++;await layout();
    await go('/games/'+c.publicGame);await contains('FrowFixture');
    await count('[data-game-share]',1);await count('[data-gallery-trigger]',1);
    await count('[data-related-id="'+c.publicRelated+'"]',1);
@@ -81,6 +101,12 @@ let stage='setup';
     await count('#game-comments [data-game-comment]',2);await count('#game-reviews [data-game-review]',1);
     await count('[data-gallery-trigger]',2);await count('[data-history-preview]',2);
     await count('[data-share-restricted]',1);await count('[data-game-share],link[rel=canonical],meta[property="og:image"]',0);
+    if(locale==='de'){
+     const download=page.locator('[data-release-id="5117"] [data-release-download]');
+     const [file]=await Promise.all([page.waitForEvent('download'),download.click()]);
+     assert.equal(crypto.createHash('sha256').update(fs.readFileSync(await file.path())).digest('hex'),c.hashes['5117']);
+     counts.downloads++;
+    }
     await layout();
    }
    await go('/games/3795',owner?200:404);
@@ -116,6 +142,9 @@ let stage='setup';
     assert.ok((await request('/api/games/'+c.publicGame)).includes('FrowFixture'));
     await request('/games/3794/screenshot/preview/1/240',owner?200:404);
     await request('/games/3794/screenshot/show/2/1',owner?200:404);
+    const ts=Math.floor(Date.now()/1000);
+    for(const [id,status] of [[5117,200],[5119,404],[5120,403]])
+     await request('/games/download/'+id+'/'+ts,owner?status:404,'HEAD');
    }
    // Alias audit, private collection, library and manual playtime.
    if(owner){
@@ -128,7 +157,17 @@ let stage='setup';
    if(owner){
     await count('[data-catalog-game="3794"],[data-catalog-game="3795"]',2);
     assert.equal(await page.locator('[data-list-visibility]').getAttribute('data-list-visibility'),'private');
-    await count('[data-list-visibility-form],[data-collection-share]',0);await layout();
+    await count('[data-list-visibility-form],[data-collection-share]',0);
+    if(locale==='de'){
+     const ids=()=>page.locator('.rm-user-list-games [data-catalog-game]').evaluateAll(es=>es.map(e=>Number(e.dataset.catalogGame)));
+     assert.deepEqual(await ids(),[3794,3795]);
+     for(const [direction,expected] of [['up',[3795,3794]],['down',[3794,3795]]]){
+      const move=page.locator('[data-catalog-game="3795"] [data-collection-move="'+direction+'"]');
+      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),move.click()]);
+      assert.deepEqual(await ids(),expected);counts.mutations++;
+     }
+    }
+    await layout();
     await go('/lists/15/edit');await count('[data-collection-edit-form]',1);await layout();
    }
    if(!guest){
@@ -138,9 +177,33 @@ let stage='setup';
     else await excludes('Historical private note fixture');
     await layout();
     await go('/library/games/3795',owner?200:404);
-    if(owner){await count('[data-library-edit]',1);await layout();}
+    if(owner){
+     await count('[data-library-edit]',1);
+     if(locale==='de'){
+      const form=page.locator('[data-library-form]');
+      assert.equal(await form.locator('[name=note]').inputValue(),'Historical private note fixture');
+      for(const value of ['planned','playing']){
+       await form.locator('[name=status]').selectOption(value);
+       await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),form.locator('button[type=submit]').click()]);
+       assert.equal(await form.locator('[name=status]').inputValue(),value);
+       assert.equal(await form.locator('[name=note]').inputValue(),'Historical private note fixture');counts.mutations++;
+      }
+     }
+     await layout();
+    }
     await go('/playtime/game/3795',owner?200:404);
-    if(owner){await count('[data-playtime-form]',1);assert.equal(await page.locator('[name=seconds]').inputValue(),'0');await layout();}
+    if(owner){
+     await count('[data-playtime-form]',1);assert.equal(await page.locator('[name=seconds]').inputValue(),'0');
+     if(locale==='de'){
+      const form=page.locator('[data-playtime-form]');
+      for(const seconds of ['17','0']){
+       await form.locator('[name=seconds]').fill(seconds);
+       await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),form.locator('button[type=submit]').click()]);
+       assert.equal(await form.locator('[name=seconds]').inputValue(),seconds);counts.mutations++;
+      }
+     }
+     await layout();
+    }
     await go('/preservation/games/3795',owner?200:403);
     if(owner){await count('[data-archive-status]',1);await count('[data-archive-criterion]',8);await layout();
      await go('/preservation/games/3795/sources');await count('[data-archive-sources]',1);await layout();
@@ -158,6 +221,21 @@ let stage='setup';
    counts.roles++;
   }finally{await ctx.close();}
  }
- if(mode==='after'){assert.equal(counts.roles,9);assert.ok(counts.layouts>=800);}
+ if(mode==='after'){
+  const ctx=await browser.newContext({javaScriptEnabled:false,ignoreHTTPSErrors:true,locale:'de-DE'});
+  try{
+   await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin&&r.request().method()==='GET'?r.continue():r.abort());
+   const page=await ctx.newPage();
+   stage='No-JS public and negative controls';
+   assert.equal((await page.goto(origin+'/games/'+c.publicGame)).status(),200);
+   assert.equal(await page.locator('[data-game-share]').count(),1);
+   assert.equal((await page.goto(origin+'/games/3794')).status(),404);
+   assert.equal((await page.goto(origin+'/search/relevance/asc/FrowFixture')).status(),200);
+   assert.equal(await page.locator('[data-catalog-game="'+c.publicGame+'"]').count(),1);
+   counts.noJs=3;
+  }finally{await ctx.close();}
+  assert.equal(counts.roles,9);assert.ok(counts.layouts>=800);assert.equal(counts.downloads,1);assert.equal(counts.parity,9);
+  assert.equal(counts.mutations,6);assert.ok(counts.audits>=20);assert.equal(counts.noJs,3);
+ }
  console.log('Historical QA '+mode+' browser PASS '+JSON.stringify(counts));
 }catch(e){console.error('FAIL '+stage+' '+e.name+' '+String(e.message).split('\n')[0]);process.exitCode=1;}finally{if(browser)await browser.close();}})();

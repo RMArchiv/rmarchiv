@@ -23,3 +23,7 @@ This is a consolidated boundary matrix, not a claim that every original standalo
 ## Remaining gate
 
 Complete remote CI is required before declaring the isolated rehearsal accepted. Live backup/restore proof, actual historical transfer and subsequent live boundary verification remain separate and blocked until explicit approval. #415 and #618 unchanged.
+
+## Expanded isolated matrix
+
+Dedicated `historical-qa` CI job with its own disposable MariaDB, independent from the prior browser/runtime job. Added public home and filtered list/grid parity, actual synthetic QA ZIP SHA-256, exact negative/positive HEAD outcomes, reversible owner collection sorting/library state/manual time, scoped axe and No-JS controls. Final checks require restored order, marker/note and zero manual time, exactly one additional synthetic download, untouched bytes and original classifications. #696 records the conflict between the historic proposed Owner exclusion and already-accepted role-scoped staff web catalogue/search access. Preserve existing staff-only visibility until the contract is explicitly clarified, public API and nonstaff exclusions remain mandatory. No original live script writes and no real transfer. MariaDB job 146183803464 in run 47681638365 verified the cold snapshot manifest, repaired clone, complete restore and untouched source; #691/#692 closed. #615 remains blocked.
