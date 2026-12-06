@@ -65,7 +65,7 @@ final class PlaytimeRestoreBarrier
         $rows=$db->table('users as u')
             ->leftJoin('playtime_generations as g','g.user_id','=','u.id')
             ->leftJoin('playtime_community_consents as c','c.user_id','=','u.id')
-            ->select('u.id','u.created_at','g.generation','c.revision as consent_revision')
+            ->select('u.id','u.created_at','u.banned_at','g.generation','c.revision as consent_revision')
             ->orderBy('u.id')->limit(self::MAX_ACCOUNTS+1)->lockForUpdate()->get();
         if ($rows->count()>self::MAX_ACCOUNTS) throw new RuntimeException('Checkpoint account limit exceeded.');
         $accounts=[];
@@ -82,6 +82,7 @@ final class PlaytimeRestoreBarrier
                 'identity'=>hash('sha256',"rmarchiv-playtime-restore-v1\0".$id."\0".$row->created_at),
                 'generation'=>$this->number($row->generation??0),
                 'consent_revision'=>$row->consent_revision===null?null:$this->number($row->consent_revision),
+                'suspended'=>$row->banned_at!==null,
             ];
         }
         return $accounts;
@@ -94,7 +95,7 @@ final class PlaytimeRestoreBarrier
         $db=$this->database();
         return $db->transaction(function () use ($db,$scope) {
             $this->noOrphans($db);
-            return json_encode(['version'=>1,'scope'=>$scope,'accounts'=>array_values($this->accounts($db))],JSON_THROW_ON_ERROR);
+            return json_encode(['version'=>2,'scope'=>$scope,'accounts'=>array_values($this->accounts($db))],JSON_THROW_ON_ERROR);
         });
     }
 
@@ -112,7 +113,7 @@ final class PlaytimeRestoreBarrier
             throw new RuntimeException('Invalid checkpoint format.');
         }
         if (!is_array($data) || array_keys($data)!==['version','scope','accounts']
-            || $data['version']!==1 || $data['scope']!==$scope
+            || $data['version']!==2 || $data['scope']!==$scope
             || !is_array($data['accounts']) || !array_is_list($data['accounts'])
             || count($data['accounts'])>self::MAX_ACCOUNTS) {
             throw new RuntimeException('Invalid checkpoint scope or version.');
@@ -120,10 +121,10 @@ final class PlaytimeRestoreBarrier
         $accounts=[];
         $last=0;
         foreach ($data['accounts'] as $row) {
-            if (!is_array($row) || array_keys($row)!==['id','identity','generation','consent_revision']
+            if (!is_array($row) || array_keys($row)!==['id','identity','generation','consent_revision','suspended']
                 || !is_int($row['id']) || $row['id']<=$last || !is_string($row['identity'])
                 || !preg_match('/\A[0-9a-f]{64}\z/',$row['identity'])
-                || !is_int($row['generation'])
+                || !is_int($row['generation']) || !is_bool($row['suspended'])
                 || ($row['consent_revision']!==null && !is_int($row['consent_revision']))) {
                 throw new RuntimeException('Invalid checkpoint account record.');
             }
@@ -155,6 +156,11 @@ final class PlaytimeRestoreBarrier
                     || ($old['consent_revision']!==null && ($latest['consent_revision']===null
                         || $old['consent_revision']>$latest['consent_revision'])))) {
                     throw new RuntimeException('Divergent identity or stale checkpoint. Restore remains quarantined.');
+                }
+                // Never silently reinstate access or remove a current suspension on restore.
+                // The ban history and its operator review are outside this service.
+                if ($latest!==null && $latest['suspended']!==$old['suspended']) {
+                    throw new RuntimeException('Suspension differs from current evidence. Restore remains quarantined.');
                 }
                 $missing=$latest===null;
                 if ($missing || $old['generation']<$latest['generation']) {

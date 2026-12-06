@@ -44,6 +44,8 @@ $scope='rmarchiv-ci-restore';
 $manifest=$root.'/fixture.json';
 $checkpoint=$root.'/current-checkpoint.json';
 $digestPath=$root.'/current-checkpoint.sha256';
+$suspensionCheckpoint=$root.'/suspension-checkpoint.json';
+$suspensionDigest=$root.'/suspension-checkpoint.sha256';
 $mode=$argv[1]??'';
 $barrier=app(PlaytimeRestoreBarrier::class);
 $tables=['play_sessions','play_session_credits','user_manual_playtimes','playtime_generations','playtime_community_consents'];
@@ -118,6 +120,8 @@ if ($mode==='empty') {
         'deleted'=>ArchiveFixtures::account('ci-restore-647-deleted'),
     ];
     $game=ArchiveFixtures::game($catalog);
+    // Existing suspension must survive restoration without changing its history.
+    DB::table('users')->where('id',$catalog->id)->update(['banned_at'=>now()]);
     $ids=['catalog'=>$catalog->id];
     $key='00000000-0000-4000-8000-000000000647';
     $n=0;
@@ -153,6 +157,13 @@ if ($mode==='empty') {
         ensureRestore(DB::table('play_session_credits')->count()===1 && DB::table('users')->count()===3,'Erasure cascade failed.');
         // Captured AFTER erasure, outside the older SQL dump. No playtime bytes in checkpoint.
         $bytes=$barrier->capture($scope);
+        // Separately capture an actual newer suspension in the synthetic source.
+        DB::table('users')->where('id',$preserved->id)->update(['banned_at'=>now()]);
+        $suspended=$barrier->capture($scope);
+        privateWrite($suspensionCheckpoint,$suspended);
+        privateWrite($suspensionDigest,hash('sha256',$suspended));
+        DB::table('users')->where('id',$preserved->id)->update(['banned_at'=>null]);
+        ensureRestore($barrier->capture($scope)===$bytes,'Synthetic suspension reset did not restore expected source.');
         privateWrite($checkpoint,$bytes);
         privateWrite($digestPath,hash('sha256',$bytes));
         echo "Actual erasure, account deletion, consent withdrawal and independent current checkpoint PASS.\n";
@@ -163,6 +174,21 @@ if ($mode==='empty') {
         // The workflow restored the real older MariaDB SQL dump. Prove it resurrected
         // all three prior rows before the reconciliation, while still quarantined.
         $before=stateRestore($tables);
+        $beforeUsers=DB::table('users')->orderBy('id')->get(['id','banned_at'])->map(fn($row)=>(array)$row)->all();
+        $changedSuspension=file_get_contents($suspensionCheckpoint);
+        $changedDigest=file_get_contents($suspensionDigest);
+        ensureRestore(is_string($changedSuspension)&&is_string($changedDigest),'Missing synthetic suspension evidence.');
+        expectRejected(fn()=>$barrier->reconcile($changedSuspension,$changedDigest,$scope),
+            'Suspension differs from current evidence. Restore remains quarantined.');
+        ensureRestore(stateRestore($tables)===$before,'Suspension mismatch changed restored data.');
+        $unbanned=json_decode($bytes,true,8,JSON_THROW_ON_ERROR);
+        foreach ($unbanned['accounts'] as &$row) {
+            if ($row['id']===$ids['catalog']) $row['suspended']=false;
+        }
+        unset($row);
+        $unbanned=json_encode($unbanned,JSON_THROW_ON_ERROR);
+        expectRejected(fn()=>$barrier->reconcile($unbanned,hash('sha256',$unbanned),$scope),
+            'Suspension differs from current evidence. Restore remains quarantined.');
         $old=$barrier->capture($scope);
         ensureRestore($old!==$bytes,'Older dump did not roll back checkpoint metadata.');
         $invalidDigest='Missing or invalid independently trusted checkpoint.';
@@ -198,6 +224,8 @@ if ($mode==='empty') {
             'revoked_consents'=>2,'closed_sessions'=>1,'promotion_authorized'=>false],'Unexpected restore reconciliation receipt.');
         noTimeRestore($ids['erased']);noTimeRestore($ids['deleted']);
         ensureRestore(DB::table('users')->count()===4,'Account deletion outside the playtime scope was attempted.');
+        ensureRestore(DB::table('users')->orderBy('id')->get(['id','banned_at'])->map(fn($row)=>(array)$row)->all()===$beforeUsers,
+            'Restored account suspension state was changed.');
         ensureRestore(DB::table('play_sessions')->count()===1 && DB::table('play_session_credits')->count()===1
             && DB::table('user_manual_playtimes')->count()===1,'Restore left erased records or removed unrelated history.');
         $remaining=DB::table('play_sessions')->where('user_id',$ids['preserved'])->first();
@@ -219,7 +247,7 @@ if ($mode==='empty') {
         expectConflict(fn()=>$sessions->event($preserved,$f['key'],2,'heartbeat',0,$f['game']['file']));
         expectConflict(fn()=>$consent->replace($preserved,true,2,CommunityPlaytimeConsent::POLICY_VERSION,0));
         ensureRestore(stateRestore($tables)===$after,'Stale request or repeated reconciliation mutated rows.');
-        echo "Actual older MariaDB SQL restore: erased sessions, manual time and credit cascade absent, unrelated exact 15-second history retained, consent withdrawn, replay denied, invalid evidence atomic, promotion blocked PASS.\n";
+        echo "Actual older MariaDB SQL restore: erased sessions, manual time and credit cascade absent, unrelated exact 15-second history retained, consent withdrawn, replay denied, invalid evidence atomic, suspension drift quarantined, promotion blocked PASS.\n";
     }
 } else {
     throw new RuntimeException('Unknown restore fixture mode.');

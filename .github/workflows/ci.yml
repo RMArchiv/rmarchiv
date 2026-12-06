@@ -241,7 +241,7 @@ jobs:
           umask 077
           dir="$RUNNER_TEMP/rm-playtime-restore"
           mkdir -m 700 "$dir"
-          trap 'rm -f "$dir/empty.sql" "$dir/older.sql" "$dir/fixture.json" "$dir/current-checkpoint.json" "$dir/current-checkpoint.sha256"; rmdir "$dir"' EXIT
+          trap 'rm -f "$dir/empty.sql" "$dir/older.sql" "$dir/fixture.json" "$dir/current-checkpoint.json" "$dir/current-checkpoint.sha256" "$dir/suspension-checkpoint.json" "$dir/suspension-checkpoint.sha256"; rmdir "$dir"' EXIT
           php -l scripts/ci-playtime-restore.php
           php scripts/ci-playtime-restore.php empty
           dump_test_db() {
