@@ -535,3 +535,9 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 - CI 47658439083 (`25942ece`) scheiterte vor #597/#600 in `ci-resume-browser.cjs:172`. Der echte Save-/Map-Load und Draw-Calls waren vorhanden; diagnostizierter `#viewport` und `#canvas` hatten aber 0px Höhe (Backing 1182×0). Damit ist die frühere spontane Canvas-Sichtbarkeitsstörung tatsächlich wieder aufgetreten; #644 wurde gemäß Close-Notiz reopened.
 - Root cause: kein explizites Seitenverhältnis/keine Höhe am Player-Viewport und `height:auto` am Canvas. CSS gibt dem RPG2000-Viewport jetzt 4:3-Geometrie und dem Canvas 100%-Höhe mit contain; Resume-Browser fordert positive Layout-Geometrie vor Engine-Boot. Keine Test-Workarounds oder gelockerten Screenshot-/Frame-/Pixelchecks. Neue Gesamt-CI ausstehend.
+
+
+## 2026-12-06 — Private Playtime Browser: Rate-Limit-Ursache behoben
+
+- CI 47660031941: echter Resume-Browser (#644), EasyRPG, Jahresrückblick, Legacy-Player und exakter 10-Session-Manifestbuilder PASS. Private Playtime-Browser: member DE/EN PASS, member ES HTTP 429.
+- Root cause: unnötige Reloads für jede Responsive-Kombination überschritten das aktive globale `throttle:60,1`. Keine App-Sicherheitsgrenze lockern. Test refaktoriert: je Konto/Locale Detail- und Overview-Seite einmal laden, danach Viewport und Theme ohne Navigation variieren; weiterhin 120 Layoutassertions. Neue Gesamt-CI ausstehend; #597/#600 bleiben offen, #644 bleibt bis grüner Gesamt-CI offen.

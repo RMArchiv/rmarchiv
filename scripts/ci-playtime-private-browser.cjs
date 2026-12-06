@@ -122,6 +122,21 @@ const noOverflow=async(page,where)=>{
     }else{
      for(const [field,value] of Object.entries(expected))assert.equal(await page.locator('#playtime-'+field).inputValue(),value);
     }
+    // Exercise every responsive/theme combination on the already-loaded page.
+    // Re-navigation per combination would exceed the application's real 60/minute
+    // web throttle and would test request volume rather than layout behavior.
+    for(const width of [320,390,768,1024,1440])for(const theme of ['classic','modern']){
+     await page.setViewportSize({width,height:900});
+     await page.locator('#rm-theme-footer').selectOption(theme);
+     await page.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
+     assert.equal(await page.locator('[data-playtime-form]').count(),1);
+     assert.equal(await page.locator('input[name=revision]').inputValue(),'1');
+     assert.equal(await page.locator('[data-manual-total]').getAttribute('data-manual-total'),String(manual[role]));
+     assert.equal(await page.locator('[data-automatic-total]').getAttribute('data-automatic-total'),String(automatic[role]));
+     await assertFileTotals(page,role);
+     await noOverflow(page,role+' '+locale+' '+theme+' '+width+' correction');
+     layouts++;
+    }
     // Both entry points must lead to the same private correction form.
     for(const path of ['/games/'+fixture.game,'/library/games/'+fixture.game]){
      const response=await page.goto(origin+path,{waitUntil:'domcontentloaded'});
@@ -141,6 +156,16 @@ const noOverflow=async(page,where)=>{
     assert.equal(await row.locator('[data-row-manual]').getAttribute('data-row-manual'),String(manual[role]));
     assert.equal(await row.locator('[data-row-automatic]').getAttribute('data-row-automatic'),String(automatic[role]),role+' '+locale+' row automatic total must include every exact fixture session');
     assert.equal(await page.locator('link[rel=canonical]').count(),0);
+    for(const width of [320,390,768,1024,1440])for(const theme of ['classic','modern']){
+     await page.setViewportSize({width,height:900});
+     await page.locator('#rm-theme-footer').selectOption(theme);
+     await page.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
+     assert.equal(await page.locator('[data-playtime-overview]').count(),1);
+     assert.equal(await page.locator('[data-manual-total]').getAttribute('data-manual-total'),String(manual[role]));
+     assert.equal(await page.locator('[data-automatic-total]').getAttribute('data-automatic-total'),String(automatic[role]));
+     await noOverflow(page,role+' '+locale+' '+theme+' '+width+' overview');
+     layouts++;
+    }
     // Search/sort are private and retain the independent manual/automatic totals.
     overview=await page.goto(origin+'/playtime?q=RMArchiv-QA-TEST%20EasyRPG%20resume%20603&sort=title',{waitUntil:'domcontentloaded'});
     assert.equal(overview.status(),200);privateResponse(overview);
@@ -149,29 +174,6 @@ const noOverflow=async(page,where)=>{
     assert.equal(await page.locator('[data-automatic-total]').getAttribute('data-automatic-total'),String(automatic[role]));
     assert.equal(await page.locator('#playtime-q').inputValue(),'RMArchiv-QA-TEST EasyRPG resume 603');
     assert.equal(await page.locator('#playtime-sort').inputValue(),'title');
-    for(const width of [320,390,768,1024,1440])for(const theme of ['classic','modern']){
-     await page.setViewportSize({width,height:900});
-     for(const path of [detailUrl,origin+'/playtime']){
-      const response=await page.goto(path,{waitUntil:'domcontentloaded'});
-      assert.equal(response.status(),200);privateResponse(response);
-      assert.equal(await page.locator('html').getAttribute('lang'),locale);
-      await page.locator('#rm-theme-footer').selectOption(theme);
-      await page.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
-      if(path===detailUrl){
-       assert.equal(await page.locator('[data-playtime-form]').count(),1);
-       assert.equal(await page.locator('input[name=revision]').inputValue(),'1');
-       assert.equal(await page.locator('[data-manual-total]').getAttribute('data-manual-total'),String(manual[role]));
-       assert.equal(await page.locator('[data-automatic-total]').getAttribute('data-automatic-total'),String(automatic[role]));
-       await assertFileTotals(page,role);
-      }else{
-       assert.equal(await page.locator('[data-playtime-overview]').count(),1);
-       assert.equal(await page.locator('[data-manual-total]').getAttribute('data-manual-total'),String(manual[role]));
-       assert.equal(await page.locator('[data-automatic-total]').getAttribute('data-automatic-total'),String(automatic[role]));
-      }
-      await noOverflow(page,role+' '+locale+' '+theme+' '+width+' '+path);
-      layouts++;
-     }
-    }
     console.log(role+' '+locale+': private manual correction, stale revision, separated overview totals and responsive layouts PASS.');
    }finally{await ctx.close();}
   }
