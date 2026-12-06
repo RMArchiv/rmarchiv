@@ -52,25 +52,33 @@ final class QaRemainingBoundariesTest extends TestCase
     public function test_exact_historical_transfer_is_atomic_audited_and_idempotent(): void
     {
         $owner=ArchiveFixtures::account('qa-historical-owner','owner');
-        $baseId=ArchiveFixtures::game($owner)['game'];
-        $base=(array)DB::table('games')->where('id',$baseId)->first();
-        foreach ([3794=>'RMArchiv-QA-TEST-570 GAME',3795=>'RMArchiv-QA-TEST-581 VOTE ONLY'] as $id=>$title) {
-            DB::table('games')->insert(array_replace($base,['id'=>$id,'title'=>$title,'internal_qa'=>0]));
-        }
-        foreach ([2579=>'RMArchiv-QA-TEST-570 TEAM',2580=>'RMArchiv-QA-TEST-573 TEAM'] as $id=>$name) {
-            DB::table('developer')->insert(['id'=>$id,'name'=>$name,'short'=>'','website_url'=>'','user_id'=>$owner->id,'internal_qa'=>0]);
-            DB::table('games_developer')->insert(['game_id'=>3794,'developer_id'=>$id,'user_id'=>$owner->id]);
-        }
+        $fixture=\Tests\Support\HistoricalQaFixtures::seed($owner);
+        $baseId=$fixture['publicGame'];
         $args=['owner'=>(string)$owner->id];
-        $this->artisan('qa:historical-fixtures',$args)->assertSuccessful();
+        $preview=function () use ($args) {
+            $this->assertSame(0,\Artisan::call('qa:historical-fixtures',$args));
+            return json_decode(\Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        };
+        $before=$preview();
+        $this->assertSame(['games'=>2,'developers'=>2],$before['changes']);
         $this->assertSame(0,DB::table('games')->whereIn('id',[3794,3795])->where('internal_qa',1)->count());
+        $this->artisan('qa:historical-fixtures',$args+['--force'=>true])->assertExitCode(2);
+        $apply=$args+['--force'=>true,'--expect'=>$before['digest']];
         DB::table('games_developer')->insert(['game_id'=>$baseId,'developer_id'=>2580,'user_id'=>$owner->id]);
-        $this->artisan('qa:historical-fixtures',$args+['--force'=>true])->assertFailed();
+        $this->artisan('qa:historical-fixtures',$apply)->assertFailed();
         $this->assertSame(0,DB::table('internal_qa_audit')->count());
         $this->assertSame(0,DB::table('internal_qa_developer_audit')->count());
         DB::table('games_developer')->where('game_id',$baseId)->where('developer_id',2580)->delete();
-        $this->artisan('qa:historical-fixtures',$args+['--force'=>true])->assertSuccessful();
-        $this->artisan('qa:historical-fixtures',$args+['--force'=>true])->assertSuccessful();
+        DB::table('games_files')->where('id',5117)->update(['release_version'=>'Drift']);
+        $this->artisan('qa:historical-fixtures',$apply)->assertFailed();
+        $this->assertSame(0,DB::table('internal_qa_audit')->count());
+        DB::table('games_files')->where('id',5117)->update(['release_version'=>'recommended']);
+        $before=$preview();
+        $this->artisan('qa:historical-fixtures',$args+['--force'=>true,'--expect'=>$before['digest']])->assertSuccessful();
+        $after=$preview();
+        $this->assertSame($before['preserved_digest'],$after['preserved_digest']);
+        $this->assertSame(['games'=>0,'developers'=>0],$after['changes']);
+        $this->artisan('qa:historical-fixtures',$args+['--force'=>true,'--expect'=>$after['digest']])->assertSuccessful();
         $this->assertSame(2,DB::table('games')->whereIn('id',[3794,3795])->where('internal_qa',1)->count());
         $this->assertSame(2,DB::table('developer')->whereIn('id',[2579,2580])->where('internal_qa',1)->count());
         $this->assertSame(2,DB::table('internal_qa_audit')->count());

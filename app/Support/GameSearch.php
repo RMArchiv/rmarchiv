@@ -22,12 +22,13 @@ final class GameSearch
         return trim($term);
     }
 
-    private static function developers(string $term): SqlBuilder
+    private static function developers(string $term, ?User $viewer): SqlBuilder
     {
         return DB::table('games_developer as gd')
             ->join('developer as dev', 'dev.id', '=', 'gd.developer_id')
             ->whereColumn('gd.game_id', 'games.id')
             ->whereNull('gd.deleted_at')->whereNull('dev.deleted_at')
+            ->when(!DeveloperVisibility::allowsInternalQa($viewer),fn ($q)=>$q->where('dev.internal_qa',0))
             ->where(fn ($query) => $query->whereRaw('LOCATE(?, dev.name) > 0', [$term])
                 ->orWhereExists(SearchAliases::developers($term, 'dev.id')))->selectRaw('1');
     }
@@ -39,11 +40,12 @@ final class GameSearch
             ->whereRaw('LOCATE(?, tag.title) > 0', [$term])->selectRaw('1');
     }
 
-    private static function fuzzyDevelopers(string $pattern): SqlBuilder
+    private static function fuzzyDevelopers(string $pattern, ?User $viewer): SqlBuilder
     {
         return DB::table('games_developer as gd')
             ->join('developer as dev', 'dev.id', '=', 'gd.developer_id')
             ->whereColumn('gd.game_id', 'games.id')->whereNull('gd.deleted_at')->whereNull('dev.deleted_at')
+            ->when(!DeveloperVisibility::allowsInternalQa($viewer),fn ($q)=>$q->where('dev.internal_qa',0))
             ->where(fn ($q) => $q->whereRaw(SearchTypos::sql('dev.name'), [$pattern])
                 ->orWhereExists(SearchAliases::fuzzyDevelopers($pattern, 'dev.id')))->selectRaw('1');
     }
@@ -59,7 +61,7 @@ final class GameSearch
             ->whereRaw('LOCATE(?, games.title) > 0', [$term])
             ->orWhereRaw('LOCATE(?, games.subtitle) > 0', [$term])
             ->orWhereExists(SearchAliases::games($term))
-            ->orWhereExists(self::developers($term))
+            ->orWhereExists(self::developers($term,$viewer))
             ->orWhereExists(self::tags($term))
             ->orWhereRaw('LOCATE(?, games.desc_md) > 0', [$term]));
         $pattern = SearchTypos::pattern($term);
@@ -70,17 +72,17 @@ final class GameSearch
             ->whereRaw(SearchTypos::sql('games.title'), [$pattern])
             ->orWhereRaw(SearchTypos::sql('games.subtitle'), [$pattern])
             ->orWhereExists(SearchAliases::fuzzyGames($pattern))
-            ->orWhereExists(self::fuzzyDevelopers($pattern)));
+            ->orWhereExists(self::fuzzyDevelopers($pattern,$viewer)));
     }
 
-    public static function order(Builder $games, string $term, string $column, string $direction): Builder
+    public static function order(Builder $games, string $term, string $column, string $direction, ?User $viewer = null): Builder
     {
         if ($column !== 'relevance') return GameListOrder::apply($games, $column, $direction);
         // Canonical exact title, exact alias, canonical prefix/substring,
         // other alias, subtitle, developer, tag, description. Stable ties.
         $exactAlias = SearchAliases::games($term, true);
         $alias = SearchAliases::games($term);
-        $developers = self::developers($term);
+        $developers = self::developers($term,$viewer);
         $tags = self::tags($term);
         return $games->orderByRaw('CASE
             WHEN games.title = ? THEN 0
@@ -104,7 +106,7 @@ final class GameSearch
     {
         $term = self::term($term);
         if (mb_strlen($term) < 2) return new \Illuminate\Database\Eloquent\Collection;
-        return self::order(self::query($term,$viewer)->withCatalogRows(),$term,'relevance','asc')
+        return self::order(self::query($term,$viewer)->withCatalogRows(),$term,'relevance','asc',$viewer)
             ->limit(self::SUGGESTION_LIMIT)->get();
     }
 }

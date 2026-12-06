@@ -12,6 +12,10 @@ final class GameShareMetadata
     public static function forVisibleGame(Game $game, Collection $screenshots): array
     {
         $originUrl = static fn(string $path) => SiteEnvironment::canonical(\Illuminate\Http\Request::create($path));
+        if ($game->internal_qa) {
+            return ['url'=>null,'title'=>__('game_share.restricted_title'),
+                'description'=>__('game_share.restricted_description'),'image'=>null,'restricted'=>true];
+        }
         $canonical = $originUrl('/games/'.$game->id);
         $restricted = (int)$game->nsfw !== 0;
         $title = $restricted ? __('game_share.restricted_title') : self::plain($game->title,160);

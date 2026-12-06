@@ -472,6 +472,26 @@ jobs:
           done
           node "$RUNNER_TEMP/rm-browser/ci-qa-boundaries-browser.cjs" "$RUNNER_TEMP/rm-qa-boundaries.json"
           rm -f "$RUNNER_TEMP/rm-qa-boundaries.json"
+          # Exact historical synthetic identities on a fresh disposable CI schema.
+          kill "$web_pid"
+          wait "$web_pid" || true
+          php -l scripts/ci-historical-qa.php
+          node --check scripts/ci-historical-qa-browser.cjs
+          cp scripts/ci-historical-qa-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          php scripts/ci-historical-qa.php setup
+          for phase in before after; do
+            php -S 127.0.0.1:8000 -t public server.php >"$RUNNER_TEMP/historical-qa-web.log" 2>&1 &
+            web_pid=$!
+            for i in {1..20}; do
+              if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
+              sleep 1
+            done
+            node "$RUNNER_TEMP/rm-browser/ci-historical-qa-browser.cjs" "$RUNNER_TEMP/rm-historical-qa.json" "$phase"
+            kill "$web_pid"
+            wait "$web_pid" || true
+            if [ "$phase" = before ]; then php scripts/ci-historical-qa.php apply; fi
+          done
+          php scripts/ci-historical-qa.php verify
           # All independent runtime probes must pass. Preserve a Legacy failure
           # while allowing the isolated MV probes to produce their own evidence.
           test "$legacy_status" = 0

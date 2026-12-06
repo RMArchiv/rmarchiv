@@ -22,7 +22,7 @@ class SearchController extends Controller
                 ->header('Cache-Control','private, no-store');
         }
         $rows = GameListOrder::pageSize($viewer?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
-        $games = GameSearch::order(GameSearch::query($term,$viewer,$fuzzy)->withCatalogRows(),$term,$orderby,$direction)->paginate($rows);
+        $games = GameSearch::order(GameSearch::query($term,$viewer,$fuzzy)->withCatalogRows(),$term,$orderby,$direction,$viewer)->paginate($rows);
         return response()->view('search.index', compact('games','category','term','orderby','direction','fuzzy'))
             ->header('Cache-Control','private, no-store');
     }

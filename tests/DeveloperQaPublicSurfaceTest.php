@@ -110,6 +110,9 @@ final class DeveloperQaPublicSurfaceTest extends TestCase
         auth()->logout();
         $this->getJson('/ac_search_new/Private%20Surface%20Alias?category=developers')->assertOk()->assertExactJson([]);
         $this->getJson('/ac_search_new/Private%20Surface%20Alias?category=games')->assertOk()->assertExactJson([]);
+        foreach (['Private Surface Studio','Privat Surface Studio'] as $term) {
+            $this->getJson('/ac_search_new/'.rawurlencode($term).'?category=games')->assertOk()->assertExactJson([]);
+        }
         $this->get($url)->assertNotFound();
         $this->postJson($url, ['action' => 'create', 'name' => 'Guest blocked alias', 'source_note' => 'Fixture'])->assertNotFound();
 

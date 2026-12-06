@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__).'/tests/bootstrap.php';
+if (getenv('GITHUB_ACTIONS') !== 'true' || getenv('APP_URL') !== 'https://dev.rmarchiv.de:8443'
+    || getenv('DB_HOST') !== '127.0.0.1' || getenv('DB_TEST_HOST') !== '127.0.0.1'
+    || getenv('RMARCHIV_TEST_ISOLATED') !== '1' || !getenv('RUNNER_TEMP')) {
+    throw new RuntimeException('Only the disposable CI browser environment is permitted.');
+}
+$app = require dirname(__DIR__).'/bootstrap/app.php';
+$app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+use App\Services\HistoricalQaInventory;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\ArchiveFixtures;
+use Tests\Support\HistoricalQaFixtures;
+
+function requireHistorical(bool $condition, string $message): void
+{
+    if (!$condition) throw new RuntimeException($message);
+}
+requireHistorical($app->environment('testing') && config('database.default')==='mysql'
+    && config('session.isolated')===true && !config('oidc.enabled'), 'Unsafe browser fixture environment.');
+foreach (['mysql','tracker','testing'] as $name) {
+    $connection=config('database.connections.'.$name);
+    requireHistorical($connection['host']==='127.0.0.1' && $connection['database']==='rmarchiv_test'
+        && $connection['username']==='rmarchiv_test', 'Unsafe browser fixture database.');
+}
+$path=rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-historical-qa.json';
+$mode=$argv[1]??'';
+function commandPreview(int $owner): array
+{
+    requireHistorical(Artisan::call('qa:historical-fixtures',['owner'=>(string)$owner])===0,'Historical preview failed: '.trim(Artisan::output()));
+    return json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+}
+function commandApply(int $owner, string $digest): void
+{
+    requireHistorical(Artisan::call('qa:historical-fixtures',['owner'=>(string)$owner,'--force'=>true,'--expect'=>$digest])===0,
+        'Historical apply failed: '.trim(Artisan::output()));
+}
+function byteProof(array $config): array
+{
+    $storage=Storage::disk('local');
+    $hashes=[];
+    foreach (DB::table('games_files')->whereIn('id',HistoricalQaInventory::FILES)->orderBy('id')->get() as $row) {
+        $hashes[$row->id]=$storage->exists($row->filename)?hash('sha256',$storage->get($row->filename)):null;
+        $expected=(int)$row->id===5119?null:$config['hashes'][$row->id];
+        requireHistorical($hashes[$row->id]===$expected,'Historical file bytes differ.');
+    }
+    foreach (DB::table('screenshots')->whereIn('id',[18673,18674])->orderBy('id')->get() as $row) {
+        $hashes['s'.$row->id]=hash('sha256',$storage->get($row->filename));
+    }
+    return $hashes;
+}
+
+if ($mode==='setup') {
+    // All preceding browser evidence has already been collected. This reset is
+    // restricted to the disposable job DB, never the DEV instance or storage.
+    requireHistorical(!file_exists($path),'Existing historical CI configuration.');
+    requireHistorical(Artisan::call('migrate:fresh',['--force'=>true])===0,'Disposable database rebuild failed.');
+    requireHistorical(!DB::table('users')->exists(),'Expected empty synthetic database.');
+    $owner=ArchiveFixtures::account('ci-historical-owner','owner');
+    $member=ArchiveFixtures::account('ci-historical-member');
+    DB::table('user_settings')->whereIn('user_id',[$owner->id,$member->id])->update(['language'=>'']);
+    $role=DB::table('user_roles')->where('name','owner')->value('id');
+    foreach (['admin-games','create-games','create-game-screenshots','create-game-comments','create-shoutbox'] as $permission) {
+        $id=DB::table('user_permissions')->where('name',$permission)->value('id')
+            ?: DB::table('user_permissions')->insertGetId(['name'=>$permission]);
+        DB::table('user_permission_role')->insertOrIgnore(['role_id'=>$role,'permission_id'=>$id]);
+    }
+    $fixture=HistoricalQaFixtures::seed($owner,true);
+    $config=$fixture+['ownerId'=>$owner->id,'owner'=>'ci-historical-owner@example.invalid',
+        'member'=>'ci-historical-member@example.invalid','password'=>'fixture-password-not-for-deployment'];
+    $config['bytes']=byteProof($config);
+    $preview=commandPreview($owner->id);
+    requireHistorical($preview['changes']===['games'=>2,'developers'=>2],'Expected historical unclassified baseline.');
+    $previous=umask(0077);
+    try {
+        $fp=fopen($path,'xb');
+        requireHistorical(is_resource($fp),'Cannot exclusively create fixture configuration.');
+        $data=json_encode($config,JSON_THROW_ON_ERROR);
+        requireHistorical(fwrite($fp,$data)===strlen($data) && fflush($fp),'Cannot write fixture configuration.');
+        fclose($fp);
+    } finally { umask($previous); }
+    echo "Historical exact synthetic baseline and bytes ready.\n";
+} elseif ($mode==='apply') {
+    $config=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
+    $owner=(int)$config['ownerId'];
+    $before=commandPreview($owner);
+    requireHistorical($before['changes']===['games'=>2,'developers'=>2],'Unexpected historical baseline.');
+    requireHistorical(byteProof($config)===$config['bytes'],'Bytes changed before classification.');
+    commandApply($owner,$before['digest']);
+    $after=commandPreview($owner);
+    requireHistorical($after['changes']===['games'=>0,'developers'=>0]
+        && hash_equals($before['preserved_digest'],$after['preserved_digest']), 'Historical transfer did not preserve data.');
+    commandApply($owner,$after['digest']);
+    requireHistorical(DB::table('internal_qa_audit')->count()===2 && DB::table('internal_qa_developer_audit')->count()===2
+        && byteProof($config)===$config['bytes'],'Historical idempotence or byte preservation failed.');
+    echo "Historical transfer PASS: exact inventory preserved, two game and two developer audits, repeat no-op, bytes identical.\n";
+} elseif ($mode==='verify') {
+    $config=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
+    requireHistorical(byteProof($config)===$config['bytes'],'Historical original bytes changed.');
+    requireHistorical(DB::table('games')->whereIn('id',array_keys(HistoricalQaInventory::GAMES))->where('internal_qa',1)->count()===2
+        && DB::table('developer')->whereIn('id',array_keys(HistoricalQaInventory::DEVELOPERS))->where('internal_qa',1)->count()===2
+        && DB::table('internal_qa_audit')->count()===2 && DB::table('internal_qa_developer_audit')->count()===2
+        && DB::table('games')->where('id',$config['publicGame'])->where('internal_qa',0)->exists(),
+        'Classification or unrelated public fixture changed.');
+    requireHistorical(DB::table('user_lists')->where('id',15)->where('is_public',0)->exists()
+        && DB::table('shoutbox')->where('id',3381)->exists()
+        && DB::table('user_list_items')->where('list_id',15)->count()===2,
+        'Historical rows were lost or published.');
+    unlink($path);
+    echo "Historical browser postconditions PASS: original archive bytes, classifications, public reference, private collection and shout retained.\n";
+} else throw new RuntimeException('Expected setup, apply or verify.');

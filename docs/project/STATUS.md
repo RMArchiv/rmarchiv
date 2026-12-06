@@ -690,3 +690,8 @@ Realer isolierter 11.2.2 → 13.0.2 Wechsel ohne Systemtabellenupgrade reproduzi
 ## 2026-12-06 — #615/#691 vorbereitendes Wartungsrunbook
 
 54818f3f / CI 47676173030 vollständig grün (410 Tests, 24126 Assertions, 150 QA-Layouts). Nutzer: tatsächliches DEV-Upgrade #615 ausdrücklich noch nicht freigegeben. [Runbook](MARIADB-1558-RUNBOOK.md) mit logischem Vor-Dump (bei 1558 nur Teilbackup), kaltem vollständigem Snapshot, Clone-Reparatur, vollständigem Restore, Wiederanlauf und Rollback; erweitertes isoliertes CI-Skript prüft die bereits inkompatible Ausgangslage und unveränderte Quelle. #691 Remote-Nachweis ausstehend; #615 tatsächliche Wartung BLOCKED. Keine DEV-/PROD-DB geändert. #617 unabhängiger Schnitt #690 folgt; #415 unverändert.
+
+
+## 2026-12-06 — #617 historische Inventar- und Browserprobe
+
+#690/#693: exakte bekannte historische Eltern-/Kind-IDs, read-only DEV-Dry-Run (2 Spiele, 2 Entwickler, 5 Dateien, 2 Screenshots, 3 Kommentare, 10 Alias-Audit-Ereignisse, Sammlung 15, 9 Downloads, zugehörige Historie), digestgebundener isolierter Transfer mit unveränderter Inventar-/Byte-Probe und idempotentem Audit. #694 privater Entwicklername im Spielsuchpfad, #695 QA-Share-Metadaten korrigiert. Konsolidierte historische Rollen-/Locale-/Theme-/Viewport-Matrix ergänzt, ursprüngliche Live-Skripte nicht ausgeführt. #692 behebt fehlendes tar-Archivmitglied im #691-Testlauf 47679348283. [Handoff](handoffs/2026-12-06-P05-02-historical-qa-matrix.md). Remote-CI ausstehend; echte DEV-Überführung und #615-Wartung ausdrücklich gesperrt.

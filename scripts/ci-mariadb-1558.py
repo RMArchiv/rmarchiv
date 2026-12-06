@@ -80,7 +80,7 @@ def cold_copy(source, target):
     helper = ("--network", "none", "--entrypoint", "tar")
     snapshot = docker("run", "--rm", *helper,
                       "--mount", f"type=volume,source={source},target=/snapshot,readonly",
-                      NEW, "-C", "/snapshot", "-cpf", "-").stdout
+                      NEW, "-C", "/snapshot", "-cpf", "-", ".").stdout
     assert snapshot
     digest = hashlib.sha256(snapshot).hexdigest()
     docker("run", "--rm", "-i", *helper,
@@ -88,7 +88,7 @@ def cold_copy(source, target):
            NEW, "-C", "/snapshot", "-xpf", "-", data=snapshot)
     replay = docker("run", "--rm", *helper,
                     "--mount", f"type=volume,source={target},target=/snapshot,readonly",
-                    NEW, "-C", "/snapshot", "-cpf", "-").stdout
+                    NEW, "-C", "/snapshot", "-cpf", "-", ".").stdout
     # Compare archive contents and attributes, independent of directory traversal order.
     import io
     import tarfile

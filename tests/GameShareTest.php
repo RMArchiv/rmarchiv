@@ -89,6 +89,23 @@ final class GameShareTest extends TestCase
         $this->assertSame('https://dev.rmarchiv.de/assets/no_image.png',$fallback->query('//meta[@property="og:image"]/@content')->item(0)->nodeValue);
     }
 
+    public function test_internal_qa_detail_has_no_share_url_or_public_preview_metadata(): void
+    {
+        config(['app.url'=>'https://dev.rmarchiv.de']);
+        $owner=ArchiveFixtures::account('share-internal-owner','owner');
+        $id=ArchiveFixtures::game($owner)['game'];
+        DB::table('games')->where('id',$id)->update(['internal_qa'=>1,'title'=>'Private synthetic share fixture']);
+        $this->get('/games/'.$id)->assertNotFound();
+        $response=$this->actingAs($owner)->get('/games/'.$id)->assertOk()
+            ->assertHeader('X-Robots-Tag','noindex, nofollow')
+            ->assertHeader('Cache-Control','no-store, private')->assertSee('data-share-restricted',false);
+        $xp=$this->xpath($response);
+        foreach (['//link[@rel="canonical"]','//meta[@property="og:url"]','//meta[@property="og:image"]','//meta[@name="twitter:image"]','//*[@data-game-share]'] as $q) {
+            $this->assertSame(0,$xp->query($q)->length);
+        }
+        $this->assertStringNotContainsString('Private synthetic share fixture',$xp->query('//meta[@property="og:title"]')->item(0)->getAttribute('content'));
+    }
+
     public function test_restricted_share_is_generic_and_not_indexable_even_for_opted_in_user(): void
     {
         config(['app.url'=>'https://dev.rmarchiv.de']);
