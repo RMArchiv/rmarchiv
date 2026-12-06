@@ -466,3 +466,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #673: lokalisierter Save-Manager-Testselektor; #674: tatsächlicher Frame-Fokus und trusted input bei synthetischer MV-Spielzeit. IN_PROGRESS, Remote-Abnahme ausstehend.
 
 - Abnahme CI 47592488649 (`dc4d6121`): #656/#658/#659/#660/#661/#664/#666–674 technisch PASS; #665 zusätzlich DEV 30/30 lokalisierte Shell-Layouts mit exakten Übersetzungen PASS. #657 synthetischer Sandbox-Vertrag PASS, echte MV-Engine separat #663 BLOCKED; #662 reale MV-Tab-Close-/Abbruch-Browserabnahme bleibt offen. #415 IN_PROGRESS. Abschluss-Issue-Sync nach Abnahmecommit.
+
+- 2026-12-06: #663 Variante B durch Marcel entschieden. [#675](https://github.com/RMArchiv/rmarchiv/issues/675) Rechteketten-Befund: vollständiges redistributables MV-Spiel nicht nachgewiesen. Kandidaten/Quellen und Entscheidungsoptionen siehe [MV-FIXTURE-LICENSE-REVIEW.md](MV-FIXTURE-LICENSE-REVIEW.md). #663/#675 offen, keine Übernahme unklar lizenzierter Dateien, echte Engine-Abnahme und #468 Freigabe offen.
