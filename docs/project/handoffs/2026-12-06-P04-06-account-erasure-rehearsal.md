@@ -10,3 +10,5 @@
 - Rollback: gezielter Code-Revert, keine DB-Migration, keine Wiederbelebung gelöschter Daten.
 - Git/Push: sauberer Ausgang dev=origin/dev, expliziter Stage eigener Dateien, CI nach Push.
 - Nächste Aktion: neue Remote-CI prüfen, #680/#681 technische Teilabnahme, #597/#600 isolierte Browserabnahme.
+
+- CI 47616121863 (`a5c66db4`) failure: PHPUnit inklusive #680/#681, MariaDB-Restore, Build/Lint/Audits und RAR PASS; MV synthetischer Runtimefehler PASS, native Tab-Schließung scheitert konkret an HTTP-Status-Assertion in `terminal replay delivery`. #679 wieder geöffnet. Der vorige 400ms-POST-Poll konnte selbst das unveränderte Start-Rate-Limit 12/min überschreiten (Hypothese, alter HTTP-Status nicht protokolliert). Jetzt passives Warten auf exakten Close-Key, danach höchstens drei idempotente Start-Replays mit Abstand und erlaubter numerischer HTTP-Statusdiagnose. Keine zusätzliche Close-Mutation, keine gelockerten Assertions, keine Runtime-/Throttle-Änderung. Erneute vollständige CI erforderlich. #680/#681 bis Gesamt-CI offen.

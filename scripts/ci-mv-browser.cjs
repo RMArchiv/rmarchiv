@@ -222,16 +222,22 @@ let stage='setup';
     // Chromium's native beacon can outlive the popup and its observation on
     // the context may arrive after the server receipt. Allow bounded delivery
     // without generating a close request or granting any unconfirmed time.
+    // Wait for the context independently of the server replay. Polling a POST
+    // every 400ms could itself exceed the production 12/min start limit.
+    stage='admin native tab request observation';
+    const deadline=Date.now()+10000;
+    while(!closeKeys.has(tab.body.session_key)&&Date.now()<deadline)await sleep(250);
     stage='admin native tab terminal replay delivery';
     let terminal;
-    const deadline=Date.now()+10000;
-    do{
+    // At most three idempotent reads through the original start contract.
+    // The test does not send close or relax any rate limit.
+    for(const delay of [1000,2000,4000]){
+     await sleep(delay);
      const replay=await request(page,time+'start','POST',tab.headers,JSON.stringify(tab.body));
-     assert.equal(replay.status,200);
+     if(replay.status!==200)throw Error('Native tab terminal replay HTTP '+replay.status);
      terminal=replay.data.data;
-     if(terminal.state==='ended'&&closeKeys.has(tab.body.session_key))break;
-     await sleep(400);
-    }while(Date.now()<deadline);
+     if(terminal.state==='ended')break;
+    }
     stage='admin native tab exact terminal receipt';
     exactTerminal(terminal,tab.heartbeat);
     stage='admin native tab context request observed';
@@ -251,4 +257,8 @@ let stage='setup';
   for(const ctx of contexts)await ctx.close();
   console.log('MV adapter '+mode+' browser PASS');
  }finally{await browser.close();}
-})().catch(e=>{console.error('MV stage: '+stage+' ('+e.name+')');process.exitCode=1;});
+})().catch(e=>{
+ // Only the allowlisted numeric status diagnostic is safe to print.
+ const status=/^Native tab terminal replay HTTP [0-9]{3}$/.test(e.message)?' '+e.message:'';
+ console.error('MV stage: '+stage+' ('+e.name+')'+status);process.exitCode=1;
+});
