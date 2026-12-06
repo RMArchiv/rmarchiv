@@ -19,6 +19,7 @@ use App\Services\ManualPlaytime;
 use App\Services\PlaySessions;
 use App\Services\PlaytimePrivacy;
 use App\Services\PlaytimeRestoreBarrier;
+use App\Services\IsolatedErasureJournal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -46,6 +47,11 @@ $checkpoint=$root.'/current-checkpoint.json';
 $digestPath=$root.'/current-checkpoint.sha256';
 $suspensionCheckpoint=$root.'/suspension-checkpoint.json';
 $suspensionDigest=$root.'/suspension-checkpoint.sha256';
+$journalRoot=rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-erasure-journal';
+$headRoot=rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-erasure-head';
+$journalPath=$journalRoot.'/current.journal';
+$keyPath=$headRoot.'/key';
+$headPath=$headRoot.'/head.json';
 $mode=$argv[1]??'';
 $barrier=app(PlaytimeRestoreBarrier::class);
 $tables=['play_sessions','play_session_credits','user_manual_playtimes','playtime_generations','playtime_community_consents'];
@@ -57,9 +63,15 @@ function privateWrite(string $path,string $bytes): void
         $fp=fopen($path,'xb');
         ensureRestore(is_resource($fp),'Cannot create disposable restore evidence.');
         try {
-            ensureRestore(fwrite($fp,$bytes)===strlen($bytes) && fflush($fp),'Cannot write disposable restore evidence.');
+            ensureRestore(fwrite($fp,$bytes)===strlen($bytes) && fflush($fp) && fsync($fp),'Cannot write disposable restore evidence.');
         } finally {fclose($fp);}
     } finally {umask($old);}
+}
+// This is an independent head *simulation*, not a production trust service.
+function publishRestoreHead(string $path,array $head): void
+{
+    privateWrite($path.'.next',json_encode($head,JSON_THROW_ON_ERROR));
+    ensureRestore(rename($path.'.next',$path),'Cannot acknowledge isolated journal head.');
 }
 function expectRejected(callable $fn,string $reason): void
 {
@@ -150,6 +162,19 @@ if ($mode==='empty') {
     $erased=User::findOrFail($ids['erased']);
     $preserved=User::findOrFail($ids['preserved']);
     if ($mode==='erase') {
+        $journalKey=random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
+        privateWrite($keyPath,$journalKey);
+        $journal=new IsolatedErasureJournal($journalPath,$journalKey,$scope);
+        $baseline=$barrier->capture($scope);
+        $firstHead=$journal->append($baseline,null);
+        ensureRestore($firstHead['sequence']===1 && $journal->current($firstHead)===$baseline,'Journal baseline failed.');
+        ensureRestore($journal->append($baseline,null)===$firstHead,'Baseline retry duplicated a record.');
+        publishRestoreHead($headPath,$firstHead);
+        $intent=$journal->append($baseline,$firstHead,true);
+        ensureRestore($intent['sequence']===2 && $journal->append($baseline,$firstHead,true)===$intent,'Intent retry duplicated a record.');
+        expectRejected(fn()=>$journal->current($firstHead),'Journal head mismatch. Restore remains quarantined.');
+        publishRestoreHead($headPath,$intent);
+        expectRejected(fn()=>$journal->current($intent),'Unfinished erasure intent. Restore remains quarantined.');
         ensureRestore(app(PlaytimePrivacy::class)->erase($erased,0)===1,'Actual erasure failed.');
         $consent->replace($preserved,false,1,CommunityPlaytimeConsent::POLICY_VERSION,0);
         DB::table('users')->where('id',$ids['deleted'])->delete();
@@ -164,11 +189,42 @@ if ($mode==='empty') {
         privateWrite($suspensionDigest,hash('sha256',$suspended));
         DB::table('users')->where('id',$preserved->id)->update(['banned_at'=>null]);
         ensureRestore($barrier->capture($scope)===$bytes,'Synthetic suspension reset did not restore expected source.');
+        $latestHead=$journal->append($bytes,$intent);
+        ensureRestore($latestHead['sequence']===3 && $journal->append($bytes,$intent)===$latestHead
+            && $journal->append($bytes,$latestHead)===$latestHead,'Journal retry duplicated or changed evidence.');
+        $headMismatch='Journal head mismatch. Restore remains quarantined.';
+        expectRejected(fn()=>$journal->current($firstHead),$headMismatch);
+        expectRejected(fn()=>$journal->append($baseline,$firstHead),$headMismatch);
+        ensureRestore($journal->current($latestHead)===$bytes,'Journal lost current checkpoint.');
+        $encrypted=file_get_contents($journalPath);
+        ensureRestore(is_string($encrypted)&&!str_contains($encrypted,$bytes)
+            && !str_contains($encrypted,'consent_revision'),'Journal contains plaintext checkpoint.');
+        $lines=explode("\n",trim($encrypted));
+        privateWrite($journalRoot.'/truncated.journal',$lines[0]."\n");
+        $truncated=new IsolatedErasureJournal($journalRoot.'/truncated.journal',$journalKey,$scope);
+        expectRejected(fn()=>$truncated->current($latestHead),$headMismatch);
+        privateWrite($journalRoot.'/partial.journal',$encrypted.'AAAA');
+        $partial=new IsolatedErasureJournal($journalRoot.'/partial.journal',$journalKey,$scope);
+        expectRejected(fn()=>$partial->current($latestHead),'Incomplete journal record. Restore remains quarantined.');
+        expectRejected(fn()=>$partial->append($bytes,$latestHead),'Incomplete journal record. Restore remains quarantined.');
+        $raw=base64_decode($lines[1],true);
+        $raw[strlen($raw)-1]=chr(ord($raw[strlen($raw)-1])^1);
+        privateWrite($journalRoot.'/tampered.journal',$lines[0]."\n".base64_encode($raw)."\n");
+        $tampered=new IsolatedErasureJournal($journalRoot.'/tampered.journal',$journalKey,$scope);
+        expectRejected(fn()=>$tampered->current($latestHead),'Invalid journal authentication.');
+        $wrongKey=new IsolatedErasureJournal($journalPath,str_repeat("\0",SODIUM_CRYPTO_SECRETBOX_KEYBYTES),$scope);
+        expectRejected(fn()=>$wrongKey->current($latestHead),'Invalid journal authentication.');
+        expectRejected(fn()=>$journal->current($intent),$headMismatch);
+        publishRestoreHead($headPath,$latestHead);
         privateWrite($checkpoint,$bytes);
         privateWrite($digestPath,hash('sha256',$bytes));
-        echo "Actual erasure, account deletion, consent withdrawal and independent current checkpoint PASS.\n";
+        echo "Actual erasure, account deletion, consent withdrawal, encrypted journal intent, retry, stale head, tamper and partial-record quarantine PASS.\n";
     } else {
-        $bytes=file_get_contents($checkpoint);
+        $journalKey=file_get_contents($keyPath);
+        $independentHead=json_decode(file_get_contents($headPath),true,4,JSON_THROW_ON_ERROR);
+        $journal=new IsolatedErasureJournal($journalPath,$journalKey,$scope);
+        $bytes=$journal->current($independentHead);
+        ensureRestore($bytes===file_get_contents($checkpoint),'Journal differs from independent source checkpoint.');
         $digest=file_get_contents($digestPath);
         ensureRestore(is_string($bytes)&&is_string($digest),'Missing independent checkpoint.');
         // The workflow restored the real older MariaDB SQL dump. Prove it resurrected

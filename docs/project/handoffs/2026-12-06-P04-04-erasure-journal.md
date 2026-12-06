@@ -1,0 +1,12 @@
+# Übergabe — 2026-12-06 / P04-04.06 L1
+- Status: IN_PROGRESS #647/#677/#652/#415, #653 offen. #679/#680/#681 technisch geschlossen nach CI 47618983951.
+- Branch / Ausgangsrevision: dev / b5f475e2; sauberer Arbeitsbaum. Gemeinsamer Code-/Doku-Commit.
+- Ziel: erster isolierter L1-Journal-/Intent- und Restore-Quarantänenachweis, keine reale Aktivierung.
+- Dateien: IsolatedErasureJournal.php, ci-playtime-restore.php, ci.yml, ADR-0015, STATUS, ISSUES, P04-06-ACCEPTANCE, PLAYTIME-RESTORE.
+- Entscheidungen: Marcel R1/L1/S1/B1, A2 unverändert, B3 aus. Volle pseudonyme Checkpoints im isolierten Kandidaten; getrennte echte Verwahrung/Delta-Minimierung/Writer-Fencing und aktive Ack-Kopplung offen.
+- Tests: vorherige CI 47618983951 success, neue Restore-CI ausstehend. Kein DEV-Schreibtest.
+- Manuell: lesender HTTP-Smoke, keine UI-Änderung.
+- Risiken: #653 reale unzuordenbare Daten, #677 tatsächliche Vertrauensgrenze und vollständiger Restore offen. Kein Produktions-/Backup-Eingriff.
+- Rollback: gezielter Code-Revert, keine Migration oder Datenänderung.
+- Git/Push: nur eigene Dateien, regulär origin dev.
+- Nächste Aktion: neue Remote-CI prüfen, dann R1 Konfiguration/Inventarisierungsprobe, S1 und B1. Gate nicht schließen.

@@ -1,6 +1,6 @@
 # ADR-0015 — Datenschutzbetrieb, Backup-Aufbewahrung und Wiederherstellung
 
-Status: Proposed (06.12.2026), Betreiberentscheidung Marcel ausstehend. Bezug #647/#677/#652/#653/#415. A2 in ADR-0013 bleibt aktive unbegrenzte Session-Aufbewahrung bis Löschung; B3 bleibt aus. Keine Freigabe zur Speicherung, externen Übermittlung, Änderung von Backup-Policies oder realen Löschung. Empfehlungen sind technische Vorschläge, keine rechtliche Bewertung.
+Status: Accepted (06.12.2026), Betreiberentscheidung Marcel: R1, L1, S1. Umsetzung ausschließlich DEV/isolierte CI; keine Aktivierung realer Speicherziele, externe Übermittlung, Änderung bestehender Backups oder reale Löschung. Bezug #647/#677/#652/#653/#415. A2 in ADR-0013 bleibt aktive unbegrenzte Session-Aufbewahrung bis Löschung; B3 bleibt aus. Keine rechtliche Bewertung.
 
 ## R — Backup-Aufbewahrung (#647)
 
@@ -28,4 +28,8 @@ Keine Sperrumgehung, keine automatische Auskunft an unbestätigte Absender, kein
 
 ## Abnahme/Rückrolle
 
-Keine Option umgesetzt. Vor realer Aktivierung isolierte synthetische Recovery- und Betreiberworkflow-Tests einschließlich Stale-/Crash-/Replay-Fällen, vollständige P04-Scope- und Account-Grenzen, dokumentierte Freigabe. Bei Fehler Quarantäne, Flags aus, keine Wiederbelebung gelöschter Daten. #415 bleibt IN_PROGRESS.
+L1: erster ausschließlich isolierter Journal-/Restore-Kandidat im gemeinsamen Code-Commit, Abnahme ausstehend. R1/S1 noch nicht implementiert. Vor realer Aktivierung isolierte synthetische Recovery- und Betreiberworkflow-Tests einschließlich Stale-/Crash-/Replay-Fällen, vollständige P04-Scope- und Account-Grenzen, dokumentierte Freigabe. Bei Fehler Quarantäne, Flags aus, keine Wiederbelebung gelöschter Daten. #415 bleibt IN_PROGRESS.
+
+## MV-Fixture (B1, Betreiberentscheidung 06.12.2026)
+
+Marcel genehmigt ein eigenes weiterverteilbares synthetisches MV-Testspiel auf Basis der MIT-CoreScripts ohne fremde Assets. #663/#675 nicht mehr durch die Auswahlentscheidung blockiert; konkrete Rechtekette, gepinnte Quellen/Hashes, echte Engine-Abnahme und separate Runtime-Freigabe #468 bleiben erforderlich. Keine MV-Flag-Aktivierung.
