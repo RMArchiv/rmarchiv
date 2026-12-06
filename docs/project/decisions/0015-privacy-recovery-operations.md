@@ -28,7 +28,7 @@ Keine Sperrumgehung, keine automatische Auskunft an unbestätigte Absender, kein
 
 ## Abnahme/Rückrolle
 
-L1: erster ausschließlich isolierter Journal-/Restore-Kandidat, CI 47622458776 success. R1/S1: isolierte Soll-Konfiguration/Inventarprüfung und synthetischer Betreiberablauf im Folgecommit, neue CI ausstehend. Keine reale Aktivierung. Vor realer Aktivierung isolierte synthetische Recovery- und Betreiberworkflow-Tests einschließlich Stale-/Crash-/Replay-Fällen, vollständige P04-Scope- und Account-Grenzen, dokumentierte Freigabe. Bei Fehler Quarantäne, Flags aus, keine Wiederbelebung gelöschter Daten. #415 bleibt IN_PROGRESS.
+L1: erster ausschließlich isolierter Journal-/Restore-Kandidat, CI 47622458776 success. R1/S1: isolierte Soll-Konfiguration/Inventarprüfung und synthetischer Betreiberablauf, CI 47623969101 success. Tatsächliches Backup-Inventar, unabhängiger Journalbetrieb und Betreiberidentitätsprüfung bleiben ausdrücklich bei Marcel (#647/#677/#652), keine Produktionsarbeiten durch Entwicklungsagenten. Keine reale Aktivierung. Vor realer Aktivierung isolierte synthetische Recovery- und Betreiberworkflow-Tests einschließlich Stale-/Crash-/Replay-Fällen, vollständige P04-Scope- und Account-Grenzen, dokumentierte Freigabe. Bei Fehler Quarantäne, Flags aus, keine Wiederbelebung gelöschter Daten. #415 bleibt IN_PROGRESS.
 
 ## MV-Fixture (B1, Betreiberentscheidung 06.12.2026)
 

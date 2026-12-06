@@ -31,11 +31,57 @@ final class P04Privacy
             ->whereIn('list_id',$this->lists($actor)->select('id'));
     }
 
+    private const LIST_FIELDS=['title','desc_md','desc_html','is_public','user_id'];
+    private const ITEM_FIELDS=['content_id','content_type','position','list_id','user_id'];
+
+    private function candidateTypes(string $type): array
+    {
+        return [strtolower($type),strtolower($type===UserList::class?'App\\UserList':'App\\UserListItem')];
+    }
+
+    private function stableHistory($owned,string $type,User $actor)
+    {
+        $table=$type===UserList::class?'user_lists':'user_list_items';
+        return $owned->whereNotExists(function ($history) use ($type,$table,$actor) {
+            $history->selectRaw('1')->from('revisions as history')
+                ->whereIn(DB::raw('LOWER(TRIM(history.revisionable_type))'),$this->candidateTypes($type))
+                ->whereColumn('history.revisionable_id',$table.'.id')
+                ->where(function ($changed) use ($type,$actor,$table) {
+                    // Only a canonical positive ID agreeing with the live
+                    // owner/parent is evidence. Null old value is allowed
+                    // for creation, but a missing new value is ambiguous.
+                    $changed->where(function ($owner) use ($actor) {
+                        $owner->where('history.key','user_id')
+                            ->where(fn($value)=>$value->whereNull('history.new_value')
+                                ->orWhereRaw('BINARY history.new_value != ?',[(string)$actor->id])
+                                ->orWhere(fn($old)=>$old->whereNotNull('history.old_value')
+                                    ->whereRaw('BINARY history.old_value != ?',[(string)$actor->id])));
+                    });
+                    if ($type===UserListItem::class) {
+                        $changed->orWhere(function ($parent) use ($table) {
+                            $parent->where('history.key','list_id')
+                                ->where(fn($value)=>$value->whereNull('history.new_value')
+                                    ->orWhereRaw('BINARY history.new_value != CAST('.$table.'.list_id AS CHAR)')
+                                    ->orWhere(fn($old)=>$old->whereNotNull('history.old_value')
+                                        ->whereRaw('BINARY history.old_value != CAST('.$table.'.list_id AS CHAR)')));
+                        });
+                    }
+                });
+        });
+    }
+
     private function revisions(User $actor)
     {
+        // Historical source (cbb6eec9, ccc803e3) establishes these exact model
+        // names and tables only. SQL's default collation is not identity evidence.
         return DB::table('revisions')->where('user_id',$actor->id)->where(function ($q) use ($actor) {
-            foreach ([[UserList::class,$this->lists($actor)],[UserListItem::class,$this->items($actor)]] as [$type,$owned]) {
-                $q->orWhere(fn($kind)=>$kind->where('revisionable_type',$type)
+            $stableLists=$this->stableHistory($this->lists($actor),UserList::class,$actor);
+            $stableItems=$this->stableHistory($this->items($actor),UserListItem::class,$actor)
+                ->whereIn('list_id',(clone $stableLists)->select('id'));
+            foreach ([[UserList::class,$stableLists,self::LIST_FIELDS],
+                [UserListItem::class,$stableItems,self::ITEM_FIELDS]] as [$type,$owned,$fields]) {
+                $q->orWhere(fn($kind)=>$kind->whereRaw('BINARY revisionable_type = ?',[$type])
+                    ->whereIn(DB::raw('BINARY `key`'),$fields)
                     ->whereIn('revisionable_id',$owned->select('id')));
             }
         });
@@ -49,9 +95,10 @@ final class P04Privacy
             ->orWhereIn('list_id',$this->lists($actor)->select('id')))
             ->whereNotIn('id',$this->items($actor)->select('id'))->exists();
         $revisions=false;
-        foreach ([[UserList::class,'App\\UserList',$this->lists($actor)],
-            [UserListItem::class,'App\\UserListItem',$parentItems]] as [$type,$legacy,$targets]) {
-            $revisions=$revisions || DB::table('revisions')->whereIn('revisionable_type',[$type,$legacy])
+        foreach ([[UserList::class,$this->lists($actor)],
+            [UserListItem::class,$parentItems]] as [$type,$targets]) {
+            $revisions=$revisions || DB::table('revisions')
+                ->whereIn(DB::raw('LOWER(TRIM(revisionable_type))'),$this->candidateTypes($type))
                 ->where(fn($q)=>$q->where('user_id',$actor->id)->orWhereIn('revisionable_id',$targets->select('id')))
                 ->whereNotIn('id',$this->revisions($actor)->select('id'))->exists();
         }

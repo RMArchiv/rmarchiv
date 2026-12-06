@@ -50,14 +50,14 @@ final class IsolatedAccountErasure
                 $query->where('context','!=','list');
             }
             if (!$after && $table==='revisions' && $name==='user_id') {
-                $query->whereNotIn('revisionable_type',[\App\Models\UserList::class,\App\Models\UserListItem::class]);
+                $query->whereNotIn(DB::raw('BINARY revisionable_type'),[\App\Models\UserList::class,\App\Models\UserListItem::class]);
             }
             abort_if($query->exists(),409);
         }
         abort_if($db->table('user_settings')->where('user_id',$actor->id)->where('avatar_path','!=','')->exists(),409);
         foreach (['user_role_user','permission_user'] as $table) {
             abort_if($db->table($table)->where('user_id',$actor->id)
-                ->where(fn($q)=>$q->whereNull('user_type')->orWhere('user_type','!=',User::class))->exists(),409);
+                ->where(fn($q)=>$q->whereNull('user_type')->orWhereRaw('BINARY user_type != ?',[User::class]))->exists(),409);
         }
         // Unknown FK columns to users are blockers too, regardless of delete rule.
         $foreign=$db->table('information_schema.KEY_COLUMN_USAGE')->where('TABLE_SCHEMA',$db->getDatabaseName())

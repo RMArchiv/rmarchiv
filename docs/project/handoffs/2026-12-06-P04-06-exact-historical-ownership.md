@@ -1,0 +1,12 @@
+# Übergabe — 2026-12-06 / P04-06.10
+- Status: IN_PROGRESS bis CI; #653 technischer Abschluss im eindeutigen Scope, #415 bleibt offen.
+- Ausgangsrevision: dev / 54db4baf, CI 47623969101 success.
+- Ziel: Bytegenaue historische Eigentumszuordnung, unbekannte/kontradiktorische Typen, Felder, Owner-/Parent-Historie fail closed.
+- Dateien: P04Privacy.php, IsolatedAccountErasure.php, P04PrivacyTest.php, STATUS/ISSUES/ACCEPTANCE/ADR-0015.
+- Entscheidungen: keine Aliase ohne Evidenz, keine unklare Zuordnung oder Löschung. Marcel verantwortet produktive Nachweise #647/#677/#652.
+- Tests: synthetische Zwei-Konten-Regression in isolierter Remote-CI, neue CI ausstehend. Kein DEV-Schreibtest.
+- Manuell: lesender HTTP-Smoke, keine UI-Änderung.
+- Risiken: unregistrierte Dateien ohne Evidenz und reale Altbestands-/Nicht-P04-Abhängigkeiten bleiben unzugeordnet. Keine Produktion.
+- Rollback: Code-Revert, keine Migration oder Datenänderung.
+- Git: nur eigene Dateien auf dev, regulärer Push.
+- Nächste Aktion: Remote-CI grün, anschließend B1 #663/#675.

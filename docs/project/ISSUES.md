@@ -488,3 +488,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - CI 47618983951 (`b5f475e2`) success: #679/#680/#681 technisch geschlossen, #653 bleibt offen für nicht verifizierte Altbestände und Nicht-P04-Abhängigkeiten. ADR-0015 Accepted R1/L1/S1 und B1; #677 erster isolierter verschlüsselter Journal-/Intent-Kandidat, CI ausstehend, keine Betriebsfreigabe. #647/#652/#663/#675/#415 offen.
 
 - CI 47622458776 (`5bfa088c`) success: L1 isolierte Journal-/Restore-Probe PASS, #677 bleibt offen für tatsächliche Verwahrung, aktive Ack-Kopplung und Gesamt-Restore. #647 R1 und #652 S1 synthetische Konfigurations-/Verfahrensumsetzung im Folgecommit, neue CI ausstehend. #653/#663/#675/#415 offen, B1 gewählt.
+
+- CI 47623969101 (`54db4baf`) success: R1/S1 isoliert abgenommen; Produktionsnachweise #647/#677/#652 ausdrücklich Marcel zugeordnet, weiterhin offen. #653 exakte historische Typ-/Feld-/Owner-/Parent-Evidenz, unklare Daten unverändert, neue CI ausstehend. #415 offen, danach #663/#675 B1.

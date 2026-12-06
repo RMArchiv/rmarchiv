@@ -257,6 +257,60 @@ final class P04PrivacyTest extends TestCase
         $this->assertDatabaseMissing('playtime_generations',['user_id'=>$b->id]);
     }
 
+    public function test_historical_revision_scope_requires_exact_model_fields_and_consistent_owner_and_parent_evidence(): void
+    {
+        $a=ArchiveFixtures::account('p04-exact-history-a');
+        $b=ArchiveFixtures::account('p04-exact-history-b','admin');
+        $game=ArchiveFixtures::game($b);
+        $safe=app(CollectionMetadata::class)->create($a,['title'=>'Verified history','visibility'=>'private']);
+        $changed=app(CollectionMetadata::class)->create($a,['title'=>'Changed owner','visibility'=>'private']);
+        $other=app(CollectionMetadata::class)->create($b,['title'=>'Foreign history','visibility'=>'private']);
+        $item=DB::table('user_list_items')->insertGetId(['user_id'=>$a->id,'list_id'=>$safe->id,
+            'content_id'=>$game['game'],'content_type'=>'game','created_at'=>now(),'updated_at'=>now()]);
+        $revision=function ($actor,string $type,int $target,string $key,?string $old,?string $new) {
+            return DB::table('revisions')->insertGetId(['user_id'=>$actor->id,'revisionable_type'=>$type,
+                'revisionable_id'=>$target,'key'=>$key,'old_value'=>$old,'new_value'=>$new,'created_at'=>now(),'updated_at'=>now()]);
+        };
+        $verified=$revision($a,UserList::class,$safe->id,'title','Verified prior','Verified history');
+        $creation=$revision($a,UserList::class,$safe->id,'user_id',null,(string)$a->id);
+        $caseVariant=$revision($a,strtolower(UserList::class),$safe->id,'title','UNKNOWN-MODEL','Unknown');
+        $unknownField=$revision($a,UserList::class,$safe->id,'unknown_field','UNKNOWN-FIELD','Unknown');
+        $oldOwner=$revision($a,UserList::class,$changed->id,'user_id',(string)$b->id,(string)$a->id);
+        $prior=$revision($a,UserList::class,$changed->id,'title','FOREIGN-OWNER-HISTORY','Changed owner');
+        $oldParent=$revision($a,\App\Models\UserListItem::class,$item,'list_id',(string)$other->id,(string)$safe->id);
+        $itemPrior=$revision($a,\App\Models\UserListItem::class,$item,'content_id','FOREIGN-PARENT-HISTORY',(string)$game['game']);
+        $changedItem=DB::table('user_list_items')->insertGetId(['user_id'=>$a->id,'list_id'=>$changed->id,
+            'content_id'=>$game['game'],'content_type'=>'game','created_at'=>now(),'updated_at'=>now()]);
+        $changedItemPrior=$revision($a,\App\Models\UserListItem::class,$changedItem,'position','0','1');
+        $foreign=$revision($b,UserList::class,$other->id,'title','Foreign verified','Foreign history');
+        $this->actingAs($a);
+        $rows=collect($this->rows());
+        $this->assertSame([$verified],$rows->where('kind','collection_revision')->pluck('id')->all());
+        $this->assertSame(['collection_revision'],$rows->where('kind','ownership_review_required')->pluck('scope')->values()->all());
+        $this->postJson(self::ERASE,['confirm'=>'1','generation'=>0])->assertConflict();
+        foreach ([$verified,$creation,$caseVariant,$unknownField,$oldOwner,$prior,$oldParent,$itemPrior,$changedItemPrior,$foreign] as $id) {
+            $this->assertDatabaseHas('revisions',['id'=>$id]);
+        }
+        $this->assertDatabaseMissing('playtime_generations',['user_id'=>$a->id]);
+        $this->actingAs($b);
+        $this->assertSame([$foreign],collect($this->rows())->where('kind','collection_revision')->pluck('id')->all());
+        // Remove only synthetic ambiguous evidence to demonstrate that exact,
+        // consistent history remains fully erasable without touching foreign data.
+        DB::table('revisions')->whereIn('id',[$caseVariant,$unknownField,$oldOwner,$prior,$oldParent,$itemPrior,$changedItemPrior])->delete();
+        $unregistered='images/00000000-0000-4000-8000-000000000176.png';
+        Storage::disk(ContentAttachments::DISK)->put($unregistered,'Unattributed bytes');
+        Storage::disk('local')->put('attachments/unattributed-fixture.png','Unattributed public bytes');
+        $this->actingAs($a);
+        $this->travel(61)->seconds();
+        $this->postJson(self::ERASE,['confirm'=>'1','generation'=>0])->assertRedirect(self::PAGE);
+        $this->assertSame('Unattributed bytes',Storage::disk(ContentAttachments::DISK)->get($unregistered));
+        $this->assertSame('Unattributed public bytes',Storage::disk('local')->get('attachments/unattributed-fixture.png'));
+        $this->assertDatabaseMissing('revisions',['id'=>$verified]);
+        $this->assertDatabaseMissing('revisions',['id'=>$creation]);
+        $this->assertDatabaseHas('revisions',['id'=>$foreign]);
+        $this->assertDatabaseHas('user_lists',['id'=>$other->id,'user_id'=>$b->id]);
+    }
+
     public function test_legacy_public_and_unregistered_private_media_are_never_claimed_or_deleted(): void
     {
         $a=ArchiveFixtures::account('p04-legacy-media-a');
