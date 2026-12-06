@@ -33,8 +33,10 @@ $path=rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-historical-qa.json';
 $mode=$argv[1]??'';
 function commandPreview(int $owner): array
 {
-    requireHistorical(Artisan::call('qa:historical-fixtures',['owner'=>(string)$owner])===0,'Historical preview failed: '.trim(Artisan::output()));
-    return json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+    $exit=Artisan::call('qa:historical-fixtures',['owner'=>(string)$owner]);
+    $output=Artisan::output();
+    requireHistorical($exit===0,'Historical preview failed: '.trim($output));
+    return json_decode($output,true,512,JSON_THROW_ON_ERROR);
 }
 function commandApply(int $owner, string $digest): void
 {

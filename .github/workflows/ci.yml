@@ -561,6 +561,7 @@ jobs:
           proxy_pid=$!
           trap 'kill "${web_pid:-}" "$proxy_pid" 2>/dev/null || true' EXIT
           php scripts/ci-historical-qa.php setup
+          test -s "$RUNNER_TEMP/rm-historical-qa.json"
           for phase in before after; do
             php -S 127.0.0.1:8000 -t public server.php >"$RUNNER_TEMP/historical-qa-web.log" 2>&1 &
             web_pid=$!
@@ -574,3 +575,4 @@ jobs:
             if [ "$phase" = before ]; then php scripts/ci-historical-qa.php apply; fi
           done
           php scripts/ci-historical-qa.php verify
+          test ! -e "$RUNNER_TEMP/rm-historical-qa.json"
