@@ -493,9 +493,21 @@ jobs:
           MARIADB_DATABASE: rmarchiv_test
           MARIADB_USER: rmarchiv_test
           MARIADB_PASSWORD: rmarchiv-test-only
-          MARIADB_RANDOM_ROOT_PASSWORD: 1
+          MARIADB_ROOT_PASSWORD: historical-root-test-only
         ports:
           - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+      mariadb-restore:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: rmarchiv_test
+          MARIADB_USER: rmarchiv_test
+          MARIADB_PASSWORD: rmarchiv-test-only
+          MARIADB_ROOT_PASSWORD: historical-root-test-only
+        ports:
+          - 3307:3306
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=10s --health-timeout=5s --health-retries=10
@@ -531,6 +543,9 @@ jobs:
       - run: npm run build
       - name: Isolated historical QA before-and-after browser matrix
         env:
+          CI_HISTORICAL_SOURCE_ID: ${{ job.services.mariadb.id }}
+          CI_HISTORICAL_RESTORE_ID: ${{ job.services.mariadb-restore.id }}
+          CI_HISTORICAL_ROOT_PASSWORD: historical-root-test-only
           CACHE_DRIVER: file
           APP_URL: https://dev.rmarchiv.de:8443
           APP_DEBUG: "false"
@@ -554,6 +569,7 @@ jobs:
         run: |
           php -l scripts/ci-historical-qa.php
           node --check scripts/ci-historical-qa-browser.cjs
+          python3 -B scripts/test_historical_qa_backup.py -v
           npm install --prefix "$RUNNER_TEMP/rm-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1 axe-core@4.10.3
           "$RUNNER_TEMP/rm-browser/node_modules/.bin/playwright" install chromium --with-deps
           cp scripts/ci-historical-qa-browser.cjs scripts/historical-qa-script-matrix.json "$RUNNER_TEMP/rm-browser/"
@@ -573,7 +589,10 @@ jobs:
             node "$RUNNER_TEMP/rm-browser/ci-historical-qa-browser.cjs" "$RUNNER_TEMP/rm-historical-qa.json" "$phase"
             kill "$web_pid"
             wait "$web_pid" || true
-            if [ "$phase" = before ]; then php scripts/ci-historical-qa.php apply; fi
+            if [ "$phase" = before ]; then
+              python3 -B scripts/ci_historical_qa_backup.py
+              php scripts/ci-historical-qa.php apply
+            fi
           done
           php scripts/ci-historical-qa.php verify
           test ! -e "$RUNNER_TEMP/rm-historical-qa.json"

@@ -18,6 +18,7 @@ final class HistoricalQaInventory
     public const COMMENTS = [966,967,968];
     public const LIST = 15;
     public const SHOUT = 3381;
+    public const REHEARSAL_REASON = 'Historical QA fixture rehearsal #617';
 
     private array $rows = [];
 
@@ -97,17 +98,44 @@ final class HistoricalQaInventory
         $this->exact('download log',DB::table('user_download_log')->whereIn('gamefile_id',self::FILES),array_merge(range(274756,274760),range(353145,353148)),$lock);
         $this->exact('attachments',DB::table('content_attachments')->where(fn ($q)=>$q->whereIn('game_id',$games)
             ->orWhereIn('comment_id',self::COMMENTS)->orWhere('list_id',self::LIST)),[],$lock,'filename');
-        foreach (['archive_file_checks','games_savegames','player_indexjson','player_file_gamefile_rel'] as $table) {
+        foreach (['archive_file_checks','games_savegames','player_indexjson','player_file_gamefile_rel','player_feedback','easyticket'] as $table) {
             $this->exact($table,DB::table($table)->whereIn('gamefile_id',self::FILES),[],$lock);
         }
-        foreach (['archive_sources','user_manual_playtimes','play_sessions'] as $table) {
+        foreach (['user_manual_playtimes','user_credits','games_coupdecoeur'] as $table) {
             $this->exact($table,DB::table($table)->whereIn('game_id',$games),[],$lock);
         }
+        foreach (['archive_sources','play_sessions'] as $table) {
+            $this->exact($table,DB::table($table)->where(fn ($q)=>$q->whereIn('game_id',$games)
+                ->orWhereIn('gamefile_id',self::FILES)),[],$lock);
+        }
+        $this->exact('awards',DB::table('games_awards')->where(fn ($q)=>$q->whereIn('game_id',$games)
+            ->orWhereIn('developer_id',$developers)),[],$lock);
+        $this->exact('developer claims',DB::table('users_developers')->whereIn('developer_id',$developers),[],$lock);
+        $this->exact('tags',DB::table('tag_relations')->where('content_type','game')->whereIn('content_id',$games),[],$lock);
+        $this->exact('reports',DB::table('user_reports')->where(fn ($q)=>$q
+            ->where(fn ($q)=>$q->where('content_type','game')->whereIn('content_id',$games))
+            ->orWhere(fn ($q)=>$q->where('content_type','comment')->whereIn('content_id',self::COMMENTS))),[],$lock);
         $this->exact('duplicate reviews',DB::table('archive_duplicate_reviews')->where(fn ($q)=>$q->whereIn('left_file_id',self::FILES)
             ->orWhereIn('right_file_id',self::FILES)),[],$lock);
         $changes=['games'=>count(array_filter($parents,fn ($row)=>!$row->internal_qa)),
             'developers'=>count(array_filter($teams,fn ($row)=>!$row->internal_qa))];
-        $digest=hash('sha256',serialize([$owner,$this->rows]));
+        // A historical transfer is an all-or-none audited transition. A manual
+        // or partial mark is not evidence that the whole inventory was reviewed.
+        $this->check(in_array($changes,[['games'=>2,'developers'=>2],['games'=>0,'developers'=>0]],true),
+            'mixed classification');
+        $auditState=[];
+        foreach (['internal_qa_audit'=>['game_id',$games],'internal_qa_developer_audit'=>['developer_id',$developers]] as $table=>[$key,$ids]) {
+            $rows=DB::table($table)->whereIn($key,$ids)->orderBy($key)->orderBy('id')->limit(3)
+                ->when($lock,fn ($q)=>$q->lockForUpdate())->get()->all();
+            $expected=$changes['games']===2?[]:$ids;
+            $this->check(array_map(fn ($row)=>(int)$row->{$key},$rows)===$expected,'classification audit '.$table);
+            foreach ($rows as $row) {
+                $this->check((int)$row->old_value===0 && (int)$row->new_value===1
+                    && $row->reason===self::REHEARSAL_REASON,'classification audit transition');
+            }
+            $auditState[$table]=$rows;
+        }
+        $digest=hash('sha256',serialize([$owner,$this->rows,$auditState]));
         $preserved=$this->rows;
         foreach (['games','developers'] as $name) {
             $preserved[$name]=array_map(function ($row) {

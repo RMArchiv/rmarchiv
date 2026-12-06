@@ -31,6 +31,8 @@ foreach (['mysql','tracker','testing'] as $name) {
 }
 $path=rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-historical-qa.json';
 $mode=$argv[1]??'';
+requireHistorical($mode==='backup-inventory' || (string)(getenv('DB_PORT')?:'3306')==='3306',
+    'Only read-only backup inventory may use the isolated restore service.');
 function commandPreview(int $owner): array
 {
     $exit=Artisan::call('qa:historical-fixtures',['owner'=>(string)$owner]);
@@ -108,6 +110,17 @@ if ($mode==='setup') {
         fclose($fp);
     } finally { umask($previous); }
     echo "Historical exact synthetic baseline and bytes ready.\n";
+} elseif ($mode==='backup-inventory') {
+    $config=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
+    $expected=$argv[2]??'';
+    requireHistorical(preg_match('/\A[a-f0-9]{64}\z/',$expected)===1,'Expected verified isolated server identity.');
+    requireHistorical(in_array((string)(getenv('DB_PORT')?:'3306'),['3306','3307'],true),'Unexpected CI database port.');
+    $exit=Artisan::call('qa:historical-fixtures',['owner'=>(string)$config['ownerId'],
+        '--backup-inventory'=>true,'--expected-database'=>'rmarchiv_test','--expected-server'=>$expected]);
+    $output=Artisan::output();
+    requireHistorical($exit===0,'Historical backup inventory failed: '.trim($output));
+    json_decode($output,true,512,JSON_THROW_ON_ERROR);
+    echo $output;
 } elseif ($mode==='apply') {
     $config=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
     $owner=(int)$config['ownerId'];
@@ -154,4 +167,4 @@ if ($mode==='setup') {
         'Expected exactly one isolated QA download in addition to nine historical receipts.');
     unlink($path);
     echo "Historical browser postconditions PASS: original archive bytes, classifications, public reference, private collection and shout retained.\n";
-} else throw new RuntimeException('Expected setup, apply or verify.');
+} else throw new RuntimeException('Expected setup, backup-inventory, apply or verify.');
