@@ -23,7 +23,7 @@ class StatisticsController extends Controller
                 ->join('developer', 'developer.id', '=', 'games_developer.developer_id')
                 ->whereColumn('games_developer.game_id', 'games_files.game_id')
                 ->where('games_developer.developer_id', 6)
-                ->whereNull('games_developer.deleted_at')->whereNull('developer.deleted_at');
+                ->whereNull('games_developer.deleted_at')->whereNull('developer.deleted_at')->where('developer.internal_qa', 0);
         })->selectRaw('release_year as year, COUNT(*) as count')
             ->groupBy('release_year')->orderBy('release_year')->get();
 
@@ -63,7 +63,7 @@ class StatisticsController extends Controller
         return view('statistics.index', [
             'releasesYear' => [[trans('app.date'), trans('app.releases_per_year')], $years->map(fn ($row) => [$row->year, $row->count])->all()],
             'releasesYearKelven' => $kelven->all(),
-            'kelvenDeveloper' => \App\Models\Developer::whereNull('deleted_at')->find(6),
+            'kelvenDeveloper' => \App\Models\Developer::visibleTo(null)->find(6),
             'makerReleases' => [$makers->pluck('title')->all(), $makers->pluck('games_count')->all()],
             'makerPerYear' => $timeline,
             'files' => $files,

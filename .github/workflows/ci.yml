@@ -460,6 +460,18 @@ jobs:
           php scripts/ci-mv-b1-fixture.php verify
           php scripts/ci-mv-b1-fixture.php cleanup
           rm -f "$RUNNER_TEMP/rm-mv-b1.zip" "$RUNNER_TEMP/rm-mv-b1-proof.json"
+          # Final QA boundary browser fixture, only in disposable CI.
+          export MV_RUNTIME_ENABLED=false RMARCHIV_PLAYTIME_MV_ENABLED=false
+          php scripts/ci-qa-boundaries.php
+          cp scripts/ci-qa-boundaries-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          php -S 127.0.0.1:8000 -t public server.php >/dev/null 2>&1 &
+          web_pid=$!
+          for i in {1..20}; do
+            if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
+            sleep 1
+          done
+          node "$RUNNER_TEMP/rm-browser/ci-qa-boundaries-browser.cjs" "$RUNNER_TEMP/rm-qa-boundaries.json"
+          rm -f "$RUNNER_TEMP/rm-qa-boundaries.json"
           # All independent runtime probes must pass. Preserve a Legacy failure
           # while allowing the isolated MV probes to produce their own evidence.
           test "$legacy_status" = 0

@@ -5,7 +5,7 @@
     <x-common.page-heading :title="__('collections.edit')" :description="$list->title" icon="fa-list">
         <x-slot:actions><a class="btn btn-secondary" href="{{ route('userlist.show',[$list->user_id,$list->id]) }}">{{ __('app.cancel') }}</a></x-slot:actions>
     </x-common.page-heading>
-    <p>{{ __('collections.'.($list->is_public ? 'public' : 'private')) }} · {{ __('collections.edit_help') }}</p>
+    <p>{{ __('collections.'.($list->isPubliclyVisible() ? 'public' : 'private')) }} · {{ __('collections.edit_help') }}</p>
     <x-common.form-errors :error-bag="$errors" />
     <form method="POST" action="{{ route('lists.update',$list->id) }}" class="card rm-editorial-form" data-collection-edit-form>
         @csrf

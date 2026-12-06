@@ -276,14 +276,7 @@ class DatabaseHelper
      */
     public static function getGameViewsMax()
     {
-        $v = Cache::flexible('max-game-views', array(CarbonInterval::minutes(1)->totalSeconds, CarbonInterval::minutes(1)->totalSeconds + 20), function () {
-            return \DB::table('games')
-            ->selectRaw('MAX(views) as maxviews')
-            ->first();
-        });
-
-
-        return $v->maxviews;
+        return \App\Models\Game::catalogVisible()->max('views') ?? 0;
     }
 
     /**

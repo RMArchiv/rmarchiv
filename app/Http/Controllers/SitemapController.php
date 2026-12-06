@@ -57,7 +57,7 @@ class SitemapController extends Controller
     public function developer()
     {
         $this->requirePublicSite();
-        foreach (Developer::query()->whereNull('deleted_at')->select('id', 'created_at')->cursor() as $developer) {
+        foreach (Developer::visibleTo(null)->select('id', 'created_at')->cursor() as $developer) {
             Sitemap::addTag($this->publicUrl('developer.show', [$developer->id]), $developer->created_at, 'monthly', '0.8');
         }
         return Sitemap::render();

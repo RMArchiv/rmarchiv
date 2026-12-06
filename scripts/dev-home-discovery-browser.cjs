@@ -1,11 +1,11 @@
-// Live DEV checks. No content writes unless explicitly invoked with --shout-test.
+// Live DEV checks. No content writes.
 const {chromium}=require('playwright');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const axe=require.resolve('axe-core/axe.min.js');
 const origin='https://dev.rmarchiv.de';
-const shoutTest=process.argv.includes('--shout-test');
-let stage='setup', posted=false;
+if(process.argv.includes('--shout-test'))throw new Error('Shout writes require isolated CI');
+let stage='setup';
 (async()=>{let browser;try{
  const c=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
  browser=await chromium.launch();
@@ -14,7 +14,7 @@ let stage='setup', posted=false;
    const ctx=await browser.newContext(opts);
    await ctx.route('**/*',r=>{
      const u=new URL(r.request().url()), method=r.request().method();
-     return u.origin===origin && (method==='GET'||(method==='POST'&&(u.pathname==='/login'||(shoutTest&&u.pathname==='/shoutbox'&&!posted))))?r.continue():r.abort();
+     return u.origin===origin && (method==='GET'||(method==='POST'&&u.pathname==='/login'))?r.continue():r.abort();
    });
    return ctx;
  };
@@ -78,35 +78,9 @@ let stage='setup', posted=false;
  const reader=await login();
  assert.equal((await reader.page.goto(origin+'/')).status(),200);
  await layout(reader.page,false);
- if(shoutTest){
-   // An explicitly marked DEV test entry is retained. No deletion, no repeated submission.
-   stage='warm reader cache';
-   const details=reader.page.locator('details').filter({has:reader.page.locator('.rm-shout-widget')});
-   assert.equal(await details.count(),1);
-   const marker='[RMArchiv-QA TEST DEV] Shoutbox-Cache-Pruefung '+new Date().toISOString()+' — bitte ignorieren.';
-   assert.equal(await reader.page.locator('.rm-shout-widget').getByText(marker,{exact:true}).count(),0);
-   const writer=await login();
-   stage='writer form';
-   await writer.page.goto(origin+'/');
-   const writerDetails=writer.page.locator('details').filter({has:writer.page.locator('.rm-shout-widget')});
-   await writerDetails.locator('summary').click();
-   const form=writerDetails.locator('form.rm-shout-form');
-   assert.equal(await form.count(),1);
-   await form.locator('#onelinermsg').fill(marker);
-   stage='single QA shout POST';
-   const [post]=await Promise.all([writer.page.waitForResponse(r=>new URL(r.url()).pathname==='/shoutbox'&&r.request().method()==='POST'),form.locator('button[type=submit]').click()]);
-   posted=true;
-   assert.equal(post.status(),302);
-   await writer.page.waitForURL(origin+'/');
-   assert.equal(await writer.page.locator('.rm-shout-widget').getByText(marker,{exact:true}).count(),1);
-   stage='immediate reader reload';
-   await reader.page.reload();
-   assert.equal(await reader.page.locator('.rm-shout-widget').getByText(marker,{exact:true}).count(),1);
-   await reader.page.goto(origin+'/shoutbox');
-   assert.equal(await reader.page.locator('.rm-shout-list').getByText(marker,{exact:true}).count(),1);
-   console.log('PASS warm-cache invalidation across two QA browser sessions, one marked DEV entry retained.');
-   await writer.ctx.close();
- }
+ assert.ok(!(await reader.page.locator('main').innerText()).includes('[RMArchiv-QA TEST DEV]'));
+ stage='shout history';await reader.page.goto(origin+'/shoutbox');
+ assert.ok(!(await reader.page.locator('main').innerText()).includes('[RMArchiv-QA TEST DEV]'));
  await reader.ctx.close();
- console.log(JSON.stringify({layouts,audits,gems,randomTargets,shoutTest,posted}));
-}catch(e){console.error('FAIL '+stage+' '+e.name+'; post observed: '+posted);process.exitCode=1;}finally{if(browser)await browser.close();}})();
+ console.log(JSON.stringify({layouts,audits,gems,randomTargets,readOnly:true}));
+}catch(e){console.error('FAIL '+stage+' '+e.name);process.exitCode=1;}finally{if(browser)await browser.close();}})();

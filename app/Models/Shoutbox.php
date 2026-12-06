@@ -39,7 +39,13 @@ class Shoutbox extends Model
 {
     use Notifiable;
     use \Venturecraft\Revisionable\RevisionableTrait;
-    public const HOME_CACHE_KEY = 'home.shoutbox';
+    public const HOME_CACHE_KEY = 'home.shoutbox.qa-safe-v1';
+    public const QA_PREFIX = '[RMArchiv-QA TEST DEV]';
+
+    public function scopePubliclyVisible($query)
+    {
+        return $query->where('shout_md', 'not like', self::QA_PREFIX.'%');
+    }
 
     protected $table = 'shoutbox';
 

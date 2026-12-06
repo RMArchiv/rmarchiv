@@ -24,7 +24,7 @@ class UserListsController extends Controller
     {
         \Debugbar::disable();
 
-        $lists = UserList::where('is_public',true)->whereUserId($userId)
+        $lists = UserList::publiclyVisible()->whereUserId($userId)
             ->orderBy('created_at', 'desc')
             ->get(['id', 'user_id', 'title', 'desc_md', 'desc_html', 'created_at', 'updated_at'])
             ->map(function (UserList $list) {
@@ -44,7 +44,7 @@ class UserListsController extends Controller
         \Debugbar::disable();
 
         $list = UserList::with(['listitems' => fn ($query) => \App\Services\CollectionItems::ordered($query->where('content_type', 'game')->whereHas('game', fn ($game) => $game->catalogVisible()))->with('game')])
-            ->where('is_public',true)->whereId($listId)
+            ->publiclyVisible()->whereId($listId)
             ->first();
 
         if (! $list) {

@@ -27,7 +27,7 @@ final class GameListOrder
                 ->join('developer', 'developer.id', '=', 'games_developer.developer_id')
                 ->whereColumn('games_developer.game_id', 'games.id')
                 ->whereNull('games_developer.deleted_at')
-                ->whereNull('developer.deleted_at')
+                ->whereNull('developer.deleted_at')->where('developer.internal_qa', 0)
                 ->selectRaw('MIN(developer.name)');
             $games->orderBy($name, $direction);
         } else {

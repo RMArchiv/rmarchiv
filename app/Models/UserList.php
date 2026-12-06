@@ -68,16 +68,35 @@ class UserList extends Model
     {
         return \Venturecraft\Revisionable\Revisionable::newModel()
             ->where('revisionable_type',static::class)
+            ->whereIn('revisionable_id', static::publiclyVisible()->select('user_lists.id'))
             ->select(['id','revisionable_type','revisionable_id','user_id','key','created_at','updated_at'])
             ->selectRaw('CAST(old_value AS BINARY) AS old_value, CAST(new_value AS BINARY) AS new_value')
             ->orderBy('updated_at',$order)->limit($limit)->get();
+    }
+
+    public const QA_PREFIX = 'RMArchiv-QA-TEST-';
+
+    public function isQaFixture(): bool
+    {
+        return strncasecmp((string)$this->title, self::QA_PREFIX, strlen(self::QA_PREFIX)) === 0;
+    }
+
+    public function isPubliclyVisible(): bool
+    {
+        return $this->is_public && !$this->isQaFixture();
+    }
+
+    public function scopePubliclyVisible($query)
+    {
+        return $query->where('user_lists.is_public', true)
+            ->where('user_lists.title', 'not like', self::QA_PREFIX.'%');
     }
 
     public function scopeVisibleTo($query, ?User $viewer)
     {
         if ($viewer?->isBanned()) return $query->whereRaw('1 = 0');
         return $query->where(function ($q) use ($viewer) {
-            $q->where('is_public',true);
+            $q->where(fn ($public) => $public->publiclyVisible());
             if ($viewer) $q->orWhere('user_id',$viewer->id);
         });
     }

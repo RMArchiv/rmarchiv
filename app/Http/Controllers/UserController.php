@@ -28,16 +28,16 @@ class UserController extends Controller
     {
         $user = User::with('roles')->findOrFail($userid);
         $viewer = \Auth::user();
-        $lists = $user->userlists()->where('is_public',true)->withCount(['listitems as visible_games_count' => fn ($items) => $items
+        $lists = $user->userlists()->publiclyVisible()->withCount(['listitems as visible_games_count' => fn ($items) => $items
             ->where('content_type', 'game')->whereHas('game', fn ($game) => $game->visibleTo($viewer))])->get();
         $obyxSummary = $user->userobyx()->join('obyx', 'obyx.id', '=', 'user_obyx.obyx_id')
             ->select('obyx.id', 'obyx.reason', 'obyx.value')
             ->selectRaw('COUNT(*) * obyx.value AS points')
             ->groupBy('obyx.id', 'obyx.reason', 'obyx.value')->orderBy('obyx.id')->get();
-        $latestGames = $user->games()->visibleTo($viewer)->withCatalogRows()
+        $latestGames = $user->games()->visibleTo($viewer)->where('games.internal_qa', 0)->withCatalogRows()
             ->orderByDesc('created_at')->orderByDesc('id')->limit(5)->get();
-        $latestDevelopers = $user->developers()->whereNull('deleted_at')->orderByDesc('created_at')->limit(8)->get();
-        $latestShouts = $user->shoutbox()->with('user:id,name')->orderByDesc('created_at')->limit(5)->get();
+        $latestDevelopers = $user->developers()->visibleTo(null)->orderByDesc('created_at')->limit(8)->get();
+        $latestShouts = $user->shoutbox()->publiclyVisible()->with('user:id,name')->orderByDesc('created_at')->limit(5)->get();
         $latestPosts = $user->boardposts()->with(['user:id,name', 'cat', 'thread'])->orderByDesc('created_at')->limit(5)->get();
 
         // A public profile must never reveal comments on private events,

@@ -43,7 +43,7 @@ class ShoutboxController extends Controller
 
     public function index()
     {
-        $shoutbox = Shoutbox::with('user')->orderBy('created_at', 'desc')->orderByDesc('id')->paginate(25);
+        $shoutbox = Shoutbox::publiclyVisible()->with('user')->orderBy('created_at', 'desc')->orderByDesc('id')->paginate(25);
 
         return view('shoutbox.index', [
             'shoutbox' => $shoutbox,

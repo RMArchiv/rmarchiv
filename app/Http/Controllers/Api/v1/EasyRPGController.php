@@ -85,12 +85,7 @@ class EasyRPGController extends Controller
         ];
 
         //Lade Entwickler
-        $developer = GamesDeveloper::whereGameId($game->id)->get();
-        $t = [];
-        foreach ($developer as $dev) {
-            if ($dev->developer) { $t[] = $dev->developer->name; }
-        }
-        $array['data']['developers'] = $t;
+        $array['data']['developers'] = $game->visibleCatalogDevelopers(null)->pluck('name')->all();
 
         //Lade Dateien
         $files = PlayerFileGamefileRel::whereGamefileId($gamefileid)->get();

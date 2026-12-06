@@ -86,6 +86,7 @@ final class CollectionMetadata
             $list = new UserList(['user_id'=>$actor->id,'desc_md'=>'','desc_html'=>'']);
             $list->is_public = ($visibility['visibility'] ?? 'public') === 'public';
             $this->apply($list,$data);
+            abort_if($list->isQaFixture() && $list->is_public, 422);
             $now = now()->format('Y-m-d H:i:s');
             DB::insert('INSERT INTO user_lists (user_id,is_public,title,desc_md,desc_html,created_at,updated_at)
                 VALUES (?,?,CONVERT(UNHEX(?) USING utf8mb4),CONVERT(UNHEX(?) USING utf8mb4),CONVERT(UNHEX(?) USING utf8mb4),?,?)',
@@ -109,7 +110,10 @@ final class CollectionMetadata
             Gate::forUser($actor)->authorize('update',$list);
             abort_if($revision !== null && !hash_equals(self::revision($list),$revision),409,__('collections.conflict'));
 
+            $wasQa = $list->isQaFixture();
             $this->apply($list,$this->validated($input));
+            abort_if($wasQa && !$list->isQaFixture(), 422);
+            abort_if($list->isQaFixture() && $list->is_public, 422);
 
             if ($list->isDirty()) {
                 $now = now()->format('Y-m-d H:i:s');
@@ -118,7 +122,7 @@ final class CollectionMetadata
                     [bin2hex($list->title),bin2hex($list->desc_md),bin2hex($list->desc_html),$now,$list->id]);
                 // Preserve the existing public revision history with exactly the
                 // same byte-safe transport. Never record private draft content.
-                if ($list->is_public) $this->recordPublicRevisions($list,$actor,$now);
+                if ($list->isPubliclyVisible()) $this->recordPublicRevisions($list,$actor,$now);
                 $list = $this->verified($list);
             }
             app(ContentAttachments::class)->bind($list,$actor);

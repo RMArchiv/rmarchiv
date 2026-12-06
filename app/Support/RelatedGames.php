@@ -27,12 +27,13 @@ final class RelatedGames
             ->join('developer', 'developer.id', '=', 'candidate.developer_id')
             ->where('source.game_id', $source->id)
             ->whereNull('source.deleted_at')->whereNull('candidate.deleted_at')->whereNull('developer.deleted_at')
+            ->where('developer.internal_qa', 0)
             ->groupBy('candidate.game_id')
             ->selectRaw('candidate.game_id, COUNT(DISTINCT candidate.developer_id) as shared_developers');
 
         // A missing maker relation is not evidence of similarity.
         $maker = $source->maker?->id ?? 0;
-        $query = Game::visibleTo($viewer)->where('games.id', '<>', $source->id)
+        $query = Game::visibleTo($viewer)->where('games.internal_qa', 0)->where('games.id', '<>', $source->id)
             ->leftJoinSub($sharedTags, 'related_tags', 'related_tags.game_id', '=', 'games.id')
             ->leftJoinSub($sharedDevelopers, 'related_developers', 'related_developers.game_id', '=', 'games.id')
             ->where(function ($query) use ($maker) {

@@ -678,3 +678,8 @@ Realer isolierter 11.2.2 → 13.0.2 Wechsel ohne Systemtabellenupgrade reproduzi
 ## 2026-12-06 — #618 / #686 Fixture-Lifecycle-Identität
 
 #615: neuer isolierter Upgrade-Job in CI 47671838321 success, Gesamt-CI noch ausstehend. #618/#686: exklusive Anlage bindet die Dateisystemidentität an den Audit-Beleg; Bytegleichheit allein genügt weder aktiver noch unterbrochener Bereinigung. Separater append-only Abschlussbeleg verhindert spätere Löschung gleichlautender neuer Dateien. Zwei isolierte Negativtests, CI-Cleanup-Retry und positiver Browser-Read-only-Nachweis nach Cleanup ergänzt; 12er Review-Matrix unverändert. PHP-Lint/diff --check und DEV /login 200. Gesamt-CI ausstehend; Live-Paar weiterhin erst nach #617-Schutzabnahme, keine DEV-Bestandsmutation. [Handoff](handoffs/2026-12-06-P05-02-duplicate-cleanup-identity.md). #415 unverändert.
+
+
+## 2026-12-06 — #615/#618 grüne Evidenz; #617 Restschnitt
+
+#615: Commit 0b323e90, CI 47671838321 komplett grün, reale Systemtabellen-Reproduktion und Upgrade/Neustart/Routine-Dump/Rollback bestanden; DEV-Betriebsreparatur separat offen. #618/#686: 54e9238b / CI 47672467109 komplett grün, echte Browserabnahme inklusive Nachweis nach Cleanup; Issues geschlossen. #617/#687/#688: Code für verbleibende öffentliche Entwickler-/Empfehlungs-/Statistikgrenzen, historische Sammlung-Freigabesperre, Shoutfilter inkl. Cache, isolierte atomare historische Klassifikationsprobe (Spiel-/Entwickler-Audit) und 9 Rollen-/Locale-Kombinationen mit 150 Layouts. Keine tatsächliche DEV-Überführung, keine DEV-Audit-Migration; vollständige Bestands-/Backup- und Skriptabnahme bleiben offen. Remote-CI des #617-Schnitts ausstehend. [Handoff](handoffs/2026-12-06-P05-02-qa-remaining-boundaries.md). #415 unverändert.

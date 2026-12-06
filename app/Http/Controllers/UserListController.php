@@ -154,6 +154,7 @@ class UserListController extends Controller
         $list = \DB::transaction(function () use ($listid,$data) {
             $list = UserList::visibleTo(\Auth::user())->lockForUpdate()->findOrFail($listid);
             $this->authorize('update',$list);
+            abort_if($data['visibility'] === 'public' && $list->isQaFixture(), 422);
             $list->is_public = $data['visibility'] === 'public';
             // Avoid adding private content to the legacy revision feed.
             if ($list->isDirty()) \DB::table('user_lists')->where('id',$list->id)->update([

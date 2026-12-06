@@ -14,7 +14,7 @@ class UserListPolicy
 
     public function view(?User $user, UserList $list): bool
     {
-        return !$user?->isBanned() && ($list->is_public || ($user && (int)$user->id === (int)$list->user_id));
+        return !$user?->isBanned() && ($list->isPubliclyVisible() || ($user && (int)$user->id === (int)$list->user_id));
     }
 
     public function update(User $user, UserList $list): bool
@@ -24,6 +24,6 @@ class UserListPolicy
 
     public function delete(User $user, UserList $list): bool
     {
-        return !$user->isBanned() && ($this->update($user, $list) || ($list->is_public && $user->hasRole('admin')));
+        return !$user->isBanned() && ($this->update($user, $list) || ($list->isPubliclyVisible() && $user->hasRole('admin')));
     }
 }

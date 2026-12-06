@@ -24,7 +24,8 @@
         @can('update',$list)
             <section class="card card-body mb-3">
                 <h2 class="h5">{{ __('collections.visibility') }}</h2>
-                <p data-list-visibility="{{ $list->is_public ? 'public' : 'private' }}">{{ __('collections.'.($list->is_public ? 'public' : 'private')) }}</p>
+                <p data-list-visibility="{{ $list->isPubliclyVisible() ? 'public' : 'private' }}">{{ __('collections.'.($list->isPubliclyVisible() ? 'public' : 'private')) }}</p>
+                @if(!$list->isQaFixture() || $list->is_public)
                 <form method="POST" action="{{ route('lists.visibility',$list->id) }}" data-list-visibility-form>
                     @csrf
                     <input type="hidden" name="visibility" value="{{ $list->is_public ? 'private' : 'public' }}">
@@ -34,9 +35,10 @@
                     @endunless
                     <button class="btn btn-primary" type="submit">{{ __('collections.'.($list->is_public ? 'make_private' : 'publish')) }}</button>
                 </form>
+                @endif
             </section>
         @endcan
-        @if($list->is_public)
+        @if($list->isPubliclyVisible())
             @php($shareUrl = \App\Support\SiteEnvironment::canonical(\Illuminate\Http\Request::create(route('userlist.show',[$list->user_id,$list->id],false))))
             @if($shareUrl)
                 <section class="card card-body mb-3" aria-labelledby="rm-collection-share-heading" data-collection-share data-copy-success="{{ __('game_share.copied') }}" data-copy-failure="{{ __('game_share.copy_failure') }}">
