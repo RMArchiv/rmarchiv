@@ -57,7 +57,8 @@ if ($mode==='setup') {
     // Original interface harness, NOT an RPG Maker MV engine or compression implementation.
     $zip->addFromString('www/js/engine.js', <<<'JS'
 window.StorageManager={};
-window.LZString={compressToBase64:btoa,decompressFromBase64:atob};
+// Native Window methods need their Window receiver in Chromium.
+window.LZString={compressToBase64:value=>window.btoa(value),decompressFromBase64:value=>window.atob(value)};
 window.DataManager={
     makeSavefileInfo:()=>({title:'Original synthetic adapter fixture'}),
     saveGlobalInfo:value=>StorageManager.saveToWebStorage(0,JSON.stringify(value)),

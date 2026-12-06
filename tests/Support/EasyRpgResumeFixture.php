@@ -77,12 +77,14 @@ final class EasyRpgResumeFixture
         $system=[19=>'QA',21=>1,22=>pack('v',1)];
         $database="\x0bLcfDataBase".self::fields([
             11=>self::records([1=>$actor]),16=>self::records([1=>[1=>'QA terrain']]),
-            20=>self::records([1=>$chipset]),21=>self::fields([]),22=>self::fields($system),
-            23=>self::records([1=>[1=>'QA save point visited']]),
+            20=>self::records([1=>$chipset]),
+            // Explicit RPG2000 menu labels for the native save-menu journey.
+            21=>self::fields([106=>'Item',107=>'Skill',108=>'Equip',110=>'Save',112=>'Quit',
+                146=>'Select a save slot',148=>'File']),22=>self::fields($system),
         ]);
         $maps=[0=>[1=>'QA Test'],1=>[1=>'Start',4=>1,31=>2,32=>2,33=>2],
             2=>[1=>'Saved A',4=>1,31=>2,32=>2,33=>2],3=>[1=>'Saved B',4=>1,31=>2,32=>2,33=>2],
-            4=>[1=>'Save point A',4=>1,31=>2,32=>2,33=>2],5=>[1=>'Save point B',4=>1,31=>2,32=>2,33=>2]];
+            4=>[1=>'Save-enabled A',4=>1,31=>2,32=>2,33=>1],5=>[1=>'Save-enabled B',4=>1,31=>2,32=>2,33=>1]];
         $tree="\x0aLcfMapTree".self::records($maps).self::ber(6)."\x00\x01\x02\x03\x04\x05".self::ber(1)
             .self::fields([1=>1,2=>5,3=>5]);
         $files=['RPG_RT.ldb'=>$database,'RPG_RT.lmt'=>$tree,
@@ -90,18 +92,14 @@ final class EasyRpgResumeFixture
             'CharSet/QA.png'=>self::png(288,256,'charset'),
             'System/QA.png'=>self::png(160,80,'system'),
         ];
-        // Dedicated maps 4/5: a one-shot autorun opens the real engine save menu.
-        // LCF ControlSwitches(10210): direct switch 1 ON, then OpenSaveMenu(11910).
-        // The higher page with switch_a condition prevents retrigger after load.
-        $saveCommand=self::ber(10210)."\0\0\x04\x00\x01\x01\x00".self::ber(11910).str_repeat("\0",7);
-        $savePoint=[1=>[1=>'QA save point',2=>5,3=>5,5=>self::records([
-            1=>[2=>self::fields([]),33=>3,34=>0,51=>strlen($saveCommand),52=>$saveCommand],
-            2=>[2=>self::fields([1=>1,2=>1]),33=>0,34=>0],
-        ])]];
+        // Maps 4/5 explicitly allow the standard game-menu Save action (LMT 0x21=1).
+        // No interpreter event or debug-key dependency. Their green/red tiles
+        // distinguish the actual game scene from the blue synthetic system UI.
         foreach ([1,2,3,4,5] as $map) {
+            $tile=5000+($map>=4?$map-3:$map-1);
             $files[sprintf('Map%04d.lmu',$map)]="\x0aLcfMapUnit".self::fields([
-                1=>1,2=>20,3=>15,71=>str_repeat(pack('v',5000+$map-1),300),
-                72=>str_repeat(pack('v',10000),300),81=>self::records($map>=4?$savePoint:[]),
+                1=>1,2=>20,3=>15,71=>str_repeat(pack('v',$tile),300),
+                72=>str_repeat(pack('v',10000),300),81=>self::records([]),
             ]);
         }
         return $files;

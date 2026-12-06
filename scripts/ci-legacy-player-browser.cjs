@@ -44,6 +44,55 @@ let stage='setup';
   const path='/player/'+f.file+'/play';
   const saveExists=()=>page.evaluate(()=>FS.analyzePath('Save/Save01.lsd').exists);
   const bytes=()=>page.evaluate(()=>Array.from(FS.readFile('Save/Save01.lsd')));
+  const advance=async count=>{
+   const frame=await page.evaluate(()=>window.rmEasyRpgRenderFrame());
+   await page.waitForFunction(({frame,count})=>!window.ABORT&&window.rmEasyRpgRenderFrame()>frame+count,{frame,count},{timeout:15000});
+  };
+  const sceneColors=async()=>{
+   const png=await page.locator('#canvas').screenshot({timeout:15000});
+   return page.evaluate(async base64=>{
+    const img=new Image();
+    img.src='data:image/png;base64,'+base64;
+    await img.decode();
+    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+    const x=c.getContext('2d');x.drawImage(img,0,0);
+    const pixels=x.getImageData(0,0,c.width,c.height).data;
+    let green=0,red=0,blue=0;
+    for(let i=0;i<pixels.length;i+=4){
+     const [r,g,b]=[pixels[i],pixels[i+1],pixels[i+2]];
+     if(g>r+40&&g>b+40)green++;
+     if(r>g+40&&r>b+40)red++;
+     if(b>r+40&&b>g+40)blue++;
+    }
+    return {green,red,blue,total:c.width*c.height};
+   },png.toString('base64'));
+  };
+  const waitScene=async(predicate,label)=>{
+   let colors;
+   for(let i=0;i<8;i++){
+    colors=await sceneColors();
+    if(predicate(colors))return colors;
+    await advance(30);
+   }
+   assert.fail('Expected real '+label+' scene: '+JSON.stringify(colors));
+  };
+  // Poll the actual persisted IDBFS record; never write/synchronize it from the test.
+  const persisted=()=>page.evaluate(async()=>{
+   const path='/easyrpg/Save';
+   const scope=document.querySelector('#rm-easyrpg-storage').dataset.scope;
+   const name=path+'::rmarchiv:'+scope;
+   if(!(await indexedDB.databases()).some(d=>d.name===name))return null;
+   const db=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open(name);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+   });
+   try {
+    const row=await new Promise((resolve,reject)=>{
+     const req=db.transaction('FILE_DATA','readonly').objectStore('FILE_DATA').get(path+'/Save01.lsd');
+     req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+    });
+    return row?.contents?Array.from(row.contents):null;
+   } finally {db.close();}
+  });
   const state=name=>page.waitForFunction(name=>{const p=document.querySelector('[data-easyrpg-playtime]');return p?.querySelector('[role=status]')?.textContent===p?.dataset[name+'Label'];},name,{timeout:15000});
   const observe=(kind,event)=>page.waitForResponse(r=>new URL(r.url()).pathname==='/playtime/data/sessions/'+kind&&r.request().method()==='POST'&&(!event||r.request().postDataJSON().event===event),{timeout:25000});
   let previousScope,previousHash;
@@ -54,22 +103,37 @@ let stage='setup';
    await page.locator('#password').fill(f.password);
    await Promise.all([page.waitForNavigation(),page.locator('form[action$="/login"] button[type=submit]').click()]);
    stage=role+' actual new game';
-   // Dedicated original synthetic LCF map with one-shot autorun save menu.
-   await launch(path+'?new-game&test-play&start-map-id='+map,map);
+   // Dedicated original synthetic LCF map with ordinary save permission.
+   await launch(path+'?new-game&start-map-id='+map,map);
    const scope=await page.locator('#rm-easyrpg-storage').getAttribute('data-scope');
    assert.match(scope,/^[a-f0-9]{64}$/);
    assert.notEqual(scope,previousScope);
    assert.equal(await saveExists(),false,'Other account local save visible');
    const canvas=page.locator('#canvas');
    stage=role+' engine save menu';
-   await canvas.focus();
-   await sleep(1200);
-   await page.keyboard.press('Enter',{delay:150});
    try {
+    await page.bringToFront();
+    await canvas.click({position:{x:20,y:20}});
+    const mapColor=map===4?'green':'red';
+    await waitScene(c=>c[mapColor]>c.total/20,'new-game map');
+    assert.equal(await saveExists(),false);
+    // Native RPG2000 menu order: Item, Skill, Equip, Save.
+    await canvas.press('Escape',{delay:120});
+    await waitScene(c=>c.blue>c.total/3&&c[mapColor]<c.total/20,'main menu');
+    for(let i=0;i<3;i++){await canvas.press('ArrowDown',{delay:90});await advance(12);}
+    await canvas.press('Enter',{delay:120});
+    await advance(60);
+    assert.equal(await saveExists(),false,'Save generated before slot selection');
+    await canvas.press('Enter',{delay:120});
     await page.waitForFunction(()=>FS.analyzePath('Save/Save01.lsd').exists,{},{timeout:15000});
+    // A real save returns to the native menu; close it and verify map rendering.
+    await advance(30);
+    await canvas.press('Escape',{delay:120});
+    await waitScene(c=>c[mapColor]>c.total/20,'game after save');
    } catch (error) {
-    console.error('Synthetic save diagnostics: '+JSON.stringify(await page.evaluate(()=>({aborted:!!window.ABORT,frames:window.rmEasyRpgRenderFrame?.(),files:FS.readdir('Save')}))));
-    console.error('Synthetic engine messages: '+messages.filter(m=>/Loaded Map|Loading Save|Saving/.test(m)).join(' / '));
+    console.error('Synthetic save diagnostics: '+JSON.stringify(await page.evaluate(()=>({aborted:!!window.ABORT,frames:window.rmEasyRpgRenderFrame?.(),files:FS.readdir('Save'),cwd:FS.cwd(),focused:document.activeElement?.id,args:Module.arguments}))));
+    console.error('Synthetic scene colors: '+JSON.stringify(await sceneColors().catch(()=>null)));
+    console.error('Synthetic engine messages: '+messages.filter(m=>/Loaded Map|Loading Save|Saving|Error/.test(m)).join(' / '));
     throw error;
    }
    const generated=Buffer.from(await bytes());
@@ -82,9 +146,16 @@ let stage='setup';
    assert.equal(download.suggestedFilename(),'Save01.lsd');
    const downloaded=fs.readFileSync(await download.path());
    assert.deepEqual(downloaded,generated);
-   // Await real IDBFS persistence; reading existing data does not synthesize a save.
-   await page.waitForFunction(async()=>{const list=await indexedDB.databases();return list.some(d=>d.name.endsWith('::rmarchiv:'+document.querySelector('#rm-easyrpg-storage').dataset.scope)&&d.name.includes('/Save'));});
-   await page.evaluate(()=>new Promise((resolve,reject)=>FS.syncfs(false,e=>e?reject(e):resolve())));
+   // The engine itself must persist the actual save in the scoped IDBFS.
+   stage=role+' engine IDBFS persistence';
+   let stored;
+   for(let i=0;i<30;i++){
+    stored=await persisted();
+    if(stored)break;
+    await sleep(250);
+   }
+   assert.ok(stored,'No actual engine-persisted IndexedDB save');
+   assert.deepEqual(Buffer.from(stored),generated);
    stage=role+' local reload';
    await launch(path+'?load-game-id=1',map);
    assert.equal(sha(Buffer.from(await bytes())),sha(generated));
@@ -110,7 +181,7 @@ let stage='setup';
    const receipt=(await end.json()).data;
    assert.equal(receipt.state,'ended');
    stage=role+' other version';
-   await launch('/player/'+f.files[1]+'/play?new-game&test-play&start-map-id='+map,map);
+   await launch('/player/'+f.files[1]+'/play?new-game&start-map-id='+map,map);
    assert.notEqual(await page.locator('#rm-easyrpg-storage').getAttribute('data-scope'),scope);
    assert.equal(await saveExists(),false,'Other version local save visible');
    stage=role+' explicit upload and manager resume';
