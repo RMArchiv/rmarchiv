@@ -141,14 +141,25 @@ const readSaves=page=>page.evaluate(async path=>{
      const canvas=window.Graphics?._canvas||document.getElementById('GameCanvas');
      if(!canvas)return {exists:false};
      const r=canvas.getBoundingClientRect(),s=getComputedStyle(canvas),x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y);
+     const errorPrinter=window.Graphics?._errorPrinter;
+     const hitStyle=hit?getComputedStyle(hit):null;
+     // The pinned MIT CoreScript always places its empty ErrorPrinter above
+     // the centered canvas (z-index 99, 90% width, 40px high). It is safe only
+     // while the engine reports no error and the actual engine-owned node is empty.
+     const hitIsEmptyEngineErrorPrinter=hit===errorPrinter&&errorPrinter?.id==='ErrorPrinter'
+      &&!window.Graphics?._errorShowed&&errorPrinter.textContent.trim()===''&&errorPrinter.childElementCount===0
+      &&hitStyle?.position==='absolute'&&hitStyle?.zIndex==='99';
      return {exists:true,connected:canvas.isConnected,id:canvas.id,x:r.x,y:r.y,width:r.width,height:r.height,centerVisible:x>=0&&y>=0&&x<innerWidth&&y<innerHeight,
       display:s.display,visibility:s.visibility,opacity:s.opacity,pointerEvents:s.pointerEvents,
-      hitTag:hit?.tagName||null,hitId:hit?.id||null,hitIsCanvas:hit===canvas,viewportWidth:innerWidth,viewportHeight:innerHeight};
+      hitTag:hit?.tagName||null,hitId:hit?.id||null,hitIsCanvas:hit===canvas,hitIsEmptyEngineErrorPrinter,
+      errorShown:!!window.Graphics?._errorShowed,viewportWidth:innerWidth,viewportHeight:innerHeight};
     });
     assert.ok(inner.exists&&inner.connected&&inner.id==='GameCanvas'&&inner.width>0&&inner.height>0&&inner.centerVisible&&inner.display!=='none'&&inner.visibility!=='hidden'&&Number(inner.opacity)>0,
      'MV GameCanvas is not visibly laid out in its own frame: '+JSON.stringify(inner));
-    assert.ok(inner.hitIsCanvas||inner.hitId==='UpperCanvas'||inner.hitTag==='BODY',
-     'MV GameCanvas center is covered by an unexpected in-frame overlay: '+JSON.stringify(inner));
+    assert.ok(inner.hitIsCanvas||inner.hitId==='UpperCanvas'||inner.hitTag==='BODY'||inner.hitIsEmptyEngineErrorPrinter,
+     'MV GameCanvas center has an unexpected in-frame overlay: '+JSON.stringify({
+      hitTag:inner.hitTag,hitId:inner.hitId,emptyEngineErrorPrinter:inner.hitIsEmptyEngineErrorPrinter,errorShown:inner.errorShown
+     }));
     // Focus the iframe browsing context and use trusted keyboard input. Do not
     // rely on a canvas click at a coordinate which may be covered or stale.
     await iframe.focus();
