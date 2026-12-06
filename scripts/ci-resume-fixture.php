@@ -216,6 +216,9 @@ if ($mode==='setup') {
         requireResume(!DB::table('play_session_credits')->whereIn('session_id',$ids)->exists(),'Fixture credit cascade failed.');
         DB::table('games_savegames')->whereIn('gamefile_id',$files)->whereIn('user_id',$accounts)->delete();
         requireResume(!DB::table('games_savegames')->whereIn('gamefile_id',$files)->exists(),'Unexpected foreign fixture save.');
+        DB::table('user_manual_playtimes')->where('game_id',$game)->whereIn('user_id',$accounts)->delete();
+        requireResume(!DB::table('user_manual_playtimes')->where('game_id',$game)->whereIn('user_id',$accounts)->exists(),
+            'Manual playtime fixture cleanup failed.');
         DB::table('user_game_states')->where('game_id',$game)->whereIn('user_id',$accounts)->delete();
         DB::table('player_indexjson')->whereIn('gamefile_id',$files)->delete();
         DB::table('games_files')->where('game_id',$game)->whereIn('id',$files)->delete();

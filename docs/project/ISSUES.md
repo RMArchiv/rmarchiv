@@ -516,3 +516,11 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 #653 bleibt für reale unbekannte Altdateien und Nicht-P04-Abhängigkeiten offen. Der bekannte historische technische Scope ist abgenommen; #680/#681 sind synthetisch geschlossen. Zusätzliche Testregression in diesem Commit: unregistrierte private und öffentliche Dateien bleiben auch nach erfolgreicher isolierter physischer Kontolöschung bytegenau erhalten; keine Zuordnung oder Löschung. Vollständige CI dieses Commits erforderlich. Keine reale Bestandsinspektion/Produktionslöschung ohne Betreiberfreigabe.
 
 [#685](https://github.com/RMArchiv/rmarchiv/issues/685): orphaned SB Admin 2 gitlink ohne `.gitmodules` verursacht einen nicht-blockierenden actions/checkout-Cleanup-Warnhinweis; URL/Lizenz prüfen, nicht implizit fetch/entfernen.
+
+
+## 2026-12-06 — #653/#602 abgeschlossen; #597/#600 Browserabnahme
+
+- [#653](https://github.com/RMArchiv/rmarchiv/issues/653) CLOSED: CI 47651633524 vollständig grün. Unregistrierte private und öffentliche Dateien bleiben bei erfolgreicher synthetischer physischer Kontolöschung bytegenau erhalten; unbekannte historische Fälle bleiben unzugeordnet/ungelöscht. Keine reale Inventur oder Produktionslöschung.
+- [#602](https://github.com/RMArchiv/rmarchiv/issues/602) CLOSED: Bridge-/Pulse-/Lease-Regression und echte B1-MV-Engine-Abnahme CI 47648737827 / Gesamt-CI 47651633524. MV bleibt im Betrieb aus; #468 getrennt.
+- [#597](https://github.com/RMArchiv/rmarchiv/issues/597) und [#600](https://github.com/RMArchiv/rmarchiv/issues/600): positiver isolierter HTTPS-Browsernachweis ergänzt (zwei synthetische Konten, manuelle Korrektur und stale-revision conflict, private manuelle/automatische Summen, Suche/Sortierung, 3 Locales × 2 Themes × 5 Viewports). Automatische Erfassung ist während der manuellen UI-Prüfung ausgeschaltet; exakte Fixture-Bereinigung. Neuer Remote-CI-Lauf ausstehend.
+- #647/#652/#677: nur reale Betriebsnachweise bleiben bei Marcel. Keine aktive L1-Erasure-Ack-Integration oder externe Speicherbindung ohne genehmigte unabhängige Vertrauensgrenze (ADR-0015). #646 B3 bleibt AUS. #415 bleibt IN_PROGRESS.

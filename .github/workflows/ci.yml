@@ -354,6 +354,22 @@ jobs:
           if [ "$legacy_status" = 0 ]; then
             php scripts/ci-resume-fixture.php legacy-verify || legacy_status=$?
           fi
+          # Positive private manual-time and overview browser acceptance on the
+          # exact synthetic two-account fixture. Disable automatic capture while
+          # retaining its already verified rows for separated-total assertions.
+          kill "$web_pid"
+          wait "$web_pid" || true
+          export RMARCHIV_PLAYTIME_EASYRPG_ENABLED=false RMARCHIV_PLAYTIME_SESSIONS_HTTP_ENABLED=false RMARCHIV_PLAYTIME_MV_ENABLED=false
+          php -S 127.0.0.1:8000 -t public server.php >"$RUNNER_TEMP/playtime-private-web.log" 2>&1 &
+          web_pid=$!
+          for i in {1..20}; do
+            if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
+            sleep 1
+          done
+          php -l scripts/ci-resume-fixture.php
+          node --check scripts/ci-playtime-private-browser.cjs
+          cp scripts/ci-playtime-private-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          node "$RUNNER_TEMP/rm-browser/ci-playtime-private-browser.cjs" "$RUNNER_TEMP/rm-resume-fixture.json" "$RUNNER_TEMP/rm-playtime-proof.json"
           php scripts/ci-resume-fixture.php cleanup || legacy_status=1
           test ! -f "$RUNNER_TEMP/rm-resume-fixture.json"
           rm -f "$RUNNER_TEMP/rm-playtime-proof.json" "$RUNNER_TEMP/rm-legacy-proof.json"
