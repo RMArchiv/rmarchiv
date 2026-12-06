@@ -198,11 +198,63 @@ final class P04PrivacyTest extends TestCase
         $record=collect($this->rows())->firstWhere('kind','collection_attachment');
         $this->assertSame('ownership_conflict',$record['status']);
         $this->assertArrayNotHasKey('bytes_base64',$record);
+        $this->assertArrayNotHasKey('list_id',$record);
         $this->postJson(self::ERASE,['confirm'=>'1','generation'=>0])->assertConflict();
         $this->assertDatabaseMissing('playtime_generations',['user_id'=>$a->id]);
         $this->assertDatabaseHas('user_lists',['id'=>$list->id,'user_id'=>$b->id]);
         $this->assertDatabaseHas('content_attachments',['filename'=>$name,'list_id'=>$list->id]);
         Storage::disk(ContentAttachments::DISK)->assertExists('images/'.$name);
+    }
+
+    public function test_ambiguous_historical_attribution_requires_review_without_exporting_or_deleting_foreign_payloads(): void
+    {
+        $a=ArchiveFixtures::account('p04-history-a');
+        $b=ArchiveFixtures::account('p04-history-b','admin');
+        $game=ArchiveFixtures::game($b);
+        $la=app(CollectionMetadata::class)->create($a,['title'=>'Owned fixture','visibility'=>'private']);
+        $lb=app(CollectionMetadata::class)->create($b,['title'=>'Unrelated public fixture','visibility'=>'public']);
+        $item=function ($actor,int $list) use ($game) {
+            return DB::table('user_list_items')->insertGetId(['user_id'=>$actor->id,'list_id'=>$list,
+                'content_id'=>$game['game'],'content_type'=>'game','created_at'=>now(),'updated_at'=>now()]);
+        };
+        $revision=function ($actor,string $type,int $target,string $payload) {
+            return DB::table('revisions')->insertGetId(['user_id'=>$actor->id,'revisionable_type'=>$type,
+                'revisionable_id'=>$target,'key'=>'title','old_value'=>$payload,'new_value'=>$payload,
+                'created_at'=>now(),'updated_at'=>now()]);
+        };
+        $owned=$item($a,$la->id);
+        $foreign=$item($b,$lb->id);
+        $cross=$item($a,$lb->id);
+        $reverse=$item($b,$la->id);
+        $orphan=$item($a,2000000000);
+        $ownRevision=$revision($a,UserList::class,$la->id,'OWN-HISTORY');
+        $foreignRevision=$revision($b,UserList::class,$lb->id,'FOREIGN-HISTORY');
+        $foreignEdit=$revision($b,UserList::class,$la->id,'FOREIGN-EDIT');
+        $ownForeignEdit=$revision($a,UserList::class,$lb->id,'FOREIGN-TARGET');
+        $orphanRevision=$revision($a,UserList::class,2000000000,'UNPROVEN-ORPHAN');
+        $legacyRevision=$revision($a,'App\\UserList',$la->id,'UNPROVEN-LEGACY');
+        $itemRevision=$revision($a,\App\Models\UserListItem::class,$cross,'UNPROVEN-ITEM');
+        $save=ArchiveFixtures::savegame($a,$game['file'],3);
+        $this->actingAs($a);
+        $rows=collect($this->rows());
+        $this->assertSame([$owned],$rows->where('kind','collection_item')->pluck('id')->all());
+        $this->assertSame([$ownRevision],$rows->where('kind','collection_revision')->pluck('id')->all());
+        $this->assertSame(['collection_item','collection_revision'],$rows->where('kind','ownership_review_required')->pluck('scope')->values()->all());
+        $this->postJson(self::ERASE,['confirm'=>'1','generation'=>0])->assertConflict();
+        $this->assertDatabaseMissing('playtime_generations',['user_id'=>$a->id]);
+        $this->assertDatabaseHas('games_savegames',['id'=>$save,'user_id'=>$a->id]);
+        $this->actingAs($b);
+        $rows=collect($this->rows());
+        $this->assertSame([$foreign],$rows->where('kind','collection_item')->pluck('id')->all());
+        $this->assertSame([$foreignRevision],$rows->where('kind','collection_revision')->pluck('id')->all());
+        $this->assertSame(['collection_item','collection_revision'],$rows->where('kind','ownership_review_required')->pluck('scope')->values()->all());
+        $this->postJson(self::ERASE,['confirm'=>'1','generation'=>0])->assertConflict();
+        foreach ([$owned,$foreign,$cross,$reverse,$orphan] as $id) $this->assertDatabaseHas('user_list_items',['id'=>$id]);
+        foreach ([$ownRevision,$foreignRevision,$foreignEdit,$ownForeignEdit,$orphanRevision,$legacyRevision,$itemRevision] as $id) {
+            $this->assertDatabaseHas('revisions',['id'=>$id]);
+        }
+        $this->assertDatabaseHas('user_lists',['id'=>$lb->id,'is_public'=>true]);
+        $this->assertDatabaseMissing('playtime_generations',['user_id'=>$b->id]);
     }
 
     public function test_suspension_retains_privacy_contact_without_granting_data_access(): void

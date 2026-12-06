@@ -473,3 +473,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 - #662/#676 CLOSED (synthetische Runtime-Abnahme): 3ec86438, CI 47602046087 grün, echte Exception/nativer Tab-Close und exakte DB-Credit-Receipts PASS. Echte MV-Engine #663/#675 BLOCKED.
 - #647 / [#677](https://github.com/RMArchiv/rmarchiv/issues/677): technischer Offline-Reconciliation-Kandidat mit tatsächlicher isolierter MariaDB-Backup-/Restore-Probe; [Vertrag](PLAYTIME-RESTORE.md). CI-Nachweis dieses Commits ausstehend; reale Betriebs-/Retention-/Aktualitätsfreigabe offen.
+
+- P04-06.10a [#678](https://github.com/RMArchiv/rmarchiv/issues/678) (Parent #653/#415): historisch uneindeutige Eigentums-/Attributionsdaten fail closed, isolierte CI. #652 CI 47608825241 success für 480a6e41, Betreiberfreigabe offen. Optionen R/L/S siehe [ADR-0015](decisions/0015-privacy-recovery-operations.md).

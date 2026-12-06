@@ -10,3 +10,5 @@
 - Rollback: gezielter Code-Revert, keine DB-Migration. Keine Restore-Freigabe oder Wiederbelebung gelöschter Daten.
 - Git/Push: sauberer Ausgang dev=origin/dev, nur eigene explizite Dateien im gemeinsamen Commit. Neue CI nach Push prüfen.
 - Nächste Aktion: neue Remote-CI prüfen, #652/#647/#677 offen halten bis Betreiberfreigabe, dann #653.
+
+- Abnahmenachtrag: CI 47608825241 für 480a6e41 completed/success, beide Jobs und tatsächliche Restore-Sperrstatusprüfung PASS. Dokumentiert gemeinsam mit #653-Code, keine Betriebsfreigabe.

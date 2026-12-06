@@ -1,0 +1,31 @@
+# ADR-0015 — Datenschutzbetrieb, Backup-Aufbewahrung und Wiederherstellung
+
+Status: Proposed (06.12.2026), Betreiberentscheidung Marcel ausstehend. Bezug #647/#677/#652/#653/#415. A2 in ADR-0013 bleibt aktive unbegrenzte Session-Aufbewahrung bis Löschung; B3 bleibt aus. Keine Freigabe zur Speicherung, externen Übermittlung, Änderung von Backup-Policies oder realen Löschung. Empfehlungen sind technische Vorschläge, keine rechtliche Bewertung.
+
+## R — Backup-Aufbewahrung (#647)
+
+- R1 (empfohlen): 30 Tage rollierend für personenbezogene DB-/Storage-Sicherungen, verschlüsselt, eingeschränkter Zugriff, automatischer Ablauf mit dokumentierter Löschkontrolle. Kürzeres Wiederherstellungsfenster; RPO/RTO und rechtliche Erfordernisse vor Freigabe prüfen.
+- R2: 90 Tage rollierend, mehr Zeit für spät erkannte Schäden, längere Restkopien und längere Erasure-Evidenz erforderlich.
+- R3: 30 Tage personenbezogene Sicherungen, längere Archiv-Original-Sicherung ausschließlich nach nachgewiesener Trennung personenbezogener Inhalte (keine Annahme aus Dateityp); zusätzliche Inventarisierung, Trennung, Restore-Komplexität. Kann später mit R1 kombiniert werden.
+
+Tatsächliche Backup-Ziele, Kopien einschließlich Offsite, Retention, Verschlüsselung, Schlüsselverwaltung, Ablauf und unabhängige Löschkontrolle zuerst inventarisieren. Bestehende Konfiguration ist kein Betriebsnachweis. Ausnahmen nur dokumentiert und genehmigt. Keine vorhandene Sicherung löschen oder verkürzen.
+
+## L — Unabhängig aktueller Löschbeleg (#677)
+
+- L1 (empfohlen): minimaler separat verwahrter, verschlüsselter append-only Erasure-/Kontostandsjournal mit stabiler pseudonymer Identität, monotoner Sequenz, authentifizierter unabhängiger Head-/Aktualitätsreferenz und getesteter Wiederanlauf-/Crash-Semantik. Erasure-Erfolg erst nach dauerhaftem Beleg und aktiver Löschung. Teilfehler fail closed, Retry idempotent, Wiederherstellung ohne unabhängig bestätigten aktuellen Stand bleibt quarantänisiert. Beleg bis Ablauf sämtlicher betroffener Sicherungen plus nachgewiesenem Recovery-Puffer; keine Titel, Saves, Mailadressen, Sperrgründe. Mehr Betrieb und Speicher, keine Kostenfreigabe.
+- L2: ausschließlich Wiederherstellung aus unabhängig nachweislich aktueller vertrauenswürdiger Quelle. Weniger Infrastruktur, aber keine Freigabe älterer Sicherungen bei Verlust dieser Quelle.
+- L3: separat abgesicherter synchron replizierter vollständiger aktueller Zustandscheckpoint mit monotonic fencing und unabhängigem Head, keine bloße periodische Kopie. Höhere Betriebs-/Ausfallkomplexität und mehr personenbezogene Metadaten; vollständige Account-/P04-Erasure und Wiederherstellung nachweisen.
+
+Für jede Option unabhängige Vertrauensgrenze, Zugriff, Schlüsselrotation, Verlust/Replay, Writer-Fencing, Quarantäne und Promotion durch gesonderte Abnahme. Keine echte Integration oder Aufbewahrung genehmigt. Hash allein reicht nicht.
+
+## S — Betreiberverfahren gesperrter Konten (#652)
+
+- S1 (empfohlen): bestehender Betreiberkontakt, manuelle Identitätsprüfung über bereits verifizierten Kanal oder angemessenen alternativen Nachweis, kein Passwort oder Save per E-Mail. Separat autorisierter und protokollierter Auskunfts-/Löschauftrag mit minimalen Metadaten, sichere befristete Übergabe, Sperre bleibt bestehen; menschlicher Aufwand, auch bei verlorener Mail muss ein angemessener Ersatzweg bestehen.
+- S2: isolierter, zeitlich begrenzter Datenschutz-Workflow nach eigener Identitätsprüfung, ausschließlich Auskunft/Erasure ohne normale Sitzung; bessere Selbstbedienung, erheblicher zusätzlicher Auth-/Replay-/Missbrauchsschutz und Browserabnahme.
+- S3: beauftragte externe Datenschutzbearbeitung mit nachgewiesener Berechtigung und gesondertem Vertrags-/Datenschutz-/Kostenentscheid; weniger interner Aufwand, zusätzliche Datenfreigabe.
+
+Keine Sperrumgehung, keine automatische Auskunft an unbestätigte Absender, kein normaler Login. Bei begründetem Konflikt keine fremden Daten freigeben, sichere manuelle Klärung. Fristen, Rechtsgrundlage, Dokumentation und Löschung des Vorgangs gesondert prüfen.
+
+## Abnahme/Rückrolle
+
+Keine Option umgesetzt. Vor realer Aktivierung isolierte synthetische Recovery- und Betreiberworkflow-Tests einschließlich Stale-/Crash-/Replay-Fällen, vollständige P04-Scope- und Account-Grenzen, dokumentierte Freigabe. Bei Fehler Quarantäne, Flags aus, keine Wiederbelebung gelöschter Daten. #415 bleibt IN_PROGRESS.
