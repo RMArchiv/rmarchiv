@@ -31,9 +31,9 @@ final class PlaytimePrivacy
     }
 
     /** Bounded keyset reads; only the authenticated account's own records. */
-    public function records(User $actor): iterable
+    public function records(User $actor,?IsolatedSuspendedPrivacyGrant $grant=null): iterable
     {
-        $actor=$this->authorize($actor);
+        $actor=$grant?$grant->actor($actor,'export'):$this->authorize($actor);
         $consent=app(CommunityPlaytimeConsent::class)->export($actor);
         if ($consent!==null) yield $consent;
         foreach (DB::table('user_manual_playtimes')->where('user_id',$actor->id)->lazyById(200) as $row) {

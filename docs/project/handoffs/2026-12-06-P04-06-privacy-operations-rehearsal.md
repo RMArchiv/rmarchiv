@@ -1,0 +1,12 @@
+# Übergabe — 2026-12-06 / P04-04.06 und P04-06.09
+- Status: IN_PROGRESS #647/#652/#677/#415. #653 offen. #679/#680/#681 technisch geschlossen.
+- Branch / Ausgangsrevision: dev / 5bfa088c; gemeinsame R1/S1-Code-/Doku-Revision.
+- Ziel: R1 30-Tage-Sollkonfiguration mit rein lesender Inventarprüfung, S1 synthetischer Betreiberweg ohne Entsperrung.
+- Dateien: privacy_recovery.php, BackupRetentionInventory.php, IsolatedSuspendedPrivacyGrant.php, P04Privacy/PersonalLibrary/PlaytimePrivacy, neue PHPUnit-Tests, STATUS/ISSUES/ACCEPTANCE, ADR-0015, PLAYTIME-RESTORE, SUSPENDED-PRIVACY-PROCEDURE.
+- Entscheidungen: ADR-0015 Accepted R1/L1/S1/B1, keine Aktivierung; A2 erhalten, B3 aus. Exakte UTC-Sekundengrenze, S1 in-memory Freigabe höchstens eine Stunde nur für synthetische Rehearsal.
+- Tests: L1 CI 47622458776 vollständig success; neue R1/S1-Tests vor Push noch ausstehend. Lokaler PHP-Lint vom MCP abgewiesen. Kein DEV-Schreibtest.
+- Manuell: DEV lesender HTTP-Smoke, keine UI-Änderung.
+- Risiken: tatsächliche Backup-/Offsite-Inventur, Verschlüsselung/Löschkontrolle, unabhängiger Journal-/Head-Betrieb, reale Betreiberprüfung/Übergabe, historische Kontodaten und Gesamt-Restore offen. Keine Backupänderung oder Produktion.
+- Rollback: gezielter Code-Revert, keine Migration, keine Änderung bestehender Sicherungen.
+- Git/Push: nur eigene Dateien, regulär origin dev.
+- Nächste Aktion: neue Remote-CI prüfen, danach B1 MV-Testspiel aus MIT-CoreScripts und echte isolierte Browserabnahme. Gate #415 nicht schließen.

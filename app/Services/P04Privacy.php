@@ -117,15 +117,15 @@ final class P04Privacy
     }
 
     /** Streaming JSON records: raw bytes encoded in base64, not interpreted as saves or images. */
-    public function records(User $actor): iterable
+    public function records(User $actor,?IsolatedSuspendedPrivacyGrant $grant=null): iterable
     {
-        $actor=$this->actor($actor);
+        $actor=$grant?$grant->actor($actor,'export'):$this->actor($actor);
         yield ['kind'=>'manifest','version'=>1,'scope'=>'P04','binary_encoding'=>'base64',
             'snapshot'=>false,'backup_copies_included'=>false];
         foreach ($this->ownershipConflicts($actor) as $scope) {
             yield ['kind'=>'ownership_review_required','scope'=>$scope];
         }
-        foreach (app(PersonalLibrary::class)->export($actor) as $record) yield ['kind'=>'library']+$record;
+        foreach (app(PersonalLibrary::class)->export($actor,$grant) as $record) yield ['kind'=>'library']+$record;
         foreach ($this->lists($actor)->select('id','is_public','created_at','updated_at')
             ->selectRaw('CAST(title AS BINARY) AS title, CAST(desc_md AS BINARY) AS description, CAST(desc_html AS BINARY) AS description_html')
             ->lazyById(100) as $row) {
@@ -151,7 +151,7 @@ final class P04Privacy
                 'new_base64'=>$row->new_value===null?null:base64_encode($row->new_value),
                 'created_at'=>$row->created_at,'updated_at'=>$row->updated_at];
         }
-        foreach (app(PlaytimePrivacy::class)->records($actor) as $record) yield $record;
+        foreach (app(PlaytimePrivacy::class)->records($actor,$grant) as $record) yield $record;
         foreach (DB::table('games_savegames')->where('user_id',$actor->id)->lazyById(20) as $row) {
             yield ['kind'=>'savegame','id'=>(int)$row->id,'gamefile_id'=>(int)$row->gamefile_id,
                 'slot_id'=>(int)$row->slot_id,'stored_base64'=>base64_encode($row->save_data),
@@ -193,11 +193,12 @@ final class P04Privacy
      * rows as a durable cleanup receipt until the actual bytes have been removed.
      * Failure is not reported as success. Retrying uses the NEW generation.
      */
-    public function erase(User $actor,int $generation): int
+    public function erase(User $actor,int $generation,?IsolatedSuspendedPrivacyGrant $grant=null): int
     {
-        $next=DB::transaction(function () use ($actor,$generation) {
+        $next=DB::transaction(function () use ($actor,$generation,$grant) {
             $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
-            abort_if($fresh->isBanned(),403);
+            if ($grant) $grant->actor($fresh,'erase');
+            else abort_if($fresh->isBanned(),403);
             // Lock the live parents before checking attribution and deleting.
             $this->lists($fresh)->orderBy('id')->lockForUpdate()->get(['id']);
             abort_if($this->ownershipConflicts($fresh)!==[],409);
@@ -223,15 +224,16 @@ final class P04Privacy
 
         // Only rows invalidated by the committed transaction are eligible. A new
         // upload after the commit is a new draft and cannot match this predicate.
-        $this->cleanup($actor,$next);
+        $this->cleanup($actor,$next,$grant);
         return $next;
     }
 
-    private function cleanup(User $actor,int $generation): void
+    private function cleanup(User $actor,int $generation,?IsolatedSuspendedPrivacyGrant $grant): void
     {
-        DB::transaction(function () use ($actor,$generation) {
+        DB::transaction(function () use ($actor,$generation,$grant) {
             $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
-            abort_if($fresh->isBanned(),403);
+            if ($grant) $grant->actor($fresh,'erase');
+            else abort_if($fresh->isBanned(),403);
             app(PlaytimeGeneration::class)->requireCurrent($fresh,$generation);
             $pending=$this->media($fresh)->whereNull('list_id')->whereNotNull('bound_at');
             foreach ($pending->lazyById(20,'filename') as $row) {

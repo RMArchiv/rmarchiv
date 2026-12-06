@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Services\IsolatedSuspendedPrivacyGrant;
+use App\Services\P04Privacy;
+use App\Services\PersonalLibrary;
+use App\Services\ManualPlaytime;
+use App\Services\CollectionMetadata;
+use App\Services\ContentAttachments;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Tests\Support\ArchiveFixtures;
+
+final class SuspendedPrivacyProcedureTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        if (getenv('GITHUB_ACTIONS')!=='true' || getenv('RMARCHIV_TEST_ISOLATED')!=='1') {
+            $this->markTestSkipped('S1 privacy operator rehearsal runs only in disposable CI.');
+        }
+        parent::setUp();
+    }
+
+    private function review($actor,string $action,string $case): array
+    {
+        return ['case'=>'ci-s1-'.$case,'subject'=>(int)$actor->id,'action'=>$action,
+            'identity_method'=>'verified-channel','identity_verified'=>true,'separately_approved'=>true,
+            'expires'=>now()->timestamp+600,'delivery'=>$action==='export'?'secure-expiring-transfer':'confirmation-only'];
+    }
+
+    private function reject(callable $fn,int $status=403): void
+    {
+        try {$fn();} catch (HttpExceptionInterface $e) {
+            $this->assertSame($status,$e->getStatusCode());
+            return;
+        }
+        $this->fail('Unapproved S1 action was accepted.');
+    }
+
+    public function test_s1_manual_review_rehearsal_keeps_suspension_and_foreign_data_intact(): void
+    {
+        config(['library.enabled'=>true,'playtime.enabled'=>true]);
+        $a=ArchiveFixtures::account('ci-suspended-privacy-a');
+        $b=ArchiveFixtures::account('ci-suspended-privacy-b','admin');
+        $game=ArchiveFixtures::game($b);
+        foreach ([$a,$b] as $i=>$actor) {
+            app(PersonalLibrary::class)->save($actor,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'S1-private-'.$i]);
+            app(ManualPlaytime::class)->replace($actor,$game['game'],['seconds'=>20+$i,'revision'=>0],0);
+            $list=app(CollectionMetadata::class)->create($actor,['title'=>'S1-list-'.$i,'desc'=>'Fixture','visibility'=>'private']);
+            $name=sprintf('00000000-0000-4000-8000-%012d.png',$i+700);
+            DB::table('content_attachments')->insert(['filename'=>$name,'user_id'=>$actor->id,'context'=>'list',
+                'list_id'=>$list->id,'bound_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
+            Storage::disk(ContentAttachments::DISK)->put('images/'.$name,'S1-bytes-'.$i);
+            ArchiveFixtures::savegame($actor,$game['file'],3);
+        }
+        DB::table('users')->whereIn('id',[$a->id,$b->id])->update(['banned_at'=>now()]);
+        DB::table('user_settings')->whereIn('user_id',[$a->id,$b->id])->update(['is_banned'=>1]);
+        $a->refresh();$b->refresh();
+        $ban=$a->banned_at;
+        $this->assertTrue($a->isBanned());
+        $this->assertTrue($b->isBanned());
+        $this->reject(fn()=>iterator_to_array(app(P04Privacy::class)->records($a)));
+        $this->reject(fn()=>app(P04Privacy::class)->erase($a,0));
+        $review=$this->review($a,'export','export');
+        foreach (['identity_verified'=>false,'separately_approved'=>false,'subject'=>(int)$b->id,
+            'identity_method'=>'unverified-email','delivery'=>'email','expires'=>now()->timestamp-1] as $key=>$value) {
+            $this->reject(fn()=>IsolatedSuspendedPrivacyGrant::approve($a,array_replace($review,[$key=>$value])));
+        }
+        $grant=IsolatedSuspendedPrivacyGrant::approve($a,$review);
+        $this->reject(fn()=>iterator_to_array(app(P04Privacy::class)->records($a,$grant)));
+        $this->reject(fn()=>$grant->export($b));
+        $this->reject(fn()=>$grant->erase($a,0));
+        $rows=collect($grant->export($a));
+        $this->assertSame('S1-private-0',$rows->firstWhere('kind','library')['note']);
+        $this->assertSame('S1-list-0',$rows->firstWhere('kind','collection')['title']);
+        $this->assertSame(20,$rows->firstWhere('kind','manual')['seconds']);
+        $this->assertSame('synthetic-save-data',base64_decode($rows->firstWhere('kind','savegame')['stored_base64'],true));
+        $this->assertSame('S1-bytes-0',base64_decode($rows->firstWhere('kind','collection_attachment')['bytes_base64'],true));
+        $this->assertCount(1,$rows->where('kind','savegame'));
+        $this->assertSame(['case'=>'ci-s1-export','action'=>'export','consumed'=>true,'outcome'=>'completed','production_authorized'=>false],$grant->receipt());
+        $this->reject(fn()=>$grant->export($a));
+        $erase=IsolatedSuspendedPrivacyGrant::approve($a,array_replace($this->review($a,'erase','erase'),
+            ['identity_method'=>'alternative-reviewed']));
+        $this->assertSame(1,$erase->erase($a,0));
+        $this->assertSame('completed',$erase->receipt()['outcome']);
+        $this->reject(fn()=>$erase->erase($a,1));
+        foreach (['user_game_states','user_manual_playtimes','games_savegames','user_lists','content_attachments'] as $table) {
+            $this->assertDatabaseMissing($table,['user_id'=>$a->id]);
+            $this->assertDatabaseHas($table,['user_id'=>$b->id]);
+        }
+        Storage::disk(ContentAttachments::DISK)->assertMissing('images/00000000-0000-4000-8000-000000000700.png');
+        Storage::disk(ContentAttachments::DISK)->assertExists('images/00000000-0000-4000-8000-000000000701.png');
+        $this->assertTrue($a->refresh()->isBanned());
+        $this->assertEquals($ban,$a->banned_at);
+        $this->assertDatabaseHas('user_settings',['user_id'=>$a->id,'is_banned'=>1]);
+        $this->reject(fn()=>iterator_to_array(app(P04Privacy::class)->records($a)));
+        $this->reject(fn()=>app(P04Privacy::class)->erase($a,1));
+    }
+
+    public function test_s1_approved_case_expiry_and_legacy_conflict_fail_closed(): void
+    {
+        $a=ArchiveFixtures::account('ci-suspended-privacy-conflict');
+        $list=app(CollectionMetadata::class)->create($a,['title'=>'S1-conflict','desc'=>'Fixture','visibility'=>'private']);
+        DB::table('user_lists')->where('id',$list->id)->update(['desc_md'=>'/storage/attachments/unverified.png']);
+        DB::table('users')->where('id',$a->id)->update(['banned_at'=>now()]);
+        DB::table('user_settings')->where('user_id',$a->id)->update(['is_banned'=>1]);
+        $a->refresh();
+        $grant=IsolatedSuspendedPrivacyGrant::approve($a,$this->review($a,'export','conflict'));
+        $this->reject(fn()=>$grant->export($a),409);
+        $this->assertSame('failed',$grant->receipt()['outcome']);
+        $erase=IsolatedSuspendedPrivacyGrant::approve($a,$this->review($a,'erase','conflict'));
+        $this->reject(fn()=>$erase->erase($a,0),409);
+        $this->assertDatabaseHas('user_lists',['id'=>$list->id,'user_id'=>$a->id]);
+        $this->assertDatabaseMissing('playtime_generations',['user_id'=>$a->id]);
+        $expired=IsolatedSuspendedPrivacyGrant::approve($a,$this->review($a,'export','expired'));
+        $this->travel(601)->seconds();
+        $this->reject(fn()=>$expired->export($a));
+        $this->assertSame('failed',$expired->receipt()['outcome']);
+        $this->assertTrue($a->refresh()->isBanned());
+    }
+}
