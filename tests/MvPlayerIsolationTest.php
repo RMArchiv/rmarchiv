@@ -74,7 +74,12 @@ final class MvPlayerIsolationTest extends TestCase
             ->assertHeaderMissing('Set-Cookie');
         $this->assertStringContainsString('sandbox allow-scripts;', $res->headers->get('Content-Security-Policy'));
         $this->assertStringNotContainsString('allow-same-origin', $res->headers->get('Content-Security-Policy'));
-        $this->assertStringContainsString('connect-src ', $res->headers->get('Content-Security-Policy'));
+        $policy = $res->headers->get('Content-Security-Policy');
+        $prefix = route('playermv.runtime', [$game['file'], $cap['ticket'], 'index.html']);
+        $prefix = substr($prefix, 0, -strlen('index.html'));
+        $this->assertStringContainsString('connect-src '.$prefix.';', $policy);
+        $this->assertStringNotContainsString("connect-src 'self'", $policy);
+        $this->assertStringNotContainsString('connect-src https:', $policy);
         $this->get($base.'/js/fixture.js')->assertOk()->assertHeader('Content-Type','application/javascript');
         $this->get($base.'/data/fixture.json')->assertOk()->assertJson(['fixture'=>true]);
         $image=$this->get($base.'/img/system/Window.png',['Origin'=>'null'])->assertOk()

@@ -115,23 +115,45 @@ const readSaves=page=>page.evaluate(async path=>{
     // Real core reads the window skin and draws the title, not a simulated canvas.
     assert.deepEqual(await frame.evaluate(()=>({color:ImageManager.loadSystem('Window').getPixel(102,150),anonymous:Graphics._loadingImage.crossOrigin,readable:Graphics._canvas.getContext('2d').getImageData(0,0,1,1).data.length,font:Graphics.isFontLoaded('GameFont')})),{color:'#f0f5fa',anonymous:'anonymous',readable:4,font:true});
     assert.deepEqual(bootMembers.filter(n=>!seen.has(n)),[],'Missing actual boot resource responses');
+    assert.deepEqual(diagnostics.filter(d=>/Refused to connect|Fetch API cannot load/.test(d)),[],
+     'Unexpected CSP connect-src refusal or blocked game fetch');
     assert.deepEqual(await frame.evaluate(async()=>{
       const checks={};
       for(const [name,fn] of Object.entries({parent:()=>parent.document.body,cookie:()=>document.cookie,storage:()=>localStorage.length,indexedDB:()=>indexedDB.open('forbidden')})){
        try{fn();checks[name]='accessible';}catch(_){checks[name]='blocked';}
       }
-      try{await fetch('/user_settings');checks.network='accessible';}catch(_){checks.network='blocked';}
       return checks;
-    }),{parent:'blocked',cookie:'blocked',storage:'blocked',indexedDB:'blocked',network:'blocked'});
+    }),{parent:'blocked',cookie:'blocked',storage:'blocked',indexedDB:'blocked'});
     return frame;
    };
-   const focus=async(frame,onMap=false)=>{
+   const focus=async(frame)=>{
     await page.bringToFront();
-    const canvas=frame.locator('#GameCanvas');
-    await canvas.waitFor({state:'visible'});
-    const pos=onMap?await canvas.evaluate(n=>({x:Math.max(3,Math.min(n.getBoundingClientRect().width-3,$gamePlayer.screenX()*n.getBoundingClientRect().width/Graphics.width)),y:Math.max(3,Math.min(n.getBoundingClientRect().height-3,($gamePlayer.screenY()-20)*n.getBoundingClientRect().height/Graphics.height))})):{x:10,y:10};
-    await canvas.click({position:pos});
+    const iframe=page.locator('#mv-frame');
+    await iframe.waitFor({state:'visible'});
+    const outer=await iframe.evaluate(el=>{
+     const r=el.getBoundingClientRect(),s=getComputedStyle(el),x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y);
+     return {width:r.width,height:r.height,display:s.display,visibility:s.visibility,opacity:s.opacity,hitTag:hit?.tagName||null,hitId:hit?.id||null,hitIsFrame:hit===el};
+    });
+    assert.ok(outer.width>0&&outer.height>0&&outer.display!=='none'&&outer.visibility!=='hidden'&&Number(outer.opacity)>0,
+     'MV parent iframe is not visibly laid out: '+JSON.stringify(outer));
+    assert.ok(outer.hitIsFrame,'MV parent iframe is covered by another page element: '+JSON.stringify(outer));
+    const inner=await frame.evaluate(()=>{
+     const canvas=window.Graphics?._canvas||document.getElementById('GameCanvas');
+     if(!canvas)return {exists:false};
+     const r=canvas.getBoundingClientRect(),s=getComputedStyle(canvas),x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y);
+     return {exists:true,connected:canvas.isConnected,id:canvas.id,x:r.x,y:r.y,width:r.width,height:r.height,centerVisible:x>=0&&y>=0&&x<innerWidth&&y<innerHeight,
+      display:s.display,visibility:s.visibility,opacity:s.opacity,pointerEvents:s.pointerEvents,
+      hitTag:hit?.tagName||null,hitId:hit?.id||null,hitIsCanvas:hit===canvas,viewportWidth:innerWidth,viewportHeight:innerHeight};
+    });
+    assert.ok(inner.exists&&inner.connected&&inner.id==='GameCanvas'&&inner.width>0&&inner.height>0&&inner.centerVisible&&inner.display!=='none'&&inner.visibility!=='hidden'&&Number(inner.opacity)>0,
+     'MV GameCanvas is not visibly laid out in its own frame: '+JSON.stringify(inner));
+    assert.ok(inner.hitIsCanvas||inner.hitId==='UpperCanvas'||inner.hitTag==='BODY',
+     'MV GameCanvas center is covered by an unexpected in-frame overlay: '+JSON.stringify(inner));
+    // Focus the iframe browsing context and use trusted keyboard input. Do not
+    // rely on a canvas click at a coordinate which may be covered or stale.
+    await iframe.focus();
     await page.waitForFunction(()=>document.hasFocus()&&!document.hidden&&document.activeElement===document.getElementById('mv-frame'));
+    await frame.waitForFunction(()=>document.hasFocus()&&!document.hidden);
     assert.equal(await frame.evaluate(()=>document.hasFocus()&&!document.hidden),true);
    };
    const move=async(frame)=>{
@@ -156,6 +178,8 @@ const readSaves=page=>page.evaluate(async path=>{
    assert.deepEqual(['data/Map001.json','img/tilesets/B1Ground.png','img/characters/$B1Hero.png'].filter(n=>!seen.has(n)),[],'Missing actual map resource responses');
    assert.ok(!Array.from(seen).some(n=>/^(audio|fonts)\//.test(n)),'Silent fixture must use no audio or font network files');
    assert.deepEqual(resourceErrors,[],'Unexpected fixture resource errors');
+   assert.deepEqual(diagnostics.filter(d=>/Refused to connect|Fetch API cannot load/.test(d)),[],
+    'Unexpected CSP connect-src refusal or blocked game fetch');
    const panel=page.locator('[data-mv-playtime]');
    if(mode==='off'){
     assert.equal(await panel.count(),0);
@@ -170,7 +194,7 @@ const readSaves=page=>page.evaluate(async path=>{
    await panel.locator('button').click();await state('waiting');
    await sleep(2200);assert.equal(requests.length,0);
    const starting=observe('start');
-   await focus(frame,true);
+   await focus(frame);
    await press(key);
    const started=await starting;assert.equal(started.status(),200);
    const initial=(await started.json()).data;assert.equal(initial.state,'active');assert.equal(initial.seconds,0);
