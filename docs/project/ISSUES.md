@@ -462,3 +462,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #671 [MV-Adapter Save/Reload Timeout](https://github.com/RMArchiv/rmarchiv/issues/671): IN_PROGRESS, reproduzierter Receiver-Fehler im synthetischen Harness korrigiert, Remote-Abnahme ausstehend. #669/#670 weiterhin offen; siehe STATUS/Handoff 2026-12-06.
 
 - #672: synthetische LCF-Encoding-Autodetektion nach Menülabels, IN_PROGRESS, explizite UTF-8-Deklaration; Remote-Abnahme ausstehend.
+
+- #673: lokalisierter Save-Manager-Testselektor; #674: tatsächlicher Frame-Fokus und trusted input bei synthetischer MV-Spielzeit. IN_PROGRESS, Remote-Abnahme ausstehend.
