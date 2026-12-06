@@ -9,6 +9,13 @@ permissions:
   contents: read
 
 jobs:
+  mariadb-upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reproduce ERROR 1558 and rehearse isolated MariaDB upgrade and rollback
+        run: python3 -B scripts/ci-mariadb-1558.py
   rar-worker:
     runs-on: ubuntu-latest
     timeout-minutes: 10

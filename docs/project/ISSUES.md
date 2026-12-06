@@ -550,3 +550,8 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #644 CLOSED: tatsächlicher 0px-Resume-Canvas-Auslöser behoben; echte Save-/Map-/Continue-/Screenshot-/Pixelabnahme in grüner CI.
 - Commits: 011d1cbb, 25942ece, c1e61bd6, 710df812. Remote CI [47662122214](https://github.com/RMArchiv/rmarchiv/actions/runs/47662122214) vollständig success (verify und rar-worker). Frühere rote Läufe 47655692271 (unvollständiger Sollwert), 47658439083 (0px Canvas) und 47660031941 (120 Reloads/60-minute throttle) wurden jeweils ursächlich korrigiert, nicht durch Abschwächung oder Abschalten von Schutzmaßnahmen.
 - #415 bleibt IN_PROGRESS. Keine offenen P04-04/05 Child-Codeissues mehr. Offen bleiben die realen Betreiberbelege #647/#652/#677, #646 B3 (Flags AUS), #468 MV-Deployment/Logging sowie manuelle/vorgelagerte Parent-Abnahmen #409–414. Produktion unberührt.
+
+
+## 2026-12-06 — #615 isolierte Upgradeprobe
+
+#615: ERROR 1558 im echten synthetischen 11.2.2→13.0.2-Wechsel nachgewiesen; `mariadb-upgrade --force` repariert Systemtabellen, Routine/Metadaten wieder nutzbar. Neue CI-Probe inklusive Vor-Upgrade-Dump, Neustart und logischem Rollback; Remote-CI ausstehend. Tatsächliche DEV-Wartung separat nach Backup-/Restore-Freigabe; kein PROD-Zugriff.
