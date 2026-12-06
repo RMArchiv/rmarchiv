@@ -1,0 +1,47 @@
+# DEV-only MariaDB system-table maintenance (#615)
+
+**Status: prepared, not authorized.** Marcel must explicitly approve the actual DEV maintenance window. No production action, no automatic deployment, no change to #415. A green synthetic rehearsal is not a real backup receipt. Use an operator terminal, not the web application or an AI shell-policy workaround.
+
+## 1. Identify and quiesce
+
+Record UTC time, approved ticket/window, exact DEV compose project, DB container ID, image ID/digest, server/client versions, database name, all mounted data/config/key/plugin paths, ownership and available disk capacity. Independently confirm that every writer (web, queue, scheduler, external DB clients and imports) targets DEV and can be stopped. Do not copy production credentials. Inventory current application table counts, schema and triggers, users/grants, engines and replication/encryption configuration without logging secrets. Confirm all data paths, including external tablespaces/keys if present. Unknown mount, server version, encryption or replication state: STOP. Have a separate protected backup destination outside the repository and sufficient space for original + cold copy + repaired clone + logical restore.
+
+Use a protected client option file **inside the verified DEV DB container**, mode 0600, socket protocol, privileged backup/upgrade access. Never put passwords in arguments, environment dumps, logs or Git. In the following examples operator variables DEV_DB, APP_DB, CLIENT_CNF, IMAGE and BACKUP are explicit, independently verified values; do not copy them from another deployment. Use a new private backup directory, umask 077; do not overwrite existing backups. Keep shell redirections on the operator host, not in MCP. Do not set MARIADB_AUTO_UPGRADE on the source.
+
+## 2. Logical pre-dump and cold backup
+
+With writers quiesced, DB still running, try a complete application dump:
+```bash
+docker exec "$DEV_DB" mariadb-dump --defaults-extra-file="$CLIENT_CNF" --protocol=socket --single-transaction --routines --events --triggers --hex-blob --databases "$APP_DB" > "$BACKUP/pre-full.sql"
+```
+Check exit status before accepting any file. ERROR 1558 makes this an incomplete dump even if many bytes were written. Keep the failed artifact separately labelled, not a restore candidate. Record the error class only. If routine/event enumeration fails, produce an explicitly partial application-data dump:
+```bash
+docker exec "$DEV_DB" mariadb-dump --defaults-extra-file="$CLIENT_CNF" --protocol=socket --single-transaction --skip-routines --skip-events --triggers --hex-blob --databases "$APP_DB" > "$BACKUP/pre-data-only.sql"
+```
+Confirm exit zero, nonempty dump and checksum; never equate this with complete backup. Nontransactional tables require verified write quiescence. Stop only the verified DEV DB cleanly; confirm stopped, no other process uses the datadir. Preserve a cold physical snapshot of **every** required mount, including mysql system tables, using the host's supported snapshot/backup mechanism. For a confirmed single Docker volume DATAVOL, with no external data, a read-only mount example is:
+```bash
+docker run --rm --network none --entrypoint tar --mount "type=volume,source=$DATAVOL,target=/snapshot,readonly" "$IMAGE" -C /snapshot -cpf - . > "$BACKUP/pre-cold.tar"
+sha256sum "$BACKUP/pre-cold.tar" > "$BACKUP/pre-cold.tar.sha256"
+sha256sum -c "$BACKUP/pre-cold.tar.sha256"
+```
+For bind mounts use the verified exact source and preserve numeric ownership, modes, links, ACLs/xattrs and external dependencies as applicable; do not assume the example suffices. Store backups encrypted/access-restricted according to operator policy, independently retain the checksum and inventory. If any step fails, do not upgrade. Restore original service only under the operator's recovery decision.
+
+## 3. Prove restore and repair on an isolated clone
+
+Create a new, empty, uniquely named volume with no other attachments. Verify SHA-256 before extraction; do not extract untrusted archives. Restore the cold snapshot preserving ownership and attributes; compare file manifests (paths, types, permissions, owners, sizes, hashes). Use the exact currently installed image digest and compatible configuration, no ports, network none, event scheduler off, socket-only. Do not mount original datadir or shared live storage writable. Verify that the clone reproduces the original ERROR 1558 and application-data inventory. On the clone only, run the vendor utility:
+```bash
+docker exec "$CLONE_DB" mariadb-upgrade --defaults-extra-file="$CLONE_CNF" --protocol=socket --force
+```
+Check exit and every upgrade phase; verify routine and event metadata, triggers, grants, table checks, known application queries and expected data/row counts. Stop/restart clone with same pinned image; repeat. Produce a complete routine/event/trigger-inclusive application dump from repaired clone, checksum and restore it into a second empty isolated compatible instance. Compare schema/data/object inventory, routine definitions/behavior where safe, trigger/event definitions (scheduler OFF), views and application smoke on isolated test configuration. Never execute unknown routines/events on live data. Preserve pre-upgrade and recovered backup receipts separately. Verify a separate cold rollback clone can be opened with the **original current** image; it may still have 1558, which is the original baseline. The healthy 11.2.2 logical rollback is a separate synthetic proof, not a claim that the current datadir can be downgraded.
+
+## 4. Actual maintenance (only after separate explicit approval)
+
+Stop gate: operator signs the target identity, write quiescence, checksummed cold snapshot, isolated restore and repair, full recovered dump/restore, inventory comparison and rollback plan. If any evidence is missing, keep the maintenance blocked. Only with explicit Marcel approval and a current unchanged backup receipt, restart the verified DEV DB socket-only or otherwise keep writers isolated; run the same vendor upgrade command against DEV (not clone) with verified options. No manual mysql.proc DDL. Stop on nonzero exit, warnings affecting correctness, object/count discrepancy, broken grants or failed checks. Restart the pinned DEV image and repeat inventory and full logical dump/restore validation. Start DEV app/queue/scheduler only after checks pass; read-only HTTP smoke /login, /games and /stats, plus operator-approved synthetic routine check. Record results, cleanup isolated clones only after verifying their identities, retain backup per policy. Never switch production or enable pending flags.
+
+## 5. Rollback
+
+Keep application writers stopped. Preserve failed upgraded datadir separately (no destructive overwrite). Restore the verified pre-maintenance cold snapshot into a new volume/path; pin original current image/config, verify isolation, identity, manifest and baseline including ERROR 1558 if it was present. Only then operator switches the verified DEV mount back and verifies application service. If baseline cannot be restored, remain stopped and escalate. Do not start old binaries on upgraded datadir, import partial SQL over existing data, discard the only copy, or treat a repaired clone as a proven backup of the live instance without matching receipts. If writes resumed, rollback requires a new reconciliation decision; do not silently discard writes.
+
+## Rehearsal
+
+`python3 scripts/ci-mariadb-1558.py` creates only UUID-named disposable networkless containers/volumes with original synthetic data. It checks healthy 11.2.2 dump, reproduces 1558 on 13.0.2, produces partial dump, verifies cold copy manifest, repairs clone, restarts, restores full recovered dump and confirms source remained at broken baseline; healthy pre-upgrade logical rollback remains separate. No live DB parameters are accepted. CI job mariadb-upgrade. Actual DEV backup/restore and approval remain open.

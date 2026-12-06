@@ -5,6 +5,7 @@ No connection options or existing container/volume names are accepted.
 Every database starts with a new UUID-named Docker volume, no network,
 no ports, no host mounts and a local-only disposable root account.
 """
+import hashlib
 import os
 import subprocess
 import time
@@ -73,6 +74,34 @@ def dump(name, check=True):
                   "--triggers", "--hex-blob", "--databases", DB, check=check)
 
 
+def cold_copy(source, target):
+    # Both volumes are owned by this invocation, and no server may be running.
+    assert source in volumes and target in volumes and not containers
+    helper = ("--network", "none", "--entrypoint", "tar")
+    snapshot = docker("run", "--rm", *helper,
+                      "--mount", f"type=volume,source={source},target=/snapshot,readonly",
+                      NEW, "-C", "/snapshot", "-cpf", "-").stdout
+    assert snapshot
+    digest = hashlib.sha256(snapshot).hexdigest()
+    docker("run", "--rm", "-i", *helper,
+           "--mount", f"type=volume,source={target},target=/snapshot",
+           NEW, "-C", "/snapshot", "-xpf", "-", data=snapshot)
+    replay = docker("run", "--rm", *helper,
+                    "--mount", f"type=volume,source={target},target=/snapshot,readonly",
+                    NEW, "-C", "/snapshot", "-cpf", "-").stdout
+    # Compare archive contents and attributes, independent of directory traversal order.
+    import io
+    import tarfile
+    def manifest(blob):
+        with tarfile.open(fileobj=io.BytesIO(blob), mode="r:") as archive:
+            return sorted((entry.name, entry.type, entry.mode, entry.uid, entry.gid,
+                           entry.size, entry.linkname,
+                           hashlib.sha256(archive.extractfile(entry).read()).hexdigest()
+                           if entry.isfile() else None) for entry in archive)
+    assert manifest(snapshot) == manifest(replay)
+    print(f"Cold snapshot manifest verified: {len(snapshot)} bytes, SHA-256 {digest}", flush=True)
+
+
 def metadata(name, check=True):
     return sql(name, f"SELECT ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='{DB}'", check=check)
 
@@ -110,13 +139,37 @@ CREATE EVENT fixture_event ON SCHEDULE EVERY 1 DAY DISABLE DO SELECT 1;
     assert broken_metadata.returncode != 0 and b"1558" in broken_metadata.stderr, broken_metadata.stderr.decode()
     assert broken_dump.returncode != 0 and b"1558" in broken_dump.stderr, broken_dump.stderr.decode()
     print("ERROR 1558 reproduced in real routine metadata and dump", flush=True)
+    # The actual maintenance starting point already has broken system tables.
+    # A partial application dump is not a full backup.
+    partial = docker("exec", new, "mariadb-dump", "--no-defaults", "--protocol=socket",
+                     "-uroot", "--single-transaction", "--skip-routines", "--skip-events",
+                     "--triggers", "--hex-blob", "--databases", DB).stdout
+    assert b"CREATE TABLE" in partial and b"fixture_total" not in partial
+    stop(new)
+    repair_storage = volume("repair-clone")
+    cold_copy(original, repair_storage)
+    new = start("repair-clone", NEW, repair_storage)
+    assert b"1558" in metadata(new, check=False).stderr
     # The supported vendor utility, not hand-written edits to mysql.proc.
     docker("exec", new, "mariadb-upgrade", "--no-defaults", "--protocol=socket", "-uroot", "--force")
     verify(new)
     stop(new)
-    restarted = start("restarted", NEW, original)
+    restarted = start("restarted", NEW, repair_storage)
     verify(restarted)
+    recovered_backup = dump(restarted).stdout
     stop(restarted)
+    recovered = start("recovered-logical", NEW, volume("recovered-logical"))
+    docker("exec", "-i", recovered, "mariadb", "--no-defaults", "--protocol=socket",
+           "-uroot", data=recovered_backup)
+    verify(recovered)
+    stop(recovered)
+    # The cold source has not been upgraded. Reopening it with the original
+    # current image reproduces the original state; do not downgrade its bytes.
+    untouched = start("unchanged", NEW, original)
+    assert b"1558" in metadata(untouched, check=False).stderr
+    assert sql(untouched, f"SELECT SUM(amount) FROM {DB}.entries").stdout.strip() == b"42"
+    stop(untouched)
+    print("Broken-state cold copy, clone repair, full logical restore and untouched source PASS", flush=True)
     print("mariadb-upgrade, restart, routine/trigger/event and dump PASS", flush=True)
     # Logical rollback uses the pre-upgrade backup and a fresh OLD volume.
     rollback = start("rollback", OLD, volume("rollback"))
