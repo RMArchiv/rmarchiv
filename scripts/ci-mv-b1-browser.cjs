@@ -13,7 +13,14 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const base='/playermv/'+f.file+'/play', saves='/mv-player/'+f.file+'/saves', time='/playtime/data/mv/'+f.file+'/';
 const proof={};
 let stage='setup', currentFrame=null;
-const diagnostics=[];
+const diagnostics=[], resourceErrors=[];
+// Never log the launch capability or an arbitrary request URL.
+const fixtureMember=url=>{
+ const u=new URL(url), prefix='/mv-runtime/'+f.file+'/';
+ if(u.origin!==origin||!u.pathname.startsWith(prefix))return null;
+ const member=u.pathname.slice(prefix.length).split('/').slice(1).join('/');
+ return /^(?:data\/[A-Za-z0-9]+\.json|img\/[A-Za-z0-9]+\/[A-Za-z0-9_$%.-]+\.png|js\/[A-Za-z0-9_./-]+\.js)$/.test(member)?member:null;
+};
 const scrub=s=>String(s).replace(/https?:\/\/[^\s<>"']+/g,'[url]').replace(/\/mv-runtime\/[^\s<>"']+/g,'[runtime]').replace(/[a-f0-9]{24,}/gi,'[redacted]').slice(0,250);
 const scene=(frame,name)=>frame.waitForFunction(name=>window.SceneManager?._scene?.constructor?.name===name&&SceneManager.isCurrentSceneStarted()&&SceneManager._scene.isActive(),name,{timeout:35000});
 const command=(frame,symbol)=>frame.waitForFunction(symbol=>SceneManager._scene?._commandWindow?.isOpenAndActive()&&SceneManager._scene._commandWindow.currentSymbol()===symbol,symbol,{timeout:10000});
@@ -43,6 +50,8 @@ const readSaves=page=>page.evaluate(async path=>{
    const requests=[];
    ctx.on('request',r=>{const u=new URL(r.url());if(r.method()==='POST'&&u.origin===origin&&u.pathname.startsWith(time))requests.push(u.pathname);});
    const page=await ctx.newPage();
+   page.on('response',r=>{const member=fixtureMember(r.url());if(member&&r.status()>=400&&resourceErrors.length<20)resourceErrors.push([member,r.status()]);});
+   page.on('requestfailed',r=>{const member=fixtureMember(r.url());if(member&&resourceErrors.length<20)resourceErrors.push([member,'request failed']);});
    page.on('pageerror',e=>{if(diagnostics.length<8)diagnostics.push(scrub(e.name+': '+e.message));});
    await page.goto(origin+'/login');
    await page.locator('#email').fill(f.accounts[role].email);
@@ -52,17 +61,19 @@ const readSaves=page=>page.evaluate(async path=>{
    const press=async k=>{await page.keyboard.press(k,{delay:100});await sleep(100);};
    const launch=async()=>{
     stage=mode+' '+role+' launch';
+    const loadingImage=mode==='disabled'?null:page.waitForResponse(r=>fixtureMember(r.url())==='img/system/Loading.png',{timeout:25000});
     const load=mode==='disabled'?null:page.waitForResponse(r=>{
      const u=new URL(r.url());
      return u.origin===origin&&u.pathname===saves&&u.search===''&&r.request().method()==='POST';
     },{timeout:25000});
     // Register before navigation so a fast handshake cannot escape observation.
-    const [r,loaded]=await Promise.all([page.goto(origin+base,{waitUntil:'domcontentloaded'}),load]);
+    const [r,loaded,loading]=await Promise.all([page.goto(origin+base,{waitUntil:'domcontentloaded'}),load,loadingImage]);
     assert.equal(r.status(),mode==='disabled'?503:200);
     assert.match(r.headers()['cache-control'],/no-store/);
     if(mode==='disabled'){assert.equal(await page.locator('#mv-frame').count(),0);return null;}
     stage=mode+' '+role+' save-load handshake';
     assert.equal(loaded.status(),200,'Expected real version-bound save-load response');
+    assert.equal(loading.status(),200,'Expected original fixture loading image');
     const iframe=page.locator('#mv-frame');
     assert.equal(await iframe.getAttribute('sandbox'),'allow-scripts');
     const frame=await (await iframe.elementHandle()).contentFrame();
@@ -71,6 +82,7 @@ const readSaves=page=>page.evaluate(async path=>{
     await page.waitForFunction(()=>document.querySelector('#mv-frame')?.dataset.runtimeState==='initialized',null,{timeout:15000});
     stage=mode+' '+role+' real title';
     await scene(frame,'Scene_Title');
+    assert.deepEqual(await frame.evaluate(()=>[Graphics._loadingImage.naturalWidth,Graphics._loadingImage.naturalHeight]),[192,48]);
     await frame.waitForFunction(()=>SceneManager._scene._commandWindow?.isOpenAndActive(),null,{timeout:12000});
     assert.equal(await frame.evaluate(()=>Graphics.isWebGL()),false,'Expected genuine MV canvas renderer');
     const first=await frame.evaluate(()=>Graphics.frameCount);
@@ -191,7 +203,7 @@ const readSaves=page=>page.evaluate(async path=>{
   let runtime='unavailable';
   if(currentFrame)try{runtime=await currentFrame.evaluate(()=>({scene:window.SceneManager?._scene?.constructor?.name||null,engine:window.Utils?.RPGMAKER_ENGINE||null,error:document.querySelector('#ErrorPrinter')?.textContent||null}));if(runtime.error)runtime.error=scrub(runtime.error);}catch(_){}
   console.error('B1 failed at '+stage+' ('+e.name+'): '+scrub(e.message));
-  console.error('B1 safe runtime diagnostic: '+JSON.stringify(runtime)+' '+JSON.stringify(diagnostics));
+  console.error('B1 safe runtime diagnostic: '+JSON.stringify(runtime)+' '+JSON.stringify(diagnostics)+' fixture resource failures '+JSON.stringify(resourceErrors));
   process.exitCode=1;
  }finally{await browser.close();}
 })().catch(e=>{console.error('B1 browser setup failed: '+e.name);process.exitCode=1;});

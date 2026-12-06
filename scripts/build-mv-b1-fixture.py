@@ -171,6 +171,9 @@ def skin(x,y):
 
 
 add("img/system/Window.png",png(192,192,skin))
+# SceneManager.initGraphics loads this before database/scene readiness.
+# The original engine draws it after 20 loading frames, even in Canvas mode.
+add("img/system/Loading.png",png(192,48,lambda x,y:(77,154,177,255) if 8<=y<40 and 8<=x<184 and (x//16)%2==0 else (18,39,55,255)))
 for name,w,h in [("IconSet",512,512),("Balloon",384,480),("Shadow1",48,48),("Shadow2",48,48),
                  ("Damage",300,300),("States",768,96),("Weapons1",576,384),("Weapons2",576,384),
                  ("Weapons3",576,384),("ButtonSet",240,96)]:
