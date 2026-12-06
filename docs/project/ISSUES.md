@@ -490,3 +490,6 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - CI 47622458776 (`5bfa088c`) success: L1 isolierte Journal-/Restore-Probe PASS, #677 bleibt offen für tatsächliche Verwahrung, aktive Ack-Kopplung und Gesamt-Restore. #647 R1 und #652 S1 synthetische Konfigurations-/Verfahrensumsetzung im Folgecommit, neue CI ausstehend. #653/#663/#675/#415 offen, B1 gewählt.
 
 - CI 47623969101 (`54db4baf`) success: R1/S1 isoliert abgenommen; Produktionsnachweise #647/#677/#652 ausdrücklich Marcel zugeordnet, weiterhin offen. #653 exakte historische Typ-/Feld-/Owner-/Parent-Evidenz, unklare Daten unverändert, neue CI ausstehend. #415 offen, danach #663/#675 B1.
+
+
+- CI 47626804244 (`4d2c90dc`) success: #653 eindeutiger historischer technischer Scope abgenommen, unbekannte reale Bestände unzugeordnet/ungelöscht. B1 #663/#675 gepinnte MIT-CoreScript-/Bibliotheksquellen, eigene CC0-Daten/Grafiken und echte isolierte Browser-/DB-Abnahme implementiert; neue CI ausstehend. #415 offen, #468 separat und Flags aus. #647/#677/#652 Produktionsnachweise Marcel.

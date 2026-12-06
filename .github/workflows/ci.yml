@@ -264,6 +264,12 @@ jobs:
           # Restore exact pre-fixture database before the independent browser suite.
           import_test_db < "$dir/empty.sql"
           php scripts/ci-playtime-restore.php empty
+      - name: Build pinned redistributable B1 MV fixture
+        run: |
+          umask 077
+          python3 scripts/build-mv-b1-fixture.py
+          php -l scripts/ci-mv-b1-fixture.php
+          node --check scripts/ci-mv-b1-browser.cjs
       - name: Isolated HTTPS browser session regression
         env:
           CACHE_DRIVER: file
@@ -397,8 +403,33 @@ jobs:
           php scripts/ci-mv-fixture.php verify
           php scripts/ci-mv-fixture.php cleanup
           rm -f "$RUNNER_TEMP/rm-mv-proof.json" "$RUNNER_TEMP/rm-mv-close-receipts"
-          # Both independent runtime probes must pass. Preserve a Legacy failure
-          # while allowing the isolated MV adapter to produce its own evidence.
+          # B1 uses the actual pinned CoreScript engine and entirely original
+          # game data and art. The adapter regression above remains independent.
+          php scripts/ci-mv-b1-fixture.php setup
+          cp scripts/ci-mv-b1-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          trap 'if [ -f "$RUNNER_TEMP/rm-mv-b1.json" ]; then php scripts/ci-mv-b1-fixture.php cleanup || true; fi; rm -f "$RUNNER_TEMP/rm-mv-b1.zip" "$RUNNER_TEMP/rm-mv-b1-proof.json"; kill "$web_pid" "$proxy_pid" 2>/dev/null || true' EXIT
+          for mode in disabled off on; do
+            case "$mode" in
+              disabled) export MV_RUNTIME_ENABLED=false RMARCHIV_PLAYTIME_MV_ENABLED=false ;;
+              off) export MV_RUNTIME_ENABLED=true RMARCHIV_PLAYTIME_MV_ENABLED=false ;;
+              on) export MV_RUNTIME_ENABLED=true RMARCHIV_PLAYTIME_MV_ENABLED=true ;;
+            esac
+            php -S 127.0.0.1:8000 -t public server.php >/dev/null 2>&1 &
+            web_pid=$!
+            for i in {1..20}; do
+              if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
+              sleep 1
+            done
+            node "$RUNNER_TEMP/rm-browser/ci-mv-b1-browser.cjs" "$RUNNER_TEMP/rm-mv-b1.json" "$mode" "$RUNNER_TEMP/rm-mv-b1-proof.json"
+            if [ "$mode" != on ]; then php scripts/ci-mv-b1-fixture.php empty; fi
+            kill "$web_pid"
+            wait "$web_pid" || true
+          done
+          php scripts/ci-mv-b1-fixture.php verify
+          php scripts/ci-mv-b1-fixture.php cleanup
+          rm -f "$RUNNER_TEMP/rm-mv-b1.zip" "$RUNNER_TEMP/rm-mv-b1-proof.json"
+          # All independent runtime probes must pass. Preserve a Legacy failure
+          # while allowing the isolated MV probes to produce their own evidence.
           test "$legacy_status" = 0
       - name: Composer security audit
         if: always()

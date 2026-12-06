@@ -1,0 +1,189 @@
+'use strict';
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {X509Certificate,createHash}=require('node:crypto');
+const origin='https://dev.rmarchiv.de:8443';
+if(process.env.GITHUB_ACTIONS!=='true'||process.env.RMARCHIV_TEST_ISOLATED!=='1'||process.env.APP_URL!==origin)throw Error('Disposable CI only.');
+const f=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+const mode=process.argv[3];
+assert.ok(['disabled','off','on'].includes(mode));
+const pin=createHash('sha256').update(new X509Certificate(fs.readFileSync(process.env.RMARCHIV_CI_TLS_CERT)).publicKey.export({type:'spki',format:'der'})).digest('base64');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const base='/playermv/'+f.file+'/play', saves='/mv-player/'+f.file+'/saves', time='/playtime/data/mv/'+f.file+'/';
+const proof={};
+let stage='setup', currentFrame=null;
+const diagnostics=[];
+const scrub=s=>String(s).replace(/https?:\/\/[^\s<>"']+/g,'[url]').replace(/\/mv-runtime\/[^\s<>"']+/g,'[runtime]').replace(/[a-f0-9]{24,}/gi,'[redacted]').slice(0,250);
+const scene=(frame,name)=>frame.waitForFunction(name=>window.SceneManager?._scene?.constructor?.name===name&&SceneManager._scene.isStarted(),name,{timeout:35000});
+const command=(frame,symbol)=>frame.waitForFunction(symbol=>SceneManager._scene?._commandWindow?.isOpenAndActive()&&SceneManager._scene._commandWindow.currentSymbol()===symbol,symbol,{timeout:10000});
+const position=frame=>frame.evaluate(()=>[$gamePlayer.x,$gamePlayer.y]);
+const readSaves=page=>page.evaluate(async path=>{
+ const r=await fetch(path,{headers:{Accept:'application/json'},cache:'no-store',credentials:'same-origin',redirect:'error'});
+ if(!r.ok)throw Error('Save read status '+r.status);
+ return r.json();
+},'/savegames/'+f.file);
+(async()=>{
+ const browser=await chromium.launch({args:['--disable-webgl','--host-resolver-rules=MAP dev.rmarchiv.de 127.0.0.1, MAP * ~NOTFOUND','--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=dev.rmarchiv.de:8443;<-loopback>','--ignore-certificate-errors-spki-list='+pin]});
+ try{
+  const contexts=[], retained={};
+  for(const role of ['member','admin']){
+   stage=mode+' '+role+' login';
+   const ctx=await browser.newContext({locale:'en-US',serviceWorkers:'block',viewport:{width:1280,height:960}});
+   contexts.push(ctx);
+   await ctx.route(u=>u.origin!==origin||u.pathname!==time+'close'||u.search!=='',r=>{
+    const req=r.request(),u=new URL(req.url());
+    if(u.origin!==origin)return r.abort();
+    if(u.pathname.startsWith('/mv-runtime/')&&!u.pathname.startsWith('/mv-runtime/'+f.file+'/'))return r.abort();
+    if(req.method()==='POST'&&['/login','/logout',saves+'/1',time+'start',time+'event',time+'close'].includes(u.pathname))return r.continue();
+    if(!['GET','HEAD'].includes(req.method()))return r.abort();
+    return r.continue();
+   });
+   const requests=[];
+   ctx.on('request',r=>{const u=new URL(r.url());if(r.method()==='POST'&&u.origin===origin&&u.pathname.startsWith(time))requests.push(u.pathname);});
+   const page=await ctx.newPage();
+   page.on('pageerror',e=>{if(diagnostics.length<8)diagnostics.push(scrub(e.name+': '+e.message));});
+   await page.goto(origin+'/login');
+   await page.locator('#email').fill(f.accounts[role].email);
+   await page.locator('#password').fill(f.password);
+   await Promise.all([page.waitForNavigation(),page.locator('form[action$="/login"] button[type=submit]').click()]);
+   const key=role==='member'?'ArrowRight':'ArrowDown';
+   const press=async k=>{await page.keyboard.press(k,{delay:100});await sleep(100);};
+   const launch=async()=>{
+    stage=mode+' '+role+' launch';
+    const r=await page.goto(origin+base,{waitUntil:'domcontentloaded'});
+    assert.equal(r.status(),mode==='disabled'?503:200);
+    assert.match(r.headers()['cache-control'],/no-store/);
+    if(mode==='disabled'){assert.equal(await page.locator('#mv-frame').count(),0);return null;}
+    const iframe=page.locator('#mv-frame');
+    assert.equal(await iframe.getAttribute('sandbox'),'allow-scripts');
+    const frame=await (await iframe.elementHandle()).contentFrame();
+    currentFrame=frame;
+    await frame.waitForFunction(()=>window.Utils?.RPGMAKER_NAME==='MV'&&window.Utils?.RPGMAKER_ENGINE==='community-1.3b'&&window.PIXI?.VERSION==='4.5.4',null,{timeout:25000});
+    stage=mode+' '+role+' real title';
+    await scene(frame,'Scene_Title');
+    await frame.waitForFunction(()=>SceneManager._scene._commandWindow?.isOpenAndActive(),null,{timeout:12000});
+    await page.waitForFunction(()=>document.querySelector('#mv-frame')?.dataset.runtimeState==='initialized');
+    assert.equal(await frame.evaluate(()=>Graphics.isWebGL()),false,'Expected genuine MV canvas renderer');
+    const first=await frame.evaluate(()=>Graphics.frameCount);
+    await frame.waitForFunction(n=>Graphics.frameCount>n+3,first);
+    assert.deepEqual(await frame.evaluate(async()=>{
+      const checks={};
+      for(const [name,fn] of Object.entries({parent:()=>parent.document.body,cookie:()=>document.cookie,storage:()=>localStorage.length,indexedDB:()=>indexedDB.open('forbidden')})){
+       try{fn();checks[name]='accessible';}catch(_){checks[name]='blocked';}
+      }
+      try{await fetch('/user_settings');checks.network='accessible';}catch(_){checks.network='blocked';}
+      return checks;
+    }),{parent:'blocked',cookie:'blocked',storage:'blocked',indexedDB:'blocked',network:'blocked'});
+    return frame;
+   };
+   const focus=async(frame,onMap=false)=>{
+    await page.bringToFront();
+    const canvas=frame.locator('#GameCanvas');
+    await canvas.waitFor({state:'visible'});
+    const pos=onMap?await canvas.evaluate(n=>({x:Math.max(3,Math.min(n.getBoundingClientRect().width-3,$gamePlayer.screenX()*n.getBoundingClientRect().width/Graphics.width)),y:Math.max(3,Math.min(n.getBoundingClientRect().height-3,($gamePlayer.screenY()-20)*n.getBoundingClientRect().height/Graphics.height))})):{x:10,y:10};
+    await canvas.click({position:pos});
+    await page.waitForFunction(()=>document.hasFocus()&&!document.hidden&&document.activeElement===document.getElementById('mv-frame'));
+    assert.equal(await frame.evaluate(()=>document.hasFocus()&&!document.hidden),true);
+   };
+   const move=async(frame)=>{
+    await frame.waitForFunction(()=>SceneManager._scene.isActive()&&!SceneManager._scene.isBusy()&&!$gamePlayer.isMoving());
+    const old=await position(frame);
+    await press(key);
+    await frame.waitForFunction(old=>$gamePlayer.x!==old[0]||$gamePlayer.y!==old[1],old,{timeout:10000});
+    await frame.waitForFunction(()=>!$gamePlayer.isMoving());
+    return position(frame);
+   };
+   let frame=await launch();
+   if(mode==='disabled'){await ctx.close();continue;}
+   stage=mode+' '+role+' new game';
+   assert.equal(await frame.evaluate(()=>DataManager.isAnySavefileExists()),false);
+   await focus(frame);
+   await command(frame,'newGame');
+   await press('Enter');
+   await scene(frame,'Scene_Map');
+   assert.equal(await frame.evaluate(()=>$gameMap.mapId()),1);
+   assert.deepEqual(await position(frame),[3,3]);
+   await move(frame);
+   const panel=page.locator('[data-mv-playtime]');
+   if(mode==='off'){
+    assert.equal(await panel.count(),0);
+    await sleep(2200);
+    assert.equal(requests.length,0);
+    await ctx.close();continue;
+   }
+   stage=role+' actual engine playtime opt-in';
+   assert.equal(requests.length,0);
+   const state=name=>page.waitForFunction(name=>{const p=document.querySelector('[data-mv-playtime]');return p?.querySelector('[role=status]')?.textContent===p?.dataset[name+'Label'];},name,{timeout:15000});
+   const observe=(kind,event)=>page.waitForResponse(r=>new URL(r.url()).pathname===time+kind&&r.request().method()==='POST'&&(!event||r.request().postDataJSON().event===event),{timeout:25000});
+   await panel.locator('button').click();await state('waiting');
+   await sleep(2200);assert.equal(requests.length,0);
+   const starting=observe('start');
+   await focus(frame,true);
+   await press(key);
+   const started=await starting;assert.equal(started.status(),200);
+   const initial=(await started.json()).data;assert.equal(initial.state,'active');assert.equal(initial.seconds,0);
+   stage=role+' actual engine heartbeat';
+   const beat=await observe('event','heartbeat');assert.equal(beat.status(),200);
+   const heartbeat=(await beat.json()).data;assert.ok(heartbeat.seconds>=14&&heartbeat.seconds<=25);
+   const ending=observe('event','end');await panel.locator('button').click();
+   const ended=await ending;assert.equal(ended.status(),200);
+   const receipt=(await ended.json()).data;assert.equal(receipt.session_key,initial.session_key);assert.equal(receipt.state,'ended');assert.ok(receipt.seconds>=heartbeat.seconds);
+   stage=role+' actual engine save menu';
+   await focus(frame,true);
+   // Distinct coordinates by actual directional input, not a game-state write.
+   const savedPosition=await move(frame);
+   await press('Escape');
+   await scene(frame,'Scene_Menu');
+   await frame.waitForFunction(()=>SceneManager._scene._commandWindow?.isOpenAndActive());
+   for(let i=0;i<8;i++){
+    if(await frame.evaluate(()=>SceneManager._scene._commandWindow.currentSymbol())==='save')break;
+    await press('ArrowDown');
+   }
+   await command(frame,'save');await press('Enter');
+   await scene(frame,'Scene_Save');
+   await frame.waitForFunction(()=>SceneManager._scene._listWindow?.isOpenAndActive()&&SceneManager._scene.savefileId()===1);
+   const saving=page.waitForResponse(r=>new URL(r.url()).pathname===saves+'/1'&&r.request().method()==='POST',{timeout:20000});
+   await press('Enter');
+   assert.equal((await saving).status(),200);
+   await scene(frame,'Scene_Menu');
+   stage=role+' actual compressed engine save';
+   const saved=(await readSaves(page))[1];
+   assert.equal(typeof saved,'string');
+   const decoded=await frame.evaluate(raw=>{
+    const payload=JSON.parse(raw), info=JSON.parse(payload.global), json=LZString.decompressFromBase64(payload.save);
+    const data=JsonEx.parse(json);
+    return {title:info.title,global:info.globalId,position:[data.player.x,data.player.y],map:data.map.mapId(),saveCount:data.system.saveCount()};
+   },saved);
+   assert.deepEqual(decoded,{title:'RMArchiv B1 - Green Room',global:'RPGMV',position:savedPosition,map:1,saveCount:1});
+   stage=role+' actual engine reload continue';
+   frame=await launch();
+   assert.equal(await frame.evaluate(()=>DataManager.isAnySavefileExists()),true);
+   await focus(frame);await command(frame,'continue');await press('Enter');
+   await scene(frame,'Scene_Load');
+   await frame.waitForFunction(()=>SceneManager._scene._listWindow?.isOpenAndActive()&&SceneManager._scene.savefileId()===1);
+   await press('Enter');await scene(frame,'Scene_Map');
+   assert.deepEqual(await position(frame),savedPosition);
+   assert.equal(await frame.evaluate(()=>$gameSystem.saveCount()),1);
+   assert.equal((await readSaves(page))[1],saved);
+   proof[role]={position:savedPosition,hash:createHash('sha256').update(saved).digest('hex'),key:receipt.session_key,seconds:receipt.seconds,sequence:receipt.sequence};
+   retained[role]={page,saved};
+   console.log('B1 '+role+': actual MV new game, movement, heartbeat, save menu, LZString/JsonEx, reload/continue PASS');
+  }
+  if(mode==='on'){
+   stage='two-account separation';
+   assert.notDeepEqual(proof.member.position,proof.admin.position);
+   assert.notEqual(retained.member.saved,retained.admin.saved);
+   for(const role of ['member','admin'])assert.equal((await readSaves(retained[role].page))[1],retained[role].saved);
+   fs.writeFileSync(process.argv[4],JSON.stringify(proof),{flag:'wx',mode:0o600});
+  }
+  for(const ctx of contexts)await ctx.close();
+  console.log('B1 '+mode+' genuine isolated MV engine PASS');
+ }catch(e){
+  let runtime='unavailable';
+  if(currentFrame)try{runtime=await currentFrame.evaluate(()=>({scene:window.SceneManager?._scene?.constructor?.name||null,engine:window.Utils?.RPGMAKER_ENGINE||null,error:document.querySelector('#ErrorPrinter')?.textContent||null}));if(runtime.error)runtime.error=scrub(runtime.error);}catch(_){}
+  console.error('B1 failed at '+stage+' ('+e.name+'): '+scrub(e.message));
+  console.error('B1 safe runtime diagnostic: '+JSON.stringify(runtime)+' '+JSON.stringify(diagnostics));
+  process.exitCode=1;
+ }finally{await browser.close();}
+})().catch(e=>{console.error('B1 browser setup failed: '+e.name);process.exitCode=1;});

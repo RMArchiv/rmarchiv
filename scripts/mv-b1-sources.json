@@ -1,0 +1,258 @@
+{
+  "core": {
+    "revision": "182e31449707ba7e406db0485c44c2a9d11e2dcd",
+    "sha256": "51edffd5dbe3ce377452cd1df36dc2168e3b3da95b17667ec20fc77fa304203c",
+    "url": "https://codeload.github.com/rpgtkoolmv/corescript/tar.gz/182e31449707ba7e406db0485c44c2a9d11e2dcd",
+    "license": "MIT"
+  },
+  "packages": [
+    {
+      "name": "pixi.js",
+      "version": "4.5.4",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "458c85cb1258df4b915a8e2b24409a00ff72f6722f51f784e5cfc9f1399086e7",
+      "url": "https://registry.npmjs.org/pixi.js/-/pixi.js-4.5.4.tgz",
+      "member": "dist/pixi.js",
+      "file": "pixi.js"
+    },
+    {
+      "name": "pixi-tilemap",
+      "version": "1.2.4",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "dab936e33f1679a8269d62d2c3f6e032437828d48bfdc82cbd717177ea0ad293",
+      "url": "https://registry.npmjs.org/pixi-tilemap/-/pixi-tilemap-1.2.4.tgz",
+      "member": "dist/pixi-tilemap.js",
+      "file": "pixi-tilemap.js"
+    },
+    {
+      "name": "fpsmeter",
+      "version": "0.3.1",
+      "license": "MIT",
+      "notices": [
+        "README.md",
+        "package.json"
+      ],
+      "sha256": "27aaa0ec96ae1325740d86f7c7a6f585178985dfe5a06f7f9474069e0ff3b0cf",
+      "url": "https://registry.npmjs.org/fpsmeter/-/fpsmeter-0.3.1.tgz",
+      "member": "dist/fpsmeter.js",
+      "file": "fpsmeter.js",
+      "attribution": "FPSMeter project, source header declares MIT; no copyright line in the release."
+    },
+    {
+      "name": "iphone-inline-video",
+      "version": "2.0.2",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "bff4de7cafa3752dc9c00e5c12ba8c1fb9e43bf939f65fad0059da25120ec2f8",
+      "url": "https://registry.npmjs.org/iphone-inline-video/-/iphone-inline-video-2.0.2.tgz",
+      "member": "dist/iphone-inline-video.js",
+      "file": "iphone-inline-video.js"
+    },
+    {
+      "name": "lz-string",
+      "version": "1.5.0",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "ad640cf79fc54bc8035a66edd33974f1334db9ba079c8b845f13e5d54c5e011b",
+      "url": "https://registry.npmjs.org/lz-string/-/lz-string-1.5.0.tgz",
+      "member": "libs/lz-string.js",
+      "file": "lz-string.js"
+    },
+    {
+      "name": "browser-pack",
+      "version": "6.0.2",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "e5f61b93e21bb54f54b929ab2ac001af75601787e184476a6e4603b5191a2460",
+      "url": "https://registry.npmjs.org/browser-pack/-/browser-pack-6.0.2.tgz"
+    },
+    {
+      "name": "bit-twiddle",
+      "version": "1.0.2",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "b56197f17326f89a1fb628d5c7fbadab0840f6143a5b72c522a642a835932bb5",
+      "url": "https://registry.npmjs.org/bit-twiddle/-/bit-twiddle-1.0.2.tgz"
+    },
+    {
+      "name": "earcut",
+      "version": "2.1.1",
+      "license": "ISC",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "8287006a68565c6f3972cc917f845b6eba7b7dd3feafaf350801030a972f24f1",
+      "url": "https://registry.npmjs.org/earcut/-/earcut-2.1.1.tgz"
+    },
+    {
+      "name": "eventemitter3",
+      "version": "2.0.3",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "abfc340e7352d6ca784675175f1652481f6811dde1daf6ebd0dee3d87de41a36",
+      "url": "https://registry.npmjs.org/eventemitter3/-/eventemitter3-2.0.3.tgz"
+    },
+    {
+      "name": "ismobilejs",
+      "version": "0.4.1",
+      "license": "CC0-1.0",
+      "notices": [
+        "isMobile.js",
+        "package.json"
+      ],
+      "sha256": "bf2f45ff697dbf6266851bf1083ef56f1e06384cbd9c95bb064749637adf251a",
+      "url": "https://registry.npmjs.org/ismobilejs/-/ismobilejs-0.4.1.tgz",
+      "attribution": "Kai Mallea; source header explicitly links CC0-1.0."
+    },
+    {
+      "name": "mini-signals",
+      "version": "1.1.1",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "dfa4aa4267b61c87f7d5318297668a1b4e96f0606ce96892f37cd025061b5677",
+      "url": "https://registry.npmjs.org/mini-signals/-/mini-signals-1.1.1.tgz"
+    },
+    {
+      "name": "object-assign",
+      "version": "4.1.1",
+      "license": "MIT",
+      "notices": [
+        "license"
+      ],
+      "sha256": "782d726a263ba7b26cced612af97b80035516df4b0cd788524e7b2cebc4e29ed",
+      "url": "https://registry.npmjs.org/object-assign/-/object-assign-4.1.1.tgz"
+    },
+    {
+      "name": "parse-uri",
+      "version": "1.0.0",
+      "license": "MIT",
+      "notices": [
+        "LICENSE.md"
+      ],
+      "sha256": "763c64a298b7c807b43c36c54c60e64cfc45c93eb8ac663713cbaea3d0dfe575",
+      "url": "https://registry.npmjs.org/parse-uri/-/parse-uri-1.0.0.tgz"
+    },
+    {
+      "name": "path-browserify",
+      "version": "0.0.0",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "0b5e658c29cd602879ea50a9edae38e392fe8de5a5600da39be114f69dd0d2f5",
+      "url": "https://registry.npmjs.org/path-browserify/-/path-browserify-0.0.0.tgz"
+    },
+    {
+      "name": "pixi-gl-core",
+      "version": "1.1.0",
+      "license": "MIT",
+      "notices": [
+        "README.md",
+        "package.json"
+      ],
+      "sha256": "5c8cd59d96e555ab0015ba9f20ad33b9e26a83cbf4edd1b4f8889508d7ad5c92",
+      "url": "https://registry.npmjs.org/pixi-gl-core/-/pixi-gl-core-1.1.0.tgz",
+      "attribution": "Mathew Groves; README declares MIT."
+    },
+    {
+      "name": "process",
+      "version": "0.11.10",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "7c10569b3c9cb056152ad630d40f9f4fcc321a0013c2bb8384f036aaa674e6bb",
+      "url": "https://registry.npmjs.org/process/-/process-0.11.10.tgz"
+    },
+    {
+      "name": "punycode",
+      "version": "1.4.1",
+      "license": "MIT",
+      "notices": [
+        "LICENSE-MIT.txt"
+      ],
+      "sha256": "452bca7369ca14bc47711c79063f5f0f3939095918508ca7400f5859448ded89",
+      "url": "https://registry.npmjs.org/punycode/-/punycode-1.4.1.tgz"
+    },
+    {
+      "name": "querystring-es3",
+      "version": "0.2.1",
+      "license": "MIT",
+      "notices": [
+        "License.md"
+      ],
+      "sha256": "e5a389fe3a87b47ab022d6c1aa77688aa4fd0496e636de9f573c45db256f283e",
+      "url": "https://registry.npmjs.org/querystring-es3/-/querystring-es3-0.2.1.tgz"
+    },
+    {
+      "name": "remove-array-items",
+      "version": "1.0.0",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "5d858580e8e19d96e55046d2fa4ac1f9baf486d091593b4d48449df25358c8c4",
+      "url": "https://registry.npmjs.org/remove-array-items/-/remove-array-items-1.0.0.tgz"
+    },
+    {
+      "name": "resource-loader",
+      "version": "2.0.9",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "2d3ccf865742d10ca440143414a8164cecb5a24246886b2dd937d8bac976c285",
+      "url": "https://registry.npmjs.org/resource-loader/-/resource-loader-2.0.9.tgz"
+    },
+    {
+      "name": "url",
+      "version": "0.11.0",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "bc4e2a3ad68ea88e1ad619bd475152f9ae972eaadae94912a729d867dc9356e6",
+      "url": "https://registry.npmjs.org/url/-/url-0.11.0.tgz"
+    },
+    {
+      "name": "intervalometer",
+      "version": "1.0.2",
+      "license": "MIT",
+      "notices": [
+        "license"
+      ],
+      "sha256": "01c9df6ee25b5f44c99307269afc1868ce927b27d41fc0dca61f528b84be41a1",
+      "url": "https://registry.npmjs.org/intervalometer/-/intervalometer-1.0.2.tgz"
+    },
+    {
+      "name": "poor-mans-symbol",
+      "version": "1.0.1",
+      "license": "MIT",
+      "notices": [
+        "readme.md",
+        "package.json"
+      ],
+      "sha256": "b8d5943fcaaba45816d1236e9a609288fb485b7192ce2bf6b80d4a825be49093",
+      "url": "https://registry.npmjs.org/poor-mans-symbol/-/poor-mans-symbol-1.0.1.tgz",
+      "attribution": "MIT © Federico Brigante in release README; declared dependency of inline-video."
+    }
+  ]
+}
