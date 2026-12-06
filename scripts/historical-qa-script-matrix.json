@@ -1,0 +1,166 @@
+{
+  "dev-discovery-journey.cjs": {
+    "browser": "public positive catalogue/search/detail, QA exclusion, list/grid parity",
+    "minimum": 9,
+    "feature": [
+      "CatalogNavigationTest",
+      "GameSearchTest",
+      "InternalQaVisibilityTest"
+    ]
+  },
+  "dev-release-overview-browser.cjs": {
+    "browser": "five QA release states, recommended order, actual isolated byte digest and HEAD",
+    "minimum": 3,
+    "feature": [
+      "GameReleaseOverviewTest",
+      "InternalQaArchiveBoundaryTest"
+    ]
+  },
+  "dev-game-share-browser.cjs": {
+    "browser": "public canonical/preview/clipboard and restricted QA metadata",
+    "minimum": 9,
+    "feature": [
+      "GameShareTest"
+    ]
+  },
+  "dev-game-gallery-browser.cjs": {
+    "browser": "QA owner gallery modal, native image and zoom, media negative access",
+    "minimum": 3,
+    "feature": [
+      "ScreenshotPreviewTest",
+      "InternalQaArchiveBoundaryTest"
+    ]
+  },
+  "dev-game-reviews-browser.cjs": {
+    "browser": "historical review/comment partition, IDs and votes",
+    "minimum": 3,
+    "feature": [
+      "GameReviewsTest"
+    ]
+  },
+  "dev-game-context-browser.cjs": {
+    "browser": "historical exact activity IDs and compatibility fallback",
+    "minimum": 3,
+    "feature": [
+      "GameContextTest"
+    ]
+  },
+  "dev-related-games-browser.cjs": {
+    "browser": "bounded public related IDs and QA exclusion",
+    "minimum": 9,
+    "feature": [
+      "RelatedGamesTest"
+    ]
+  },
+  "dev-legacy-index-browser.cjs": {
+    "browser": "public positive SQL search and QA exclusion",
+    "minimum": 9,
+    "feature": [
+      "LegacyCatalogIndexTest",
+      "SearchIndexIndependenceTest"
+    ]
+  },
+  "dev-search-typos-browser.cjs": {
+    "browser": "public exact/fuzzy results, autocomplete parity and QA exclusion",
+    "minimum": 9,
+    "feature": [
+      "SearchTyposTest"
+    ]
+  },
+  "dev-search-index-independence.cjs": {
+    "browser": "public exact/fuzzy results while legacy index disabled",
+    "minimum": 9,
+    "feature": [
+      "SearchIndexIndependenceTest"
+    ]
+  },
+  "dev-alias-curation-browser.cjs": {
+    "browser": "owner alias form/audit, unpublished alias exclusion",
+    "minimum": 3,
+    "feature": [
+      "AliasCurationTest",
+      "DeveloperQaPublicSurfaceTest"
+    ]
+  },
+  "dev-collection-order-browser.cjs": {
+    "browser": "owner order changes and restoration",
+    "minimum": 3,
+    "feature": [
+      "CollectionItemsTest",
+      "CollectionConcurrencyTest"
+    ]
+  },
+  "dev-collection-visibility-browser.cjs": {
+    "browser": "private list, no share or publish, guest/member denial",
+    "minimum": 3,
+    "feature": [
+      "CollectionVisibilityTest",
+      "QaRemainingBoundariesTest"
+    ]
+  },
+  "dev-collection-editor-browser.cjs": {
+    "browser": "owner metadata form and revision",
+    "minimum": 3,
+    "feature": [
+      "CollectionMetadataTest"
+    ]
+  },
+  "dev-library-browser.cjs": {
+    "browser": "owner note, private form/status write and restore, member denial",
+    "minimum": 3,
+    "feature": [
+      "LibraryHttpTest"
+    ]
+  },
+  "dev-library-markers-browser.cjs": {
+    "browser": "private detail marker and absence of QA in public catalogue",
+    "minimum": 3,
+    "feature": [
+      "LibraryMarkersTest"
+    ]
+  },
+  "dev-library-saves-browser.cjs": {
+    "browser": "private empty save summary and manager link",
+    "minimum": 3,
+    "feature": [
+      "LibrarySaveSummaryTest"
+    ]
+  },
+  "dev-playtime-ui-browser.cjs": {
+    "browser": "owner manual time UI write and restore",
+    "minimum": 3,
+    "feature": [
+      "ManualPlaytimeTest",
+      "PlaytimeUiTest"
+    ]
+  },
+  "dev-archive-provenance-browser.cjs": {
+    "browser": "staff source list/create form and denial",
+    "minimum": 3,
+    "feature": [
+      "ArchiveProvenanceHttpTest"
+    ]
+  },
+  "dev-archive-status-browser.cjs": {
+    "browser": "eight exact criteria, score and fixity panel",
+    "minimum": 3,
+    "feature": [
+      "ArchiveStatusTest"
+    ]
+  },
+  "dev-home-discovery-browser.cjs": {
+    "browser": "home random link, public shout and QA exclusion",
+    "minimum": 9,
+    "feature": [
+      "HomeDiscoveryTest",
+      "QaRemainingBoundariesTest"
+    ]
+  },
+  "dev-search-history-browser.cjs": {
+    "browser": "local opt-in, submitted term, clear and opt-out",
+    "minimum": 9,
+    "feature": [
+      "ArchiveSearchTest"
+    ]
+  }
+}

@@ -575,3 +575,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - 2026-12-06: #696 Nutzerentscheidung umgesetzt (separates Staff-Archiv, öffentliche QA-Ausschlussgrenze rollenunabhängig); #690 Vorher-/Nachher- und Byte-Probe erweitert. Beide bis Gesamt-CI/Abnahme offen; #617 reale Klassifikation gesperrt. #699 Batch 102/103 bestätigt, noch offen.
 
 - [#700](https://github.com/RMArchiv/rmarchiv/issues/700) (Parent #696): missing StaffArchive route inventory entry, CI 47707584823 verify failure; strict matrix preserved, API absence regression added. New CI pending.
+
+- #696/#700 CLOSED: bbbb566d / CI 47708859700 vollständig success, Staff-Archiv-Rollen-/API-/Routenvertrag und isolierte Browserabnahme. #690 erweitert um ausführbare 22-Skriptfamilien-Matrix und exakte öffentliche Referenz-/Audit-Probe; neue Gesamt-CI ausstehend. #617 keine tatsächliche Überführung.

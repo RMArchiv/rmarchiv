@@ -62,6 +62,22 @@ function byteProof(array $config): array
     return $hashes;
 }
 
+// Compare non-QA reference rows immediately around the isolated transaction.
+function publicReferenceProof(array $config): string
+{
+    $gameIds=[$config['publicGame'],$config['publicRelated']];
+    $rows=[
+        DB::table('games')->whereIn('id',$gameIds)->orderBy('id')->get()->all(),
+        DB::table('games_files')->whereIn('game_id',$gameIds)->orderBy('id')->get()->all(),
+        DB::table('developer')->where('id',$config['publicDeveloper'])->get()->all(),
+        DB::table('games_developer')->whereIn('game_id',$gameIds)->orderBy('id')->get()->all(),
+        DB::table('screenshots')->whereIn('game_id',$gameIds)->orderBy('id')->get()->all(),
+    ];
+    requireHistorical(count($rows[0])===2 && count($rows[1])===2 && count($rows[2])===1
+        && count($rows[3])===1 && count($rows[4])===1,'Public reference inventory incomplete.');
+    return hash('sha256',serialize($rows));
+}
+
 if ($mode==='setup') {
     // Dedicated disposable CI database. Never the DEV instance or storage.
     requireHistorical(!file_exists($path),'Existing historical CI configuration.');
@@ -98,14 +114,21 @@ if ($mode==='setup') {
     $before=commandPreview($owner);
     requireHistorical($before['changes']===['games'=>2,'developers'=>2],'Unexpected historical baseline.');
     requireHistorical(byteProof($config)===$config['bytes'],'Bytes changed before classification.');
+    $publicBefore=publicReferenceProof($config);
     commandApply($owner,$before['digest']);
     $after=commandPreview($owner);
+    requireHistorical(hash_equals($publicBefore,publicReferenceProof($config)),'Public reference rows changed during transfer.');
     requireHistorical($after['changes']===['games'=>0,'developers'=>0]
         && hash_equals($before['preserved_digest'],$after['preserved_digest']), 'Historical transfer did not preserve data.');
     commandApply($owner,$after['digest']);
     requireHistorical(DB::table('internal_qa_audit')->count()===2 && DB::table('internal_qa_developer_audit')->count()===2
         && byteProof($config)===$config['bytes'],'Historical idempotence or byte preservation failed.');
-    echo "Historical transfer PASS: exact inventory preserved, two game and two developer audits, repeat no-op, bytes identical.\n";
+    $gameAudit=DB::table('internal_qa_audit')->where('old_value',0)->where('new_value',1)->orderBy('game_id')->pluck('game_id')->map(fn ($id)=>(int)$id)->all();
+    $developerAudit=DB::table('internal_qa_developer_audit')->where('old_value',0)->where('new_value',1)->orderBy('developer_id')->pluck('developer_id')->map(fn ($id)=>(int)$id)->all();
+    requireHistorical($gameAudit===array_keys(HistoricalQaInventory::GAMES)
+        && $developerAudit===array_keys(HistoricalQaInventory::DEVELOPERS)
+        && hash_equals($publicBefore,publicReferenceProof($config)), 'Exact audit identities or unchanged public reference proof failed.');
+    echo "Historical transfer PASS: exact inventory preserved, exact two game and two developer audits, repeat no-op, bytes and public reference rows identical.\n";
 } elseif ($mode==='verify') {
     $config=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
     requireHistorical(byteProof($config)===$config['bytes'],'Historical original bytes changed.');

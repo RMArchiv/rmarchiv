@@ -1,0 +1,11 @@
+# Übergabe — 2026-12-06 / P05-02.03b
+- Status: #696/#700 DONE, #690/#617 IN_PROGRESS
+- Branch / Ausgangsrevision: dev bbbb566d, 47708859700 vollständig grün.
+- Ziel und Akzeptanzkriterien: 22 historische Skriptfamilien als ausführbarer isolierter Browser-/Feature-Vertrag und exakte Transferprobe, kein Zugriff auf DEV-Bestandsdaten.
+- Geänderte Dateien: CI-Workflow, historical-qa-script-matrix.json, historische Browser-/PHP-Probe, synthetische Screenshotabmessungen, Matrix-/Alias-/Legacy-Index-Featuretests. Keine Schema-/Konfigurationsänderung.
+- Entscheidungen: Staff-Scope nach Marcel, isolierte statt erneuter Live-Browserabnahme; bestehende historische Live-Skripte werden nicht ausgeführt. Domain-Mutationen der historischen Skripte werden durch die zugeordneten isolierten Feature-Suites ergänzt; kein Anspruch auf identische Wiederholung jedes ursprünglichen Browser-/Performance-/A11y-Einzelasserts.
+- Tests: bbbb566d CI 47708859700 success. Neue Tests noch nicht remote abgenommen. PHP-/Node-Lint und diff --check; DEV Gast /staff/archive 404. Keine echten Writes.
+- Offene Risiken/Blocker: vollständige neue CI, ggf. Fehlerbehebung. #617 explizite DEV-Transferfreigabe und aktueller Backup-Nachweis. #415 Betreiber-/manuelle Gates unverändert.
+- Rollback: regulärer dev-Revert des reinen Test-/Dokuschnitts; keine Datenrollback-Aktion.
+- Git: eigener Teilcommit auf dev, regulärer Push.
+- Nächste Aktion: neue Remote-CI vollständig prüfen, #690 Abnahme nach tatsächlicher Evidenz bewerten.

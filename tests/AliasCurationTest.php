@@ -22,6 +22,33 @@ final class AliasCurationTest extends TestCase
         ]);
     }
 
+    public function test_classified_game_alias_lifecycle_never_adds_public_search_results(): void
+    {
+        $owner = ArchiveFixtures::account('qa-alias-lifecycle-owner','owner');
+        $this->grant('owner','admin-games');
+        $member = ArchiveFixtures::account('qa-alias-lifecycle-member');
+        $admin = ArchiveFixtures::account('qa-alias-lifecycle-admin','admin');
+        $game = ArchiveFixtures::game($owner)['game'];
+        DB::table('games')->where('id',$game)->update(['internal_qa'=>1,'title'=>'Classified synthetic alias game']);
+        $url = '/archive-aliases/game/'.$game;
+        $alias = 'Zalvord Historical Alias';
+        $this->actingAs($owner)->post($url,['action'=>'create','name'=>$alias,'source_note'=>'Synthetic private evidence'])->assertRedirect($url);
+        $id = DB::table('game_aliases')->where('game_id',$game)->value('id');
+        $revision = fn () => DB::table('alias_audit')->where('kind','game')->where('alias_id',$id)->max('id');
+        $this->post($url,['action'=>'publish','alias_id'=>$id,'revision'=>$revision()])->assertRedirect($url);
+        $this->assertNotNull(DB::table('game_aliases')->where('id',$id)->value('published_at'));
+        foreach ([null,$member,$admin,$owner] as $actor) {
+            if ($actor) $this->actingAs($actor); else auth()->logout();
+            foreach ([$alias,'Zalvrod Historical Alias'] as $term) {
+                $this->getJson('/ac_search_new/'.rawurlencode($term).'?category=games')->assertOk()->assertExactJson([]);
+                $this->get('/search/relevance/asc/'.rawurlencode($term))->assertOk()->assertDontSee('Classified synthetic alias game');
+            }
+        }
+        $this->actingAs($owner)->post($url,['action'=>'revoke','alias_id'=>$id,'revision'=>$revision()])->assertRedirect($url);
+        $this->assertNull(DB::table('game_aliases')->where('id',$id)->value('published_at'));
+        $this->assertSame(['create','publish','revoke'],DB::table('alias_audit')->where('kind','game')->where('alias_id',$id)->orderBy('id')->pluck('action')->all());
+    }
+
     public function test_private_curation_and_public_search_lifecycle(): void
     {
         $admin = ArchiveFixtures::account('alias-admin','alias-moderator');

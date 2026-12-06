@@ -57,8 +57,9 @@ final class HistoricalQaFixtures
             $path='screenshots/RMArchiv-QA-TEST-historical-ci-'.$id.'.png';
             if ($bytes) {
                 if ($storage->exists($path)) throw new \RuntimeException('Screenshot CI path already exists.');
-                $image=imagecreatetruecolor(1280,720);
-                imagefilledrectangle($image,0,0,1279,719,imagecolorallocate($image,60,90,120));
+                [$width,$height]=$id===18673?[320,240]:[1280,720];
+                $image=imagecreatetruecolor($width,$height);
+                imagefilledrectangle($image,0,0,$width-1,$height-1,imagecolorallocate($image,60,90,120));
                 ob_start();
                 imagepng($image);
                 $png=ob_get_clean();

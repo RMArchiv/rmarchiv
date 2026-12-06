@@ -69,6 +69,29 @@ final class LegacyCatalogIndexTest extends TestCase
         }
     }
 
+    public function test_classified_title_edit_stays_staff_only_when_legacy_index_is_disabled(): void
+    {
+        $owner = ArchiveFixtures::account('qa-legacy-edit-owner','owner');
+        $gameId = ArchiveFixtures::game($owner)['game'];
+        DB::table('games')->where('id',$gameId)->update(['internal_qa'=>1,'title'=>'Classified original synthetic game']);
+        $this->assertFalse(config('scout.legacy_catalog_sync'));
+        config(['scout.driver'=>'tntsearch']);
+        $this->mock(EngineManager::class,function ($mock) {
+            $mock->shouldReceive('engine')->never();
+            $mock->shouldReceive('driver')->never();
+        });
+        $game=Game::findOrFail($gameId);
+        $this->actingAs($owner);
+        foreach (['Qaxor Revised Synthetic Game','Classified original synthetic game'] as $title) {
+            $game->title=$title;
+            $game->save();
+            $this->assertTrue($game->fresh()->internal_qa);
+            $this->get('/staff/archive?q='.rawurlencode($title))->assertOk()->assertSee('data-staff-game="'.$gameId.'"',false);
+            $this->getJson('/ac_search_new/'.rawurlencode($title).'?category=games')->assertOk()->assertExactJson([]);
+            $this->get('/games')->assertOk()->assertDontSee($title);
+        }
+    }
+
     public function test_explicit_import_is_available_without_automatic_sync(): void
     {
         $data = $this->fixtureGameData();
