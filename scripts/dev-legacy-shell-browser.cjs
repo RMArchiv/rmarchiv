@@ -4,7 +4,11 @@ const {chromium}=require('playwright');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const origin='https://dev.rmarchiv.de';
-const labels={de:'Lokale Spielstände',en:'Normal saves',es:'Las partidas normales'};
+const labels={
+ de:{notice:'Normale Spielstände bleiben lokal in diesem Browser, getrennt nach Konto und Dateiversion.',title:'Spielstand aus dem Player herunterladen',slot:'Spielstandplatz',download:'Herunterladen'},
+ en:{notice:'Normal saves stay in this browser, separated by account and file version.',title:'Download save from player',slot:'Save slot',download:'Download'},
+ es:{notice:'Las partidas normales se guardan en este navegador, separadas por cuenta y versión de archivo.',title:'Descargar partida del reproductor',slot:'Ranura de guardado',download:'Descargar'},
+};
 let stage='setup',layouts=0;
 (async()=>{let browser;try{
  const c=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
@@ -25,12 +29,20 @@ let stage='setup',layouts=0;
    await page.locator('#email').fill(c.email??c.username??c.login);
    await page.locator('#password').fill(c.password);
    stage='submit '+locale;
-   await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('.rm-auth-form button[type=submit]').click()]);
+   const submitted=page.waitForResponse(r=>new URL(r.url()).origin===origin&&new URL(r.url()).pathname==='/login'&&r.request().method()==='POST');
+   const navigation=page.waitForNavigation({waitUntil:'domcontentloaded'}).catch(error=>{
+    if(!String(error.message).includes('net::ERR_NETWORK_CHANGED'))throw error;
+    return null;
+   });
+   const [receipt,landing]=await Promise.all([submitted,navigation,page.locator('.rm-auth-form button[type=submit]').click()]);
+   assert.equal(receipt.status(),302);
+   if(!landing)console.log('Login redirect transport interrupted; verify session by fresh read-only GET.');
    stage='account '+locale;
+   const catalog=await page.goto(origin+'/games',{waitUntil:'domcontentloaded'});
+   assert.equal(catalog.status(),200);
    assert.equal((await page.locator('#rm-account-menu .rm-account-name').innerText()).trim(),'RMArchiv-QA');
    stage='discover '+locale;
    let launch;
-   await page.goto(origin+'/games',{waitUntil:'domcontentloaded'});
    const paths=['/games/2759','/games/3789',...await page.locator('main a[href]').evaluateAll(as=>[...new Set(as.map(a=>a.pathname).filter(p=>/^\/games\/\d+$/.test(p)))].slice(0,20))];
    for(const path of [...new Set(paths)]){
     await page.goto(origin+path,{waitUntil:'domcontentloaded'});
@@ -46,7 +58,11 @@ let stage='setup',layouts=0;
    assert.equal(await page.locator('html').getAttribute('lang'),locale);
    assert.equal(await page.locator('link[rel=canonical]').count(),0);
    assert.equal(await page.locator('script[src*="stats.rmarchiv.de"]').count(),0);
-   assert.ok((await page.locator('[data-legacy-save-notice]').innerText()).length>40);
+   const expected=labels[locale];
+   assert.ok((await page.locator('[data-legacy-save-notice]').innerText()).startsWith(expected.notice));
+   assert.equal((await page.locator('[data-local-save-export] h2').innerText()).trim(),expected.title);
+   assert.equal((await page.locator('label[for="rm-local-save-slot"]').innerText()).trim(),expected.slot);
+   assert.equal((await page.locator('#rm-local-save-download').innerText()).trim(),expected.download);
    assert.equal(await page.locator('#rm-local-save-slot option').count(),15);
    for(const width of [320,390,768,1024,1440]){
     await page.setViewportSize({width,height:900});
