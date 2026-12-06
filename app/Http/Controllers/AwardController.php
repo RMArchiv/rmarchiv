@@ -32,7 +32,7 @@ class AwardController extends Controller
 
     public function show($awardid)
     {
-        $award = AwardCat::whereNull('deleted_at')->with(['subcats.game_awards' => fn ($query) => $query->whereHas('game', fn ($game) => $game->visibleTo(\Auth::user()))->with(['game' => fn ($game) => $game->withCatalogRows()]), 'awardpage:id,title'])->findOrFail($awardid);
+        $award = AwardCat::whereNull('deleted_at')->with(['subcats.game_awards' => fn ($query) => $query->whereHas('game', fn ($game) => $game->catalogVisible(\App\Support\GameVisibility::allowsNsfw(\Auth::user())))->with(['game' => fn ($game) => $game->withCatalogRows()]), 'awardpage:id,title'])->findOrFail($awardid);
 
         return view('awards.show', [
             'award' => $award,

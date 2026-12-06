@@ -69,10 +69,7 @@ final class DeveloperQaPublicSurfaceTest extends TestCase
             }
 
             $detail = $this->get('/games/'.$game)->assertOk();
-            $editName = $canSeeQa ? 'Private Surface Studio' : 'Public Surface Studio';
-            $detail->assertSee($editName);
-            if ($canSeeQa) $detail->assertSee('Private Surface Studio');
-            else self::assertStringNotContainsString('Private Surface Studio', $detail->getContent(), 'Unexpected QA developer exposure for '.($actor?->name ?? 'guest'));
+            $detail->assertSee('Public Surface Studio')->assertDontSee('Private Surface Studio');
 
             foreach ([
                 '/api/games',
@@ -80,8 +77,7 @@ final class DeveloperQaPublicSurfaceTest extends TestCase
                 '/api/client/games/0',
             ] as $path) {
                 $response = $this->getJson($path)->assertOk()->assertSee('Public Surface Studio');
-                if ($canSeeQa) $response->assertSee('Private Surface Studio');
-                else $response->assertDontSee('Private Surface Studio');
+                $response->assertDontSee('Private Surface Studio');
             }
 
             foreach ([
@@ -89,8 +85,7 @@ final class DeveloperQaPublicSurfaceTest extends TestCase
                 '/api/v3/games/'.$game,
             ] as $path) {
                 $response = $this->getJson($path)->assertOk()->assertSee('Public Surface Studio');
-                if ($canSeeQa) $response->assertSee('Private Surface Studio');
-                else $response->assertDontSee('Private Surface Studio');
+                $response->assertDontSee('Private Surface Studio');
             }
         }
 
@@ -130,16 +125,16 @@ final class DeveloperQaPublicSurfaceTest extends TestCase
 
         $this->actingAs($admin);
         $this->getJson('/ac_search_new/Private%20Surface%20Alias?category=developers')->assertOk()
-            ->assertJsonFragment(['id' => $qa, 'title' => 'Private Surface Studio']);
-        $this->getJson('/ac_search_new/Private%20Surface%20Alias?category=games')->assertOk()->assertJsonFragment(['id' => $game]);
+            ->assertExactJson([]);
+        $this->getJson('/ac_search_new/Private%20Surface%20Alias?category=games')->assertOk()->assertExactJson([]);
         $this->get($url)->assertNotFound();
         $this->postJson($url, ['action' => 'create', 'name' => 'Blocked alias', 'source_note' => 'Fixture'])->assertNotFound();
 
         $this->actingAs($owner);
         $this->getJson('/ac_search_new/Private%20Surface%20Alias?category=developers')
-            ->assertOk()->assertJsonFragment(['id' => $qa, 'title' => 'Private Surface Studio']);
+            ->assertOk()->assertExactJson([]);
         $this->getJson('/ac_search_new/Private%20Surface%20Alias?category=games')
-            ->assertOk()->assertJsonFragment(['id' => $game]);
+            ->assertOk()->assertExactJson([]);
         $this->get($url)->assertOk()->assertSee('Private Surface Alias');
         $this->assertDatabaseHas('developer_aliases', ['developer_id' => $qa, 'name' => 'Private Surface Alias']);
     }

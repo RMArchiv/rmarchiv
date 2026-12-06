@@ -21,7 +21,7 @@ class CDCController extends Controller
      */
     public function index()
     {
-        $cdc = GamesCoupdecoeur::whereHas('game', fn ($game) => $game->visibleTo(\Auth::user()))
+        $cdc = GamesCoupdecoeur::whereHas('game', fn ($game) => $game->catalogVisible(\App\Support\GameVisibility::allowsNsfw(\Auth::user())))
             ->with(['game' => fn ($game) => $game->without('developers')->withCatalogRows()])
             ->orderBy('created_at')->orderBy('id')->get();
 

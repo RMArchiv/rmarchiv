@@ -52,9 +52,13 @@ function byteProof(array $config): array
         $expected=(int)$row->id===5119?null:$config['hashes'][$row->id];
         requireHistorical($hashes[$row->id]===$expected,'Historical file bytes differ.');
     }
-    foreach (DB::table('screenshots')->whereIn('id',[18673,18674])->orderBy('id')->get() as $row) {
+    $public=DB::table('games_files')->where('id',$config['publicFile'])->first();
+    requireHistorical($public!==null && $storage->exists($public->filename),'Public reference bytes missing.');
+    $hashes['public']=hash('sha256',$storage->get($public->filename));
+    foreach (DB::table('screenshots')->whereIn('id',[18673,18674,18675])->orderBy('id')->get() as $row) {
         $hashes['s'.$row->id]=hash('sha256',$storage->get($row->filename));
     }
+    requireHistorical(count($hashes)===9,'Historical byte inventory incomplete.');
     return $hashes;
 }
 
@@ -65,7 +69,8 @@ if ($mode==='setup') {
     requireHistorical(!DB::table('users')->exists(),'Expected empty synthetic database.');
     $owner=ArchiveFixtures::account('ci-historical-owner','owner');
     $member=ArchiveFixtures::account('ci-historical-member');
-    DB::table('user_settings')->whereIn('user_id',[$owner->id,$member->id])->update(['language'=>'']);
+    $admin=ArchiveFixtures::account('ci-historical-admin','admin');
+    DB::table('user_settings')->whereIn('user_id',[$owner->id,$member->id,$admin->id])->update(['language'=>'']);
     $role=DB::table('user_roles')->where('name','owner')->value('id');
     foreach (['admin-games','create-games','create-game-screenshots','create-game-comments','create-shoutbox'] as $permission) {
         $id=DB::table('user_permissions')->where('name',$permission)->value('id')
@@ -74,7 +79,7 @@ if ($mode==='setup') {
     }
     $fixture=HistoricalQaFixtures::seed($owner,true);
     $config=$fixture+['ownerId'=>$owner->id,'owner'=>'ci-historical-owner@example.invalid',
-        'member'=>'ci-historical-member@example.invalid','password'=>'fixture-password-not-for-deployment'];
+        'member'=>'ci-historical-member@example.invalid','admin'=>'ci-historical-admin@example.invalid','password'=>'fixture-password-not-for-deployment'];
     $config['bytes']=byteProof($config);
     $preview=commandPreview($owner->id);
     requireHistorical($preview['changes']===['games'=>2,'developers'=>2],'Expected historical unclassified baseline.');

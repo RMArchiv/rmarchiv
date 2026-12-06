@@ -103,7 +103,7 @@ class GamesController extends Controller
             ->with(['gamefiletype', 'language'])
             ->get();
 
-        $developers = $game->visibleCatalogDevelopers($request->user())
+        $developers = $game->visibleCatalogDevelopers(null)
             ->map(fn ($developer) => ['id' => $developer->id, 'name' => $developer->name])->values()->all();
 
         $tags = [];

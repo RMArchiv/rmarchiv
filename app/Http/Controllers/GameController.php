@@ -59,7 +59,7 @@ class GameController extends Controller
         } else {
             $visibleTags->whereHas('tag_relations', fn ($relations) =>
                 $relations->where('content_type', 'game')
-                    ->whereIn('content_id', Game::visibleTo(\Auth::user())->select('games.id')));
+                    ->whereIn('content_id', Game::catalogVisible(\App\Support\GameVisibility::allowsNsfw($request->user()))->select('games.id')));
         }
         $tagChoices = clone $visibleTags;
         if (isset($filters['tag_q'])) {
@@ -255,7 +255,7 @@ class GameController extends Controller
             'user:id,name', 'awards.cat', 'awards.page', 'awards.subcat',
             'credits.user:id,name', 'credits.type',
         ])->visibleTo(\Auth::user())->findOrFail($id);
-        $game->setRelation('catalogDevelopers', $game->visibleCatalogDevelopers(request()->user()));
+        $game->setRelation('catalogDevelopers', $game->visibleCatalogDevelopers($game->internal_qa ? request()->user() : null));
         $visibleComments = $game->comments()->where('deleted', 0)->get();
         $gameVotes = Game::votesFromVisibleComments($visibleComments);
         $gameReviews = \App\Support\GameReviews::partition($visibleComments, \Auth::id());

@@ -26,7 +26,7 @@ class DevelopersController extends Controller
             $perPage = 200;
         }
 
-        $developers = Developer::visibleTo($request->user())->orderBy('name')->paginate($perPage);
+        $developers = Developer::visibleTo(null)->orderBy('name')->paginate($perPage);
 
         return response()->json([
             'status_code' => 200,
@@ -45,7 +45,7 @@ class DevelopersController extends Controller
     {
         \Debugbar::disable();
 
-        $developer = Developer::visibleTo(request()->user())->whereId($id)->first();
+        $developer = Developer::visibleTo(null)->whereId($id)->first();
         if (! $developer) {
             return response()->json([
                 'status_code' => 404,

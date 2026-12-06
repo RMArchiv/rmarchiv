@@ -61,7 +61,7 @@ final class CatalogFilters
 
     public function visibleGames(?\App\Models\User $viewer): Builder
     {
-        return $this->apply(\App\Models\Game::visibleTo($viewer));
+        return $this->apply(\App\Models\Game::catalogVisible(GameVisibility::allowsNsfw($viewer)));
     }
 
     public function apply(Builder $games): Builder

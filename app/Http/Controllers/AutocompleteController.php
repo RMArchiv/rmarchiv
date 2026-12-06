@@ -91,7 +91,7 @@ class AutocompleteController extends Controller
     {
         $result = [];
 
-        $games = Game::visibleTo(\Auth::user())
+        $games = Game::catalogVisible(\App\Support\GameVisibility::allowsNsfw(\Auth::user()))
             ->select([
                 'id',
                 'title',

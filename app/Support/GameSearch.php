@@ -28,7 +28,7 @@ final class GameSearch
             ->join('developer as dev', 'dev.id', '=', 'gd.developer_id')
             ->whereColumn('gd.game_id', 'games.id')
             ->whereNull('gd.deleted_at')->whereNull('dev.deleted_at')
-            ->when(!DeveloperVisibility::allowsInternalQa($viewer),fn ($q)=>$q->where('dev.internal_qa',0))
+            ->where('dev.internal_qa',0)
             ->where(fn ($query) => $query->whereRaw('LOCATE(?, dev.name) > 0', [$term])
                 ->orWhereExists(SearchAliases::developers($term, 'dev.id')))->selectRaw('1');
     }
@@ -45,7 +45,7 @@ final class GameSearch
         return DB::table('games_developer as gd')
             ->join('developer as dev', 'dev.id', '=', 'gd.developer_id')
             ->whereColumn('gd.game_id', 'games.id')->whereNull('gd.deleted_at')->whereNull('dev.deleted_at')
-            ->when(!DeveloperVisibility::allowsInternalQa($viewer),fn ($q)=>$q->where('dev.internal_qa',0))
+            ->where('dev.internal_qa',0)
             ->where(fn ($q) => $q->whereRaw(SearchTypos::sql('dev.name'), [$pattern])
                 ->orWhereExists(SearchAliases::fuzzyDevelopers($pattern, 'dev.id')))->selectRaw('1');
     }
@@ -54,7 +54,7 @@ final class GameSearch
     {
         $fuzzy = false;
         $term = self::term($term);
-        $games = Game::visibleTo($viewer);
+        $games = Game::catalogVisible(GameVisibility::allowsNsfw($viewer));
         if ($term === '') return $games->whereRaw('1 = 0');
 
         $literal = (clone $games)->where(fn (Builder $q) => $q

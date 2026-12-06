@@ -59,7 +59,7 @@ class GameController extends Controller
         ];
 
         //Lade Entwickler
-        $t = $game->visibleCatalogDevelopers(request()->user())
+        $t = $game->visibleCatalogDevelopers(null)
             ->mapWithKeys(fn ($dev) => [$dev->id => $dev->name])->all();
         $array['game']['developers'] = $t;
 

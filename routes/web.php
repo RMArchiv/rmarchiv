@@ -69,6 +69,7 @@ Route::group(['middleware' => ['permission:approve-news']], function () {
 
 //Games Routen
 Route::get('games/random/{orderby?}/{direction?}', 'GameController@random')->name('games.random');
+Route::get('staff/archive', 'StaffArchiveController@index')->name('staff.archive');
 Route::resource('games', 'GameController');
 Route::get('games/{id}/edit', 'GameController@edit')->name('game.edit')->middleware('permission:create-games');
 Route::post('games/{id}/developer', 'GameController@store_developer')->name('games.developer.store')->middleware('permission:create-games');

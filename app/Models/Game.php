@@ -197,8 +197,7 @@ class Game extends Model
         return $this->hasManyThrough(Developer::class, GamesDeveloper::class,
             'game_id', 'id', 'id', 'developer_id')
             ->whereNull('games_developer.deleted_at')->whereNull('developer.deleted_at')
-            ->when(!\App\Support\DeveloperVisibility::allowsInternalQa(auth()->user()),
-                fn ($query) => $query->where('developer.internal_qa', 0))
+            ->where('developer.internal_qa', 0)
             ->select('developer.id', 'developer.name')->orderBy('games_developer.id');
     }
 

@@ -36,7 +36,7 @@ final class TagHierarchy
 
     public static function withVisibleAncestors(Builder $tags, ?\App\Models\User $viewer): Builder
     {
-        $visible = Game::visibleTo($viewer)->select('games.id')->toBase();
+        $visible = Game::catalogVisible(GameVisibility::allowsNsfw($viewer))->select('games.id')->toBase();
         return $tags->whereRaw('tags.id IN (
             WITH RECURSIVE ancestors(id, parent_id) AS (
                 SELECT seed.id, seed.parent_id FROM tags AS seed
@@ -51,7 +51,7 @@ final class TagHierarchy
 
     public static function visibleGenres(?\App\Models\User $viewer, ?int $selected = null): \Illuminate\Support\Collection
     {
-        $visible = Game::visibleTo($viewer)->select('games.id')->toBase();
+        $visible = Game::catalogVisible(GameVisibility::allowsNsfw($viewer))->select('games.id')->toBase();
         $query = Tag::where('tags.title', '!=', '')->whereRaw('tags.id IN (
             WITH RECURSIVE genre_branch(genre_id, node_id) AS (
                 SELECT seed.id, seed.id FROM tags AS seed

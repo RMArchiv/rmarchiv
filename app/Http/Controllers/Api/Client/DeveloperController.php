@@ -9,8 +9,8 @@ use Illuminate\Http\Request;
 class DeveloperController extends Controller
 {
     public function index(){
-        $developers = Developer::visibleTo(request()->user())->get();
-        $date = Developer::visibleTo(request()->user())->latest()->first()?->created_at;
+        $developers = Developer::visibleTo(null)->get();
+        $date = Developer::visibleTo(null)->latest()->first()?->created_at;
 
         $ret = [
             'date' => $date,

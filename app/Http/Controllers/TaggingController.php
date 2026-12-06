@@ -17,7 +17,7 @@ class TaggingController extends Controller
     public function index($orderby = 'tag', $direction = 'asc')
     {
         $visible = fn ($query) => $query->where('content_type', 'game')
-            ->whereIn('content_id', Game::visibleTo(\Auth::user())->select('games.id'));
+            ->whereIn('content_id', Game::catalogVisible(\App\Support\GameVisibility::allowsNsfw(\Auth::user()))->select('games.id'));
         $tags = Tag::where('title', '!=', '')->whereHas('tag_relations', $visible)
             ->withCount(['tag_relations' => $visible])->orderBy('title')->orderBy('id')->paginate(60);
 
@@ -33,7 +33,7 @@ class TaggingController extends Controller
         $tag = Tag::findOrFail($id);
         [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
         $games = Game::withCatalogRows()
-            ->visibleTo(\Auth::user())
+            ->catalogVisible(\App\Support\GameVisibility::allowsNsfw(\Auth::user()))
             ->whereHas('tags', fn ($query) => $query->where('tag_id', $id));
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate(25);
 

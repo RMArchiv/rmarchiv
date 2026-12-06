@@ -1,6 +1,7 @@
 @php
     $viewer = Auth::user();
     $unread = $viewer ? $viewer->unreadMessagesCount() : 0;
+    $canStaffArchive = \App\Support\GameVisibility::allowsInternalQa($viewer);
     $canManage = $viewer && $viewer->can('managePermissions', \App\Models\User::class);
     $canBoard = $viewer && $viewer->hasPermission('admin-board');
     $canCdc = $viewer && $viewer->can('create', \App\Models\GamesCoupdecoeur::class);
@@ -101,9 +102,10 @@
                             <form method="POST" action="{{ route('logout') }}" class="m-0">@csrf<button type="submit" class="rm-nav-link">{{ __('app.logout') }}</button></form>
                         </div>
                     </details></li>
-                    @if($canManage || $canBoard || $canCdc || $canFaq || $canGames || $canEvents || $canReports || $viewer->hasPermission('admin-games'))
+                    @if($canStaffArchive || $canManage || $canBoard || $canCdc || $canFaq || $canGames || $canEvents || $canReports || $viewer->hasPermission('admin-games'))
                     <li><details class="rm-nav-group" id="rm-admin-menu"><summary><i class="fa fa-cog" aria-hidden="true"></i> {{ __('navigation.administration') }}</summary>
                         <div class="rm-nav-panel">
+                            @if($canStaffArchive)<x-common.nav-link path="/staff/archive" :label="__('staff_archive.title')" />@endif
                             @if($canManage)<x-common.nav-link path="/users/perm/role" :label="__('app.user_permissions')" />@endif
                             @if($canBoard)<x-common.nav-link path="/board/create" :label="__('app.add_board_category')" />@endif
                             @if($canCdc)<x-common.nav-link path="/cdc/create" :label="__('app.add_coupdecoeur')" />@endif

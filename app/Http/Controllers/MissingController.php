@@ -35,7 +35,7 @@ class MissingController extends Controller
         }
         [$orderby, $direction] = GameListOrder::normalize($orderby, $direction);
         $rows = GameListOrder::pageSize(\Auth::user()?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
-        $query = Game::visibleTo(\Auth::user())
+        $query = Game::catalogVisible(\App\Support\GameVisibility::allowsNsfw(\Auth::user()))
             ->withCatalogRows();
 
         match ($kind) {

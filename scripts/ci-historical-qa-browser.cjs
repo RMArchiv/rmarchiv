@@ -11,8 +11,8 @@ const locales={de:'de-DE',en:'en-US',es:'es-ES'}, counts={roles:0,layouts:0,chec
 let stage='setup';
 (async()=>{let browser;try{
  browser=await chromium.launch({args:['--host-resolver-rules=MAP dev.rmarchiv.de 127.0.0.1, EXCLUDE localhost','--no-proxy-server']});
- for(const locale of (mode==='before'?['de']:Object.keys(locales)))for(const role of (mode==='before'?['guest']:['guest','member','owner'])){
-  const owner=role==='owner', guest=role==='guest';
+ for(const locale of (mode==='before'?['de']:Object.keys(locales)))for(const role of (mode==='before'?['guest']:['guest','member','owner','admin'])){
+  const owner=role==='owner', guest=role==='guest', admin=role==='admin';
   const ctx=await browser.newContext({locale:locales[locale],viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:owner,reducedMotion:'reduce'});
   try{
    await ctx.route('**/*',r=>{
@@ -77,11 +77,35 @@ let stage='setup';
     await go('/games/3794');await contains('RMArchiv-QA-TEST-570 GAME');
     await go('/developer/2579');await contains('RMArchiv-QA-TEST-570 TEAM');
     assert.ok((await request('/api/games/3794')).includes('RMArchiv-QA-TEST-570 GAME'));
+    await go('/games');await count('[data-catalog-game="3794"],[data-catalog-game="3795"]',2);
+    for(const [category,id] of [['games',3794],['developers',2579]]){
+     const hits=JSON.parse(await request('/ac_search_new/RMArchiv?category='+category));
+     assert.ok(hits.some(x=>Number(x.id)===id),stage+' unclassified search baseline');
+    }
+    await go('/staff/archive',404);
+    continue;
+   }
+   // Separate staff catalogue, including the admin role without owner-only mutations.
+   if(admin){
+    const response=await go('/staff/archive');
+    assert.match(response.headers()['cache-control'],/no-store/);
+    await count('[data-staff-game="3794"],[data-staff-game="3795"]',2);
+    await count('[data-staff-developer="2579"],[data-staff-developer="2580"]',2);
+    await count('[data-staff-game="'+c.publicGame+'"]',0);await layout();
+    await go('/staff/archive?q=RMArchiv-QA-TEST-581');await count('[data-staff-game="3795"]',1);await count('[data-staff-game="3794"]',0);
+    await go('/games');await count('[data-catalog-game="3794"],[data-catalog-game="3795"]',0);await count('[data-catalog-game="'+c.publicGame+'"]',1);await layout();
+    await go('/developer');await excludes('RMArchiv-QA-TEST-570 TEAM');await contains('MoonForgeFixture');await layout();
+    for(const category of ['games','developers']){
+     assert.equal(JSON.parse(await request('/ac_search_new/RMArchiv?category='+category)).length,0);
+     await go('/search/relevance/asc/RMArchiv?category='+category);await count('[data-catalog-game="3794"],[data-catalog-game="3795"]',0);await layout();
+    }
+    await go('/games/3794');await contains('RMArchiv-QA-TEST-570 GAME');
     continue;
    }
    // Discovery / catalogue parity / share / related / gallery: ordinary archive remains public.
    await go('/');await excludes('RMArchiv-QA-TEST-570 GAME');await excludes('RMArchiv-QA-TEST-581 VOTE ONLY');
    await excludes('Historical synthetic shout');await layout();
+   await go('/games');await count('[data-catalog-game="3794"],[data-catalog-game="3795"]',0);await count('[data-catalog-game="'+c.publicGame+'"]',1);
    await go('/games?letter=F&file_available=1&view=list');
    const catalogIds=()=>page.locator('[data-catalog-game]').evaluateAll(es=>es.map(e=>Number(e.dataset.catalogGame)));
    const listIds=await catalogIds();assert.deepEqual(listIds,[c.publicGame]);await layout();
@@ -121,7 +145,7 @@ let stage='setup';
    await go('/developer/2579',owner?200:404);
    if(owner){await contains('RMArchiv-QA-TEST-570 TEAM');await layout();}
    await go('/developer/'+c.publicDeveloper);await contains('MoonForgeFixture');
-   // Exact and fuzzy discovery; staff web search is role-scoped, public API never exposes QA.
+   // Exact and fuzzy public discovery; staff archive is the separate QA entry point.
    for(const [category,term,id] of [['games','FrowFixture',c.publicGame],['developers','MoonForgeFixture',c.publicDeveloper]]){
     const hits=JSON.parse(await request('/ac_search_new/'+term+'?category='+category));
     assert.ok(hits.some(x=>Number(x.id)===id));
@@ -135,7 +159,14 @@ let stage='setup';
    }
    for(const [category,id] of [['games',3794],['developers',2579]]){
     const hits=JSON.parse(await request('/ac_search_new/RMArchiv?category='+category));
-    assert.equal(hits.some(x=>Number(x.id)===id),owner);
+    assert.equal(hits.some(x=>Number(x.id)===id),false);
+   }
+   await go('/staff/archive',owner?200:404);
+   if(owner){
+    await count('[data-staff-game="3794"],[data-staff-game="3795"]',2);
+    await count('[data-staff-developer="2579"],[data-staff-developer="2580"]',2);
+    await count('[data-staff-game="'+c.publicGame+'"]',0);
+    await layout();
    }
    // API boundary tested once per role, avoiding cross-role shared rate-limit exhaustion.
    if(locale==='de'){

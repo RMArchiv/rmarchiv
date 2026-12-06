@@ -43,8 +43,7 @@ final class SearchAliases
                 $developer->selectRaw('1')->from('developer')
                     ->whereColumn('developer.id', 'sa.developer_id')
                     ->whereNull('developer.deleted_at')
-                    ->when(!DeveloperVisibility::allowsInternalQa(auth()->user()),
-                        fn ($visible) => $visible->where('developer.internal_qa', 0));
+                    ->where('developer.internal_qa', 0);
             });
         }
 

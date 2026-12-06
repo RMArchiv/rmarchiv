@@ -10,7 +10,7 @@ class DeveloperController extends Controller
 {
     public function show($id)
     {
-        $developer = Developer::visibleTo(request()->user())->whereKey($id)->first();
+        $developer = Developer::visibleTo(null)->whereKey($id)->first();
         if (!$developer) {
             return response()->json(['message' => 'Developer not found.'], 404);
         }

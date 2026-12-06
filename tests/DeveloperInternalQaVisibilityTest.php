@@ -68,7 +68,8 @@ final class DeveloperInternalQaVisibilityTest extends TestCase
         $this->actingAs($member)->get('/developer/'.$qa)->assertNotFound();
         $this->actingAs($member)->get('/developer')->assertOk()->assertDontSee('Private QAVisibilityNeedle');
         $this->actingAs($owner)->get('/developer/'.$qa)->assertOk()->assertSee('Private QAVisibilityNeedle');
-        $this->actingAs($owner)->get('/developer')->assertOk()->assertSee('Private QAVisibilityNeedle');
+        $this->actingAs($owner)->get('/developer')->assertOk()->assertDontSee('Private QAVisibilityNeedle');
+        $this->get('/staff/archive')->assertOk()->assertSee('Private QAVisibilityNeedle')->assertDontSee('Public QAVisibilityFixture');
 
         // Normal category search and typo-tolerant search both use the same SQL boundary.
         auth()->logout();
@@ -77,7 +78,7 @@ final class DeveloperInternalQaVisibilityTest extends TestCase
         $this->get('/search/relevance/asc/QAVisibiltyNeedle?category=developers')->assertOk()->assertDontSee('Private QAVisibilityNeedle');
         $this->actingAs($member)->get('/search/relevance/asc/QAVisibilityNeedle?category=developers')->assertOk()->assertDontSee('Private QAVisibilityNeedle');
         $this->actingAs($member)->getJson('/ac_developer/QAVisibilityNeedle')->assertOk()->assertJsonMissing(['id' => $qa]);
-        $this->actingAs($owner)->get('/search/relevance/asc/QAVisibilityNeedle?category=developers')->assertOk()->assertSee('Private QAVisibilityNeedle');
+        $this->actingAs($owner)->get('/search/relevance/asc/QAVisibilityNeedle?category=developers')->assertOk()->assertDontSee('Private QAVisibilityNeedle');
         $this->actingAs($owner)->getJson('/ac_developer/QAVisibilityNeedle')->assertOk()->assertJsonFragment(['id' => $qa, 'value' => 'Private QAVisibilityNeedle']);
 
         // Legacy v1 single-resource, v3 list/detail and client list API.
@@ -91,10 +92,10 @@ final class DeveloperInternalQaVisibilityTest extends TestCase
         $this->actingAs($member)->getJson('/api/v3/developers')->assertOk()->assertJsonMissing(['id' => $qa]);
         $this->actingAs($member)->getJson('/api/v3/developers/'.$qa)->assertNotFound();
         $this->actingAs($member)->getJson('/api/client/developers')->assertOk()->assertJsonMissing(['id' => $qa]);
-        $this->actingAs($owner)->getJson('/api/developer/'.$qa)->assertOk();
-        $this->actingAs($owner)->getJson('/api/v3/developers')->assertOk()->assertJsonFragment(['id' => $qa]);
-        $this->actingAs($owner)->getJson('/api/v3/developers/'.$qa)->assertOk()->assertJsonPath('data.id', $qa);
-        $this->actingAs($owner)->getJson('/api/client/developers')->assertOk()->assertJsonFragment(['id' => $qa]);
+        $this->actingAs($owner)->getJson('/api/developer/'.$qa)->assertNotFound();
+        $this->actingAs($owner)->getJson('/api/v3/developers')->assertOk()->assertJsonMissing(['id' => $qa]);
+        $this->actingAs($owner)->getJson('/api/v3/developers/'.$qa)->assertNotFound();
+        $this->actingAs($owner)->getJson('/api/client/developers')->assertOk()->assertJsonMissing(['id' => $qa]);
 
         $this->assertDatabaseHas('developer', ['id' => $public, 'internal_qa' => 0]);
         $this->assertDatabaseHas('developer', ['id' => $qa, 'internal_qa' => 1]);

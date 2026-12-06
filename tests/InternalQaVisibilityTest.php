@@ -34,13 +34,15 @@ final class InternalQaVisibilityTest extends TestCase
                 // Search forms echo the search term, so use the result count/model
                 // for search and the title for catalog and autocomplete.
                 if ($path===$search) {
-                    $this->assertSame($staff ? 1 : 0, $response->viewData('games')->total());
-                } elseif ($staff) {
-                    $response->assertSee($title);
+                    $this->assertSame(0, $response->viewData('games')->total());
                 } else {
                     $response->assertDontSee($title);
                 }
             }
+            $archive=$this->get('/staff/archive?q='.$title);
+            if ($staff) $archive->assertOk()->assertSee('data-staff-game="'.$qa['game'].'"',false)->assertHeader('Cache-Control','no-store, private');
+            else $archive->assertNotFound();
+            $this->getJson('/ac_search_new/'.$title.'?category=games')->assertOk()->assertExactJson([]);
             $response=$this->get($detail);
             if ($staff) $response->assertOk()->assertSee($title)->assertHeader('Cache-Control','no-store, private');
             else $response->assertNotFound();

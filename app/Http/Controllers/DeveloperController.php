@@ -35,7 +35,7 @@ class DeveloperController extends Controller
             ->havingRaw('COUNT(DISTINCT games.id) > 0')
             ->orderBy($orderby, $direction)
             ->orderBy('developer.id');
-        $developer = DeveloperVisibility::apply($developer, DeveloperVisibility::allowsInternalQa(\Auth::user()))
+        $developer = DeveloperVisibility::apply($developer)
             ->paginate($rows);
 
         return view('developer.index', ['developer' => $developer, 'orderby' => $orderby, 'direction' => $direction]);
@@ -48,12 +48,17 @@ class DeveloperController extends Controller
         [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
         $games = Game::withCatalogRows()
             ->visibleTo(\Auth::user())
+            ->when(!$developer->internal_qa, fn ($query) => $query->where('games.internal_qa', 0))
             ->whereHas('developers', fn ($query) => $query->where('developer_id', $id)->whereNull('deleted_at'));
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate(20);
 
-        return view('developer.show', [
+        $response = response()->view('developer.show', [
             'games' => $games, 'orderby' => $orderby, 'direction' => $direction,
             'id' => $id, 'developer' => $developer,
         ]);
+        if ($developer->internal_qa) {
+            $response->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
+        }
+        return $response;
     }
 }
