@@ -35,7 +35,8 @@ const readSaves=page=>page.evaluate(async path=>{
     const req=r.request(),u=new URL(req.url());
     if(u.origin!==origin)return r.abort();
     if(u.pathname.startsWith('/mv-runtime/')&&!u.pathname.startsWith('/mv-runtime/'+f.file+'/'))return r.abort();
-    if(req.method()==='POST'&&['/login','/logout',saves+'/1',time+'start',time+'event',time+'close'].includes(u.pathname))return r.continue();
+    // The parent must complete the exact version-bound save-load handshake before MV boot.
+    if(req.method()==='POST'&&u.search===''&&['/login','/logout',saves,saves+'/1',time+'start',time+'event',time+'close'].includes(u.pathname))return r.continue();
     if(!['GET','HEAD'].includes(req.method()))return r.abort();
     return r.continue();
    });
@@ -51,19 +52,26 @@ const readSaves=page=>page.evaluate(async path=>{
    const press=async k=>{await page.keyboard.press(k,{delay:100});await sleep(100);};
    const launch=async()=>{
     stage=mode+' '+role+' launch';
-    const r=await page.goto(origin+base,{waitUntil:'domcontentloaded'});
+    const load=mode==='disabled'?null:page.waitForResponse(r=>{
+     const u=new URL(r.url());
+     return u.origin===origin&&u.pathname===saves&&u.search===''&&r.request().method()==='POST';
+    },{timeout:25000});
+    // Register before navigation so a fast handshake cannot escape observation.
+    const [r,loaded]=await Promise.all([page.goto(origin+base,{waitUntil:'domcontentloaded'}),load]);
     assert.equal(r.status(),mode==='disabled'?503:200);
     assert.match(r.headers()['cache-control'],/no-store/);
     if(mode==='disabled'){assert.equal(await page.locator('#mv-frame').count(),0);return null;}
+    stage=mode+' '+role+' save-load handshake';
+    assert.equal(loaded.status(),200,'Expected real version-bound save-load response');
     const iframe=page.locator('#mv-frame');
     assert.equal(await iframe.getAttribute('sandbox'),'allow-scripts');
     const frame=await (await iframe.elementHandle()).contentFrame();
     currentFrame=frame;
     await frame.waitForFunction(()=>window.Utils?.RPGMAKER_NAME==='MV'&&window.Utils?.RPGMAKER_ENGINE==='community-1.3b'&&window.PIXI?.VERSION==='4.5.4',null,{timeout:25000});
+    await page.waitForFunction(()=>document.querySelector('#mv-frame')?.dataset.runtimeState==='initialized',null,{timeout:15000});
     stage=mode+' '+role+' real title';
     await scene(frame,'Scene_Title');
     await frame.waitForFunction(()=>SceneManager._scene._commandWindow?.isOpenAndActive(),null,{timeout:12000});
-    await page.waitForFunction(()=>document.querySelector('#mv-frame')?.dataset.runtimeState==='initialized');
     assert.equal(await frame.evaluate(()=>Graphics.isWebGL()),false,'Expected genuine MV canvas renderer');
     const first=await frame.evaluate(()=>Graphics.frameCount);
     await frame.waitForFunction(n=>Graphics.frameCount>n+3,first);
