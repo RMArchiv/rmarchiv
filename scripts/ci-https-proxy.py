@@ -1,11 +1,38 @@
 """Disposable CI-only loopback TLS proxy. Never forward to external hosts."""
+import hashlib
 import http.client
 import http.server
+import json
 import os
+import re
 import ssl
 import sys
 
 HOST = "dev.rmarchiv.de:8443"
+MV_CLOSE = re.compile(r"/playtime/data/mv/[1-9][0-9]*/close")
+SESSION_KEY = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+receipt_fd = None
+
+
+def record_mv_close(path, method, body, status, response):
+    # A browser context can lose request-body observation when its tab is gone.
+    # Record only a hash of the synthetic key after the real backend accepted
+    # the close. Never store headers, capabilities, credentials or body bytes.
+    if method != "POST" or not MV_CLOSE.fullmatch(path) or status != 200:
+        return
+    try:
+        key = json.loads(body)["session_key"]
+        data = json.loads(response)["data"]
+        if not isinstance(key, str) or not SESSION_KEY.fullmatch(key):
+            return
+        if data["session_key"] != key or data["state"] != "ended":
+            return
+    except (ValueError, KeyError, TypeError):
+        return
+    receipt = hashlib.sha256(key.encode("ascii")).hexdigest().encode("ascii") + b"\n"
+    if receipt_fd is None or os.write(receipt_fd, receipt) != len(receipt):
+        raise RuntimeError("Cannot write isolated terminal receipt")
+
 
 class Proxy(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_):
@@ -37,6 +64,7 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             if terminal:
                 print(f"CI terminal close backend HTTP {response.status}", flush=True)
             data = response.read()
+            record_mv_close(self.path, self.command, body, response.status, data)
             self.send_response(response.status)
             for key, value in response.getheaders():
                 if key.lower() not in {"connection", "transfer-encoding", "content-length"}:
@@ -52,8 +80,12 @@ class Proxy(http.server.BaseHTTPRequestHandler):
     do_GET = do_POST = do_HEAD = forward
 
 if __name__ == "__main__":
-    if os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RMARCHIV_TEST_ISOLATED") != "1":
+    if (os.environ.get("GITHUB_ACTIONS") != "true"
+            or os.environ.get("RMARCHIV_TEST_ISOLATED") != "1"
+            or not os.environ.get("RUNNER_TEMP")):
         sys.exit("Only disposable CI may start this proxy.")
+    receipt_fd = os.open(os.path.join(os.environ["RUNNER_TEMP"], "rm-mv-close-receipts"),
+                         os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND, 0o600)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 8443), Proxy)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(sys.argv[1], sys.argv[2])

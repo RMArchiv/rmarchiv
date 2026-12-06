@@ -393,7 +393,7 @@ jobs:
           done
           php scripts/ci-mv-fixture.php verify
           php scripts/ci-mv-fixture.php cleanup
-          rm -f "$RUNNER_TEMP/rm-mv-proof.json"
+          rm -f "$RUNNER_TEMP/rm-mv-proof.json" "$RUNNER_TEMP/rm-mv-close-receipts"
           # Both independent runtime probes must pass. Preserve a Legacy failure
           # while allowing the isolated MV adapter to produce its own evidence.
           test "$legacy_status" = 0

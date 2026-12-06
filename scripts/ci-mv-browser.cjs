@@ -10,6 +10,9 @@ const mode=process.argv[3];
 assert.ok(['disabled','off','on'].includes(mode));
 const pin=createHash('sha256').update(new X509Certificate(fs.readFileSync(process.env.RMARCHIV_CI_TLS_CERT)).publicKey.export({type:'spki',format:'der'})).digest('base64');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const closeReceiptFile=require('node:path').join(process.env.RUNNER_TEMP,'rm-mv-close-receipts');
+const proxyClosed=key=>fs.readFileSync(closeReceiptFile,'ascii').split('\n')
+ .includes(createHash('sha256').update(key).digest('hex'));
 // All traffic must use the Chromium loopback proxy/pinned TLS, never APIRequestContext.
 const request=(page,path,method='GET',headers={},body=null)=>page.evaluate(async({path,method,headers,body})=>{
  if(new URL(path,location.origin).origin!==location.origin)throw Error('origin');
@@ -214,19 +217,18 @@ let stage='setup';
     stage='admin native tab browser disposal';
     // Browser-native unload: no synthetic events, no direct test close mutation.
     const closed=popup.waitForEvent('close',{timeout:15000});
-    assert.ok(!closeKeys.has(tab.body.session_key),'Tab already sent a terminal request before native disposal');
+    assert.ok(!proxyClosed(tab.body.session_key),'Tab already reached backend terminal close before native disposal');
     await popup.evaluate(()=>{setTimeout(()=>window.close(),50);});
     await closed;
     assert.ok(popup.isClosed()&&!page.isClosed());
     await page.bringToFront();
-    // Chromium's native beacon can outlive the popup and its observation on
-    // the context may arrive after the server receipt. Allow bounded delivery
-    // without generating a close request or granting any unconfirmed time.
-    // Wait for the context independently of the server replay. Polling a POST
-    // every 400ms could itself exceed the production 12/min start limit.
-    stage='admin native tab request observation';
+    // The real TLS loopback proxy records the exact accepted terminal request
+    // even if Chromium discards the closed page's request-body observation.
+    // Poll only the private receipt, not the rate-limited POST endpoint.
+    stage='admin native tab proxy close receipt';
     const deadline=Date.now()+10000;
-    while(!closeKeys.has(tab.body.session_key)&&Date.now()<deadline)await sleep(250);
+    while(!proxyClosed(tab.body.session_key)&&Date.now()<deadline)await sleep(250);
+    assert.ok(proxyClosed(tab.body.session_key),'No accepted exact native close at loopback proxy');
     stage='admin native tab terminal replay delivery';
     let terminal;
     // At most three idempotent reads through the original start contract.
@@ -240,8 +242,9 @@ let stage='setup';
     }
     stage='admin native tab exact terminal receipt';
     exactTerminal(terminal,tab.heartbeat);
-    stage='admin native tab context request observed';
-    assert.ok(closeKeys.has(tab.body.session_key),'Native unload close for exact session not observed');
+    stage='admin native tab independent receipt';
+    assert.ok(proxyClosed(tab.body.session_key),'Native close receipt disappeared');
+    console.log('MV native tab context body observed: '+(closeKeys.has(tab.body.session_key)?'yes':'no')+' (proxy and server authoritative)');
     record('tab-close',terminal);
     console.log('MV sandbox native tab close: terminal server replay and zero-credit tail PASS');
     const runtime=await page.locator('#mv-frame').getAttribute('src');
