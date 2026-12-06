@@ -9,11 +9,11 @@
         <div class="row">
             <style>
                 .rm-easyrpg { --control-color: #b6c4d6; --controls-size: clamp(2.5rem, 9vw, 4.5rem); min-width:0; }
-                .rm-easyrpg #viewport { position:relative; background:#000; touch-action:none; min-width:0; overflow:hidden; }
+                .rm-easyrpg #viewport { position:relative; width:100%; aspect-ratio:4 / 3; background:#000; touch-action:none; min-width:0; overflow:hidden; }
                 .rm-easyrpg #viewport:fullscreen { display:grid; place-items:center; width:100%; height:100%; }
                 .rm-easyrpg .unselectable { -webkit-touch-callout:none; user-select:none; }
                 .rm-easyrpg #status { overflow-wrap:anywhere; }
-                .rm-easyrpg #canvas { display:block; width:100%; max-width:100%; height:auto; border:0; image-rendering:pixelated; image-rendering:crisp-edges; }
+                .rm-easyrpg #canvas { display:block; width:100%; max-width:100%; height:100%; object-fit:contain; border:0; image-rendering:pixelated; image-rendering:crisp-edges; }
                 .rm-easyrpg #viewport:fullscreen #canvas { width:100%; height:100%; object-fit:contain; }
                 .rm-easyrpg #dpad,.rm-easyrpg #apad { position:absolute; bottom:.5rem; touch-action:none; }
                 .rm-easyrpg #dpad { left:.5rem; }

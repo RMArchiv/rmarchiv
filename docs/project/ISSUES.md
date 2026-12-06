@@ -529,3 +529,9 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 ## 2026-12-06 — Korrektur Spielzeit-Browser-Sollwerte
 
 - CI 47655692271 / `011d1cb`: Root cause `98 !== 46` war unvollständige Test-Erwartung, nicht falsche Spielzeit. Die Overview-Abfrage enthält drei EasyRPG-, fünf Jahresrückblick- und zwei Legacy-Sessions. Neuer exakter Sollwert-Builder verifiziert alle zehn Rows inklusive User/Version/Status/Sequenz/Sekunden und leitet per-User/per-file Summen ab. Browser prüft außerdem manuelle Game-Zeit, automatische Game-Zeit und File-Totals im Korrekturformular, inklusive stale-revision 409. Neue Remote-CI ausstehend; #597/#600 bleiben offen.
+
+
+## 2026-12-06 — #644 nach spontaner 0px-Canvas-Regression wieder geöffnet
+
+- CI 47658439083 (`25942ece`) scheiterte vor #597/#600 in `ci-resume-browser.cjs:172`. Der echte Save-/Map-Load und Draw-Calls waren vorhanden; diagnostizierter `#viewport` und `#canvas` hatten aber 0px Höhe (Backing 1182×0). Damit ist die frühere spontane Canvas-Sichtbarkeitsstörung tatsächlich wieder aufgetreten; #644 wurde gemäß Close-Notiz reopened.
+- Root cause: kein explizites Seitenverhältnis/keine Höhe am Player-Viewport und `height:auto` am Canvas. CSS gibt dem RPG2000-Viewport jetzt 4:3-Geometrie und dem Canvas 100%-Höhe mit contain; Resume-Browser fordert positive Layout-Geometrie vor Engine-Boot. Keine Test-Workarounds oder gelockerten Screenshot-/Frame-/Pixelchecks. Neue Gesamt-CI ausstehend.

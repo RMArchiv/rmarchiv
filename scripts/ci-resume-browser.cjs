@@ -118,6 +118,11 @@ const privateHeaders=response=>{
                 await page.locator('[data-resume-session-notice]').waitFor({state:'visible',timeout:15000});
                 assert.equal(await page.locator('[data-resume-session-notice]').count(),1);
                 assert.equal(await page.locator('link[rel=canonical]').count(),0);
+                await page.waitForFunction(()=>{
+                    const viewport=document.getElementById('viewport');
+                    const canvas=document.getElementById('canvas');
+                    return viewport?.getBoundingClientRect().height>0 && canvas?.getBoundingClientRect().height>0;
+                },{}, {timeout:10000});
                 await page.waitForFunction(()=>typeof FS!=='undefined'&&typeof Module!=='undefined'&&Module.calledRun
                     &&document.getElementById('rm-easyrpg-resume')&&!document.getElementById('rm-easyrpg-resume').hasAttribute('data-save'),{},{timeout:30000});
                 const proof=await page.evaluate(async()=>{
