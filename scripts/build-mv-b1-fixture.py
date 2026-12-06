@@ -101,8 +101,8 @@ add("js/main.js", member(core, prefix + "js/main.js"))
 add("js/plugins.js", "var $plugins = [];\n")
 # The independently licensed upstream versions expose different global names.
 # Only namespace aliases; no simulated or overridden engine methods.
-add("js/library-names.js", "PIXI.tilemap = pixi_tilemap;\nvar makeVideoPlayableInline = enableInlineVideo;\n")
-scripts = ["libs/pixi.js", "libs/pixi-tilemap.js", "libs/fpsmeter.js", "libs/lz-string.js",
+add("js/library-names.js", "PIXI.tilemap = pixi_tilemap;\nPIXI.extras.PictureTilingSprite = PIXI.picture.TilingSprite;\nvar makeVideoPlayableInline = enableInlineVideo;\n")
+scripts = ["libs/pixi.js", "libs/pixi-tilemap.js", "libs/pixi-picture.js", "libs/fpsmeter.js", "libs/lz-string.js",
            "libs/iphone-inline-video.js", "library-names.js"] + [m + ".js" for m in modules] + ["plugins.js", "main.js"]
 add("index.html", '<!doctype html><html><head><meta charset="utf-8"><title>RMArchiv B1</title>'
     '<style>body{background:#101820;margin:0} @font-face{font-family:GameFont;src:local("Liberation Sans")}</style>'

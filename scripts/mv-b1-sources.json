@@ -31,6 +31,18 @@
       "file": "pixi-tilemap.js"
     },
     {
+      "name": "pixi-picture",
+      "version": "1.2.1",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "sha256": "18c7857560c9078124b4dd7e7cf3aacc0ad10b600f71a3fd8ec3eb37eda002eb",
+      "url": "https://registry.npmjs.org/pixi-picture/-/pixi-picture-1.2.1.tgz",
+      "member": "bin/pixi-picture.js",
+      "file": "pixi-picture.js"
+    },
+    {
       "name": "fpsmeter",
       "version": "0.3.1",
       "license": "MIT",
