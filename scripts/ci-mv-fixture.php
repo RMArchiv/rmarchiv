@@ -76,6 +76,10 @@ window.onload=async()=>{
     const context=canvas.getContext('2d');
     function draw(){Graphics.frameCount++;context.fillStyle='#267b42';context.fillRect(0,0,160,90);requestAnimationFrame(draw);}
     draw();
+    // Real uncaught JavaScript exception in the sandbox, not a forged message or DOM event.
+    canvas.addEventListener('keydown',event=>{
+        if(event.isTrusted && event.key==='F8') setTimeout(()=>{throw new Error('Synthetic runtime failure');},0);
+    });
     document.getElementById('fixture-state').textContent=JSON.stringify({checks,asset});
     document.getElementById('fixture-save').textContent=StorageManager.loadFromWebStorage(2)||'empty';
     document.getElementById('fixture-save-button').addEventListener('click',()=>{
@@ -105,16 +109,30 @@ JS);
         echo "MV adapter flag-off zero saves and sessions PASS.\n";
     } else {
         $proof=json_decode(file_get_contents(getenv('RUNNER_TEMP').'/rm-mv-proof.json'),true,512,JSON_THROW_ON_ERROR);
-        requireMv($saves->count()===1&&$sessions->count()===1,'Expected only admin data after member erasure.');
+        requireMv($saves->count()===1&&$sessions->count()===3,'Expected only admin save and three terminal sessions after member erasure.');
         $save=$saves->where('user_id',$f['accounts']['admin']['id'])->where('slot_id',2)->first();
         requireMv($save && hash_equals($proof['hash'],hash('sha256',$save->save_data)),'MV save bytes mismatch.');
-        $session=$sessions->where('user_id',$f['accounts']['admin']['id'])->where('session_key',$proof['key'])->first();
+        $session=(clone $sessions)->where('user_id',$f['accounts']['admin']['id'])->where('session_key',$proof['key'])->first();
         requireMv($session && $session->state==='ended' && (int)$session->seconds===$proof['seconds']
             && (int)$session->last_sequence===$proof['sequence'] && $proof['seconds']>=14,'MV terminal receipt mismatch.');
         $sum=DB::table('play_session_credits')->where('session_id',$session->id)->selectRaw('SUM(end_epoch-start_epoch) AS total')->first();
         requireMv((int)$sum->total===$proof['seconds'],'MV credit receipt mismatch.');
         requireMv(!DB::table('play_sessions')->where('user_id',$f['accounts']['member']['id'])->exists(),'Erased member session remains.');
+        requireMv(array_column($proof['lifecycle'],'kind')===['runtime-fault','tab-close'],'Missing lifecycle proof.');
+        $keys=[$proof['key']];
+        foreach ($proof['lifecycle'] as $entry) {
+            requireMv(!in_array($entry['key'],$keys,true),'Lifecycle key reused.');
+            $keys[]=$entry['key'];
+            $terminal=(clone $sessions)->where('user_id',$f['accounts']['admin']['id'])->where('session_key',$entry['key'])->first();
+            requireMv($terminal && $terminal->state==='ended' && $terminal->last_event==='end'
+                && (int)$terminal->seconds===$entry['seconds'] && $entry['seconds']>=14
+                && (int)$terminal->last_sequence===$entry['sequence'] && $entry['sequence']===2,'Lifecycle terminal receipt mismatch.');
+            $credits=DB::table('play_session_credits')->where('session_id',$terminal->id)->get();
+            requireMv($credits->count()===1 && (int)$credits[0]->sequence===1
+                && (int)$credits[0]->end_epoch-(int)$credits[0]->start_epoch===$entry['seconds'],'Unconfirmed lifecycle tail credited.');
+        }
         echo "MV adapter persisted exact admin save and terminal credits, member erased and stale bridge refused PASS.\n";
+        echo "MV sandbox runtime error and native tab close: exact terminal rows, single heartbeat interval each, zero tail credit PASS.\n";
     }
 } elseif ($mode==='cleanup') {
     $f=json_decode(file_get_contents($manifest),true,512,JSON_THROW_ON_ERROR);

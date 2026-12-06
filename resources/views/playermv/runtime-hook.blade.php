@@ -57,6 +57,7 @@
             // Hints only: this hook shares an untrusted realm with the archived game.
             // No website credentials, API paths, key values or activity timestamps are sent.
             let lastInput = -Infinity, lastFrame = null, lastFrameChange = -Infinity;
+            let terminal = false;
             const running = () => {
                 const scene = window.SceneManager?._scene;
                 const graphics = window.Graphics;
@@ -65,15 +66,26 @@
             };
             for (const type of ['pointerdown','touchstart','keydown']) {
                 window.addEventListener(type, event => {
-                    if (event.isTrusted && !document.hidden && document.hasFocus() && running()) lastInput=performance.now();
+                    if (!terminal && event.isTrusted && !document.hidden && document.hasFocus() && running()) lastInput=performance.now();
                 }, {capture:true,passive:true});
             }
-            const reset = () => {lastInput=-Infinity; send({type:'playtime-pulse',active:false});};
+            const reset = () => {lastInput=-Infinity; if (!terminal) send({type:'playtime-pulse',active:false});};
+            // An observable runtime fault is terminal, not a credit-bearing pause.
+            // The sandbox can signal failure only for its own launch.
+            const terminate = () => {
+                if (terminal) return;
+                terminal=true;
+                lastInput=-Infinity;
+                send({type:'runtime-failed'});
+            };
             window.addEventListener('blur',reset);
             document.addEventListener('visibilitychange',reset);
             window.addEventListener('pagehide',reset);
-            window.addEventListener('error',reset);
+            window.addEventListener('error',terminate);
+            window.addEventListener('unhandledrejection',terminate);
+            document.addEventListener('webglcontextlost',terminate,true);
             setInterval(() => {
+                if (terminal) return;
                 const now=performance.now();
                 let active=false;
                 try {

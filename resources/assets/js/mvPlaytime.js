@@ -40,6 +40,7 @@ function setup() {
         void client.tick(signal.eligible(now,focus));
         if (['off','stopped','failed'].includes(client.state)) button.disabled=!available();
     }
+    frame.addEventListener('rm-mv-runtime-failed',fail);
     document.addEventListener('visibilitychange',pause);
     window.addEventListener('blur',pause);
     window.addEventListener('offline',fail);

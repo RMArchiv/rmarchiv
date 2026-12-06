@@ -45,18 +45,18 @@ let stage='setup';
    await page.locator('#password').fill(f.password);
    await Promise.all([page.waitForNavigation(),page.locator('form[action$="/login"] button[type=submit]').click()]);
    stage=mode+' '+role+' launch';
-   const launch=async()=>{
-    const r=await page.goto(origin+base,{waitUntil:'domcontentloaded'});
+   const launch=async(target=page)=>{
+    const r=await target.goto(origin+base,{waitUntil:'domcontentloaded'});
     assert.equal(r.status(),mode==='disabled'?503:200);
     assert.match(r.headers()['cache-control'],/no-store/);
-    if(mode==='disabled'){assert.equal(await page.locator('#mv-frame').count(),0);return;}
-    assert.equal(await page.locator('#mv-frame').getAttribute('sandbox'),'allow-scripts');
-    const frame=page.frameLocator('#mv-frame');
+    if(mode==='disabled'){assert.equal(await target.locator('#mv-frame').count(),0);return;}
+    assert.equal(await target.locator('#mv-frame').getAttribute('sandbox'),'allow-scripts');
+    const frame=target.frameLocator('#mv-frame');
     await frame.locator('#fixture-state').filter({hasText:'synthetic'}).waitFor({timeout:20000});
     assert.deepEqual(JSON.parse(await frame.locator('#fixture-state').textContent()),{checks:{parent:'blocked',cookie:'blocked',storage:'blocked',indexedDB:'blocked',network:'blocked'},asset:{value:'synthetic'}});
-    await page.waitForFunction(()=>document.querySelector('#mv-frame')?.dataset.runtimeState==='initialized');
+    await target.waitForFunction(()=>document.querySelector('#mv-frame')?.dataset.runtimeState==='initialized');
     assert.equal(await frame.locator('#fixture-state').evaluate(n=>getComputedStyle(n).color),'rgb(0, 100, 0)');
-    assert.equal(await page.locator('#fixture-state').count(),0);
+    assert.equal(await target.locator('#fixture-state').count(),0);
     const n=await frame.locator('#fixture-canvas').evaluate(()=>Graphics.frameCount);
     await frame.locator('#fixture-canvas').evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     assert.ok(await frame.locator('#fixture-canvas').evaluate(()=>Graphics.frameCount)>n);
@@ -139,13 +139,94 @@ let stage='setup';
     // New launch has the new generation and reads an empty save map.
     await member.page.reload();
     await member.page.frameLocator('#mv-frame').locator('#fixture-save').filter({hasText:'empty'}).waitFor({timeout:20000});
+    // Separate actual sandbox sessions after the original two-account save/erase proof.
+    const lifecycle=[];
+    const observeOn=(target,kind,event)=>target.waitForResponse(r=>new URL(r.url()).pathname===time+kind&&r.request().method()==='POST'&&(!event||r.request().postDataJSON().event===event),{timeout:25000});
+    const armLifecycle=async(target)=>{
+     const activeFrame=await launch(target);
+     const controls=target.locator('[data-mv-playtime]');
+     await target.bringToFront();
+     await controls.locator('button').click();
+     await target.waitForFunction(()=>{const p=document.querySelector('[data-mv-playtime]');return p?.querySelector('[role=status]')?.textContent===p?.dataset.waitingLabel;});
+     const canvas=activeFrame.locator('#fixture-canvas');
+     const startPending=observeOn(target,'start');
+     await canvas.click();
+     await target.waitForFunction(()=>document.hasFocus()&&!document.hidden&&document.activeElement===document.getElementById('mv-frame'));
+     assert.equal(await canvas.evaluate(n=>document.hasFocus()&&!document.hidden&&document.activeElement===n),true);
+     await canvas.press('ArrowRight');
+     const response=await startPending;
+     assert.equal(response.status(),200);
+     const body=response.request().postDataJSON();
+     const initial=(await response.json()).data;
+     assert.equal(initial.state,'active');assert.equal(initial.seconds,0);
+     const heartbeatResponse=await observeOn(target,'event','heartbeat');
+     assert.equal(heartbeatResponse.status(),200);
+     const heartbeat=(await heartbeatResponse.json()).data;
+     assert.equal(heartbeat.session_key,initial.session_key);
+     assert.equal(heartbeat.sequence,1);
+     assert.ok(heartbeat.seconds>=14&&heartbeat.seconds<=25);
+     const c=await controls.evaluate(p=>({ticket:p.dataset.ticket,bridge:p.dataset.channel,csrf:p.dataset.csrf}));
+     return {canvas,controls,body,heartbeat,headers:{'X-MV-Ticket':c.ticket,'X-MV-Bridge':c.bridge,'X-CSRF-TOKEN':c.csrf}};
+    };
+    const exactTerminal=(terminal,heartbeat)=>{
+     assert.equal(terminal.session_key,heartbeat.session_key);
+     assert.equal(terminal.state,'ended');
+     assert.equal(terminal.seconds,heartbeat.seconds,'Runtime termination must not credit the unconfirmed tail');
+     assert.equal(terminal.sequence,heartbeat.sequence+1);
+    };
+    const record=(kind,terminal)=>lifecycle.push({kind,key:terminal.session_key,seconds:terminal.seconds,sequence:terminal.sequence});
+    stage='admin sandbox observable runtime failure';
+    const fault=await armLifecycle(page);
+    await sleep(2200);
+    const faultClosing=observeOn(page,'close');
+    await fault.canvas.press('F8');
+    const faultResponse=await faultClosing;
+    assert.equal(faultResponse.status(),200);
+    const faultTerminal=(await faultResponse.json()).data;
+    exactTerminal(faultTerminal,fault.heartbeat);
+    await state('failed');
+    assert.equal(await page.locator('#mv-frame').getAttribute('data-runtime-state'),'failed');
+    await page.waitForFunction(()=>document.querySelector('[data-mv-playtime] button').disabled);
+    const faultCount=requests.length;
+    await fault.canvas.press('ArrowRight');await sleep(2200);
+    assert.equal(requests.length,faultCount,'Failed runtime must not resume or restart');
+    assert.deepEqual((await request(page,time+'start','POST',fault.headers,JSON.stringify(fault.body))).data.data,faultTerminal);
+    assert.equal((await request(page,time+'event','POST',fault.headers,JSON.stringify({session_key:fault.body.session_key,generation:fault.body.generation,sequence:faultTerminal.sequence+1,event:'heartbeat'}))).status,409);
+    record('runtime-fault',faultTerminal);
+    console.log('MV sandbox observable uncaught runtime error: zero-credit terminal receipt and no restart PASS');
+    stage='admin native tab close';
+    const opening=ctx.waitForEvent('page');
+    await page.evaluate(()=>{window.open('about:blank','_blank');});
+    const popup=await opening;
+    assert.equal(await popup.opener(),page);
+    const tab=await armLifecycle(popup);
+    await sleep(2200);
+    // Browser-native unload: no synthetic events, no direct test close mutation.
+    const closed=popup.waitForEvent('close',{timeout:15000});
+    const countBefore=requests.filter(p=>p===time+'close').length;
+    await popup.evaluate(()=>{setTimeout(()=>window.close(),50);});
+    await closed;
+    assert.ok(popup.isClosed()&&!page.isClosed());
+    await page.bringToFront();
+    let terminal;
+    for(let i=0;i<8;i++){
+     const replay=await request(page,time+'start','POST',tab.headers,JSON.stringify(tab.body));
+     assert.equal(replay.status,200);
+     terminal=replay.data.data;
+     if(terminal.state==='ended')break;
+     await sleep(400);
+    }
+    exactTerminal(terminal,tab.heartbeat);
+    assert.ok(requests.filter(p=>p===time+'close').length>countBefore,'Native unload close not observed');
+    record('tab-close',terminal);
+    console.log('MV sandbox native tab close: terminal server replay and zero-credit tail PASS');
     const runtime=await page.locator('#mv-frame').getAttribute('src');
     const logout=page.waitForResponse(r=>new URL(r.url()).pathname==='/logout'&&r.request().method()==='POST');
     await page.locator('form[action$="/logout"]').evaluate(form=>form.requestSubmit());
     assert.equal((await logout).status(),302);
     await page.waitForURL(origin+'/');
     assert.equal((await request(page,runtime)).status,404);
-    fs.writeFileSync(process.argv[4],JSON.stringify({hash:createHash('sha256').update(saved).digest('hex'),key:receipt.session_key,seconds:receipt.seconds,sequence:receipt.sequence}),{flag:'wx',mode:0o600});
+    fs.writeFileSync(process.argv[4],JSON.stringify({hash:createHash('sha256').update(saved).digest('hex'),key:receipt.session_key,seconds:receipt.seconds,sequence:receipt.sequence,lifecycle}),{flag:'wx',mode:0o600});
    }
    console.log(role+': original synthetic MV adapter, isolated browser start, save/reload and opt-in tracking PASS (not actual MV engine)');
   }

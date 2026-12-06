@@ -46,7 +46,12 @@
     let loaded = false;
     let pending = 0;
     let queue = Promise.resolve();
-    const failRuntime = () => { frame.dataset.runtimeState = 'failed'; status.textContent = errors[1]; };
+    const failRuntime = () => {
+        if (frame.dataset.runtimeState === 'failed') return;
+        frame.dataset.runtimeState = 'failed';
+        status.textContent = errors[1];
+        frame.dispatchEvent(new Event('rm-mv-runtime-failed'));
+    };
     const timeout = setTimeout(failRuntime, 30000);
     frame.addEventListener('load', () => { if (frame.dataset.runtimeState === 'initialized') failRuntime(); });
     const reply = (data) => frame.contentWindow.postMessage({channel, ...data}, '*');
@@ -71,7 +76,7 @@
             clearTimeout(timeout);
             if (frame.dataset.runtimeState !== 'failed') frame.dataset.runtimeState = 'initialized';
             if (frame.dataset.runtimeState === 'initialized') status.textContent = '';
-        } else if (message.type === 'init-failed') {
+        } else if (message.type === 'init-failed' || (message.type === 'runtime-failed' && Object.keys(message).length === 2)) {
             clearTimeout(timeout);
             failRuntime();
         } else if (message.type === 'save') {
