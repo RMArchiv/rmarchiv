@@ -699,3 +699,5 @@ Realer isolierter 11.2.2 → 13.0.2 Wechsel ohne Systemtabellenupgrade reproduzi
 #615: isolierter MariaDB-Job 146183803464 / 47681638365 grün (kalte Kopie, Clone-Reparatur, vollständiger Restore, unveränderte Quelle und alter Rollback); #691/#692 geschlossen. #617: dedizierter historischer Browserjob erweitert um Home/Katalogparität, echten synthetischen ZIP-Hash/HEAD-Grenzen, reversible Owner-Aktionen, scoped axe/No-JS. #696 dokumentiert widersprüchliche historische Owner-Kataloganforderung gegenüber akzeptierter Staff-Web-Sichtbarkeit; bestehender Vertrag bleibt unverändert. Gesamt-CI noch ausstehend. Live-Wartung/-Transfer weiterhin gesperrt.
 
 - #697: Historischer CI-Setup-Lauf 47683115277 las Artisan-Ausgabe zweimal. Vorschau puffert Ausgabe einmal, Setup/Verify prüfen zusätzlich Fixture-Datei als Erfolgskriterium. Nur isolierte CI; keine DEV-Wartung oder Klassifikation.
+
+- #698: 47683584918 bestätigte historische Vorher-Probe und isolierte Überführung inkl. unveränderter Bytes/Audit/Idempotenz. Die anschließende Owner-Ansicht (320px Modern) scheiterte; getrennte Geometrie- und axe-Diagnostik zur Ursachenklärung ergänzt.

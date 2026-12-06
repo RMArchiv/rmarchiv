@@ -41,15 +41,16 @@ let stage='setup';
      await page.setViewportSize({width,height:900});
      await page.locator('#rm-theme-footer').selectOption(theme);
      await page.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
-     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),stage+' '+width+' '+theme);
+     const geometry=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('main *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,8).map(e=>({tag:e.tagName,cls:String(e.className),right:Math.round(e.getBoundingClientRect().right)}))}));
+     assert.ok(geometry.document<=geometry.viewport+1,stage+' overflow '+width+' '+theme+' '+JSON.stringify(geometry));
      assert.ok(!(await main()).includes('@props('),stage+' raw props');
      counts.layouts++;
      if(locale==='de'&&[320,1440].includes(width)&&(
       stage.endsWith('/games/'+c.publicGame)||stage.endsWith('/library/games/3795')||
       stage.endsWith('/playtime/game/3795')||stage.endsWith('/lists/'+c.ownerId+'/show/15'))){
       await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
-      const violations=await page.evaluate(async()=> (await axe.run('main',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>v.id));
-      assert.deepEqual(violations,[],stage+' '+width+' '+theme);counts.audits++;
+      const violations=await page.evaluate(async()=> (await axe.run('main',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})));
+      assert.equal(violations.length,0,stage+' axe '+width+' '+theme+' '+JSON.stringify(violations));counts.audits++;
      }
     }
    };
