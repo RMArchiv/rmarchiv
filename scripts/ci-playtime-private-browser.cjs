@@ -7,16 +7,29 @@ const {X509Certificate,createHash}=require('node:crypto');
 const origin='https://dev.rmarchiv.de:8443';
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.RMARCHIV_TEST_ISOLATED!=='1'||process.env.APP_URL!==origin)throw new Error('Disposable CI only.');
 const fixture=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
-const proof=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
+const expected=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
 const cert=new X509Certificate(fs.readFileSync(process.env.RMARCHIV_CI_TLS_CERT));
 const pin=createHash('sha256').update(cert.publicKey.export({type:'spki',format:'der'})).digest('base64');
 const locales={de:'de-DE',en:'en-US',es:'es-ES'};
 const manual={member:3723,admin:1800};
-const automatic=Object.fromEntries(['member','admin'].map(role=>[
- role,proof.filter(entry=>entry.role===role).reduce((sum,entry)=>sum+entry.seconds,0)
-]));
-if(!fixture.accounts?.member?.email||!fixture.accounts?.admin?.email||!Number.isInteger(fixture.game)
- ||!automatic.member||!automatic.admin)throw new Error('Incomplete exact synthetic fixture.');
+if(expected.game!==fixture.game||expected.sessions!==10||!expected.accounts
+ ||!Number.isInteger(expected.accounts.member)||!Number.isInteger(expected.accounts.admin)
+ ||!expected.accounts.member||!expected.accounts.admin)throw new Error('Incomplete exact synthetic overview evidence.');
+const automatic=expected.accounts;
+const automaticFiles=expected.files;
+if(!automaticFiles?.member||!automaticFiles?.admin
+ ||!fixture.accounts?.member?.email||!fixture.accounts?.admin?.email||!Number.isInteger(fixture.game))
+ throw new Error('Incomplete exact synthetic account/file fixture.');
+const assertFileTotals=async(page,role)=>{
+ const files=automaticFiles[role];
+ const rows=page.locator('[data-playtime-file]');
+ assert.equal(await rows.count(),Object.keys(files).length,role+' exact automatic file-total row count');
+ for(const [file,seconds] of Object.entries(files)){
+  const row=page.locator('[data-playtime-file="'+file+'"]');
+  assert.equal(await row.count(),1,role+' exact automatic file total '+file);
+  assert.equal(await row.getAttribute('data-playtime-file-seconds'),String(seconds),role+' automatic seconds for file '+file);
+ }
+};
 const storePath='/playtime/game/'+fixture.game+'/store';
 const privateResponse=response=>{
  assert.equal(response.headers()['x-rmarchiv-test-proxy'],'loopback-only');
@@ -68,6 +81,9 @@ const noOverflow=async(page,where)=>{
     assert.equal(await page.locator('html').getAttribute('lang'),locale);
     assert.equal(await page.locator('[data-playtime]').count(),1);
     assert.equal(await page.locator('[data-playtime-form]').count(),1);
+    assert.equal(await page.locator('[data-manual-total]').getAttribute('data-manual-total'),String(locale==='de'?0:manual[role]),role+' '+locale+' initial correction-form manual total');
+    assert.equal(await page.locator('[data-automatic-total]').getAttribute('data-automatic-total'),String(automatic[role]),role+' '+locale+' initial correction-form automatic total');
+    await assertFileTotals(page,role);
     assert.equal(await page.locator('link[rel=canonical]').count(),0);
     for(const field of ['hours','minutes','seconds']){
      assert.equal(await page.locator('label[for=playtime-'+field+']').count(),1);
@@ -86,6 +102,9 @@ const noOverflow=async(page,where)=>{
      assert.equal(saved.status(),302);privateResponse(saved);
      assert.equal(await page.locator('[data-playtime-saved]').count(),1);
      assert.equal(await page.locator('input[name=revision]').inputValue(),'1');
+     assert.equal(await page.locator('[data-manual-total]').getAttribute('data-manual-total'),String(manual[role]));
+     assert.equal(await page.locator('[data-automatic-total]').getAttribute('data-automatic-total'),String(automatic[role]));
+     await assertFileTotals(page,role);
      // A stale form must not overwrite the accepted value.
      await page.locator('input[name=revision]').evaluate(el=>{el.value='0';});
      await page.locator('#playtime-hours').fill('2');
@@ -96,6 +115,9 @@ const noOverflow=async(page,where)=>{
      assert.equal(conflict.status(),409);privateResponse(conflict);
      assert.equal(await page.locator('[data-playtime-error]').count(),1);
      assert.equal(await page.locator('input[name=revision]').inputValue(),'1');
+     assert.equal(await page.locator('[data-manual-total]').getAttribute('data-manual-total'),String(manual[role]));
+     assert.equal(await page.locator('[data-automatic-total]').getAttribute('data-automatic-total'),String(automatic[role]));
+     await assertFileTotals(page,role);
      for(const [field,value] of Object.entries(expected))assert.equal(await page.locator('#playtime-'+field).inputValue(),value);
     }else{
      for(const [field,value] of Object.entries(expected))assert.equal(await page.locator('#playtime-'+field).inputValue(),value);
@@ -113,11 +135,11 @@ const noOverflow=async(page,where)=>{
     assert.equal(await page.locator('[data-playtime-overview]').count(),1);
     assert.equal(await page.locator('[data-playtime-games]').getAttribute('data-playtime-games'),'1');
     assert.equal(await page.locator('[data-manual-total]').getAttribute('data-manual-total'),String(manual[role]));
-    assert.equal(await page.locator('[data-automatic-total]').getAttribute('data-automatic-total'),String(automatic[role]));
+    assert.equal(await page.locator('[data-automatic-total]').getAttribute('data-automatic-total'),String(automatic[role]),role+' '+locale+' overview automatic total must include every exact fixture session');
     const row=page.locator('[data-playtime-game="'+fixture.game+'"]');
     assert.equal(await row.count(),1);
     assert.equal(await row.locator('[data-row-manual]').getAttribute('data-row-manual'),String(manual[role]));
-    assert.equal(await row.locator('[data-row-automatic]').getAttribute('data-row-automatic'),String(automatic[role]));
+    assert.equal(await row.locator('[data-row-automatic]').getAttribute('data-row-automatic'),String(automatic[role]),role+' '+locale+' row automatic total must include every exact fixture session');
     assert.equal(await page.locator('link[rel=canonical]').count(),0);
     // Search/sort are private and retain the independent manual/automatic totals.
     overview=await page.goto(origin+'/playtime?q=RMArchiv-QA-TEST%20EasyRPG%20resume%20603&sort=title',{waitUntil:'domcontentloaded'});
@@ -138,6 +160,9 @@ const noOverflow=async(page,where)=>{
       if(path===detailUrl){
        assert.equal(await page.locator('[data-playtime-form]').count(),1);
        assert.equal(await page.locator('input[name=revision]').inputValue(),'1');
+       assert.equal(await page.locator('[data-manual-total]').getAttribute('data-manual-total'),String(manual[role]));
+       assert.equal(await page.locator('[data-automatic-total]').getAttribute('data-automatic-total'),String(automatic[role]));
+       await assertFileTotals(page,role);
       }else{
        assert.equal(await page.locator('[data-playtime-overview]').count(),1);
        assert.equal(await page.locator('[data-manual-total]').getAttribute('data-manual-total'),String(manual[role]));
@@ -153,4 +178,4 @@ const noOverflow=async(page,where)=>{
   assert.equal(layouts,120);
   console.log('Private playtime browser PASS: two accounts, three locales, two themes, five viewports, 120 layouts.');
  }finally{await browser.close();}
-})().catch(error=>{console.error(error.message);process.exitCode=1;});
+})().catch(error=>{console.error(error.stack??error.message);process.exitCode=1;});

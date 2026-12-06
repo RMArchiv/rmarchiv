@@ -524,3 +524,8 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - [#602](https://github.com/RMArchiv/rmarchiv/issues/602) CLOSED: Bridge-/Pulse-/Lease-Regression und echte B1-MV-Engine-Abnahme CI 47648737827 / Gesamt-CI 47651633524. MV bleibt im Betrieb aus; #468 getrennt.
 - [#597](https://github.com/RMArchiv/rmarchiv/issues/597) und [#600](https://github.com/RMArchiv/rmarchiv/issues/600): positiver isolierter HTTPS-Browsernachweis ergänzt (zwei synthetische Konten, manuelle Korrektur und stale-revision conflict, private manuelle/automatische Summen, Suche/Sortierung, 3 Locales × 2 Themes × 5 Viewports). Automatische Erfassung ist während der manuellen UI-Prüfung ausgeschaltet; exakte Fixture-Bereinigung. Neuer Remote-CI-Lauf ausstehend.
 - #647/#652/#677: nur reale Betriebsnachweise bleiben bei Marcel. Keine aktive L1-Erasure-Ack-Integration oder externe Speicherbindung ohne genehmigte unabhängige Vertrauensgrenze (ADR-0015). #646 B3 bleibt AUS. #415 bleibt IN_PROGRESS.
+
+
+## 2026-12-06 — Korrektur Spielzeit-Browser-Sollwerte
+
+- CI 47655692271 / `011d1cb`: Root cause `98 !== 46` war unvollständige Test-Erwartung, nicht falsche Spielzeit. Die Overview-Abfrage enthält drei EasyRPG-, fünf Jahresrückblick- und zwei Legacy-Sessions. Neuer exakter Sollwert-Builder verifiziert alle zehn Rows inklusive User/Version/Status/Sequenz/Sekunden und leitet per-User/per-file Summen ab. Browser prüft außerdem manuelle Game-Zeit, automatische Game-Zeit und File-Totals im Korrekturformular, inklusive stale-revision 409. Neue Remote-CI ausstehend; #597/#600 bleiben offen.

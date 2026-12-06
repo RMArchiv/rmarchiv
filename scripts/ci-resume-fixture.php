@@ -178,6 +178,62 @@ if ($mode==='setup') {
         }
     });
     echo "Isolated Berlin year fixture ready: exact intervals and incomplete legacy time.\n";
+} elseif ($mode==='playtime-expected') {
+    // The private overview sees every automatic session for the game, not only
+    // the three EasyRPG receipts. Include the five exact year-review sessions
+    // and both actual legacy-player receipts as well.
+    $f=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
+    $runtime=json_decode(file_get_contents(rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-playtime-proof.json'),true,512,JSON_THROW_ON_ERROR);
+    $legacy=json_decode(file_get_contents(rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-legacy-proof.json'),true,512,JSON_THROW_ON_ERROR);
+    requireResume(count($runtime)===3 && count($legacy)===2,'Incomplete runtime or legacy proof for private overview.');
+    $expected=[];
+    $add=function (string $key,string $role,int $file,int $seconds,int $sequence) use (&$expected,$f): void {
+        requireResume(in_array($role,['member','admin'],true) && $seconds>0 && $sequence>0,'Invalid expected overview session.');
+        requireResume(!isset($expected[$key]),'Duplicate expected overview session key.');
+        $expected[$key]=['role'=>$role,'user_id'=>(int)$f['accounts'][$role]['id'],
+            'gamefile_id'=>$file,'seconds'=>$seconds,'sequence'=>$sequence];
+    };
+    foreach ($runtime as $entry) {
+        requireResume(isset($entry['role'],$entry['key'],$entry['seconds'],$entry['sequence']),'Incomplete EasyRPG proof row.');
+        $file=(int)$f['files'][$entry['role']==='member'?0:1];
+        $add((string)$entry['key'],(string)$entry['role'],$file,(int)$entry['seconds'],(int)$entry['sequence']);
+    }
+    foreach ([
+        [601,'member',10],[602,'admin',37],[603,'member',9],[604,'member',7],[605,'member',11],
+    ] as [$index,$role,$seconds]) {
+        $add(sprintf('00000000-0000-4000-8000-%012d',$index),$role,(int)$f['file'],$seconds,1);
+    }
+    foreach ($legacy as $entry) {
+        requireResume(isset($entry['role'],$entry['key'],$entry['seconds'],$entry['sequence']),'Incomplete legacy proof row.');
+        $add((string)$entry['key'],(string)$entry['role'],(int)$f['file'],(int)$entry['seconds'],(int)$entry['sequence']);
+    }
+    requireResume(count($expected)===10,'Expected exactly ten independent automatic sessions.');
+    $rows=DB::table('play_sessions')->where('game_id',$f['game'])->get();
+    requireResume($rows->count()===count($expected),'Unexpected extra or missing automatic sessions in overview fixture.');
+    $totals=['member'=>0,'admin'=>0];
+    $fileTotals=['member'=>[],'admin'=>[]];
+    foreach ($expected as $key=>$wanted) {
+        $row=$rows->firstWhere('session_key',$key);
+        requireResume($row && (int)$row->user_id===$wanted['user_id']
+            && (int)$row->game_id===(int)$f['game'] && (int)$row->gamefile_id===$wanted['gamefile_id']
+            && $row->state==='ended' && (int)$row->seconds===$wanted['seconds']
+            && (int)$row->last_sequence===$wanted['sequence'] && $row->last_event==='end',
+            'Exact private overview session evidence mismatch for '.$key.'.');
+        $totals[$wanted['role']]+=$wanted['seconds'];
+        $fileTotals[$wanted['role']][$wanted['gamefile_id']]=($fileTotals[$wanted['role']][$wanted['gamefile_id']]??0)+$wanted['seconds'];
+    }
+    foreach ($fileTotals as &$roleFiles) ksort($roleFiles,SORT_NUMERIC);
+    unset($roleFiles);
+    $expectedPath=rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-playtime-overview-expected.json';
+    $previous=umask(0077);
+    try {
+        $fp=fopen($expectedPath,'xb');
+        requireResume(is_resource($fp),'Cannot create exact overview totals manifest.');
+        $json=json_encode(['game'=>(int)$f['game'],'accounts'=>$totals,'files'=>$fileTotals,'sessions'=>count($expected)],JSON_THROW_ON_ERROR);
+        requireResume(fwrite($fp,$json)===strlen($json)&&fflush($fp),'Cannot write exact overview totals manifest.');
+        fclose($fp);
+    } finally {umask($previous);}
+    echo "Private overview fixture: all ten exact EasyRPG, year-review and legacy sessions verified; per-account automatic totals PASS.\n";
 } elseif ($mode==='legacy-verify') {
     $f=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
     $proof=json_decode(file_get_contents(rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-legacy-proof.json'),true,512,JSON_THROW_ON_ERROR);

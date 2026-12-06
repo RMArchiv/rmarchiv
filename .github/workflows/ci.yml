@@ -354,6 +354,9 @@ jobs:
           if [ "$legacy_status" = 0 ]; then
             php scripts/ci-resume-fixture.php legacy-verify || legacy_status=$?
           fi
+          if [ "$legacy_status" = 0 ]; then
+            php scripts/ci-resume-fixture.php playtime-expected || legacy_status=$?
+          fi
           # Positive private manual-time and overview browser acceptance on the
           # exact synthetic two-account fixture. Disable automatic capture while
           # retaining its already verified rows for separated-total assertions.
@@ -369,10 +372,15 @@ jobs:
           php -l scripts/ci-resume-fixture.php
           node --check scripts/ci-playtime-private-browser.cjs
           cp scripts/ci-playtime-private-browser.cjs "$RUNNER_TEMP/rm-browser/"
-          node "$RUNNER_TEMP/rm-browser/ci-playtime-private-browser.cjs" "$RUNNER_TEMP/rm-resume-fixture.json" "$RUNNER_TEMP/rm-playtime-proof.json"
+          if [ "$legacy_status" = 0 ]; then
+            node "$RUNNER_TEMP/rm-browser/ci-playtime-private-browser.cjs" "$RUNNER_TEMP/rm-resume-fixture.json" "$RUNNER_TEMP/rm-playtime-overview-expected.json"
+          else
+            echo "Legacy evidence unavailable; refusing private overview acceptance."
+            exit "$legacy_status"
+          fi
           php scripts/ci-resume-fixture.php cleanup || legacy_status=1
           test ! -f "$RUNNER_TEMP/rm-resume-fixture.json"
-          rm -f "$RUNNER_TEMP/rm-playtime-proof.json" "$RUNNER_TEMP/rm-legacy-proof.json"
+          rm -f "$RUNNER_TEMP/rm-playtime-proof.json" "$RUNNER_TEMP/rm-playtime-overview-expected.json" "$RUNNER_TEMP/rm-legacy-proof.json"
           # B3 preview: only the disposable loopback process and synthetic cohorts.
           php scripts/ci-community-playtime-fixture.php
           cp scripts/ci-community-playtime-browser.cjs "$RUNNER_TEMP/rm-browser/"

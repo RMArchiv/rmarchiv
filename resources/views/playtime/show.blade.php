@@ -16,8 +16,8 @@
     @if($status===422 || $status===409)<p role="alert" class="alert alert-danger" data-playtime-error>{{ __('playtime.'.($status===409?'conflict':'invalid')) }}</p>@endif
     @php($duration = fn($seconds) => __('playtime.duration',['hours'=>intdiv($seconds,3600),'minutes'=>intdiv($seconds%3600,60),'seconds'=>$seconds%60]))
     <div class="row g-3 mb-3">
-        <div class="col-md-6"><section class="card card-body h-100"><h2 class="h5">{{ __('playtime.manual') }}</h2><strong class="h4" data-manual-total>{{ $duration($state['seconds']) }}</strong></section></div>
-        <div class="col-md-6"><section class="card card-body h-100"><h2 class="h5">{{ __('playtime.automatic') }}</h2><strong class="h4" data-automatic-total>{{ $duration($totals['automatic_seconds']) }}</strong><p class="mb-0">{{ __('playtime.automatic_help') }}</p></section></div>
+        <div class="col-md-6"><section class="card card-body h-100"><h2 class="h5">{{ __('playtime.manual') }}</h2><strong class="h4" data-manual-total="{{ $state['seconds'] }}">{{ $duration($state['seconds']) }}</strong></section></div>
+        <div class="col-md-6"><section class="card card-body h-100"><h2 class="h5">{{ __('playtime.automatic') }}</h2><strong class="h4" data-automatic-total="{{ $totals['automatic_seconds'] }}">{{ $duration($totals['automatic_seconds']) }}</strong><p class="mb-0">{{ __('playtime.automatic_help') }}</p></section></div>
     </div>
     <section class="card card-body mb-3">
         <h2 class="h5">{{ __('playtime.correct') }}</h2>
@@ -41,7 +41,7 @@
     <section class="card card-body mb-3">
         <h2 class="h5">{{ __('playtime.files') }}</h2>
         @forelse($totals['files'] as $file=>$seconds)
-            <div class="d-flex flex-wrap justify-content-between gap-2"><span>{{ __('playtime.file',['id'=>$file]) }}</span><strong>{{ $duration($seconds) }}</strong></div>
+            <div class="d-flex flex-wrap justify-content-between gap-2"><span>{{ __('playtime.file',['id'=>$file]) }}</span><strong data-playtime-file="{{ $file }}" data-playtime-file-seconds="{{ $seconds }}">{{ $duration($seconds) }}</strong></div>
         @empty
             <p class="mb-0">{{ __('playtime.no_files') }}</p>
         @endforelse
