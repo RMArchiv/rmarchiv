@@ -257,6 +257,98 @@ final class P04PrivacyTest extends TestCase
         $this->assertDatabaseMissing('playtime_generations',['user_id'=>$b->id]);
     }
 
+    public function test_legacy_public_and_unregistered_private_media_are_never_claimed_or_deleted(): void
+    {
+        $a=ArchiveFixtures::account('p04-legacy-media-a');
+        $b=ArchiveFixtures::account('p04-legacy-media-b');
+        $list=app(CollectionMetadata::class)->create($a,['title'=>'Legacy fixture','visibility'=>'private']);
+        $foreign=app(CollectionMetadata::class)->create($b,['title'=>'Foreign fixture','visibility'=>'public']);
+        $public='attachments/legacy-shared-fixture.png';
+        Storage::disk('local')->put($public,'public legacy bytes');
+        $name='00000000-0000-4000-8000-000000000075.png';
+        Storage::disk(ContentAttachments::DISK)->put('images/'.$name,'unregistered private bytes');
+        DB::table('user_lists')->where('id',$list->id)->update([
+            'desc_md'=>'![](/storage/attachments/legacy-shared-fixture.png)',
+            'desc_html'=>'<img src="/storage/content-attachments/'.$name.'">',
+        ]);
+        DB::table('user_lists')->where('id',$foreign->id)->update([
+            'desc_md'=>'![](/storage/attachments/legacy-shared-fixture.png)',
+        ]);
+        $this->actingAs($a);
+        $rows=collect($this->rows());
+        $this->assertSame(['legacy_media'],$rows->where('kind','ownership_review_required')->pluck('scope')->values()->all());
+        $this->assertCount(0,$rows->where('kind','collection_attachment'));
+        $this->postJson(self::ERASE,['confirm'=>'1','generation'=>0])->assertConflict();
+        $this->assertDatabaseMissing('playtime_generations',['user_id'=>$a->id]);
+        $this->assertDatabaseHas('user_lists',['id'=>$list->id]);
+        $this->assertDatabaseHas('user_lists',['id'=>$foreign->id,'is_public'=>true]);
+        $this->assertSame('public legacy bytes',Storage::disk('local')->get($public));
+        $this->assertSame('unregistered private bytes',Storage::disk(ContentAttachments::DISK)->get('images/'.$name));
+        // The unregistered private reference alone must also block deletion.
+        DB::table('user_lists')->where('id',$list->id)->update(['desc_md'=>'']);
+        $this->assertSame(['legacy_media'],collect($this->rows())->where('kind','ownership_review_required')->pluck('scope')->values()->all());
+        // Historical descriptions remain relevant after the current reference is removed.
+        DB::table('user_lists')->where('id',$list->id)->update(['desc_html'=>'']);
+        DB::table('revisions')->insert(['revisionable_type'=>UserList::class,'revisionable_id'=>$list->id,
+            'user_id'=>$a->id,'key'=>'desc_md','old_value'=>'/storage/%61ttachments/legacy-shared-fixture.png',
+            'new_value'=>'','created_at'=>now(),'updated_at'=>now()]);
+        $this->assertSame(['legacy_media'],collect($this->rows())->where('kind','ownership_review_required')->pluck('scope')->values()->all());
+    }
+
+    public function test_offline_physical_account_deletion_cleans_p04_and_account_local_rows_only(): void
+    {
+        $a=ArchiveFixtures::account('ci-account-erasure-clean');
+        $b=ArchiveFixtures::account('ci-account-erasure-foreign','admin');
+        $game=ArchiveFixtures::game($b);
+        config(['library.enabled'=>true,'playtime.enabled'=>true,'playtime.community_consent_enabled'=>true]);
+        app(PersonalLibrary::class)->save($a,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'synthetic']);
+        app(ManualPlaytime::class)->replace($a,$game['game'],['seconds'=>42,'revision'=>0]);
+        app(CommunityPlaytimeConsent::class)->replace($a,true,0,1,0);
+        app(PlaySessions::class)->start($a,$game['game'],$game['file'],'00000000-0000-4000-8000-000000000081');
+        $this->travel(15)->seconds();
+        app(PlaySessions::class)->event($a,'00000000-0000-4000-8000-000000000081',1,'end');
+        $la=app(CollectionMetadata::class)->create($a,['title'=>'Own fixture','visibility'=>'private']);
+        $lb=app(CollectionMetadata::class)->create($b,['title'=>'Foreign public fixture','visibility'=>'public']);
+        $name='00000000-0000-4000-8000-000000000081.png';
+        $this->attachment($a,$name,$la->id,'owned bytes');
+        $foreignName='00000000-0000-4000-8000-000000000082.png';
+        $this->attachment($b,$foreignName,$lb->id,'foreign bytes');
+        $ownSave=ArchiveFixtures::savegame($a,$game['file'],3);
+        $foreignSave=ArchiveFixtures::savegame($b,$game['file'],3);
+        DB::table('sessions')->insert(['id'=>'ci-account-erasure-session','user_id'=>$a->id,'payload'=>'synthetic','last_activity'=>1]);
+        app(\App\Services\IsolatedAccountErasure::class)->erase($a,0);
+        $this->assertDatabaseMissing('users',['id'=>$a->id]);
+        foreach (['user_settings','user_role_user','sessions','user_game_states','user_manual_playtimes','play_sessions',
+            'playtime_generations','playtime_community_consents','user_lists','games_savegames','content_attachments'] as $table) {
+            $this->assertDatabaseMissing($table,['user_id'=>$a->id]);
+        }
+        $this->assertDatabaseCount('play_session_credits',0);
+        $this->assertDatabaseMissing('games_savegames',['id'=>$ownSave]);
+        Storage::disk(ContentAttachments::DISK)->assertMissing('images/'.$name);
+        $this->assertDatabaseHas('users',['id'=>$b->id]);
+        $this->assertDatabaseHas('user_lists',['id'=>$lb->id,'is_public'=>true]);
+        $this->assertDatabaseHas('games_files',['id'=>$game['file']]);
+        $this->assertDatabaseHas('games_savegames',['id'=>$foreignSave]);
+        $this->assertSame('foreign bytes',Storage::disk(ContentAttachments::DISK)->get('images/'.$foreignName));
+    }
+
+    public function test_offline_physical_account_deletion_refuses_public_archive_dependencies_before_erasure(): void
+    {
+        $a=ArchiveFixtures::account('ci-account-erasure-blocked');
+        $game=ArchiveFixtures::game($a);
+        $save=ArchiveFixtures::savegame($a,$game['file'],3);
+        try {
+            app(\App\Services\IsolatedAccountErasure::class)->erase($a,0);
+            $this->fail('Account with unresolved public dependencies was deleted.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            $this->assertSame(409,$e->getStatusCode());
+        }
+        $this->assertDatabaseHas('users',['id'=>$a->id]);
+        $this->assertDatabaseHas('games',['id'=>$game['game'],'user_id'=>$a->id]);
+        $this->assertDatabaseHas('games_savegames',['id'=>$save]);
+        $this->assertDatabaseMissing('playtime_generations',['user_id'=>$a->id]);
+    }
+
     public function test_suspension_retains_privacy_contact_without_granting_data_access(): void
     {
         $a=ArchiveFixtures::account('p04-privacy-suspended','member',true);

@@ -38,7 +38,16 @@ let stage='setup';
     return r.continue();
    });
    const requests=[];
-   ctx.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname.startsWith(time))requests.push(new URL(r.url()).pathname);});
+   const closeKeys=new Set();
+   ctx.on('request',r=>{
+    const url=new URL(r.url());
+    if(r.method()!=='POST'||url.origin!==origin||!url.pathname.startsWith(time))return;
+    requests.push(url.pathname);
+    if(url.pathname===time+'close'){
+     // Record only the synthetic session identity, never beacon credentials.
+     try{const key=r.postDataJSON()?.session_key;if(typeof key==='string')closeKeys.add(key);}catch(_){}
+    }
+   });
    const page=await ctx.newPage();
    await page.goto(origin+'/login');
    await page.locator('#email').fill(f.accounts[role].email);
@@ -205,7 +214,7 @@ let stage='setup';
     stage='admin native tab browser disposal';
     // Browser-native unload: no synthetic events, no direct test close mutation.
     const closed=popup.waitForEvent('close',{timeout:15000});
-    const countBefore=requests.filter(p=>p===time+'close').length;
+    assert.ok(!closeKeys.has(tab.body.session_key),'Tab already sent a terminal request before native disposal');
     await popup.evaluate(()=>{setTimeout(()=>window.close(),50);});
     await closed;
     assert.ok(popup.isClosed()&&!page.isClosed());
@@ -220,13 +229,13 @@ let stage='setup';
      const replay=await request(page,time+'start','POST',tab.headers,JSON.stringify(tab.body));
      assert.equal(replay.status,200);
      terminal=replay.data.data;
-     if(terminal.state==='ended'&&requests.filter(p=>p===time+'close').length>countBefore)break;
+     if(terminal.state==='ended'&&closeKeys.has(tab.body.session_key))break;
      await sleep(400);
     }while(Date.now()<deadline);
     stage='admin native tab exact terminal receipt';
     exactTerminal(terminal,tab.heartbeat);
     stage='admin native tab context request observed';
-    assert.ok(requests.filter(p=>p===time+'close').length>countBefore,'Native unload close not observed');
+    assert.ok(closeKeys.has(tab.body.session_key),'Native unload close for exact session not observed');
     record('tab-close',terminal);
     console.log('MV sandbox native tab close: terminal server replay and zero-credit tail PASS');
     const runtime=await page.locator('#mv-frame').getAttribute('src');

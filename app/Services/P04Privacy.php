@@ -61,7 +61,37 @@ final class P04Privacy
             ->orWhereIn('list_id',$this->lists($actor)->select('id')))
             ->whereNotIn('filename',$this->media($actor)->where(fn($q)=>$q->whereNull('list_id')
                 ->orWhereIn('list_id',$this->lists($actor)->select('id')))->select('filename'))->exists();
-        return array_keys(array_filter(['collection_item'=>$items,'collection_revision'=>$revisions,'collection_attachment'=>$media]));
+        return array_keys(array_filter(['collection_item'=>$items,'collection_revision'=>$revisions,
+            'collection_attachment'=>$media,'legacy_media'=>$this->legacyMediaConflict($actor)]));
+    }
+
+    /** Historical public URLs carry no ownership evidence. Never read or remove their bytes. */
+    private function legacyMediaConflict(User $actor): bool
+    {
+        $texts=$this->lists($actor)->select('id')
+            ->selectRaw('CAST(desc_md AS BINARY) AS md, CAST(desc_html AS BINARY) AS html')->lazyById(100);
+        foreach ($texts as $row) {
+            if ($this->unverifiedMedia($actor,$row->md) || $this->unverifiedMedia($actor,$row->html)) return true;
+        }
+        foreach ($this->revisions($actor)->whereIn('key',['desc_md','desc_html'])->select('id')
+            ->selectRaw('CAST(old_value AS BINARY) AS prior, CAST(new_value AS BINARY) AS next')->lazyById(100) as $row) {
+            if ($this->unverifiedMedia($actor,$row->prior) || $this->unverifiedMedia($actor,$row->next)) return true;
+        }
+        return false;
+    }
+
+    private function unverifiedMedia(User $actor,?string $text): bool
+    {
+        // Decode common historical link encodings for detection only, never for filesystem access.
+        $text=rawurldecode(html_entity_decode($text??'',ENT_QUOTES|ENT_HTML5,'UTF-8'));
+        if (stripos($text,'/storage/attachments/')!==false) return true;
+        $names=ContentAttachments::names($text);
+        foreach ($names as $name) {
+            $text=preg_replace('~'.preg_quote(ContentAttachments::URL_PREFIX.$name,'~').'(?![a-zA-Z0-9._-])~','',$text);
+            if (!$this->media($actor)->where('filename',$name)->where(fn($q)=>$q->whereNull('list_id')
+                ->orWhereIn('list_id',$this->lists($actor)->select('id')))->exists()) return true;
+        }
+        return stripos($text,ContentAttachments::URL_PREFIX)!==false;
     }
 
     private function media(User $actor)
