@@ -581,3 +581,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #690 CLOSED: 9d4219ee / 47712262343 vollständig success, isolierte 22-Familien-Abnahme und exakte Transferprobe. #699 CLOSED: additive Audit-Migrationen Ran 102/103 und DEV Read-only-Smoketest. #617 OPEN: #701 Backup-/Restore-Belegprüfer, #702 Abhängigkeitsdrift, #703 Klassifikations-/Audit-Konsistenz, neue CI ausstehend. Kein echter DEV-Transfer.
 
 - #701–703 CLOSED: e47286e9 / CI 47715870024 vollständig grün. #704 IN_PROGRESS (Parent #617): Betreiberfreigabe 07.12.2026 00:45 CET liegt vor, rm-shell-Richtlinie unverändert. Nativer PHP-Artisan-Belegprüfer plus 10 isolierte PHPUnit-Tests und CI-Referenzparität; neue CI und tatsächlicher DEV-Transfer ausstehend.
+
+- #704: 50ff2e41 / 47720295710 vollständig success (427 Tests, 24604 Assertions, nativer Prüfer und Restore-Parität). #705 (Parent #617): DEV-Rolle `user`, nicht `member`; Berechtigungsprüfung inklusive rollenlosem Konto ergänzt. Neuer eng gebundener nativer atomarer Transfer mit Rollback-/No-op- und Vierrollenprüfung, CI ausstehend. #617/#704/#705 offen, keine DEV-Bestandsmutation.

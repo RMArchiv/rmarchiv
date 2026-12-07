@@ -44,6 +44,7 @@ class Kernel extends ConsoleKernel
         Commands\QaDuplicateFixture::class,
         Commands\RehearseHistoricalQa::class,
         Commands\VerifyHistoricalQaBackup::class,
+        Commands\TransferHistoricalQaDev::class,
     ];
 
     /**

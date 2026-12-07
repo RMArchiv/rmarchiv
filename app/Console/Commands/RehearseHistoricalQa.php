@@ -6,7 +6,7 @@ namespace App\Console\Commands;
 
 use App\Services\HistoricalQaInventory;
 use App\Services\HistoricalQaBackupInventory;
-use App\Services\InternalQaClassification;
+use App\Services\HistoricalQaTransfer;
 use App\Support\InternalQaCommandEnvironment;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +18,7 @@ final class RehearseHistoricalQa extends Command
     protected $signature = 'qa:historical-fixtures {owner : Verified synthetic fixture owner ID} {--expect= : Digest from the unchanged preview} {--force : Apply only in isolated CI} {--backup-inventory : Read-only full application inventory while operator has quiesced all writers} {--expected-database= : Independently verified database name for backup inventory} {--expected-server= : Independently verified server fingerprint for backup inventory}';
     protected $description = 'Validate the exact historical QA inventory and rehearse its audited transfer in CI';
 
-    public function handle(InternalQaClassification $classification, HistoricalQaInventory $inventory, HistoricalQaBackupInventory $backup): int
+    public function handle(HistoricalQaTransfer $transfer, HistoricalQaInventory $inventory, HistoricalQaBackupInventory $backup): int
     {
         if ($this->option('env') !== null || InternalQaCommandEnvironment::refusal() !== null) {
             $this->error('Unsupported QA environment.');
@@ -57,25 +57,13 @@ final class RehearseHistoricalQa extends Command
             // DEV never acquires row locks or writes. A nested test transaction
             // already isolates its read-only preview; no SQL access-mode override there.
             if (!$apply && DB::transactionLevel()===0) DB::statement('SET TRANSACTION READ ONLY');
-            $result=DB::transaction(function () use ($owner,$apply,$expected,$classification,$inventory,$backupMode,$backup,$expectedDatabase,$expectedServer) {
+            $result=DB::transaction(function () use ($owner,$apply,$expected,$transfer,$inventory,$backupMode,$backup,$expectedDatabase,$expectedServer) {
                 $server=$backupMode?$backup->identify($expectedDatabase,$expectedServer):null;
                 $preview=$inventory->inspect((int)$owner,$apply);
                 if ($backupMode) return $backup->capture((int)$owner,$preview,$server);
                 if (!$apply) return $preview;
                 if (!hash_equals($expected,$preview['digest'])) throw new DomainException('Historical inventory changed after preview.');
-                foreach (array_keys(HistoricalQaInventory::GAMES) as $id) {
-                    $classification->change($id,true,HistoricalQaInventory::REHEARSAL_REASON);
-                }
-                foreach (array_keys(HistoricalQaInventory::DEVELOPERS) as $id) {
-                    $changed=DB::table('developer')->where('id',$id)->where('internal_qa',0)->update(['internal_qa'=>1]);
-                    if ($changed===1) DB::table('internal_qa_developer_audit')->insert([
-                        'developer_id'=>$id,'old_value'=>0,'new_value'=>1,'reason'=>HistoricalQaInventory::REHEARSAL_REASON,'created_at'=>now()]);
-                }
-                $after=$inventory->inspect((int)$owner,true);
-                if ($after['changes']!==['games'=>0,'developers'=>0]
-                    || !hash_equals($preview['preserved_digest'],$after['preserved_digest'])) {
-                    throw new DomainException('Historical transfer did not preserve the inventoried data.');
-                }
+                $after=$transfer->applyLocked((int)$owner,$preview);
                 return $preview+['after_digest'=>$after['digest']];
             },$apply?3:1);
             $this->line(json_encode($backupMode?$result:['mode'=>$apply?'isolated-apply':'dry-run']+$result,JSON_THROW_ON_ERROR));

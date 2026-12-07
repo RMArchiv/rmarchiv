@@ -88,6 +88,11 @@ def main():
     expected_tables = sorted(sql(source, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='rmarchiv_test' AND TABLE_TYPE='BASE TABLE'").splitlines())
     sql_objects = objects(source)
     require(expected_tables and all(count == 0 for count in sql_objects.values()), "Unexpected privileged SQL objects.")
+    # Exercise rollback after all four mutations and the actual full table
+    # inventory, before sealing the fresh backup. Audit auto-increment gaps
+    # after the deliberate rollback are included in the subsequently captured baseline.
+    subprocess.run(["php", "scripts/ci-historical-qa.php", "rollback-rehearsal", source_id],
+                   cwd=ROOT, env=env, check=True)
 
     def capture(path, port, identity):
         with path.open("xb") as stream:
@@ -153,6 +158,12 @@ def main():
             require(rejected.returncode == 1 and "SQL artifact" in rejected.stdout + rejected.stderr,
                     "Artisan accepted changed SQL artifact or rejected for the wrong reason.")
             print("Historical backup tamper rejection PASS (Artisan and Python reference).")
+            with dump.open("r+b") as stream:
+                stream.truncate(receipt["dump_bytes"])
+            require(sha(dump) == original_hash, "Synthetic artifact restoration failed.")
+            require(json.loads(output(artisan, env)) == result, "Restored backup artifact failed verification.")
+            subprocess.run(["php", "scripts/ci-historical-qa.php", "apply", folder, source_id, revision, receipt_hash],
+                           cwd=ROOT, env=env, check=True)
     finally:
         os.umask(old_mask)
 

@@ -1,0 +1,7 @@
+# #617 / #704 — Verifizierter atomarer DEV-Transfer
+
+Betreiberfreigabe: Marcel, 07.12.2026 00:45 CET, ausschließlich DEV unter frischem Backup-/Restore-/Rollback-Nachweis. Vorheriger Prüfer-Commit 50ff2e41 / CI 47720295710 vollständig grün, 427 Tests/24604 Assertions; tatsächlicher synthetischer Restore mit 89 Tabellen und PHP/Python-Parität, Manipulationsablehnung. Python ausschließlich CI-Referenz. Keine Shell-Policy-Änderung.
+
+DEV-Vorprüfung (lesend): 91 Basistabellen (88 InnoDB, 3 MyISAM), keine Routinen/Events/Trigger/Views; 2 Audit-Migrationen bereits ausgeführt. Normale DEV-Rolle heißt `user`, nicht `member` (#705). Auswahl gewöhnlicher Konten anhand realer Rollenrechte einschließlich rollengloser Konten. Keine personenbezogenen Daten ausgegeben. Keine Klassifikation geändert.
+
+Neuer Command `qa:transfer-historical-dev` ausschließlich bei netzisolierter Wartungsinstanz, exakt gebundenem Git-dev-Stand, DEV-URL, Loopback-DB, unabhängiger Serveridentität, Freigabe und frischem Beleg. Derselbe Dienst in isolierter CI einschließlich absichtlich ausgelöstem Rollback, tatsächlichem Restore und zweitem exakten No-op. Vollständige Tabellen-/Medienprüfung, Nicht-Zielzeilen-Digests und Rollen-/Katalog-/Suchprüfung innerhalb Transaktion. Kein allgemeiner DEV-Force. Ausführung nach grüner neuer Gesamt-CI gemäß HISTORICAL-QA-TRANSFER-RUNBOOK.md; bei Abweichung keine Überführung bzw. Rollback und eigenes Issue. #617/#704/#705 offen, keine Flags, keine Produktion.

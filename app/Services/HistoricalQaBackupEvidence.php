@@ -19,6 +19,13 @@ final class HistoricalQaBackupEvidence
     public function verify(string $directory, string $source, string $database, int $owner,
         string $revision, string $pin, ?Closure $clock = null): array
     {
+        return $this->verifyProof($directory,$source,$database,$owner,$revision,$pin,$clock)['summary'];
+    }
+
+    /** Internal proof for the gated transfer, never printed by the verifier command. */
+    public function verifyProof(string $directory, string $source, string $database, int $owner,
+        string $revision, string $pin, ?Closure $clock = null): array
+    {
         $clock ??= static fn (): int => time();
         $now = $clock();
         self::require(self::sha($source) && self::identifier($database) && $owner > 0
@@ -76,8 +83,9 @@ final class HistoricalQaBackupEvidence
         self::require($hash === $receipt->dump_sha256 && $bytes === $receipt->dump_bytes, 'SQL artifact size or SHA-256 differs.');
         $evidence->unchanged();
         self::fresh($clock(), $sourceTime, $currentTime);
-        return ['result'=>'backup-evidence-matches', 'tables'=>count($tables),
-            'preview_digest'=>$before->preview->digest, 'transfer_authorized'=>false];
+        return ['summary'=>['result'=>'backup-evidence-matches', 'tables'=>count($tables),
+            'preview_digest'=>$before->preview->digest, 'transfer_authorized'=>false],
+            'current'=>$current,'expires_at'=>min($sourceTime+3600,$currentTime+300)];
     }
 
     private static function inventory(stdClass $data, string $database, int $owner): int
@@ -146,7 +154,7 @@ final class HistoricalQaBackupEvidence
     }
 
     /** Compare JSON objects independent of key ordering, preserving scalar types. */
-    private static function same(mixed $a, mixed $b): bool
+    public static function same(mixed $a, mixed $b): bool
     {
         if ($a instanceof stdClass && $b instanceof stdClass) {
             $aa = get_object_vars($a);

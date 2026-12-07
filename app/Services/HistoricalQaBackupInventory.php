@@ -29,9 +29,10 @@ final class HistoricalQaBackupInventory
         return $server;
     }
 
-    public function capture(int $owner, array $preview, object $server): array
+    public function capture(int $owner, array $preview, object $server, bool $allowClassified = false): array
     {
-        if (DB::transactionLevel()!==1 || $preview['changes']!==['games'=>2,'developers'=>2]) {
+        if (DB::transactionLevel()!==1 || ($preview['changes']!==['games'=>2,'developers'=>2]
+                && !($allowClassified && $preview['changes']===['games'=>0,'developers'=>0]))) {
             throw new DomainException('Backup inventory requires the unclassified baseline in a dedicated read-only transaction.');
         }
         $database=(string)$server->db_name;

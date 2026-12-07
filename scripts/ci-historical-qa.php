@@ -86,6 +86,9 @@ if ($mode==='setup') {
     requireHistorical(Artisan::call('migrate:fresh',['--force'=>true])===0,'Disposable database rebuild failed.');
     requireHistorical(!DB::table('users')->exists(),'Expected empty synthetic database.');
     $owner=ArchiveFixtures::account('ci-historical-owner','owner');
+    $ordinary=ArchiveFixtures::account('ci-historical-roleless','member');
+    DB::table('user_role_user')->where('user_id',$ordinary->id)->delete();
+    requireHistorical($ordinary->roles()->count()===0,'Roleless ordinary account proof missing.');
     $member=ArchiveFixtures::account('ci-historical-member');
     $admin=ArchiveFixtures::account('ci-historical-admin','admin');
     DB::table('user_settings')->whereIn('user_id',[$owner->id,$member->id,$admin->id])->update(['language'=>'']);
@@ -121,6 +124,33 @@ if ($mode==='setup') {
     requireHistorical($exit===0,'Historical backup inventory failed: '.trim($output));
     json_decode($output,true,512,JSON_THROW_ON_ERROR);
     echo $output;
+} elseif ($mode==='rollback-rehearsal') {
+    $config=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
+    $owner=(int)$config['ownerId'];
+    $before=commandPreview($owner);
+    $identity=$argv[2]??'';
+    $rolledBack=false;
+    try {
+        DB::transaction(function () use ($owner,$identity) {
+            $inventory=app(\App\Services\HistoricalQaInventory::class);
+            $backup=app(\App\Services\HistoricalQaBackupInventory::class);
+            $server=$backup->identify('rmarchiv_test',$identity);
+            $preview=$inventory->inspect($owner,true);
+            $backup->capture($owner,$preview,$server);
+            requireHistorical(DB::connection()->getPdo()->inTransaction(),'Preflight implicitly committed.');
+            $after=app(\App\Services\HistoricalQaTransfer::class)->applyLocked($owner,$preview);
+            $backup->capture($owner,$after,$server,true);
+            requireHistorical(DB::connection()->getPdo()->inTransaction(),'Postflight implicitly committed.');
+            throw new \DomainException('intentional isolated rollback proof');
+        },1);
+    } catch (\DomainException $error) {
+        requireHistorical($error->getMessage()==='intentional isolated rollback proof','Rollback failed before intentional abort.');
+        $rolledBack=true;
+    }
+    requireHistorical($rolledBack && commandPreview($owner)===$before
+        && DB::table('internal_qa_audit')->count()===0 && DB::table('internal_qa_developer_audit')->count()===0
+        && byteProof($config)===$config['bytes'],'Post-mutation rollback did not restore the exact historical baseline.');
+    echo "Historical rollback PASS: full inventory checks within transaction, deliberate post-mutation abort, no classifications or audits committed.\n";
 } elseif ($mode==='apply') {
     $config=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
     $owner=(int)$config['ownerId'];
@@ -128,12 +158,27 @@ if ($mode==='setup') {
     requireHistorical($before['changes']===['games'=>2,'developers'=>2],'Unexpected historical baseline.');
     requireHistorical(byteProof($config)===$config['bytes'],'Bytes changed before classification.');
     $publicBefore=publicReferenceProof($config);
-    commandApply($owner,$before['digest']);
+    $directory=$argv[2]??'';
+    $server=$argv[3]??'';
+    $revision=$argv[4]??'';
+    $pin=$argv[5]??'';
+    requireHistorical($revision===getenv('GITHUB_SHA'),'Verified CI revision required.');
+    requireHistorical(Artisan::call('qa:transfer-historical-dev',['directory'=>$directory,
+        '--expected-source'=>$server,'--expected-database'=>'rmarchiv_test','--expected-revision'=>$revision,
+        '--receipt-sha256'=>$pin,'--expect'=>$before['digest'],'--approval'=>'617-2026-12-07T00:45:00+01:00'])===1,
+        'DEV transfer command must refuse the synthetic CI environment.');
+    $verified=app(\App\Services\VerifiedHistoricalQaTransfer::class);
+    $applied=$verified->execute($directory,'rmarchiv_test',$server,$owner,$revision,$pin,$before['digest']);
+    requireHistorical($applied['mode']==='verified-apply' && $applied['changes']===['games'=>2,'developers'=>2]
+        && $applied['roles']===4,'Verified transfer did not pass the full transaction and role proof.');
     $after=commandPreview($owner);
     requireHistorical(hash_equals($publicBefore,publicReferenceProof($config)),'Public reference rows changed during transfer.');
     requireHistorical($after['changes']===['games'=>0,'developers'=>0]
         && hash_equals($before['preserved_digest'],$after['preserved_digest']), 'Historical transfer did not preserve data.');
-    commandApply($owner,$after['digest']);
+    $repeated=$verified->execute($directory,'rmarchiv_test',$server,$owner,$revision,$pin,$after['digest'],$applied['state_digest']);
+    requireHistorical($repeated['mode']==='verified-no-op' && $repeated['changes']===['games'=>0,'developers'=>0]
+        && $repeated['after_digest']===$applied['after_digest'] && $repeated['state_digest']===$applied['state_digest']
+        && $repeated['roles']===4,'Verified repeat was not an exact no-op.');
     requireHistorical(DB::table('internal_qa_audit')->count()===2 && DB::table('internal_qa_developer_audit')->count()===2
         && byteProof($config)===$config['bytes'],'Historical idempotence or byte preservation failed.');
     $gameAudit=DB::table('internal_qa_audit')->where('old_value',0)->where('new_value',1)->orderBy('game_id')->pluck('game_id')->map(fn ($id)=>(int)$id)->all();
@@ -141,7 +186,7 @@ if ($mode==='setup') {
     requireHistorical($gameAudit===array_keys(HistoricalQaInventory::GAMES)
         && $developerAudit===array_keys(HistoricalQaInventory::DEVELOPERS)
         && hash_equals($publicBefore,publicReferenceProof($config)), 'Exact audit identities or unchanged public reference proof failed.');
-    echo "Historical transfer PASS: exact inventory preserved, exact two game and two developer audits, repeat no-op, bytes and public reference rows identical.\n";
+    echo "Historical verified transfer PASS: full table and non-target row inventories, four role scopes, exact two game and two developer audits, repeat no-op, bytes and public reference rows identical.\n";
 } elseif ($mode==='verify') {
     $config=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
     requireHistorical(byteProof($config)===$config['bytes'],'Historical original bytes changed.');
@@ -167,4 +212,4 @@ if ($mode==='setup') {
         'Expected exactly one isolated QA download in addition to nine historical receipts.');
     unlink($path);
     echo "Historical browser postconditions PASS: original archive bytes, classifications, public reference, private collection and shout retained.\n";
-} else throw new RuntimeException('Expected setup, backup-inventory, apply or verify.');
+} else throw new RuntimeException('Expected setup, backup-inventory, rollback-rehearsal, apply or verify.');
