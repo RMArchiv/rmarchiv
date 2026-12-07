@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Support\DevRestoreRehearsalTarget;
 use RuntimeException;
 
 /**
- * L1 disposable-CI journal candidate, not an active erasure writer.
+ * L1 disposable CI/DEV-clone rehearsal journal, not an active erasure writer.
  * The caller must retain the latest acknowledged head independently of this file
  * and the database. A valid older head is not evidence of freshness.
  */
@@ -16,13 +17,24 @@ final class IsolatedErasureJournal
     private const MAX_RECORD = 48 * 1024 * 1024;
     private const MAX_JOURNAL = 96 * 1024 * 1024;
 
-    public function __construct(private string $path, private string $key, private string $scope)
+    public function __construct(private string $path, private string $key, private string $scope,
+        private ?DevRestoreRehearsalTarget $devTarget=null)
     {
+        if (strlen($key)!==SODIUM_CRYPTO_SECRETBOX_KEYBYTES
+            || !preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/',$scope)
+            || !preg_match('/\A[a-z0-9-]+\.journal\z/',basename($path))) {
+            throw new RuntimeException('Invalid isolated journal identity.');
+        }
+        if ($devTarget!==null) {
+            $devTarget->connection();
+            DevRestoreRehearsalTarget::privateDirectory(dirname($path));
+            return;
+        }
         $root = realpath((string) getenv('RUNNER_TEMP'));
         if (!app()->runningInConsole() || !app()->environment('testing')
             || getenv('GITHUB_ACTIONS') !== 'true' || getenv('RMARCHIV_TEST_ISOLATED') !== '1'
             || getenv('RMARCHIV_RESTORE_CI') !== '1' || !$root
-            || dirname($path) !== $root.'/rm-erasure-journal'
+            || !in_array(dirname($path),[$root.'/rm-erasure-journal',$root.'/rm-native-erasure-journal'],true)
             || !preg_match('/\A[a-z0-9-]+\.journal\z/', basename($path))
             || realpath(dirname($path)) !== dirname($path)
             || strlen($key) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES
@@ -33,6 +45,7 @@ final class IsolatedErasureJournal
 
     private function locked(bool $write, callable $fn): mixed
     {
+        if ($this->devTarget!==null) $this->devTarget->connection();
         if (is_link($this->path) || (file_exists($this->path) && !is_file($this->path))) {
             throw new RuntimeException('Invalid journal file.');
         }
@@ -126,6 +139,17 @@ final class IsolatedErasureJournal
                 throw new RuntimeException('Journal append failed. Restore remains quarantined.');
             }
             return ['sequence'=>$sequence,'digest'=>hash('sha256', $raw)];
+        });
+    }
+
+    public function pendingCheckpoint(array $independentHead): string
+    {
+        return $this->locked(false,function ($fp) use ($independentHead) {
+            [$head, , $checkpoint, $pending]=$this->scan($fp);
+            if ($head===null || $head!==$independentHead || !$pending) {
+                throw new RuntimeException('No matching pending erasure intent. Restore remains quarantined.');
+            }
+            return $checkpoint;
         });
     }
 

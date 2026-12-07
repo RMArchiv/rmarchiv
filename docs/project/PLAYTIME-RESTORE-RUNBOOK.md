@@ -1,0 +1,25 @@
+# Playtime restore rehearsal — DEV only (#647/#652/#677/#717/#718)
+
+Owner authorization 2026-12-07 14:55 permits a fresh DEV backup and quarantined restore, not production, promotion, deletion of existing backups or a change to the R1/L1/S1 decision. The commands below implement an offline rehearsal, not active erasure acknowledgements or an independently durable journal service.
+
+## Backup and isolation
+
+- Identify the actual DEV application and DB container independently. Use `php artisan privacy:backup-preflight --expected-address=<DEV-DB-IP> --expected-hostname=<DEV-DB-HOST>` on DEV. Optionally require the independently recorded server fingerprint via `--expected-server`. A successful report is not a backup.
+- Current DEV preflight: 91 base tables (88 InnoDB, 3 MyISAM), no visible additional SQL objects, no invalid account identities or orphan playtime rows. Application account lacks global RELOAD. A single-transaction-only dump is insufficient. #718: obtain an explicit DEV quiescence window or approved privileged consistent backup procedure. Fence all writers, including background jobs and external clients. Never stop production or read historical credential values. Do not copy a running raw datadir.
+- Use the existing approved backup mechanism with full schema/data/object inventory, verified consistency, restricted access, encryption, checksum and recorded time. Store outside the repository. Do not use any existing backup as the fresh proof. Do not remove any existing backup. Review R1 retention and actual storage separately.
+- Restore into a new disposable MariaDB instance of matching version. No published ports, external network, web process or active DEV database mount. Use distinct named database `rmarchiv_restore_<12 lowercase hex>`, dedicated account `rmarchiv_restore`, loopback network only, verified distinct server fingerprint. Compare full schema/data and all relevant table counts against the backup before any test mutation. Keep the original untouched.
+- Run the exact tested dev revision with code mounted read-only, app URL DEV, debug off, array session/cache/mail, OIDC off, MV and community public/aggregation off. Use separately provisioned clone-only credentials without printing them or passing them in command arguments. No production config. Independently identify source and clone, fence all writers throughout.
+
+## Native rehearsal sequence
+
+Prepare two private canonical directories (0700, owner UID), journal and head, outside the repository and outside the restored backup. Keep the current authenticated head pin independently of both. The command creates a random encryption key in the head directory and encrypted append-only records in the journal directory. This is a local rehearsal of independent custody, not proof of actual independent backup or key services.
+
+All invocations use `php artisan privacy:restore-checkpoint <phase> <scope> <journal-dir> <head-dir>` with:
+- scope `rmarchiv-dev-restore-<same 12 hex>`;
+- `--expected-database=<clone-db> --expected-server=<clone-fingerprint> --source-server=<original-dev-fingerprint> --expected-revision=<full-dev-commit>`.
+- Baseline: insert only synthetic test fixtures in the isolated clone, then seal baseline and independently retain returned head digest and checkpoint SHA-256. Make a consistent pre-erasure backup of this clone and restore it into a second isolated instance (same clone database name, independently verified different fingerprint). Do not alter live accounts.
+- Intent: on source clone use `--expected-head=<baseline-head>` and retain new head independently. This refuses source drift. Actual synthetic erasure via the application service must follow. Test account deletion and consent withdrawal separately; use only known synthetic rows.
+- Complete: `--expected-head=<intent-head>`. Verify deletion actually removed all targeted playtime/credit rows and enabled consents, not merely advanced a generation counter. Retain the new head independently. Refuse missing or stale evidence, no-op or divergent transitions.
+- Reapply: on the older isolated restore, use its own independently identified clone fingerprint, `--expected-head=<completed-head> --restored-checkpoint=<baseline-checkpoint-sha256>`. Mount evidence directories read-only, fence evidence writers. Refuse incomplete intent, incorrect pins, drift, wrong target and repeated reconciliation. Compare unrelated records and credits byte-for-byte, verify erased records absent, stale clients fenced, consent not resurrected, suspension not silently cleared. Output explicitly denies promotion.
+
+Any partial failure leaves quarantine in place. Do not delete, overwrite or silently reset evidence to force a pass. No promotion mechanism is provided. A full P04/account erasure path, durable independent live writer acknowledgement, retention inventory, recovery fencing, actual operator S1 identity/delivery and fresh DEV backup/restore proof remain required for #415. Community flags remain off. Production is excluded.

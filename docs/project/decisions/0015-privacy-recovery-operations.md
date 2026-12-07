@@ -33,3 +33,7 @@ L1: erster ausschließlich isolierter Journal-/Restore-Kandidat, CI 47622458776 
 ## MV-Fixture (B1, Betreiberentscheidung 06.12.2026)
 
 Marcel genehmigt ein eigenes weiterverteilbares synthetisches MV-Testspiel auf Basis der MIT-CoreScripts ohne fremde Assets. #663/#675 nicht mehr durch die Auswahlentscheidung blockiert; konkrete Rechtekette, gepinnte Quellen/Hashes, echte Engine-Abnahme und separate Runtime-Freigabe #468 bleiben erforderlich. Keine MV-Flag-Aktivierung.
+
+## DEV-Nachtrag 07.12.2026 14:55
+
+Marcel genehmigt jetzt Code, native Artisan-Befehle, frisches reales DEV-Backup und quarantänisierten isolierten DEV-Restore einschließlich Tombstones/Re-Apply. R1/L1/S1 bleiben maßgeblich; keine Produktion, externen Ziele, Löschung vorhandener Sicherungen oder echten Konten im Rahmen der Probe. #717 implementiert einen explizit isolierten CLI-Teilschnitt, keine Live-Erasure-Integration oder Promotion. #718 erfasst die konsistente Sicherung bei gemischten Storage-Engines. Tatsächlicher unabhängiger Head-/Journalbetrieb und vollständige Betreiber-/Scope-Abnahme bleiben erforderlich. #415 bleibt offen, #646 erst nach bestandenem Gate auf DEV.

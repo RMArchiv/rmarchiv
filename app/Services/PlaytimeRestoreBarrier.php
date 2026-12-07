@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Support\DevRestoreRehearsalTarget;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Offline reconciliation candidate. No web/Artisan route or production activation.
+ * Offline reconciliation candidate for disposable CI/DEV-clone commands only.
  * Both databases must be quiescent; the checkpoint digest must come from an
  * independently trusted latest source, never the restored backup.
  */
@@ -17,9 +18,18 @@ final class PlaytimeRestoreBarrier
 {
     private const MAX_ACCOUNTS = 100000;
     private const MAX_BYTES = 32 * 1024 * 1024;
+    private ?DevRestoreRehearsalTarget $devTarget=null;
+
+    public static function forDevRehearsal(DevRestoreRehearsalTarget $target): self
+    {
+        $service=new self();
+        $service->devTarget=$target;
+        return $service;
+    }
 
     private function database(): Connection
     {
+        if ($this->devTarget!==null) return $this->devTarget->connection();
         $db=DB::connection('mysql');
         if (!app()->runningInConsole() || !app()->environment('testing')
             || getenv('GITHUB_ACTIONS')!=='true' || getenv('RMARCHIV_TEST_ISOLATED')!=='1'
@@ -134,6 +144,38 @@ final class PlaytimeRestoreBarrier
             $accounts[$last]=$row;
         }
         return $accounts;
+    }
+
+    /** A sealed deletion checkpoint must actually advance or remove an identity. */
+    public function tombstones(string $before,string $after,string $scope): int
+    {
+        $old=$this->decode($before,hash('sha256',$before),$scope);
+        $new=$this->decode($after,hash('sha256',$after),$scope);
+        $erased=array_keys(array_diff_key($old,$new));
+        foreach ($new as $id=>$row) {
+            $previous=$old[$id]??null;
+            if ($previous===null || !hash_equals($previous['identity'],$row['identity'])
+                || $previous['generation']>$row['generation']
+                || $previous['suspended']!==$row['suspended']
+                || ($previous['consent_revision']!==null && ($row['consent_revision']===null
+                    || $previous['consent_revision']>$row['consent_revision']))) {
+                throw new RuntimeException('Divergent checkpoint transition. Restore remains quarantined.');
+            }
+            if ($row['generation']>$previous['generation']) $erased[]=$id;
+        }
+        if ($erased===[]) throw new RuntimeException('No verified erasure tombstone in checkpoint transition.');
+        // A counter alone is not proof of actual erasure. The quiesced
+        // source clone must no longer contain the affected time or consent.
+        $db=$this->database();
+        $this->noOrphans($db);
+        foreach (array_chunk($erased,500) as $ids) {
+            if ($db->table('play_sessions')->whereIn('user_id',$ids)->exists()
+                || $db->table('user_manual_playtimes')->whereIn('user_id',$ids)->exists()
+                || $db->table('playtime_community_consents')->whereIn('user_id',$ids)->where('enabled',true)->exists()) {
+                throw new RuntimeException('Erasure tombstone has surviving source data. Restore remains quarantined.');
+            }
+        }
+        return count($erased);
     }
 
     /**

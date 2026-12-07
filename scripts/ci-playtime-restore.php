@@ -52,6 +52,10 @@ $headRoot=rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-erasure-head';
 $journalPath=$journalRoot.'/current.journal';
 $keyPath=$headRoot.'/key';
 $headPath=$headRoot.'/head.json';
+$nativeJournal=rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-native-erasure-journal';
+$nativeHead=rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-native-erasure-head';
+$nativeScope='rmarchiv-ci-native-restore';
+$nativeReceipt=$root.'/native-receipt.json';
 $mode=$argv[1]??'';
 $barrier=app(PlaytimeRestoreBarrier::class);
 $tables=['play_sessions','play_session_credits','user_manual_playtimes','playtime_generations','playtime_community_consents'];
@@ -88,6 +92,18 @@ function expectConflict(callable $fn): void
         return;
     }
     throw new RuntimeException('Stale mutation unexpectedly accepted.');
+}
+function nativeRestore(string $phase,string $scope,string $journal,string $head,array $options=[],bool $success=true): ?array
+{
+    $code=\Illuminate\Support\Facades\Artisan::call('privacy:restore-checkpoint',[
+        'phase'=>$phase,'scope'=>$scope,'journal-dir'=>$journal,'head-dir'=>$head,'--ci'=>true,
+    ]+$options);
+    ensureRestore($code===($success?0:1),'Native restore command exit status mismatch: '.$phase);
+    if (!$success) return null;
+    $receipt=json_decode(trim(\Illuminate\Support\Facades\Artisan::output()),true,8,JSON_THROW_ON_ERROR);
+    ensureRestore(is_array($receipt)&&($receipt['promotion_authorized']??null)===false
+        && ($receipt['phase']??null)===$phase,'Invalid native restore command receipt.');
+    return $receipt;
 }
 function emptyRestore(array $tables): void
 {
@@ -162,6 +178,23 @@ if ($mode==='empty') {
     $erased=User::findOrFail($ids['erased']);
     $preserved=User::findOrFail($ids['preserved']);
     if ($mode==='erase') {
+        $nativeBaseline=nativeRestore('baseline',$nativeScope,$nativeJournal,$nativeHead);
+        ensureRestore($nativeBaseline['head']['sequence']===1,'Native baseline missing.');
+        nativeRestore('baseline',$nativeScope,$nativeJournal,$nativeHead,[],false);
+        nativeRestore('intent',$nativeScope,$nativeJournal,$nativeHead,['--expected-head'=>str_repeat('f',64)],false);
+        $nativeIntent=nativeRestore('intent',$nativeScope,$nativeJournal,$nativeHead,['--expected-head'=>$nativeBaseline['head']['digest']]);
+        ensureRestore($nativeIntent['head']['sequence']===2,'Native intent missing.');
+        nativeRestore('complete',$nativeScope,$nativeJournal,$nativeHead,['--expected-head'=>$nativeIntent['head']['digest']],false);
+        // A generation advance without actual deletion cannot seal a tombstone.
+        $oldGeneration=DB::table('playtime_generations')->where('user_id',$ids['erased'])->first();
+        DB::table('playtime_generations')->updateOrInsert(['user_id'=>$ids['erased']],['generation'=>1]);
+        nativeRestore('complete',$nativeScope,$nativeJournal,$nativeHead,['--expected-head'=>$nativeIntent['head']['digest']],false);
+        if ($oldGeneration===null) DB::table('playtime_generations')->where('user_id',$ids['erased'])->delete();
+        else DB::table('playtime_generations')->where('user_id',$ids['erased'])->update(['generation'=>$oldGeneration->generation]);
+        nativeRestore('reapply',$nativeScope,$nativeJournal,$nativeHead,[
+            '--expected-head'=>$nativeIntent['head']['digest'],
+            '--restored-checkpoint'=>$nativeBaseline['checkpoint_sha256'],
+        ],false);
         $journalKey=random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
         privateWrite($keyPath,$journalKey);
         $journal=new IsolatedErasureJournal($journalPath,$journalKey,$scope);
@@ -218,6 +251,13 @@ if ($mode==='empty') {
         publishRestoreHead($headPath,$latestHead);
         privateWrite($checkpoint,$bytes);
         privateWrite($digestPath,hash('sha256',$bytes));
+        $nativeComplete=nativeRestore('complete',$nativeScope,$nativeJournal,$nativeHead,[
+            '--expected-head'=>$nativeIntent['head']['digest'],
+        ]);
+        ensureRestore($nativeComplete['head']['sequence']===3&&$nativeComplete['tombstones']===2,'Native tombstone seal mismatch.');
+        privateWrite($nativeReceipt,json_encode(['pre'=>$nativeBaseline['checkpoint_sha256'],'stale'=>$nativeBaseline['head']['digest'],
+            'latest'=>$nativeComplete['head']['digest']],JSON_THROW_ON_ERROR));
+        echo "Native Artisan baseline, erasure intent, no-deletion rejection and authenticated tombstone seal PASS.\n";
         echo "Actual erasure, account deletion, consent withdrawal, encrypted journal intent, retry, stale head, tamper and partial-record quarantine PASS.\n";
     } else {
         $journalKey=file_get_contents($keyPath);
@@ -275,7 +315,18 @@ if ($mode==='empty') {
         expectRejected(fn()=>$barrier->reconcile($stale,hash('sha256',$stale),$scope),$divergence);
         ensureRestore(stateRestore($tables)===$before,'Failed checkpoint changed restored data.');
 
-        $receipt=$barrier->reconcile($bytes,$digest,$scope);
+        $nativePins=json_decode(file_get_contents($nativeReceipt),true,4,JSON_THROW_ON_ERROR);
+        nativeRestore('reapply',$nativeScope,$nativeJournal,$nativeHead,[
+            '--expected-head'=>$nativePins['stale'],'--restored-checkpoint'=>$nativePins['pre'],
+        ],false);
+        nativeRestore('reapply',$nativeScope,$nativeJournal,$nativeHead,[
+            '--expected-head'=>$nativePins['latest'],'--restored-checkpoint'=>str_repeat('f',64),
+        ],false);
+        ensureRestore(stateRestore($tables)===$before,'Failed native restore command changed restored rows.');
+        $receipt=nativeRestore('reapply',$nativeScope,$nativeJournal,$nativeHead,[
+            '--expected-head'=>$nativePins['latest'],'--restored-checkpoint'=>$nativePins['pre'],
+        ]);
+        unset($receipt['phase']);
         ensureRestore($receipt===['purged_accounts'=>2,'missing_accounts'=>1,'preserved_accounts'=>2,
             'revoked_consents'=>2,'closed_sessions'=>1,'promotion_authorized'=>false],'Unexpected restore reconciliation receipt.');
         noTimeRestore($ids['erased']);noTimeRestore($ids['deleted']);
@@ -297,6 +348,10 @@ if ($mode==='empty') {
             && (int)DB::table('playtime_generations')->where('user_id',$ids['preserved'])->value('generation')===1,'Replay barrier rolled back.');
         $after=stateRestore($tables);
         expectRejected(fn()=>$barrier->reconcile($bytes,$digest,$scope),$divergence);
+        nativeRestore('reapply',$nativeScope,$nativeJournal,$nativeHead,[
+            '--expected-head'=>$nativePins['latest'],'--restored-checkpoint'=>$nativePins['pre'],
+        ],false);
+        echo "Native Artisan reapply, stale head, wrong restore pin and duplicate replay rejection PASS.\n";
         expectConflict(fn()=>$sessions->start($erased,$f['game']['game'],$f['game']['file'],$f['key'],0));
         expectConflict(fn()=>$sessions->start($erased,$f['game']['game'],$f['game']['file'],$f['key'],1));
         expectConflict(fn()=>$manual->replace($erased,$f['game']['game'],['seconds'=>111,'revision'=>0],1));

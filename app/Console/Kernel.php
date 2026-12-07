@@ -45,6 +45,8 @@ class Kernel extends ConsoleKernel
         Commands\RehearseHistoricalQa::class,
         Commands\VerifyHistoricalQaBackup::class,
         Commands\TransferHistoricalQaDev::class,
+        Commands\RehearsePlaytimeRestore::class,
+        Commands\PlaytimeBackupPreflight::class,
     ];
 
     /**

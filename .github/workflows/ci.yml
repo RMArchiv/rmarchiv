@@ -270,7 +270,10 @@ jobs:
           journal="$RUNNER_TEMP/rm-erasure-journal"
           head="$RUNNER_TEMP/rm-erasure-head"
           mkdir -m 700 "$journal" "$head"
-          trap 'rm -f "$dir/empty.sql" "$dir/older.sql" "$dir/fixture.json" "$dir/current-checkpoint.json" "$dir/current-checkpoint.sha256" "$dir/suspension-checkpoint.json" "$dir/suspension-checkpoint.sha256" "$journal/current.journal" "$journal/truncated.journal" "$journal/partial.journal" "$journal/tampered.journal" "$head/key" "$head/head.json" "$head/head.json.next"; rmdir "$dir" "$journal" "$head"' EXIT
+          native_journal="$RUNNER_TEMP/rm-native-erasure-journal"
+          native_head="$RUNNER_TEMP/rm-native-erasure-head"
+          mkdir -m 700 "$native_journal" "$native_head"
+          trap 'rm -f "$dir/empty.sql" "$dir/older.sql" "$dir/fixture.json" "$dir/current-checkpoint.json" "$dir/current-checkpoint.sha256" "$dir/suspension-checkpoint.json" "$dir/suspension-checkpoint.sha256" "$journal/current.journal" "$journal/truncated.journal" "$journal/partial.journal" "$journal/tampered.journal" "$head/key" "$head/head.json" "$head/head.json.next" "$dir/native-receipt.json" "$native_journal/current.journal" "$native_head/key" "$native_head/head.json" "$native_head/head.json.next" "$native_head/writer.lock"; rmdir "$dir" "$journal" "$head" "$native_journal" "$native_head"' EXIT
           php -l scripts/ci-playtime-restore.php
           php scripts/ci-playtime-restore.php empty
           dump_test_db() {

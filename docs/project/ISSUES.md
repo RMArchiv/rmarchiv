@@ -599,3 +599,7 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - 2026-12-07: 84feb7d2 / CI 47775907292: #712/#714 eigene Checks PASS, Gesamt-verify rot bei MV native close. #715 reproduziert: 4/24 Serverbeacons mit CDP-Routing vs 24/24 ohne bei echten Clientmodulen und privatem Loopback. Äquivalente isolierte Fixture-/Methodengrenze am TLS-Proxy statt renderergebundener Interception, negative Policy- und echte native Beacon-Probe (12/12 lokal PASS), alle bisherigen Terminal-/DB-Assertions erhalten. Neue Gesamt-CI ausstehend. #712/#714/#715 offen bis grün. #713 offen, keine Rotation/Produktion/Flags.
 
 - 2026-12-07 14:55 Owner-Entscheidungen: #713 ignorieren/CLOSED, laut Owner nie produktiv verwendet, keine Werte/Rotation, #714 bleibt. #614 OPEN, Rollout ausschließlich Marcel nach kompletter Roadmap. #468 DEV-only autorisiert, #716 Logging-Betriebsblocker (nicht geheime Sentinel-Evidenz in beiden Accesslog-Ebenen); fail-closed zusätzliche Ingress-Attestierung im Code, beide Defaults false, keine Aktivierung ohne Nachweis. #647/#652/#677 DEV-Code-/Backup-/Restore-Nachweis autorisiert, nicht abgeschlossen. #646 nach bestandenem #415 und Datenschutzprüfung, bis dahin aus. #415 und Parent-Gates bleiben offen.
+
+
+- #717 — Native isolierte Restore-Checkpoint-CLI, Parent #647/#677, Bezug #652. Code und CI-Regressionsprobe, offen bis Abnahme.
+- #718 — Reale DEV-Backup-Konsistenz (88 InnoDB / 3 MyISAM), explizite Wartungs-/privilegierte Backup-Freigabe und isolierter Restore erforderlich. #415 bleibt gesperrt.
