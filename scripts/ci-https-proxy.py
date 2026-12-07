@@ -7,12 +7,53 @@ import os
 import re
 import ssl
 import sys
+from urllib.parse import urlsplit
 
 HOST = "dev.rmarchiv.de:8443"
 MV_CLOSE = re.compile(r"/playtime/data/mv/[1-9][0-9]*/close")
 MV_IMAGE = re.compile(r"/mv-runtime/[1-9][0-9]*/[a-f0-9]{64}/img/system/(?:Window|Loading)\.png")
 SESSION_KEY = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 receipt_fd = None
+MV_POLICY_FILE = "rm-mv-proxy-policy.json"
+MV_POLICY_HEADER = "X-RMArchiv-Test-MV-Policy"
+
+
+def read_mv_policy():
+    """Only the disposable synthetic MV browser phase opts into this policy."""
+    root = os.environ.get("RUNNER_TEMP")
+    if not root:
+        raise ValueError("Missing disposable runner directory")
+    try:
+        with open(os.path.join(root, MV_POLICY_FILE), encoding="ascii") as handle:
+            value = json.load(handle)
+    except FileNotFoundError:
+        return None
+    if (not isinstance(value, dict) or set(value) != {"file"}
+            or type(value["file"]) is not int or not 1 <= value["file"] <= 4294967295):
+        raise ValueError("Invalid isolated MV proxy policy")
+    return value["file"]
+
+
+def mv_request_allowed(file_id, method, target):
+    """Server-side equivalent of the synthetic MV browser route boundary.
+
+    Unlike CDP Fetch interception, a native unload request can complete at
+    this boundary after its originating renderer has been destroyed.
+    """
+    parsed = urlsplit(target)
+    if parsed.scheme or parsed.netloc or not parsed.path.startswith("/") or parsed.path.startswith("//"):
+        return False
+    path = parsed.path
+    if path.startswith("/mv-runtime/") and not path.startswith(f"/mv-runtime/{file_id}/"):
+        return False
+    if method in ("GET", "HEAD"):
+        return True
+    if method != "POST" or parsed.query:
+        return False
+    saves = f"/mv-player/{file_id}/saves"
+    time = f"/playtime/data/mv/{file_id}/"
+    return path in {"/login", "/logout", "/library/privacy/all/erase",
+                    saves, saves + "/2", time + "start", time + "event", time + "close"}
 
 
 def record_mv_close(path, method, body, status, response):
@@ -43,7 +84,24 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         if self.headers.get("Host") != HOST or not self.path.startswith("/") or self.path.startswith("//"):
             self.send_error(400)
             return
+        # In synthetic MV mode the real loopback boundary, not a Playwright
+        # renderer-bound route, enforces the fixture and method restrictions.
+        try:
+            mv_file = read_mv_policy()
+            permitted = mv_file is None or mv_request_allowed(mv_file, self.command, self.path)
+        except (ValueError, OSError):
+            self.send_error(503, "Invalid isolated MV policy")
+            return
+        if not permitted:
+            self.send_response(403)
+            self.send_header(MV_POLICY_HEADER, "fixture-only")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         terminal = self.command == "POST" and self.path == "/playtime/data/sessions/close"
+        mv_terminal = self.command == "POST" and MV_CLOSE.fullmatch(self.path) is not None
+        if mv_terminal:
+            print("CI MV terminal close reached loopback proxy", flush=True)
         if terminal:
             print("CI terminal close reached loopback proxy", flush=True)
         length = int(self.headers.get("Content-Length", "0"))
@@ -64,11 +122,13 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             response = connection.getresponse()
             if terminal:
                 print(f"CI terminal close backend HTTP {response.status}", flush=True)
+            if mv_terminal:
+                print(f"CI MV terminal close backend HTTP {response.status}", flush=True)
             data = response.read()
             record_mv_close(self.path, self.command, body, response.status, data)
             self.send_response(response.status)
             for key, value in response.getheaders():
-                if key.lower() not in {"connection", "transfer-encoding", "content-length", "x-rmarchiv-test-anonymous-image"}:
+                if key.lower() not in {"connection", "transfer-encoding", "content-length", "x-rmarchiv-test-anonymous-image", MV_POLICY_HEADER.lower()}:
                     self.send_header(key, value)
             # The intercepted Playwright request may omit Chromium fetch metadata.
             # Attest the real request received at this loopback boundary, without
@@ -80,6 +140,8 @@ class Proxy(http.server.BaseHTTPRequestHandler):
                     and response.getheader("Access-Control-Allow-Origin") == "*"
                     and response.getheader("Access-Control-Allow-Credentials") is None):
                 self.send_header("X-RMArchiv-Test-Anonymous-Image", "origin-null-no-credentials")
+            if mv_file is not None:
+                self.send_header(MV_POLICY_HEADER, "fixture-only")
             self.send_header("X-RMArchiv-Test-Proxy", "loopback-only")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -89,6 +151,24 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             connection.close()
 
     do_GET = do_POST = do_HEAD = forward
+
+    # An unapproved verb must never be forwarded. Provide an explicit policy
+    # denial instead of relying on the base server's unsupported-method page.
+    def deny_method(self):
+        try:
+            mv_file = read_mv_policy()
+        except (ValueError, OSError):
+            self.send_error(503, "Invalid isolated MV policy")
+            return
+        if mv_file is None:
+            self.send_error(501)
+            return
+        self.send_response(403)
+        self.send_header(MV_POLICY_HEADER, "fixture-only")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    do_OPTIONS = do_PUT = do_PATCH = do_DELETE = do_CONNECT = do_TRACE = deny_method
 
 if __name__ == "__main__":
     if (os.environ.get("GITHUB_ACTIONS") != "true"

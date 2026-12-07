@@ -328,6 +328,9 @@ jobs:
             if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
             sleep 1
           done
+          python3 -B scripts/test-ci-https-proxy-policy.py
+          cp scripts/ci-native-beacon-regression.cjs "$RUNNER_TEMP/rm-browser/"
+          node "$RUNNER_TEMP/rm-browser/ci-native-beacon-regression.cjs"
           cp scripts/dev-theme-persistence-browser.cjs scripts/browser-network-ready.cjs scripts/dev-browser-network-regression.cjs "$RUNNER_TEMP/rm-browser/"
           node "$RUNNER_TEMP/rm-browser/dev-browser-network-regression.cjs" --ci-isolated
           for locale in de-DE en-US es-ES; do

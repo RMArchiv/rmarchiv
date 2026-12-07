@@ -11,6 +11,9 @@ assert.ok(['disabled','off','on'].includes(mode));
 const pin=createHash('sha256').update(new X509Certificate(fs.readFileSync(process.env.RMARCHIV_CI_TLS_CERT)).publicKey.export({type:'spki',format:'der'})).digest('base64');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const closeReceiptFile=require('node:path').join(process.env.RUNNER_TEMP,'rm-mv-close-receipts');
+const policyFile=require('node:path').join(process.env.RUNNER_TEMP,'rm-mv-proxy-policy.json');
+assert.ok(Number.isInteger(f.file)&&f.file>0&&f.file<=4294967295);
+const policyHeader='x-rmarchiv-test-mv-policy';
 const proxyClosed=key=>fs.readFileSync(closeReceiptFile,'ascii').split('\n')
  .includes(createHash('sha256').update(key).digest('hex'));
 // All traffic must use the Chromium loopback proxy/pinned TLS, never APIRequestContext.
@@ -24,7 +27,14 @@ const saves='/mv-player/'+f.file+'/saves';
 const time='/playtime/data/mv/'+f.file+'/';
 let stage='setup';
 (async()=>{
- const browser=await chromium.launch({args:['--host-resolver-rules=MAP dev.rmarchiv.de 127.0.0.1, MAP * ~NOTFOUND','--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=dev.rmarchiv.de:8443;<-loopback>','--ignore-certificate-errors-spki-list='+pin]});
+ // Enforce the identical fixture/method restriction at the actual TLS proxy.
+ // Playwright's wildcard CDP Fetch interception can lose native beacons even
+ // when a route matcher excludes the close URL. Keep the pinned loopback-only
+ // Chromium network configuration and never route these browser contexts.
+ fs.writeFileSync(policyFile,JSON.stringify({file:f.file}),{flag:'wx',mode:0o600});
+ let browser;
+ try {
+ browser=await chromium.launch({args:['--host-resolver-rules=MAP dev.rmarchiv.de 127.0.0.1, MAP * ~NOTFOUND','--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=dev.rmarchiv.de:8443;<-loopback>','--ignore-certificate-errors-spki-list='+pin]});
  try{
   let member;
   const contexts=[];
@@ -32,14 +42,9 @@ let stage='setup';
    stage=mode+' '+role+' login';
    const ctx=await browser.newContext({locale:'en-US',serviceWorkers:'block',viewport:{width:1280,height:960}});
    contexts.push(ctx);
-   await ctx.route(u=>u.origin!==origin||u.pathname!==time+'close'||u.search!=='',r=>{
-    const req=r.request(),u=new URL(req.url());
-    if(u.origin!==origin)return r.abort();
-    if(u.pathname.startsWith('/mv-runtime/')&&!u.pathname.startsWith('/mv-runtime/'+f.file+'/'))return r.abort();
-    if(req.method()==='POST'&&['/login','/logout','/library/privacy/all/erase',saves,saves+'/2',time+'start',time+'event',time+'close'].includes(u.pathname))return r.continue();
-    if(!['GET','HEAD'].includes(req.method()))return r.abort();
-    return r.continue();
-   });
+   // No renderer-bound request interception. The origin pin, resolver and
+   // dead external proxy plus the TLS proxy's active fixture policy are the
+   // network boundary. Attest it before any authenticated mutation.
    const requests=[];
    const closeKeys=new Set();
    ctx.on('request',r=>{
@@ -52,7 +57,19 @@ let stage='setup';
     }
    });
    const page=await ctx.newPage();
-   await page.goto(origin+'/login');
+   const loginPage=await page.goto(origin+'/login');
+   assert.equal(loginPage.status(),200);
+   assert.equal(loginPage.headers()[policyHeader],'fixture-only');
+   const blocked=await page.evaluate(async()=>{
+    const r=await fetch('/__ci_mv_policy_negative_probe',{method:'POST'});
+    return [r.status,r.headers.get('x-rmarchiv-test-mv-policy')];
+   });
+   assert.deepEqual(blocked,[403,'fixture-only'],'TLS proxy must reject unapproved mutation');
+   const wrongFile=await page.evaluate(async file=>{
+    const r=await fetch('/mv-runtime/'+file+'/__ci_policy_probe');
+    return [r.status,r.headers.get('x-rmarchiv-test-mv-policy')];
+   },f.file===1?2:1);
+   assert.deepEqual(wrongFile,[403,'fixture-only'],'TLS proxy must reject foreign runtime');
    await page.locator('#email').fill(f.accounts[role].email);
    await page.locator('#password').fill(f.password);
    await Promise.all([page.waitForNavigation(),page.locator('form[action$="/login"] button[type=submit]').click()]);
@@ -60,6 +77,7 @@ let stage='setup';
    const launch=async(target=page)=>{
     const r=await target.goto(origin+base,{waitUntil:'domcontentloaded'});
     assert.equal(r.status(),mode==='disabled'?503:200);
+    assert.equal(r.headers()[policyHeader],'fixture-only');
     assert.match(r.headers()['cache-control'],/no-store/);
     if(mode==='disabled'){assert.equal(await target.locator('#mv-frame').count(),0);return;}
     assert.equal(await target.locator('#mv-frame').getAttribute('sandbox'),'allow-scripts');
@@ -228,6 +246,7 @@ let stage='setup';
     stage='admin native tab proxy close receipt';
     const deadline=Date.now()+10000;
     while(!proxyClosed(tab.body.session_key)&&Date.now()<deadline)await sleep(250);
+    console.log('MV native tab receipt evidence: browser-observed='+closeKeys.has(tab.body.session_key)+' proxy-accepted='+proxyClosed(tab.body.session_key));
     assert.ok(proxyClosed(tab.body.session_key),'No accepted exact native close at loopback proxy');
     stage='admin native tab terminal replay delivery';
     let terminal;
@@ -259,7 +278,8 @@ let stage='setup';
   }
   for(const ctx of contexts)await ctx.close();
   console.log('MV adapter '+mode+' browser PASS');
- }finally{await browser.close();}
+ }finally{if(browser)await browser.close();}
+ }finally{fs.unlinkSync(policyFile);}
 })().catch(e=>{
  // Only the allowlisted numeric status diagnostic is safe to print.
  const status=/^Native tab terminal replay HTTP [0-9]{3}$/.test(e.message)?' '+e.message:'';
