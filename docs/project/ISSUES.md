@@ -603,3 +603,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 - #717 — Native isolierte Restore-Checkpoint-CLI, Parent #647/#677, Bezug #652. Code und CI-Regressionsprobe, offen bis Abnahme.
 - #718 — Reale DEV-Backup-Konsistenz (88 InnoDB / 3 MyISAM), explizite Wartungs-/privilegierte Backup-Freigabe und isolierter Restore erforderlich. #415 bleibt gesperrt.
+
+- 2026-12-07: c0158e53 / CI 47842948039 vollständig success, #717 isolierter CLI-Nachweis grün; Real-DEV-Abnahme #718 bleibt offen. #718 vollständige native Quell-/Restore-Inventarprüfung und isolierte Manipulationsprobe ergänzt; neue CI ausstehend. #468/#716 weiter BLOCKED: URL-freier MV-Transport erfordert separat abgenommenen Ressourcenloader; keine Cookie-/Sandbox-/CORS-Aufweichung, konkrete DEV-only Logging-Betriebsalternative in ADR-0004. #614/#646/#647/#652/#677/#415 unverändert offen, #713 geschlossen.

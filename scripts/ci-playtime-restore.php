@@ -19,6 +19,7 @@ use App\Services\ManualPlaytime;
 use App\Services\PlaySessions;
 use App\Services\PlaytimePrivacy;
 use App\Services\PlaytimeRestoreBarrier;
+use App\Services\PrivacyDatabaseInventory;
 use App\Services\IsolatedErasureJournal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -105,6 +106,20 @@ function nativeRestore(string $phase,string $scope,string $journal,string $head,
         && ($receipt['phase']??null)===$phase,'Invalid native restore command receipt.');
     return $receipt;
 }
+// This CI schema is disposable and no application writers are running.
+// Real DEV requires a separately retained privileged table-list pin.
+function fullInventoryRestore(?array $expected=null): array
+{
+    $db=DB::connection('mysql');
+    $names=$db->select('SELECT TABLE_NAME AS table_name FROM information_schema.TABLES WHERE TABLE_SCHEMA=? ORDER BY TABLE_NAME',[$db->getDatabaseName()]);
+    $names=array_map(fn($row)=>(string)$row->table_name,$names);
+    sort($names,SORT_STRING);
+    $pin=$expected['table_list_sha256']??hash('sha256',implode("\n",$names)."\n");
+    $db->statement('SET TRANSACTION READ ONLY');
+    return $db->transaction(fn()=> $expected===null
+        ? app(PrivacyDatabaseInventory::class)->capture($db,$pin)
+        : app(PrivacyDatabaseInventory::class)->verify($db,$pin,$expected['inventory_sha256']));
+}
 function emptyRestore(array $tables): void
 {
     ensureRestore(!DB::table('users')->exists(),'Expected migrated, empty CI users.');
@@ -166,7 +181,9 @@ if ($mode==='empty') {
         }
     } finally {Carbon::setTestNow();}
     ensureRestore(DB::table('play_session_credits')->count()===3,'Missing pre-backup credits.');
-    privateWrite($manifest,json_encode(['ids'=>$ids,'game'=>$game,'key'=>$key],JSON_THROW_ON_ERROR));
+    $fullInventory=fullInventoryRestore();
+    ensureRestore($fullInventory['tables']>count($tables) && $fullInventory['promotion_authorized']===false,'Incomplete full database inventory.');
+    privateWrite($manifest,json_encode(['ids'=>$ids,'game'=>$game,'key'=>$key,'full_inventory'=>$fullInventory],JSON_THROW_ON_ERROR));
     echo "Disposable pre-erasure backup fixture ready.\n";
 } elseif ($mode==='erase' || $mode==='reconcile') {
     $f=json_decode(file_get_contents($manifest),true,8,JSON_THROW_ON_ERROR);
@@ -269,6 +286,20 @@ if ($mode==='empty') {
         ensureRestore(is_string($bytes)&&is_string($digest),'Missing independent checkpoint.');
         // The workflow restored the real older MariaDB SQL dump. Prove it resurrected
         // all three prior rows before the reconciliation, while still quarantined.
+        ensureRestore(fullInventoryRestore($f['full_inventory'])===$f['full_inventory'],'Full source/restore inventory mismatch.');
+        $badPin=$f['full_inventory'];
+        $badPin['table_list_sha256']=str_repeat('f',64);
+        expectRejected(fn()=>fullInventoryRestore($badPin),'Database table inventory differs from the independent pin.');
+        $badPin=$f['full_inventory'];
+        $badPin['inventory_sha256']=str_repeat('f',64);
+        expectRejected(fn()=>fullInventoryRestore($badPin),'Restored database inventory differs from source. Keep quarantined.');
+        // Alter an unrelated actual restored table, not a playtime counter.
+        $originalUser=(array) DB::table('users')->where('id',$ids['catalog'])->first(['name','updated_at']);
+        DB::table('users')->where('id',$ids['catalog'])->update(['name'=>'ci-restore-647-inventory-tamper']);
+        expectRejected(fn()=>fullInventoryRestore($f['full_inventory']),'Restored database inventory differs from source. Keep quarantined.');
+        DB::table('users')->where('id',$ids['catalog'])->update($originalUser);
+        ensureRestore(fullInventoryRestore($f['full_inventory'])===$f['full_inventory'],'Restored inventory did not return to exact baseline.');
+        echo "Full MariaDB source/restore schema, table checksums and row counts match; wrong pins and unrelated data tamper rejected PASS.\n";
         $before=stateRestore($tables);
         $beforeUsers=DB::table('users')->orderBy('id')->get(['id','banned_at'])->map(fn($row)=>(array)$row)->all();
         $changedSuspension=file_get_contents($suspensionCheckpoint);

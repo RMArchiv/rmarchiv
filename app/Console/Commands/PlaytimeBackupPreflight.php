@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Support\InternalQaCommandEnvironment;
+use App\Services\PrivacyDatabaseInventory;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -16,7 +17,9 @@ final class PlaytimeBackupPreflight extends Command
     protected $signature='privacy:backup-preflight
         {--expected-address= : Independently verified DEV database container IPv4}
         {--expected-hostname= : Independently verified DEV database container hostname}
-        {--expected-server= : Optional independently verified DEV server fingerprint}';
+        {--expected-server= : Independently verified DEV server fingerprint}
+        {--quiesced-inventory : Operator confirms all source writers are fenced}
+        {--expected-table-list= : Independent privileged source table-list SHA-256}';
     protected $description='Inspect DEV backup consistency and restore identity prerequisites without exposing credentials or rows';
 
     public function handle(): int
@@ -26,6 +29,11 @@ final class PlaytimeBackupPreflight extends Command
                 || app()->environment('testing') || config('app.url')!=='https://dev.rmarchiv.de'
                 || config('database.default')!=='mysql' || DB::transactionLevel()!==0) {
                 throw new RuntimeException('Unsupported backup source.');
+            }
+            $inventoryRequested=$this->option('quiesced-inventory');
+            $tablePin=$this->option('expected-table-list');
+            if ($inventoryRequested ? (!is_string($tablePin)||!preg_match('/\A[a-f0-9]{64}\z/',$tablePin)||$this->option('expected-server')===null) : $tablePin!==null) {
+                throw new RuntimeException('Inventory requires independent source and table pins and external writer fencing.');
             }
             $address=$this->option('expected-address');
             $hostname=$this->option('expected-hostname');
@@ -45,7 +53,7 @@ final class PlaytimeBackupPreflight extends Command
                 throw new RuntimeException('Unverified backup source.');
             }
             $db->statement('SET TRANSACTION READ ONLY');
-            $result=$db->transaction(function () use ($db,$server) {
+            $result=$db->transaction(function () use ($db,$server,$inventoryRequested,$tablePin) {
                 $rows=$db->select('SELECT ENGINE AS engine, COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=? AND TABLE_TYPE=? GROUP BY ENGINE ORDER BY ENGINE',[$server->db_name,'BASE TABLE']);
                 $engines=[];
                 foreach ($rows as $row) {
@@ -77,7 +85,8 @@ final class PlaytimeBackupPreflight extends Command
                     'application_account_global_reload'=>$globalReload,
                     'unverified_account_identities'=>$invalid,'orphan_playtime_rows'=>$orphans,
                     'single_transaction_sufficient_for_visible_base_tables'=>array_keys($engines)===['InnoDB'],
-                    'backup_created'=>false,'promotion_authorized'=>false];
+                    'backup_created'=>false,'promotion_authorized'=>false]
+                    + ($inventoryRequested ? app(PrivacyDatabaseInventory::class)->capture($db,$tablePin) : []);
             });
             $this->line(json_encode($result,JSON_THROW_ON_ERROR));
             return self::SUCCESS;
