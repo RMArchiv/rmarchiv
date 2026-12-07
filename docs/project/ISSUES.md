@@ -626,3 +626,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #728 (Parent #677): synthetic-only named DEV clone fixture/provisioning and exact account boundary for native restore; code and refusal tests, real isolated cold restore and remote CI required. No historical or live account mutation. #647/#652/#677/#415 remain open pending evidence.
 
 - #729/#730 (Parent #677): synthetic-only source inventory capture and authenticated ancestor check for native reapply, negative mode/ancestry regressions. Real named clone and CI acceptance pending.
+
+- #677 funktionaler DEV-Nachweis PASS, `9ebe7131` CI 47937969622 und `8a49a37b` CI 47938965944 beide 4/4 success, #728/#729/#730 CLOSED. Echte benannte synthetische Clone-Kaltbackup-/Restore-/Reapply-Probe 89/89, zwei Tombstones, unabhängiger Verlauf und fachfremde Tabellen erhalten, keine Promotion. Parent bleibt wegen tatsächlicher unabhängig dauerhafter L1-Betriebsgrenze OPEN. #731 native private R1-Inventarprüfung mit getrenntem Zielregister-Pin, keine tatsächliche Speicherprüfung oder Löschfreigabe. #647/#652/#415 bleiben offen.

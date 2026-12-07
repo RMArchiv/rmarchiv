@@ -58,6 +58,75 @@ final class BackupRetentionInventoryTest extends TestCase
         $this->assertFalse($receipt['cleanup_authorized']);
     }
 
+    private function manifest(array $overrides=[]): string
+    {
+        return json_encode(array_replace([
+            'version'=>1,'as_of'=>self::NOW,
+            'expected_targets'=>['db','storage','offsite'],
+            'attestations'=>$this->targets(),
+            'copies'=>[$this->copy('db-1','db',1),$this->copy('storage-1','storage',1),
+                $this->copy('offsite-1','offsite',31,'deleted')],
+        ],$overrides),JSON_THROW_ON_ERROR);
+    }
+
+    private function targetsPin(): string
+    {
+        return hash('sha256',"db\noffsite\nstorage\n");
+    }
+
+    public function test_pinned_current_manifest_has_only_declared_assessment_authority(): void
+    {
+        $service=app(BackupRetentionInventory::class);
+        $bytes=$this->manifest();
+        $receipt=$service->assessManifest($bytes,hash('sha256',$bytes),$this->targetsPin(),self::NOW+300);
+        $this->assertTrue($receipt['declared_inventory_pass']);
+        $this->assertFalse($receipt['actual_inventory_verified']);
+        $this->assertFalse($receipt['cleanup_authorized']);
+        $this->assertSame(3,$receipt['declared_targets']);
+        $this->assertSame(self::NOW,$receipt['as_of']);
+        $missing=$this->targets();array_pop($missing);
+        $bytes=$this->manifest(['attestations'=>$missing]);
+        $receipt=$service->assessManifest($bytes,hash('sha256',$bytes),$this->targetsPin(),self::NOW);
+        $this->assertFalse($receipt['declared_inventory_pass']);
+        $this->assertSame(1,$receipt['violations']['coverage']);
+        $this->assertFalse($receipt['cleanup_authorized']);
+    }
+
+    public function test_manifest_rejects_wrong_pins_missing_target_and_stale_or_future_observation(): void
+    {
+        $service=app(BackupRetentionInventory::class);
+        $bytes=$this->manifest();
+        $omitted=$this->manifest(['expected_targets'=>['db','storage']]);
+        $duplicate=$this->manifest(['expected_targets'=>['db','storage','offsite','db']]);
+        foreach ([
+            [$bytes,str_repeat('f',64),$this->targetsPin(),self::NOW],
+            [$bytes,hash('sha256',$bytes),str_repeat('f',64),self::NOW],
+            [$bytes,hash('sha256',$bytes),$this->targetsPin(),self::NOW+301],
+            [$bytes,hash('sha256',$bytes),$this->targetsPin(),self::NOW-1],
+            [$omitted,hash('sha256',$omitted),$this->targetsPin(),self::NOW],
+            [$duplicate,hash('sha256',$duplicate),$this->targetsPin(),self::NOW],
+            ['{',hash('sha256','{'),$this->targetsPin(),self::NOW],
+        ] as $args) {
+            try {
+                $service->assessManifest(...$args);
+                $this->fail('Invalid R1 manifest accepted.');
+            } catch (InvalidArgumentException $error) {
+                $this->assertNotEmpty($error->getMessage());
+            }
+        }
+    }
+
+    public function test_normal_application_cannot_read_private_retention_manifest(): void
+    {
+        $this->assertSame(1,\Illuminate\Support\Facades\Artisan::call('privacy:retention-assess',[
+            'manifest'=>'/nonexistent/retention-inventory.json',
+            '--expected-sha256'=>str_repeat('a',64),
+            '--expected-targets-sha256'=>str_repeat('b',64),
+            '--expected-revision'=>str_repeat('c',40),
+        ]));
+        $this->assertStringContainsString('No backup access or cleanup authorized',\Illuminate\Support\Facades\Artisan::output());
+    }
+
     public function test_r1_rejects_duplicate_copy_identifiers(): void
     {
         $copy = $this->copy('db-1','db',1);

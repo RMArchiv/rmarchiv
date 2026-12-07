@@ -19,6 +19,7 @@ final class OfflinePrivacyRuntime
         'privacy:restore-inventory',
         'privacy:restore-checkpoint',
         'privacy:restore-fixture',
+        'privacy:retention-assess',
     ];
 
     public static function configure(Application $app): bool

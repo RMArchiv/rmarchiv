@@ -23,6 +23,46 @@ final class BackupRetentionInventory
         return is_int($value) && $value > 0 && $value <= $asOf;
     }
 
+    /**
+     * Assess an operator-supplied manifest, not the underlying storage.
+     * Its independent target pin must be obtained from the operator's complete
+     * target register, not reconstructed from the submitted manifest.
+     */
+    public function assessManifest(string $bytes,string $expectedSha,string $targetSha,int $now): array
+    {
+        if ($bytes==='' || strlen($bytes)>32*1024*1024
+            || !preg_match('/\A[a-f0-9]{64}\z/',$expectedSha)
+            || !preg_match('/\A[a-f0-9]{64}\z/',$targetSha)
+            || !hash_equals($expectedSha,hash('sha256',$bytes))) {
+            throw new InvalidArgumentException('Invalid independently pinned inventory.');
+        }
+        try {
+            $manifest=json_decode($bytes,true,12,JSON_THROW_ON_ERROR);
+        } catch (\JsonException $error) {
+            throw new InvalidArgumentException('Invalid R1 inventory manifest.');
+        }
+        if (!is_array($manifest)
+            || array_keys($manifest)!==['version','as_of','expected_targets','attestations','copies']
+            || $manifest['version']!==1 || !is_int($manifest['as_of'])
+            || $manifest['as_of']>$now || $manifest['as_of']<$now-300
+            || !is_array($manifest['expected_targets']) || !array_is_list($manifest['expected_targets'])
+            || $manifest['expected_targets']===[] || count($manifest['expected_targets'])>10000
+            || !is_array($manifest['attestations']) || !is_array($manifest['copies'])) {
+            throw new InvalidArgumentException('Invalid or stale R1 inventory manifest.');
+        }
+        $targets=$manifest['expected_targets'];
+        foreach ($targets as $target) {
+            if (!$this->id($target)) throw new InvalidArgumentException('Invalid R1 target.');
+        }
+        sort($targets,SORT_STRING);
+        if (count(array_unique($targets))!==count($targets)
+            || !hash_equals($targetSha,hash('sha256',implode("\n",$targets)."\n"))) {
+            throw new InvalidArgumentException('Independent target coverage pin mismatch.');
+        }
+        return $this->assess($targets,$manifest['attestations'],$manifest['copies'],$manifest['as_of'])
+            + ['manifest_sha256'=>$expectedSha,'target_list_sha256'=>$targetSha,'as_of'=>$manifest['as_of']];
+    }
+
     public function assess(array $expectedTargets, array $attestations, array $copies, int $asOf): array
     {
         $policy = config('privacy_recovery');
