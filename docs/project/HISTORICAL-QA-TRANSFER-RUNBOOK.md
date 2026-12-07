@@ -1,6 +1,6 @@
 # Historische QA-Überführung – Betreiber-Gate (#617)
 
-**Keine Überführungsfreigabe.** Die echte DEV-Klassifikation bleibt gesperrt. `qa:historical-fixtures --force` funktioniert weiterhin ausschließlich im isolierten Testkontext. Die normalen Einzelmarkierungsbefehle sind kein Ersatz für die atomare Überführung. Kein PROD-Zugriff, keine Flag-Änderung.
+**Betreiberfreigabe für DEV vom 07.12.2026, 00:45 CET.** Die echte DEV-Klassifikation bleibt technisch gesperrt, bis der separate atomare Ausführungsweg geprüft und ein frischer Beleg erfolgreich verifiziert wurde. `qa:historical-fixtures --force` funktioniert weiterhin ausschließlich im isolierten Testkontext. Die normalen Einzelmarkierungsbefehle sind kein Ersatz für die atomare Überführung. Kein PROD-Zugriff, keine Flag-Änderung.
 
 ## Vorbedingungen und offene Betreiberpunkte
 
@@ -59,13 +59,13 @@ Erzeuge erst nach beobachtetem Erfolg `receipt.json` in derselben privaten Direc
 | expected_tables | sortierte eindeutige vollständige Basistabellenliste aus privilegierter Quell- und Restore-Prüfung |
 | sql_objects | JSON-Objekt mit Integer-Zahlen views, routines, triggers, events, jeweils 0 für aktuell unterstützten Vertrag |
 
-Berechne SHA-256 von `receipt.json` und bewahre ihn unabhängig geschützt mit Zielidentität, Revision und Betreiberfreigabe auf. Der Hash schützt vor unbeabsichtigter/ungenehmigter Änderung; er beweist ohne vertrauenswürdige unabhängige Aufbewahrung weder Herkunft noch echte Freigabe. Neue Vollinventur der weiterhin quiesced Quelle als `current.json` aufnehmen, danach den offline Prüfer starten (Python 3.11+, Linux):
+Berechne SHA-256 von `receipt.json` und bewahre ihn unabhängig geschützt mit Zielidentität, Revision und Betreiberfreigabe auf. Der Hash schützt vor unbeabsichtigter/ungenehmigter Änderung; er beweist ohne vertrauenswürdige unabhängige Aufbewahrung weder Herkunft noch echte Freigabe. Neue Vollinventur der weiterhin quiesced Quelle als `current.json` aufnehmen, danach den nativen, offline arbeitenden Artisan-Prüfer im regulären Laravel-PHP-Kontext starten (Linux, POSIX-Erweiterung):
 
 ```bash
-python3 scripts/verify_historical_qa_backup.py "$BACKUP" --expected-source "$SOURCE_FINGERPRINT" --expected-database "$APP_DB" --expected-owner "$VERIFIED_OWNER" --expected-revision "$VERIFIED_REVISION" --receipt-sha256 "$INDEPENDENT_RECEIPT_SHA256"
+php artisan qa:verify-historical-backup "$BACKUP" --expected-source "$SOURCE_FINGERPRINT" --expected-database "$APP_DB" --expected-owner "$VERIFIED_OWNER" --expected-revision "$VERIFIED_REVISION" --receipt-sha256 "$INDEPENDENT_RECEIPT_SHA256"
 ```
 
-Der Prüfer öffnet nur private reguläre Dateien im kanonischen Verzeichnis, prüft Original-SHA/Größe, unveränderte Dateistatistik, Belegpin, Zeitreihenfolge, Quell-/Restore-Identität, gleiche DB-Version, vollständige Basistabellen, exakten Digest und Medien-Hashvergleich. Konservativer Startvertrag: höchstens 60 Minuten seit Quellinventur und höchstens fünf Minuten seit aktueller Inventur, auch nach dem Hashing. Bei Ablauf neue vollständige frische Evidenz erzeugen, nicht Uhr/Beleg ändern. Ein PASS bedeutet ausschließlich übereinstimmende Evidenz; die Ausgabe enthält immer `transfer_authorized: false`. Kein Netzwerk, keine DB-Zugriffe, keine Schreiboperation auf Backup oder Datenbank.
+Der Prüfer öffnet nur private reguläre Dateien im kanonischen Verzeichnis, prüft Original-SHA/Größe, unveränderte Dateistatistik, Belegpin, Zeitreihenfolge, Quell-/Restore-Identität, gleiche DB-Version, vollständige Basistabellen, exakten Digest und Medien-Hashvergleich. Konservativer Startvertrag: höchstens 60 Minuten seit Quellinventur und höchstens fünf Minuten seit aktueller Inventur, auch nach dem Hashing. Bei Ablauf neue vollständige frische Evidenz erzeugen, nicht Uhr/Beleg ändern. Ein PASS bedeutet ausschließlich übereinstimmende Evidenz; die Ausgabe enthält immer `transfer_authorized: false`. Kein Netzwerk, keine DB-Zugriffe, keine Schreiboperation auf Backup oder Datenbank. Die fünf Artefakte müssen im PHP-Kontext unter einem privaten kanonischen Pfad außerhalb des Webroots/Repository verfügbar sein, mit demselben Betreiber-UID. Keine Änderung der rm-shell-Richtlinie. PHP-Streams bieten kein openat/O_NOFOLLOW bzw. keine Nanosekunden-stat-Felder; die Implementierung prüft stat/lstat vor und nach dem Öffnen/Lesen und erneut alle Pfadidentitäten. Der Betreiber muss während der Prüfung Änderungen durch den eigenen UID ausschließen; private Verzeichnisrechte verhindern Fremdzugriff. Das Python-Skript bleibt ausschließlich CI-Referenz, mit Paritätsprüfung an einem echten isolierten SQL-Restore und Manipulations-Negativtest. Der native Prüfer startet keine Unterprozesse.
 
 ## Noch gesperrte tatsächliche Überführung
 

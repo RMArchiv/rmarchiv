@@ -131,6 +131,12 @@ def main():
             capture(directory / "current.json", 3306, source_id)
             result = verify(folder, source_id, "rmarchiv_test", owner, revision, receipt_hash)
             require(result["transfer_authorized"] is False, "Verifier must not authorize transfer.")
+            artisan = ["php", "artisan", "qa:verify-historical-backup", folder,
+                       "--expected-source", source_id, "--expected-database", "rmarchiv_test",
+                       "--expected-owner", str(owner), "--expected-revision", revision,
+                       "--receipt-sha256", receipt_hash]
+            require(json.loads(output(artisan, env)) == result, "Artisan and Python reference results differ.")
+            print("Historical Artisan backup evidence parity PASS.")
             print("Historical backup evidence PASS: actual dump restored into separate empty MariaDB, "
                   + str(result["tables"]) + " table counts/schema/checksums, exact preview and seven media entries match.")
             # Real artifact rejection, not merely a fabricated unit-test receipt.
@@ -143,7 +149,10 @@ def main():
                 require("SQL artifact" in str(exc), "Unexpected negative proof.")
             else:
                 raise RuntimeError("Changed SQL dump was accepted.")
-            print("Historical backup tamper rejection PASS.")
+            rejected = subprocess.run(artisan, cwd=ROOT, env=env, text=True, capture_output=True)
+            require(rejected.returncode == 1 and "SQL artifact" in rejected.stdout + rejected.stderr,
+                    "Artisan accepted changed SQL artifact or rejected for the wrong reason.")
+            print("Historical backup tamper rejection PASS (Artisan and Python reference).")
     finally:
         os.umask(old_mask)
 

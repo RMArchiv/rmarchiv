@@ -579,3 +579,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #696/#700 CLOSED: bbbb566d / CI 47708859700 vollständig success, Staff-Archiv-Rollen-/API-/Routenvertrag und isolierte Browserabnahme. #690 erweitert um ausführbare 22-Skriptfamilien-Matrix und exakte öffentliche Referenz-/Audit-Probe; neue Gesamt-CI ausstehend. #617 keine tatsächliche Überführung.
 
 - #690 CLOSED: 9d4219ee / 47712262343 vollständig success, isolierte 22-Familien-Abnahme und exakte Transferprobe. #699 CLOSED: additive Audit-Migrationen Ran 102/103 und DEV Read-only-Smoketest. #617 OPEN: #701 Backup-/Restore-Belegprüfer, #702 Abhängigkeitsdrift, #703 Klassifikations-/Audit-Konsistenz, neue CI ausstehend. Kein echter DEV-Transfer.
+
+- #701–703 CLOSED: e47286e9 / CI 47715870024 vollständig grün. #704 IN_PROGRESS (Parent #617): Betreiberfreigabe 07.12.2026 00:45 CET liegt vor, rm-shell-Richtlinie unverändert. Nativer PHP-Artisan-Belegprüfer plus 10 isolierte PHPUnit-Tests und CI-Referenzparität; neue CI und tatsächlicher DEV-Transfer ausstehend.
