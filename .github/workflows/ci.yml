@@ -209,6 +209,10 @@ jobs:
       - run: find app config routes database tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: php -l scripts/fixity-read.php
       - run: npm ci
+      - name: Prevent legacy AdminLTE and CodeMirror development payload regression
+        run: |
+          node --check scripts/check-legacy-editor-assets.cjs
+          node scripts/check-legacy-editor-assets.cjs
       - run: node --check scripts/dev-mariadb-maintenance-browser.cjs
       - run: node --test tests/js/playtime-client.test.js tests/js/year-share.test.js
       - run: npm run build
