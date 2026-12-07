@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\GamesFile;
 use App\Models\User;
+use App\Support\DevMvQaProbe;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -23,21 +24,29 @@ final class MvPlayerSession
     public function create(User $user, GamesFile $file, string $sessionId): array
     {
         Gate::forUser($user)->authorize('play', $file);
-        abort_unless(self::runtimeReady(), 503);
+        $scope = self::runtimeReady() ? 'normal' : (DevMvQaProbe::active($user,$file) ? 'dev-probe' : null);
+        abort_unless($scope !== null, 503);
         $ticket = bin2hex(random_bytes(32));
         $bridge = bin2hex(random_bytes(32));
         $record = ['user' => $user->id, 'file' => $file->id, 'bridge' => $bridge, 'session' => $sessionId, 'archive' => hash('sha256', $file->filename ?? ''),
-            'generation' => app(PlaytimeGeneration::class)->current($user)];
+            'generation' => app(PlaytimeGeneration::class)->current($user), 'scope' => $scope];
         // Read-only, single archive capability; never a website/session credential.
-        Cache::put(self::PREFIX.hash('sha256', $ticket), $record, now()->addHours(2));
+        $expires = now()->addHours(2);
+        if ($scope === 'dev-probe') {
+            $record['probe_until'] = (int) config('player.mv_dev_qa_probe_until');
+            $expires = now()->setTimestamp($record['probe_until']);
+        }
+        Cache::put(self::PREFIX.hash('sha256', $ticket), $record, $expires);
         return ['ticket' => $ticket, 'bridge' => $bridge];
     }
 
     public function resolve(string $ticket, string $fileId): array
     {
-        abort_unless(self::runtimeReady() && preg_match('/\A[a-f0-9]{64}\z/', $ticket) === 1, 404);
+        abort_unless(config('session.driver') === 'database' && preg_match('/\A[a-f0-9]{64}\z/', $ticket) === 1, 404);
         $record = Cache::get(self::PREFIX.hash('sha256', $ticket));
         abort_unless(is_array($record) && (string) $record['file'] === $fileId, 404);
+        $scope = $record['scope'] ?? null;
+        abort_unless(($scope === 'normal' && self::runtimeReady()) || $scope === 'dev-probe', 404);
         abort_unless(config('session.driver') === 'database'
             && DB::connection(config('session.connection'))->table(config('session.table'))
                 ->where('id', $record['session'])->where('user_id', $record['user'])
@@ -46,13 +55,18 @@ final class MvPlayerSession
         $user = User::find($record['user']);
         $file = GamesFile::findOrFail($record['file']);
         abort_unless($user !== null && Gate::forUser($user)->allows('play', $file), 403);
+        if ($scope === 'dev-probe') {
+            abort_unless(DevMvQaProbe::active($user,$file)
+                && ($record['probe_until'] ?? null) === (int) config('player.mv_dev_qa_probe_until'),404);
+        }
         abort_unless(is_string($record['archive'] ?? null) && hash_equals($record['archive'], hash('sha256', $file->filename ?? '')), 404);
         return [$file, $record['bridge'], $record];
     }
 
-    public function authorizeBridge(Request $request, string $fileId, ?string $closeTicket=null, ?string $closeBridge=null): int
+    public function authorizeBridge(Request $request, string $fileId, ?string $closeTicket=null, ?string $closeBridge=null, bool $readOnly=false): int
     {
         [, $record] = $this->authenticatedLaunch($request,$fileId,$closeTicket,$closeBridge);
+        abort_unless($record['scope'] === 'normal' || $readOnly,404);
         return $record['generation'];
     }
 

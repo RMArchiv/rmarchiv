@@ -106,6 +106,21 @@ const readSaves=page=>page.evaluate(async path=>{
     await page.waitForFunction(()=>document.querySelector('#mv-frame')?.dataset.runtimeState==='initialized',null,{timeout:15000});
     stage=mode+' '+role+' real title';
     await scene(frame,'Scene_Title');
+    // Do not stub Utils.canReadGameFiles. Its actual last-script Blob must
+    // remain readable through the same XHR adapter, with the original bytes.
+    assert.equal(await frame.evaluate(()=>Utils.canReadGameFiles()),true);
+    const scriptProof=await frame.evaluate(async()=>{
+     const scripts=document.getElementsByTagName('script'), src=scripts[scripts.length-1].src;
+     if(!src.startsWith('blob:'))throw Error('Missing local script object URL');
+     const expected=await (await fetch(src)).text();
+     const actual=await new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();
+      xhr.open('GET',src);xhr.overrideMimeType('text/javascript');
+      xhr.onload=()=>resolve({status:xhr.status,text:xhr.responseText});xhr.onerror=()=>reject(Error('Script XHR failed'));xhr.send();
+     });
+     return {status:actual.status,identical:actual.text===expected,nonempty:expected.length>0,original:/SceneManager\.run/.test(expected)};
+    });
+    assert.deepEqual(scriptProof,{status:200,identical:true,nonempty:true,original:true});
     assert.deepEqual(await frame.evaluate(()=>[Graphics._loadingImage.naturalWidth,Graphics._loadingImage.naturalHeight]),[192,48]);
     await frame.waitForFunction(()=>SceneManager._scene._commandWindow?.isOpenAndActive(),null,{timeout:12000});
     assert.equal(await frame.evaluate(()=>Graphics.isWebGL()),false,'Expected genuine MV canvas renderer');

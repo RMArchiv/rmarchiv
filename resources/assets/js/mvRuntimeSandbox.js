@@ -106,7 +106,11 @@ window.rmLoadMvArchive = async function ({channel, parentOrigin}) {
         _state(value) {this.readyState=value;this._event('readystatechange');}
         open(method,url,async=true) {
             if (async===false || !['GET','HEAD'].includes(String(method).toUpperCase())) throw Error('unsupported archive XHR');
-            this._path=String(url); member(this._path);
+            this._path=String(url);
+            // MV's Utils.canReadGameFiles reopens the most recently executed
+            // script by its actual local Blob URL. Local reads never enter the
+            // parent broker and cannot add credentials or follow redirects.
+            if (!local(this._path)) member(this._path);
             this._method=String(method).toUpperCase(); this._epoch++;
             this.status=0; this.response=null; this.responseText=''; this._mime='';
             this._state(1);
@@ -128,7 +132,12 @@ window.rmLoadMvArchive = async function ({channel, parentOrigin}) {
             };
             if (this.timeout>0) timer=setTimeout(()=>failure('timeout'),Math.min(this.timeout,25000));
             this._event('loadstart');
-            request(this._path).then(result=>{
+            const resource = local(this._path)
+                ? nativeFetch(this._path,{method:this._method,credentials:'omit',redirect:'error'}).then(async response=>({
+                    status:response.status,bytes:await response.arrayBuffer(),type:response.headers.get('Content-Type')??''
+                }))
+                : request(this._path);
+            resource.then(result=>{
                 if(done())return;
                 clearTimeout(timer);
                 this.status=result.status;this.statusText=result.status===200?'OK':'Unavailable';
@@ -191,7 +200,13 @@ window.rmLoadMvArchive = async function ({channel, parentOrigin}) {
                 scriptSrc.set.call(node,url);
                 place();
             });
-        } finally {URL.revokeObjectURL(url);}
+        } catch(error) {
+            URL.revokeObjectURL(url);
+            throw error;
+        }
+        // Keep successfully loaded scripts readable for the engine's genuine
+        // file-access probe and plugin inspection. The opaque frame owns the
+        // object URLs; the browser releases them when that frame is destroyed.
     }
     function enqueueScript(node,path,place) {
         scriptPaths.delete(node);

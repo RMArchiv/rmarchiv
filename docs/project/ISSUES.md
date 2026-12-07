@@ -613,3 +613,6 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #468/#716: Owner-Code-Weg URL-freier POST-Broker, inert bytes/opaque srcdoc, getrennte Frame-Korrelation, alte GET-Route entfernt. Negative DEV-Sentinelprobe 419: beide Accesslogs je 1 fixer Pfad, 0 Sentinelwerte. CI und authentifizierte Live-Matrix noch offen, keine Flagaktivierung.
 
 - #720 — 93938a97 / 47870428582 rot bei zwei MV-Session-Fixtures. Cookie-Fortführung, getrennte persistierte Sessions und zusätzliche exakte Assertions; lokaler isolierter Test 5/5, 165 Assertions PASS, Remote-CI ausstehend.
+
+- #722 — 47872797063 echter B1-Start: lokale Script-Blob-Dateizugriffsprüfung, originaler Engine-Test plus echte Blob-XHR-Bytes; CI ausstehend. #720 PHPUnit grün, gesamte CI noch nicht grün.
+- #721 — begrenzte DEV-QA-Probe und gepinntes synthetisches B1-CI-Artefakt, Installation nur auf DEV mit Owner/Marker/SHA; isolierte Tests 7/7, 202 Assertions, Remote-CI und Live-Nachweise ausstehend.

@@ -22,7 +22,8 @@ class PlayerMvController extends Controller
         $this->authorize('play', $gamefile);
         $game = $gamefile->game()->firstOrFail();
         abort_unless($request->isMethod('GET'), 405, '', ['Allow' => 'GET']);
-        if (!MvPlayerSession::runtimeReady()) {
+        $normal = MvPlayerSession::runtimeReady();
+        if (!$normal && !\App\Support\DevMvQaProbe::active($request->user(),$gamefile)) {
             return response()->view('playermv.unavailable', [
                 'game' => $game, 'gamefileid' => $gamefileid,
             ], 503)->header('Cache-Control', 'private, no-store');
@@ -36,7 +37,7 @@ class PlayerMvController extends Controller
         $frameChannel = bin2hex(random_bytes(16));
         $url = parse_url(route('playermv.run', $gamefileid));
         $parentOrigin = $url['scheme'].'://'.$url['host'].(isset($url['port']) ? ':'.$url['port'] : '');
-        $tracking = $this->trackingEnabled() && $request->query() === [];
+        $tracking = $normal && $this->trackingEnabled() && $request->query() === [];
         $frameHtml = view('playermv.runtime-shell', [
             'frameChannel' => $frameChannel, 'parentOrigin' => $parentOrigin,
             'playtimeTracking' => $tracking,
@@ -109,7 +110,7 @@ class PlayerMvController extends Controller
 
     public function loadSaves(Request $request, string $gamefileid)
     {
-        app(MvPlayerSession::class)->authorizeBridge($request, $gamefileid);
+        app(MvPlayerSession::class)->authorizeBridge($request, $gamefileid, readOnly:true);
         return app(SavegameController::class)->api_load($gamefileid);
     }
 

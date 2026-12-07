@@ -94,6 +94,52 @@ final class MvPlayerIsolationTest extends TestCase
         $this->get($path)->assertStatus(503);
     }
 
+    public function test_dev_qa_probe_is_bounded_read_only_and_cannot_promote_its_capability(): void
+    {
+        [$user, , $normal] = $this->fixture();
+        $qa=ArchiveFixtures::account(\App\Support\DevMvQaProbe::OWNER,'owner');
+        $entry=ArchiveFixtures::game($qa);
+        $disk=Storage::disk('local');
+        $disk->copy('games/mv-isolation.zip',\App\Support\DevMvQaProbe::ARCHIVE);
+        DB::table('games')->where('id',$entry['game'])->update([
+            'title'=>\App\Support\DevMvQaProbe::TITLE,'internal_qa'=>1]);
+        DB::table('games_files')->where('id',$entry['file'])->update([
+            'filename'=>\App\Support\DevMvQaProbe::ARCHIVE,'release_version'=>\App\Support\DevMvQaProbe::VERSION]);
+        DB::table('player_indexjson')->insert(['gamefile_id'=>$entry['file'],'key'=>'mv','value'=>'www/','filename'=>null]);
+        $origin='https://dev.rmarchiv.de';
+        $path='/playermv/'.$entry['file'].'/play';
+        $resource=$origin.'/mv-player/'.$entry['file'].'/resource';
+        $saves=$origin.'/mv-player/'.$entry['file'].'/saves';
+        config(['app.url'=>$origin,'player.mv_runtime_enabled'=>false,'player.mv_runtime_ingress_verified'=>false,
+            'session.driver'=>'database','player.mv_dev_qa_probe_file'=>$entry['file'],
+            'player.mv_dev_qa_probe_until'=>now()->timestamp+3600]);
+        $this->actingAs($qa)->withSession(['_token'=>'fixture-csrf-token']);
+        $first=$this->get($origin.$path)->assertStatus(503);
+        $this->withCookie(config('session.cookie'),$first->getCookie(config('session.cookie'))->getValue())->withCredentials();
+        config(['player.mv_dev_qa_probe_until'=>now()->timestamp+1200]);
+        $this->get('https://rmarchiv.de'.$path)->assertStatus(503);
+        $this->get($origin.'/playermv/'.$normal['file'].'/play')->assertStatus(503);
+        $launch=$this->get($origin.$path)->assertOk()->assertSee('mv-frame')->assertDontSee('data-mv-playtime',false);
+        $this->withCookie(config('session.cookie'),$launch->getCookie(config('session.cookie'))->getValue())->withCredentials();
+        $headers=['X-MV-Ticket'=>$launch->viewData('ticket'),'X-MV-Bridge'=>$launch->viewData('bridge')];
+        $this->postJson($resource,['member'=>'index.html'],$headers)->assertOk();
+        $this->postJson($saves,[],$headers)->assertOk()->assertExactJson([]);
+        $this->postJson($saves.'/1',['global'=>'{}','save'=>'fixture'],$headers)->assertNotFound();
+        $this->assertDatabaseCount('games_savegames',0);
+        $this->postJson($resource,['member'=>'missing.js'],$headers)->assertNotFound();
+        $this->postJson($resource,['member'=>'index.html'],array_replace($headers,['X-MV-Bridge'=>'wrong']))->assertForbidden();
+        $this->postJson($origin.'/mv-player/'.$normal['file'].'/resource',['member'=>'index.html'],$headers)->assertNotFound();
+        config(['player.mv_runtime_enabled'=>true,'player.mv_runtime_ingress_verified'=>true]);
+        $this->postJson($resource,['member'=>'index.html'],$headers)->assertNotFound();
+        $this->postJson($saves,[],$headers)->assertNotFound();
+        config(['player.mv_runtime_enabled'=>false,'player.mv_runtime_ingress_verified'=>false,
+            'player.mv_dev_qa_probe_until'=>now()->timestamp+1000]);
+        $this->postJson($resource,['member'=>'index.html'],$headers)->assertNotFound();
+        config(['player.mv_dev_qa_probe_until'=>now()->timestamp-1]);
+        $this->get($origin.$path)->assertStatus(503);
+        $this->actingAs($user)->get($origin.$path)->assertNotFound();
+    }
+
     public function test_runtime_capability_is_read_only_scoped_expiring_and_revocable(): void
     {
         [$user, $other, $game, $foreign] = $this->fixture();

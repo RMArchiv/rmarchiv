@@ -42,6 +42,7 @@ class Kernel extends ConsoleKernel
         Commands\MarkInternalQaGame::class,
         Commands\UnmarkInternalQaGame::class,
         Commands\QaDuplicateFixture::class,
+        Commands\InstallDevMvQaFixture::class,
         Commands\RehearseHistoricalQa::class,
         Commands\VerifyHistoricalQaBackup::class,
         Commands\TransferHistoricalQaDev::class,

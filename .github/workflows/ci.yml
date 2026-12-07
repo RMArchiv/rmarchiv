@@ -299,6 +299,13 @@ jobs:
           python3 scripts/build-mv-b1-fixture.py
           php -l scripts/ci-mv-b1-fixture.php
           node --check scripts/ci-mv-b1-browser.cjs
+      - name: Retain only the license-reviewed synthetic B1 archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: mv-b1-qa-fixture
+          path: ${{ runner.temp }}/rm-mv-b1.zip
+          if-no-files-found: error
+          retention-days: 7
       - name: Isolated HTTPS browser session regression
         env:
           CACHE_DRIVER: file
