@@ -48,6 +48,8 @@ class Kernel extends ConsoleKernel
         Commands\RehearsePlaytimeRestore::class,
         Commands\PlaytimeBackupPreflight::class,
         Commands\VerifyPrivacyRestoreInventory::class,
+        Commands\PrivacyOfflineInventory::class,
+        Commands\PrivacyBackupEnvelopeCommand::class,
     ];
 
     /**
