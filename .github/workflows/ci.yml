@@ -191,6 +191,8 @@ jobs:
       OIDC_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
+      - name: Validate tracked submodule metadata
+        run: git submodule status
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"

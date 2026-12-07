@@ -292,7 +292,7 @@ Weiter offen: Sitemap, Empfehlungen, Statistiken, Sammlung #15, Shoutbox #3381, 
 |---|---|---|
 | P05-02.03a | [#613](https://github.com/RMArchiv/rmarchiv/issues/613) | CLOSED; abgenommener QA-Isolations-Code, grüne CI bis 9496f73 / 47444151307; historische Fixtures ausdrücklich noch nicht klassifiziert |
 | P05-02.03a | [#616](https://github.com/RMArchiv/rmarchiv/issues/616) | CLOSED; umgesetzte Entwickler-Alias-/API-/Editorgrenzen; Rest vollständig auf #617 übertragen |
-| P05-02.03b | [#617](https://github.com/RMArchiv/rmarchiv/issues/617) | TODO, Priorität niedrig: Sitemap, Empfehlungen, Statistik, Revisionen, übrige Exporte/Caches, Downloadstatistik, Veröffentlichungssperre Sammlung #15, Shoutbox #3381, kontrollierte Markierung synthetischer Spiele/Entwickler, Browser-Skripte gemäß QA-Handoff |
+| P05-02.03b | [#617](https://github.com/RMArchiv/rmarchiv/issues/617) | DONE / CLOSED: historischer DEV-Transfer und Grenzabnahme, e729ddbe / CI 47731543688 (4/4) |
 | P05-02.03 | [#612](https://github.com/RMArchiv/rmarchiv/issues/612) | IN_PROGRESS: unabhängige Umsetzung nach ADR-0007 wieder freigegeben, Review-Historie mit isolierten Tests ergänzt; Remote-CI und Browserabnahme im aktuellen Schnitt noch nachzuweisen |
 
 #609 ist bei GitHub weiterhin OPEN trotz vorliegender grüner CI für den ersten Fixity-Schnitt; ohne vollständige fachliche Restabnahme nicht geschlossen. #611 CLOSED. Keine DEV-Bestandsfixture markiert oder gelöscht, keine Produktivaktion.
@@ -307,7 +307,7 @@ Weiter offen: Sitemap, Empfehlungen, Statistiken, Sammlung #15, Shoutbox #3381, 
 | Paketbezug | GitHub-Issue | Status |
 |---|---|---|
 | P05-02.03 | [#612](https://github.com/RMArchiv/rmarchiv/issues/612) | DONE/CLOSED nach ausdrücklicher Abnahme: e300f811/47455321773, 4e74532f/47457403979 success; isolierte UI/Matrix 36/36, Cleanup, DEV-Liste 12/12. |
-| P05-02.03b | [#617](https://github.com/RMArchiv/rmarchiv/issues/617), [#618](https://github.com/RMArchiv/rmarchiv/issues/618) | Offen: historische Fixture-Klassifikation und geschützte Live-Paar-/History-Matrix; kein Markieren jetzt. |
+| P05-02.03b | [#617](https://github.com/RMArchiv/rmarchiv/issues/617), [#618](https://github.com/RMArchiv/rmarchiv/issues/618) | CLOSED; #618 getrennte Abnahme, #617 realer autorisierter Transfer e729ddbe / CI 47731543688. |
 | P05-02.04 | [#619](https://github.com/RMArchiv/rmarchiv/issues/619) | IN_PROGRESS: Scheduler/Command und Limits, abhängig von #611, unabhängiger ADR-0007-Schnitt; neue Remote-CI prüfen. Keine Aktivierung. |
 
 
@@ -515,7 +515,7 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 #653 bleibt für reale unbekannte Altdateien und Nicht-P04-Abhängigkeiten offen. Der bekannte historische technische Scope ist abgenommen; #680/#681 sind synthetisch geschlossen. Zusätzliche Testregression in diesem Commit: unregistrierte private und öffentliche Dateien bleiben auch nach erfolgreicher isolierter physischer Kontolöschung bytegenau erhalten; keine Zuordnung oder Löschung. Vollständige CI dieses Commits erforderlich. Keine reale Bestandsinspektion/Produktionslöschung ohne Betreiberfreigabe.
 
-[#685](https://github.com/RMArchiv/rmarchiv/issues/685): orphaned SB Admin 2 gitlink ohne `.gitmodules` verursacht einen nicht-blockierenden actions/checkout-Cleanup-Warnhinweis; URL/Lizenz prüfen, nicht implizit fetch/entfernen.
+[#685](https://github.com/RMArchiv/rmarchiv/issues/685): verwaister Gitlink (leeres Verzeichnis, keine Laufzeit-/Build-/Docker-Referenzen) auf ausdrückliche Nutzerfreigabe entfernt; `git submodule status` lokal erfolgreich und als CI-Prüfung ergänzt. IN_PROGRESS bis Gesamt-CI und DEV-Design-Smoke.
 
 
 ## 2026-12-06 — #653/#602 abgeschlossen; #597/#600 Browserabnahme
@@ -585,3 +585,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #704: 50ff2e41 / 47720295710 vollständig success (427 Tests, 24604 Assertions, nativer Prüfer und Restore-Parität). #705 (Parent #617): DEV-Rolle `user`, nicht `member`; Berechtigungsprüfung inklusive rollenlosem Konto ergänzt. Neuer eng gebundener nativer atomarer Transfer mit Rollback-/No-op- und Vierrollenprüfung, CI ausstehend. #617/#704/#705 offen, keine DEV-Bestandsmutation.
 
 - [#706](https://github.com/RMArchiv/rmarchiv/issues/706) (Parent #617): Unterbrochenes DEV-Wartungsfenster, Inventar-/Wiederanlaufnachweis. [#707](https://github.com/RMArchiv/rmarchiv/issues/707) (Parent #617): stabiler rein lesender DEV-Browsertransport. #617/#704/#705/#706/#707: realer DEV-Transfer und No-op, nativer Prüfer, Vierrollen-Abgleich, DEV-Wiederanlauf und Browser-Smoke belegt. Ausgang c03179bd / CI 47722765828 vollständig grün. Abschluss-CI des Abnahmecommits ausstehend; erst danach Issues schließen. Keine Produktionsfreigabe.
+
+- 2026-12-07: #617/#704/#705/#706/#707 CLOSED mit individueller Abnahme und [CI 47731543688](https://github.com/RMArchiv/rmarchiv/actions/runs/47731543688), e729ddbe, 4/4 Jobs. P05-02.03b DONE, P05-02 gesamt IN_PROGRESS, #415 und formale Abhängigkeiten unverändert.

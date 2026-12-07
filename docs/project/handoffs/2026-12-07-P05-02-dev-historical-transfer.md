@@ -1,6 +1,6 @@
 # Übergabe — 2026-12-07 / P05-02.03b
 
-- Status: IN_PROGRESS bis grüne Remote-CI des gemeinsamen Abnahmecommits, technische und betriebliche #617-Abnahme erfolgreich. P05-02 gesamt bleibt IN_PROGRESS.
+- Status: DONE (P05-02.03b), e729ddbe / CI 47731543688 completed/success (4/4 Jobs), #617/#704/#705/#706/#707 mit Abnahme geschlossen. P05-02 gesamt bleibt IN_PROGRESS.
 - Branch / Ausgangsrevision / Implementierungscommit: dev, c03179bd / CI 47722765828 completed/success (vier Jobs). Abnahmecommit gemeinsam mit diesem Handoff.
 - Ziel und Akzeptanzkriterien: autorisierten historischen DEV-Transfer nach Unterbrechung konsistent abschließen, vollständigen Sicherungs-/Restore-/Rollback-Abgleich, atomare Überführung, Audit, exakten No-op, Rollengrenzen und realen Wiederanlauf prüfen. #704 nativer Prüfer, #705 gewöhnliche Konten unabhängig von Member-Rolle, #706 Wiederanlauf, #707 Browsertransport.
 - Geänderte Dateien: `scripts/dev-historical-transfer-browser.cjs`, CI-Syntaxprüfung, STATUS/ISSUES und dieser Handoff. Keine Migration, Konfigurations- oder Featureflag-Änderung. Nur der explizit freigegebene Transfer mutierte DEV-Bestandsdaten.
@@ -10,4 +10,4 @@
 - Offene Risiken/Blocker: neue Abnahme-CI noch ausstehend. Gesicherte historische Medienpositionen sind kein vollständiger Storage-Restore-Nachweis. Betreiberpunkte #415 einschließlich unabhängiger Lösch-/Restore-Nachweise und separater Freigaben bleiben offen. MV/B3 unverändert aus. #614 bleibt bei Marcel.
 - Rollback/Backup: tatsächliche vollständige logische DEV-Sicherung, unabhängiger isolierter Restore und kalter Rückrollstand geschützt auf DEV-Server erhalten. Keine Dumps, Pfade zu privaten Belegen, Zugangsdaten oder Pins im Repository. Wartungs-, Restore- und Rollback-Container sauber gestoppt, Sicherung nicht gelöscht. Kein pauschales Unmark und kein Restore nach Wiederaufnahme unabhängiger Writer ohne neue Reconciliation.
 - Git-Status/Push-Status: Ausgang sauber dev/origin dev. Abnahmecommit regulär auf origin dev, CI abwarten. Keine Produktivaktion.
-- Nächste Aktion: neue Remote-CI prüfen, bei success #704/#705/#706/#707 und #617 mit konkreter Evidenz schließen; anschließend STATUS-gesteuerte nächste freigegebene Teilaufgabe nach ADR-0007, keine Vorwegnahme der Betreiberentscheidungen.
+- Abschlussnachtrag: CI 47731543688 4/4 success, DEV HTTPS 200, alle fünf Issues geschlossen und durch Marcel bestätigt. Nächste freigegebene unabhängige Teilaufgabe #685. Kein weiterer Transfer, keine Vorwegnahme der Betreiberentscheidungen.
