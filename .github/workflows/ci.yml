@@ -213,6 +213,8 @@ jobs:
         run: |
           node --check scripts/check-legacy-editor-assets.cjs
           node scripts/check-legacy-editor-assets.cjs
+          node --test tests/js/legacy-editor-assets.test.cjs
+          node --check scripts/dev-legacy-editor-assets-browser.cjs
       - run: node --check scripts/dev-mariadb-maintenance-browser.cjs
       - run: node --test tests/js/playtime-client.test.js tests/js/year-share.test.js
       - run: npm run build
