@@ -50,6 +50,19 @@ final class DevRestoreRehearsalTest extends TestCase
         DevRestoreRehearsalTarget::syntheticIdentities($valid,'rmarchiv_restore_abcdef654321');
     }
 
+    public function test_inventory_never_accepts_ambiguous_or_unpinned_mode(): void
+    {
+        foreach ([
+            ['--capture-source'=>true,'--expected-inventory'=>str_repeat('a',64),'--writers-fenced'=>true],
+            ['--writers-fenced'=>true],
+            ['--capture-source'=>true],
+            ['--expected-inventory'=>'invalid','--writers-fenced'=>true],
+        ] as $options) {
+            $this->assertSame(1,Artisan::call('privacy:restore-inventory',$options));
+            $this->assertStringContainsString('Keep the restore quarantined',Artisan::output());
+        }
+    }
+
     public function test_normal_app_cannot_provision_or_prepare_a_named_clone(): void
     {
         foreach (['provision','prepare','erase','verify'] as $phase) {

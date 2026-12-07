@@ -132,7 +132,7 @@ final class RehearsePlaytimeRestore extends Command
                         $this->publish($headPath,$next);
                         $result=['head'=>$next,'checkpoint_sha256'=>hash('sha256',$checkpoint),'tombstones'=>$count];
                     } else {
-                        $checkpoint=$journal->current($head);
+                        $checkpoint=$journal->currentForRestore($head,$restored);
                         if (!hash_equals($restored,hash('sha256',$barrier->capture($scope)))) {
                             throw new RuntimeException('Restored checkpoint differs from the independently pinned pre-erasure baseline.');
                         }

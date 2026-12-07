@@ -246,6 +246,11 @@ if ($mode==='empty') {
         expectRejected(fn()=>$journal->current($firstHead),$headMismatch);
         expectRejected(fn()=>$journal->append($baseline,$firstHead),$headMismatch);
         ensureRestore($journal->current($latestHead)===$bytes,'Journal lost current checkpoint.');
+        ensureRestore($journal->currentForRestore($latestHead,hash('sha256',$baseline))===$bytes,'Authenticated ancestor lookup failed.');
+        expectRejected(fn()=>$journal->currentForRestore($latestHead,hash('sha256',$bytes)),
+            'Restored checkpoint is not an earlier sealed journal record. Restore remains quarantined.');
+        expectRejected(fn()=>$journal->currentForRestore($latestHead,str_repeat('f',64)),
+            'Restored checkpoint is not an earlier sealed journal record. Restore remains quarantined.');
         $encrypted=file_get_contents($journalPath);
         ensureRestore(is_string($encrypted)&&!str_contains($encrypted,$bytes)
             && !str_contains($encrypted,'consent_revision'),'Journal contains plaintext checkpoint.');
@@ -353,6 +358,18 @@ if ($mode==='empty') {
         nativeRestore('reapply',$nativeScope,$nativeJournal,$nativeHead,[
             '--expected-head'=>$nativePins['latest'],'--restored-checkpoint'=>str_repeat('f',64),
         ],false);
+        // A caller-supplied pin matching a different actual database is not
+        // proof of ancestry in the authenticated journal. Change only a
+        // synthetic consent revision and supply its exact checkpoint digest.
+        $originalRevision=(int)DB::table('playtime_community_consents')->where('user_id',$ids['preserved'])->value('revision');
+        DB::table('playtime_community_consents')->where('user_id',$ids['preserved'])->update(['revision'=>$originalRevision+1]);
+        $unrelatedPin=hash('sha256',$barrier->capture($nativeScope));
+        $unrelatedState=stateRestore($tables);
+        nativeRestore('reapply',$nativeScope,$nativeJournal,$nativeHead,[
+            '--expected-head'=>$nativePins['latest'],'--restored-checkpoint'=>$unrelatedPin,
+        ],false);
+        ensureRestore(stateRestore($tables)===$unrelatedState,'Unrelated checkpoint rejection mutated restored data.');
+        DB::table('playtime_community_consents')->where('user_id',$ids['preserved'])->update(['revision'=>$originalRevision]);
         ensureRestore(stateRestore($tables)===$before,'Failed native restore command changed restored rows.');
         $receipt=nativeRestore('reapply',$nativeScope,$nativeJournal,$nativeHead,[
             '--expected-head'=>$nativePins['latest'],'--restored-checkpoint'=>$nativePins['pre'],
@@ -382,7 +399,7 @@ if ($mode==='empty') {
         nativeRestore('reapply',$nativeScope,$nativeJournal,$nativeHead,[
             '--expected-head'=>$nativePins['latest'],'--restored-checkpoint'=>$nativePins['pre'],
         ],false);
-        echo "Native Artisan reapply, stale head, wrong restore pin and duplicate replay rejection PASS.\n";
+        echo "Native Artisan reapply, stale head, wrong or unrelated restore pin and duplicate replay rejection PASS.\n";
         expectConflict(fn()=>$sessions->start($erased,$f['game']['game'],$f['game']['file'],$f['key'],0));
         expectConflict(fn()=>$sessions->start($erased,$f['game']['game'],$f['game']['file'],$f['key'],1));
         expectConflict(fn()=>$manual->replace($erased,$f['game']['game'],['seconds'=>111,'revision'=>0],1));

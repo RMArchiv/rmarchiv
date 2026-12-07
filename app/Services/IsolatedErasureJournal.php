@@ -64,7 +64,7 @@ final class IsolatedErasureJournal
         }
     }
 
-    private function scan($fp): array
+    private function scan($fp, ?string $restoredCheckpoint = null): array
     {
         $stat = fstat($fp);
         if (!$stat || $stat['size'] > self::MAX_JOURNAL || ($stat['mode'] & 0077) !== 0 || $stat['nlink'] !== 1) {
@@ -75,6 +75,7 @@ final class IsolatedErasureJournal
         $previous = null;
         $checkpoint = null;
         $pending = false;
+        $matched = false;
         while (($line = fgets($fp, self::MAX_RECORD + 1)) !== false) {
             if (!str_ends_with($line, "\n")) throw new RuntimeException('Incomplete journal record. Restore remains quarantined.');
             $raw = base64_decode(rtrim($line, "\n"), true);
@@ -98,11 +99,14 @@ final class IsolatedErasureJournal
             }
             $checkpoint = $row['checkpoint'];
             $pending = $row['pending'];
+            if (!$pending && $restoredCheckpoint !== null && hash_equals($restoredCheckpoint,hash('sha256',$checkpoint))) {
+                $matched = true;
+            }
             $previous = $head;
             $head = ['sequence'=>$sequence, 'digest'=>hash('sha256', $raw)];
         }
         if (!feof($fp)) throw new RuntimeException('Journal read failed.');
-        return [$head, $previous, $checkpoint, $pending];
+        return [$head, $previous, $checkpoint, $pending, $matched];
     }
 
     /**
@@ -148,6 +152,26 @@ final class IsolatedErasureJournal
             [$head, , $checkpoint, $pending]=$this->scan($fp);
             if ($head===null || $head!==$independentHead || !$pending) {
                 throw new RuntimeException('No matching pending erasure intent. Restore remains quarantined.');
+            }
+            return $checkpoint;
+        });
+    }
+
+    /** A restored baseline must belong to this authenticated chain, not merely
+     * match the digest of an unrelated database supplied by the caller. */
+    public function currentForRestore(array $independentHead,string $restoredCheckpoint): string
+    {
+        if (!preg_match('/\A[a-f0-9]{64}\z/',$restoredCheckpoint)) {
+            throw new RuntimeException('Invalid restored checkpoint pin.');
+        }
+        return $this->locked(false,function ($fp) use ($independentHead,$restoredCheckpoint) {
+            [$head, , $checkpoint, $pending, $matched]=$this->scan($fp,$restoredCheckpoint);
+            if ($head===null || $head!==$independentHead) {
+                throw new RuntimeException('Journal head mismatch. Restore remains quarantined.');
+            }
+            if ($pending) throw new RuntimeException('Unfinished erasure intent. Restore remains quarantined.');
+            if (!$matched || hash_equals($restoredCheckpoint,hash('sha256',$checkpoint))) {
+                throw new RuntimeException('Restored checkpoint is not an earlier sealed journal record. Restore remains quarantined.');
             }
             return $checkpoint;
         });
