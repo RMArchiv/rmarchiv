@@ -312,6 +312,10 @@ jobs:
             if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
             sleep 1
           done
+          cp scripts/dev-theme-persistence-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          for locale in de-DE en-US es-ES; do
+            node "$RUNNER_TEMP/rm-browser/dev-theme-persistence-browser.cjs" --ci-isolated "$locale"
+          done
           node "$RUNNER_TEMP/rm-browser/browser-session-ci.cjs"
           cp scripts/ci-duplicate-review-browser.cjs scripts/dev-duplicate-review-browser.cjs "$RUNNER_TEMP/rm-browser/"
           php scripts/ci-duplicate-fixture.php setup
