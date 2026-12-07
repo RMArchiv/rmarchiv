@@ -56,7 +56,9 @@ final class DevMvQaFixtureTest extends TestCase
             $this->artisan('qa:mv-fixture',$args+['--force'=>true])->assertSuccessful();
             $file=GamesFile::where('filename',Fixture::ARCHIVE)->sole();
             $this->assertTrue(Fixture::matches($owner,$file));
-            $this->assertDatabaseHas('player_indexjson',['gamefile_id'=>$file->id,'key'=>'mv','value'=>'www/']);
+            $this->assertDatabaseHas('player_indexjson',['gamefile_id'=>$file->id,'key'=>'mv','value'=>'www/','filename'=>'www/']);
+            $this->assertDatabaseHas('games',['id'=>$file->game_id,'youtube'=>'','atelier_id'=>0,
+                'release_type'=>$parent['release_type'],'desc_md_translation'=>'']);
             $this->assertSame($parent,(array)DB::table('games')->where('id',3794)->first());
             $this->assertSame($pin,hash_file('sha256',$disk->path(Fixture::ARCHIVE)));
             $this->artisan('qa:mv-fixture',$args+['--force'=>true])->assertSuccessful();

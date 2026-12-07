@@ -19,6 +19,8 @@ final class InstallDevMvQaFixture extends Command
     protected $signature = 'qa:mv-fixture {source : Private artifact path} {sha256 : Independently verified CI archive digest} {--force : Apply instead of preview}';
     protected $description = 'Install or verify the reserved, licensed DEV MV QA fixture';
 
+    private string $stage = 'environment';
+
     private function check(bool $ok): void
     {
         if (!$ok) throw new \DomainException('DEV MV fixture precondition failed.');
@@ -80,23 +82,29 @@ final class InstallDevMvQaFixture extends Command
                 && config('player.mv_runtime_ingress_verified')===false
                 && config('player.mv_dev_qa_probe_until')===null
                 && config('database.default')==='mysql');
+            $this->stage='transactional schema';
             $tables=DB::select("SELECT ENGINE AS engine FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('games','games_files','player_indexjson')");
             $this->check(count($tables)===3 && count(array_filter($tables,fn($row)=>$row->engine==='InnoDB'))===3);
+            $this->stage='pinned archive';
             $bytes=$this->verifiedBytes((string)$this->argument('source'),(string)$this->argument('sha256'));
+            $this->stage='QA owner';
             $owners=User::where('name',Fixture::OWNER)->get();
             $this->check($owners->count()===1);
             $owner=$owners->first();
             $this->check($owner->name===Fixture::OWNER && !$owner->isBanned() && $owner->hasRole('owner'));
+            $this->stage='archive directory';
             $disk=Storage::disk('local');
             $root=realpath($disk->path(''));
             $dir=realpath($disk->path('games'));
             $this->check($root!==false && $dir===$root.'/games');
             $path=$dir.'/'.basename(Fixture::ARCHIVE);
             $connection=DB::connection();
+            $this->stage='fixture lock';
             $lock=$connection->selectOne('SELECT GET_LOCK(?, 10) AS acquired',['rmarchiv.qa.mv.721'],false);
             $this->check((int)($lock->acquired??0)===1);
             try {
                 $result=DB::transaction(function () use ($owner,$path,$bytes) {
+                    $this->stage='reserved fixture inventory';
                     $parents=DB::table('games')->where('title',Fixture::TITLE)->lockForUpdate()->get();
                     $files=DB::table('games_files')->where('filename',Fixture::ARCHIVE)
                         ->orWhere('release_version',Fixture::VERSION)->lockForUpdate()->get();
@@ -118,25 +126,33 @@ final class InstallDevMvQaFixture extends Command
                     if (!$this->option('force')) return ['changed'=>false,'would_create'=>true];
                     // Do not change any historical QA parent, lookup or existing archive.
                     $now=now();
+                    $this->stage='insert synthetic game';
                     $game=DB::table('games')->insertGetId([
                         'title'=>Fixture::TITLE,'subtitle'=>'Synthetic licensed B1 acceptance only',
                         'desc_md'=>'Internal synthetic QA fixture.','desc_html'=>'<p>Internal synthetic QA fixture.</p>',
                         'website_url'=>'','user_id'=>$owner->id,'views'=>0,'release_date'=>'2026-12-07',
                         'maker_id'=>$parent->maker_id,'lang_id'=>$parent->lang_id,'license_id'=>$parent->license_id,
+                        // Older installed schemas require these without defaults.
+                        'youtube'=>'','atelier_id'=>0,'release_type'=>$parent->release_type,'desc_md_translation'=>'',
                         'is_banned'=>0,'is_banned_reason'=>'','is_banned_at'=>'2000-01-01 00:00:00',
                         'invisible_on_start_page'=>1,'client_visible'=>0,'nsfw'=>0,'comments'=>0,'voteup'=>0,'votedown'=>0,
                         'avg'=>'0','internal_qa'=>1,'created_at'=>$now,'updated_at'=>$now,
                     ]);
+                    $this->stage='insert synthetic game file';
                     $file=DB::table('games_files')->insertGetId([
                         'game_id'=>$game,'filesize'=>strlen($bytes),'extension'=>'zip','release_type'=>1,
                         'release_version'=>Fixture::VERSION,'release_year'=>2026,'release_month'=>12,'release_day'=>7,
                         'user_id'=>$owner->id,'filename'=>Fixture::ARCHIVE,'downloadcount'=>0,'forbidden'=>0,
                         'reason'=>Fixture::VERSION,'language_id'=>$parent->lang_id,'created_at'=>$now,'updated_at'=>$now,
                     ]);
+                    $this->stage='insert synthetic player index';
+                    // The historical DEV schema has a NOT NULL filename. Use
+                    // the actual archive root, matching native index builder semantics.
                     DB::table('player_indexjson')->insert(['gamefile_id'=>$file,'key'=>'mv','value'=>'www/',
-                        'filename'=>null,'created_at'=>$now,'updated_at'=>$now]);
+                        'filename'=>'www/','created_at'=>$now,'updated_at'=>$now]);
                     // Exclusive creation, no existing file can be overwritten. On uncertain
                     // transaction failure preserve the reserved bytes for operator inspection.
+                    $this->stage='exclusive synthetic archive write';
                     $fp=@fopen($path,'xb');
                     $this->check(is_resource($fp));
                     try {
@@ -145,11 +161,12 @@ final class InstallDevMvQaFixture extends Command
                     $this->check(hash_equals(hash('sha256',$bytes),hash_file('sha256',$path)));
                     return ['changed'=>true,'game'=>$game,'file'=>$file];
                 });
+                $this->stage='committed fixture receipt';
                 $this->line(json_encode($result,JSON_THROW_ON_ERROR));
             } finally { $connection->selectOne('SELECT RELEASE_LOCK(?) AS released',['rmarchiv.qa.mv.721'],false); }
             return self::SUCCESS;
         } catch (\Throwable $e) {
-            $this->error('DEV MV fixture refused. Inspect reserved fixture state before retrying.');
+            $this->error('DEV MV fixture refused at '.$this->stage.'. Inspect reserved fixture state before retrying.');
             return self::FAILURE;
         }
     }

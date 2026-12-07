@@ -618,3 +618,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #721 — begrenzte DEV-QA-Probe und gepinntes synthetisches B1-CI-Artefakt, Installation nur auf DEV mit Owner/Marker/SHA; isolierte Tests 7/7, 202 Assertions, Remote-CI und Live-Nachweise ausstehend.
 
 - #723 — 47877622107 realer B1-On-Start HTTP 429 trotz grünem B1-Off-Start: kollidierende Laravel-Throttle-Schlüssel. Ressourcen 600/min und gemeinsame Save-Lese-/Schreibgrenze 60/min getrennt, unveränderte Grenzen, Middleware-Grenztest. Neue CI offen.
+
+- #724 — Marcel genehmigt DEV-only. 2 verschlüsselte kalte Backups, native Inventarparität 91/91, isolierte und tatsächliche Konvertierung mit vollständiger Zeilen-/Checksum-/Index-/SHA-Block-Parität, DEV wieder online. #725 historische Fixture-Spaltenkompatibilität, isolierte Tests 8/8 (228 Assertions), transaktionale DEV-Fixture-Installation und Idempotenz PASS. CI 47881283852 vollständig success, neue CI und MV-Abnahme ausstehend; alle zugehörigen Issues offen.
