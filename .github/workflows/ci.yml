@@ -437,7 +437,7 @@ jobs:
           kill "$web_pid"
           wait "$web_pid" || true
           export RMARCHIV_PLAYTIME_COMMUNITY_CONSENT_ENABLED=false RMARCHIV_PLAYTIME_COMMUNITY_AGGREGATION_ENABLED=false RMARCHIV_PLAYTIME_COMMUNITY_PUBLIC_ENABLED=false
-          export RMARCHIV_PLAYTIME_SESSIONS_HTTP_ENABLED=true MV_RUNTIME_ENABLED=false RMARCHIV_PLAYTIME_MV_ENABLED=false
+          export RMARCHIV_PLAYTIME_SESSIONS_HTTP_ENABLED=true MV_RUNTIME_ENABLED=false MV_RUNTIME_INGRESS_VERIFIED=true RMARCHIV_PLAYTIME_MV_ENABLED=false
           php scripts/ci-mv-fixture.php setup
           cp scripts/ci-mv-browser.cjs "$RUNNER_TEMP/rm-browser/"
           trap 'if [ -f "$RUNNER_TEMP/rm-mv-fixture.json" ]; then php scripts/ci-mv-fixture.php cleanup || true; fi; kill "$web_pid" "$proxy_pid" 2>/dev/null || true' EXIT
@@ -488,7 +488,7 @@ jobs:
           php scripts/ci-mv-b1-fixture.php cleanup
           rm -f "$RUNNER_TEMP/rm-mv-b1.zip" "$RUNNER_TEMP/rm-mv-b1-proof.json"
           # Final QA boundary browser fixture, only in disposable CI.
-          export MV_RUNTIME_ENABLED=false RMARCHIV_PLAYTIME_MV_ENABLED=false
+          export MV_RUNTIME_ENABLED=false MV_RUNTIME_INGRESS_VERIFIED=false RMARCHIV_PLAYTIME_MV_ENABLED=false
           php scripts/ci-qa-boundaries.php
           cp scripts/ci-qa-boundaries-browser.cjs "$RUNNER_TEMP/rm-browser/"
           php -S 127.0.0.1:8000 -t public server.php >/dev/null 2>&1 &

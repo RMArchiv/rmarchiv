@@ -13,10 +13,17 @@ final class MvPlayerSession
 {
     private const PREFIX = 'mv-player:';
 
+    public static function runtimeReady(): bool
+    {
+        return config('player.mv_runtime_enabled') === true
+            && config('player.mv_runtime_ingress_verified') === true
+            && config('session.driver') === 'database';
+    }
+
     public function create(User $user, GamesFile $file, string $sessionId): array
     {
         Gate::forUser($user)->authorize('play', $file);
-        abort_unless(config('player.mv_runtime_enabled') && config('session.driver') === 'database', 503);
+        abort_unless(self::runtimeReady(), 503);
         $ticket = bin2hex(random_bytes(32));
         $bridge = bin2hex(random_bytes(32));
         $record = ['user' => $user->id, 'file' => $file->id, 'bridge' => $bridge, 'session' => $sessionId, 'archive' => hash('sha256', $file->filename ?? ''),
@@ -28,7 +35,7 @@ final class MvPlayerSession
 
     public function resolve(string $ticket, string $fileId): array
     {
-        abort_unless(config('player.mv_runtime_enabled') && preg_match('/\A[a-f0-9]{64}\z/', $ticket) === 1, 404);
+        abort_unless(self::runtimeReady() && preg_match('/\A[a-f0-9]{64}\z/', $ticket) === 1, 404);
         $record = Cache::get(self::PREFIX.hash('sha256', $ticket));
         abort_unless(is_array($record) && (string) $record['file'] === $fileId, 404);
         abort_unless(config('session.driver') === 'database'

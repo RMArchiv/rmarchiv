@@ -1,6 +1,6 @@
 # ADR-0004 — MV-Laufzeit-Isolation
 
-Status: Proposed (implementierter, getesteter Kandidat hinter deaktiviertem Featureflag; keine Betriebs- oder Browserfreigabe)
+Status: Proposed (isolierte technische Browserabnahme belegt, DEV-Betriebsaktivierung von Marcel genehmigt am 07.12.2026 14:55; Ingress-Nachweis noch BLOCKED, keine Produktionsfreigabe)
 Datum: 2026-12-01
 Bezug: P01-04.06 (#465), P01-04.08 (#468), P08-01 (#436).
 
@@ -18,6 +18,18 @@ Unveränderter archivierter MV-Code ist nicht vertrauenswürdig. Er darf nicht i
 `config/player.php`: `MV_RUNTIME_ENABLED=false` als sicherer Default. In Dev ist der Flag nachgewiesen false. Alte aktive same-origin MV-Ausführung wird nicht als Fallback zugelassen; Start liefert eine lokalisierte 503-Seite. Legacy-MV-Mitglieds-URLs bleiben authentifizierte inerte Byte-Downloads, nicht aktive JS-/HTML-Ressourcen. EasyRPG und bestehende Spielstandverwaltung bleiben verfügbar. Diese vorübergehende Einschränkung wurde wegen der Sicherheitsgrenze entschieden, nicht als Nutzeranforderung ausgegeben.
 
 Laufzeit-Capabilities sind begrenzte Zugangsinformationen und dürfen nicht durch Ingress-/Anwendungslogs, Monitoring oder Referrer persistiert werden. Dev-Nginx und gemeinsamer Ingress verwenden Zugriffsprotokollierung; keine Konfigurationsänderung außerhalb der Dev-Anwendung vorgenommen. #468 muss vor Aktivierung die Dev-spezifische Redaction/Isolation über alle Ingress-/Logging-Ebenen, HTTPS, Header, Session- und Flag-Konfiguration belegen. Kein produktiver Rollout. Keine echten Capability-Werte in Tickets, Dokumentation oder Logs kopieren. Erst nach überprüfter isolierter Browser- und repräsentativer autorisierter Spielabnahme Flag gezielt in Dev aktivieren. Bei Fehler Flag sofort false setzen und Konfigurationscache erneuern; kein Rollback zur alten unsicheren MV-Ausführung.
+
+## DEV-Freigabe 07.12.2026 (Owner, #468/#716)
+
+Der Owner genehmigt die DEV-Aktivierung und reale Abnahme ausschließlich unter dev.rmarchiv.de. Die frühere Sicherheitsvoraussetzung bleibt: alle Ingress-/Fehler-/Anwendungslogs müssen frei von Capability-URLs sein. Die Vorprüfung mit einer bewusst ungültigen synthetischen Adresse (keine echte Capability) ergab HTTP 404, aber einen Treffer in beiden Accesslog-Ebenen. Beide Flags bleiben daher effektiv false. Die aktive DEV-Compose-Konfiguration wird durch den Stack-Manager verwaltet, nicht durch die historische Build-Datei.
+
+Codevertrag: `MV_RUNTIME_ENABLED` und die neue explizite Betriebsattestierung `MV_RUNTIME_INGRESS_VERIFIED` müssen beide boolesch true sein, außerdem Datenbank-Sessions. Ohne Attestierung keine Ausgabe oder Nutzung von Capabilities (503 Shell / 404 Runtime), auch keine Save-/Tracking-Bridge. Die Attestierung ist kein automatischer Logging-Nachweis und darf erst nach dokumentierter Prüfung gesetzt werden. Isolierte CI setzt sie ausschließlich im gepinnten temporären Loopback-MV-Test. Defaults und Produktionszustand bleiben aus.
+
+Konkrete nächste Freigabeschritte:
+- Im aktiven DEV-Stack ausschließlich DEV-Router-Konfiguration (HTTP und HTTPS) so ändern, dass sensible Request-URLs und Referrer nicht im Ingress protokolliert werden. Traefik unterstützt routerbezogene Accesslog-Deaktivierung; globale Logging-Änderungen sind nicht freigegeben. DEV-Nginx-Access- und Errorlogs einschließlich interner PHP-Weiterleitungen sowie PHP-FPM/Laravel/Monitoring prüfen und entsprechend absichern. Keine gemeinsame oder produktive Konfigurationsänderung. Falls der Stack-Manager nicht zugänglich ist, bleibt der Betreiberzugriff Voraussetzung.
+- Mit neuer, nicht geheimer Sentinel-Adresse bei ausgeschaltetem Player sowohl erwartete 404/405 als auch Fehlerpfade prüfen. Auswertung nur in relevanten neuen Logabschnitten, kontrollierte gewöhnliche Anfragen als Nachweis, dass die Log-Beobachtung funktioniert. Keine echten Capability-Werte ausgeben. Nicht ausreichend: nur Nginx-Accesslog abzuschalten, fehlende Leserechte als negative Evidenz oder lediglich ein Flag zu setzen.
+- Erst nach erfolgreicher Logging-/HTTPS-/Sessionprüfung beide DEV-Flags setzen und den Konfigurationscache gezielt erneuern. Autorisierte eindeutig markierte B1-Fixture und QA-Konten benutzen; Start, Save/Load, Native-Beacon und Fehlerfälle auf Desktop/Mobil, Classic/Modern, DE/EN/ES. Gesonderte Spielzeitflags nur ausdrücklich DEV-begrenzt und im Rahmen der Abnahme. Community-Publikation bleibt aus.
+- Rückrolle: beide Flags false, Cache erneuern; 503/404 und keine Bridge-Annahme prüfen. Vor Wiederaktivierung bestehende Capabilities auslaufen lassen (max. 2 Stunden) oder gezielt widerrufen. Kein Fallback auf alte aktive same-origin Ausführung.
 
 ## Evidenz
 

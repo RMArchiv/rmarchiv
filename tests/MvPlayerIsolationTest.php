@@ -58,10 +58,39 @@ final class MvPlayerIsolationTest extends TestCase
         $this->getJson('/mv-runtime/'.$game['file'].'/'.str_repeat('a',64).'/index.html')->assertNotFound();
     }
 
+    public function test_runtime_flag_alone_never_issues_capabilities_without_ingress_attestation(): void
+    {
+        [$user, , $game] = $this->fixture();
+        config(['player.mv_runtime_enabled'=>true,'player.mv_runtime_ingress_verified'=>false,'session.driver'=>'database']);
+        $path='/playermv/'.$game['file'].'/play';
+        $this->actingAs($user)->get($path)->assertStatus(503)
+            ->assertDontSee('mv-frame')->assertDontSee('data-mv-ticket');
+        $this->get('/mv-runtime/'.$game['file'].'/'.str_repeat('a',64).'/index.html')->assertNotFound();
+        $this->sessionFor($user,str_repeat('s',40));
+        try {
+            app(MvPlayerSession::class)->create($user,GamesFile::findOrFail($game['file']),str_repeat('s',40));
+            $this->fail('A runtime capability must not be issued without ingress attestation.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            $this->assertSame(503,$e->getStatusCode());
+        }
+        config(['player.mv_runtime_ingress_verified'=>true]);
+        $this->get($path)->assertOk()->assertSee('mv-frame');
+        $session=app(MvPlayerSession::class)->create($user,GamesFile::findOrFail($game['file']),str_repeat('s',40));
+        $runtime='/mv-runtime/'.$game['file'].'/'.$session['ticket'].'/index.html';
+        $this->get($runtime)->assertOk();
+        // Removing the attestation blocks existing launch URLs as well.
+        config(['player.mv_runtime_ingress_verified'=>false]);
+        $this->get($runtime)->assertNotFound();
+        $this->get($path)->assertStatus(503)->assertDontSee('mv-frame');
+        config(['player.mv_runtime_ingress_verified'=>true,'session.driver'=>'array']);
+        $this->get($runtime)->assertNotFound();
+        $this->get($path)->assertStatus(503);
+    }
+
     public function test_runtime_capability_is_read_only_scoped_expiring_and_revocable(): void
     {
         [$user, $other, $game, $foreign] = $this->fixture();
-        config(['player.mv_runtime_enabled' => true, 'session.driver' => 'database']);
+        config(['player.mv_runtime_enabled' => true, 'player.mv_runtime_ingress_verified' => true, 'session.driver' => 'database']);
         $sessionId = str_repeat('s',40);
         $this->sessionFor($user, $sessionId);
         $service = app(MvPlayerSession::class);
@@ -111,7 +140,7 @@ final class MvPlayerIsolationTest extends TestCase
     public function test_playtime_bridge_is_disabled_by_default_and_scoped_to_current_runtime(): void
     {
         [$user, $other, $game, $foreign] = $this->fixture();
-        config(['player.mv_runtime_enabled'=>true,'session.driver'=>'database',
+        config(['player.mv_runtime_enabled'=>true,'player.mv_runtime_ingress_verified'=>true,'session.driver'=>'database',
             'library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true]);
         $this->actingAs($user)->withSession(['_token'=>'fixture-csrf-token']);
         $path='/playermv/'.$game['file'].'/play';
@@ -177,7 +206,7 @@ final class MvPlayerIsolationTest extends TestCase
     public function test_save_bridge_requires_current_account_session_csrf_and_file(): void
     {
         [$user, $other, $game, $foreign] = $this->fixture();
-        config(['player.mv_runtime_enabled' => true, 'session.driver' => 'database']);
+        config(['player.mv_runtime_enabled' => true, 'player.mv_runtime_ingress_verified' => true, 'session.driver' => 'database']);
         $this->actingAs($user)->withSession(['_token'=>'fixture-csrf-token']);
         // StartSession persists the authenticated session after the launch page.
         $launch = $this->get('/playermv/'.$game['file'].'/play')->assertOk()

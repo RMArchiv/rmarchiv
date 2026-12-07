@@ -22,7 +22,7 @@ class PlayerMvController extends Controller
         $this->authorize('play', $gamefile);
         $game = $gamefile->game()->firstOrFail();
         abort_unless($request->isMethod('GET'), 405, '', ['Allow' => 'GET']);
-        if (!config('player.mv_runtime_enabled') || config('session.driver') !== 'database') {
+        if (!MvPlayerSession::runtimeReady()) {
             return response()->view('playermv.unavailable', [
                 'game' => $game, 'gamefileid' => $gamefileid,
             ], 503)->header('Cache-Control', 'private, no-store');
