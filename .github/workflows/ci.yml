@@ -191,6 +191,8 @@ jobs:
       OIDC_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Validate tracked submodule metadata
         run: git submodule status
       - uses: shivammathur/setup-php@v2
@@ -203,6 +205,13 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      - name: Prevent newly committed configuration secrets
+        env:
+          SCAN_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          SCAN_HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          node --test tests/js/new-config-secrets.test.cjs
+          node scripts/check-new-config-secrets.cjs "$SCAN_BASE" "$SCAN_HEAD"
       - run: composer validate --strict --no-check-publish
       - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
       - run: composer check-platform-reqs
@@ -215,6 +224,7 @@ jobs:
           node scripts/check-legacy-editor-assets.cjs
           node --test tests/js/legacy-editor-assets.test.cjs
           node --check scripts/dev-legacy-editor-assets-browser.cjs
+          node --test tests/js/browser-network-ready.test.cjs
       - run: node --check scripts/dev-mariadb-maintenance-browser.cjs
       - run: node --test tests/js/playtime-client.test.js tests/js/year-share.test.js
       - run: npm run build
@@ -318,7 +328,8 @@ jobs:
             if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
             sleep 1
           done
-          cp scripts/dev-theme-persistence-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          cp scripts/dev-theme-persistence-browser.cjs scripts/browser-network-ready.cjs scripts/dev-browser-network-regression.cjs "$RUNNER_TEMP/rm-browser/"
+          node "$RUNNER_TEMP/rm-browser/dev-browser-network-regression.cjs" --ci-isolated
           for locale in de-DE en-US es-ES; do
             node "$RUNNER_TEMP/rm-browser/dev-theme-persistence-browser.cjs" --ci-isolated "$locale"
           done

@@ -1,6 +1,7 @@
 'use strict';
 // Live DEV only: no content submissions, uploads, downloads, flag or account settings changes.
 const {chromium}=require('playwright');
+const {launchReadyChromium}=require('./browser-network-ready.cjs');
 const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
@@ -13,12 +14,11 @@ assert.ok(Object.hasOwn(locales,locale));
 assert.ok(['guest','owner'].includes(role));
 const stats={pages:0,layouts:0,editorChecks:0,assetChecks:0,negativeChecks:0,transportInterruptions:0};
 const renderedLocales=new Set();
-const interrupted=e=>/net::ERR_NETWORK_CHANGED|interrupted by another navigation to "chrome-error:\/\/chromewebdata\/"/.test(String(e?.message));
 let stage='setup';
 
 (async()=>{let browser;
  try{
-  browser=await chromium.launch({args:['--host-resolver-rules=MAP dev.rmarchiv.de '+ip+', EXCLUDE localhost','--no-proxy-server']});
+  browser=await launchReadyChromium(chromium,{args:['--host-resolver-rules=MAP dev.rmarchiv.de '+ip+', EXCLUDE localhost','--no-proxy-server']});
   const ctx=await browser.newContext({locale,viewport:{width:1440,height:900},reducedMotion:'reduce',serviceWorkers:'block',acceptDownloads:false});
   try{
    await ctx.route('**/*',r=>{
@@ -35,12 +35,8 @@ let stage='setup';
    page.on('pageerror',e=>jsErrors.push(e.name));
    async function go(url){
     stage=role+' '+locale+' '+url;
-    let r;
-    for(let attempt=0;attempt<3;attempt++){
-     failures.length=0;jsErrors.length=0;responses.clear();
-     try{r=await page.goto(origin+url,{waitUntil:'domcontentloaded'});break;}
-     catch(e){if(!interrupted(e)||attempt===2)throw e;stats.transportInterruptions++;console.log('Explicit transient GET navigation interruption: '+stage);}
-    }
+    failures.length=0;jsErrors.length=0;responses.clear();
+    const r=await page.goto(origin+url,{waitUntil:'domcontentloaded'});
     assert.equal(r.status(),200);
     assert.equal(new URL(page.url()).pathname,url);
     await page.locator('main').waitFor();
@@ -61,8 +57,7 @@ let stage='setup';
      assert.equal(state.theme,theme);
      assert.equal(state.background,theme==='classic'?'#00001a':'#0c1525');
      assert.ok(state.overflow<=1,'Horizontal overflow');
-     if(role==='guest')assert.equal(state.lang,locales[locale]);
-     assert.ok(['de','en','es'].includes(state.lang));
+     assert.equal(state.lang,locales[locale],'Actual rendered locale must match requested locale');
      renderedLocales.add(state.lang);
      stats.layouts++;
     }

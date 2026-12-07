@@ -3,6 +3,7 @@
 // Live runs use one explicitly selected locale per browser process, so a tool
 // deadline or a failed browser never produces a partial-matrix success.
 const {chromium}=require('playwright');
+const {launchReadyChromium}=require('./browser-network-ready.cjs');
 const assert=require('node:assert/strict');
 
 const ci=process.argv[2]==='--ci-isolated';
@@ -91,7 +92,7 @@ async function navigate(page,trace,path){
 
 (async()=>{let browser;
  try{
-  browser=await chromium.launch({args:['--host-resolver-rules=MAP dev.rmarchiv.de '+ip+', EXCLUDE localhost','--no-proxy-server']});
+  browser=await launchReadyChromium(chromium,{args:['--host-resolver-rules=MAP dev.rmarchiv.de '+ip+', EXCLUDE localhost','--no-proxy-server']});
   const ctx=await makeContext(browser);
   try{
    const page=await ctx.newPage();
