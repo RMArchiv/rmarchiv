@@ -611,3 +611,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 - #718/#719: 7fdcd3d6 / 47865134191 und ee9e1a77 / 47865707953 grün. Reale native 91/91-Inventarparität, verschlüsselte Cold-/SQL-Artefakte und unabhängige Entschlüsselungs-Hashprüfung PASS, ursprüngliches DEV wieder online, nur neue temporäre Klartextkopien entfernt. Keine alten Backup-/Prod-Mutationen. #647/#652/#677/#717/#415 bleiben offen, #646 aus.
 - #468/#716: Owner-Code-Weg URL-freier POST-Broker, inert bytes/opaque srcdoc, getrennte Frame-Korrelation, alte GET-Route entfernt. Negative DEV-Sentinelprobe 419: beide Accesslogs je 1 fixer Pfad, 0 Sentinelwerte. CI und authentifizierte Live-Matrix noch offen, keine Flagaktivierung.
+
+- #720 — 93938a97 / 47870428582 rot bei zwei MV-Session-Fixtures. Cookie-Fortführung, getrennte persistierte Sessions und zusätzliche exakte Assertions; lokaler isolierter Test 5/5, 165 Assertions PASS, Remote-CI ausstehend.

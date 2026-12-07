@@ -63,8 +63,14 @@ final class MvPlayerIsolationTest extends TestCase
         [$user, , $game] = $this->fixture();
         config(['player.mv_runtime_enabled'=>true,'player.mv_runtime_ingress_verified'=>false,'session.driver'=>'database']);
         $path='/playermv/'.$game['file'].'/play';
-        $this->actingAs($user)->get($path)->assertStatus(503)
+        $disabled = $this->actingAs($user)->withSession(['_token'=>'fixture-csrf-token'])
+            ->get($path)->assertStatus(503)
             ->assertDontSee('mv-frame')->assertDontSee('data-mv-ticket');
+        // Laravel feature requests do not automatically retain browser cookies.
+        // Keep one real database-session ID across the disabled and enabled GETs.
+        $session = $disabled->getCookie(config('session.cookie'))->getValue();
+        $this->withCookie(config('session.cookie'), $session)->withCredentials();
+        $this->assertDatabaseHas('sessions', ['id'=>$session, 'user_id'=>$user->id]);
         $this->get('/mv-runtime/'.$game['file'].'/'.str_repeat('a',64).'/index.html')->assertNotFound();
         $this->sessionFor($user,str_repeat('s',40));
         try {
@@ -266,10 +272,23 @@ final class MvPlayerIsolationTest extends TestCase
         $this->postJson($resource,['member'=>'index.html'],$headers)->assertConflict();
         $this->assertDatabaseMissing('games_savegames',['user_id'=>$user->id,'gamefile_id'=>$game['file']]);
         $fresh=$this->get('/playermv/'.$game['file'].'/play')->assertOk();
+        $ownerSession=$fresh->getCookie(config('session.cookie'))->getValue();
+        $this->withCookie(config('session.cookie'),$ownerSession)->withCredentials();
         $freshHeaders=array_replace($headers,['X-MV-Ticket'=>$fresh->viewData('ticket'),'X-MV-Bridge'=>$fresh->viewData('bridge')]);
         $this->postJson($url,[],$freshHeaders)->assertOk()->assertExactJson([]);
-        $this->actingAs($other)->postJson($url,[],$headers)->assertForbidden();
+        $this->postJson($resource,['member'=>'index.html'],$freshHeaders)->assertOk();
+        // actingAs alone changes the account on the same persisted session.
+        // Model a second browser with its own session, preserving the owner's
+        // live session so these assertions specifically exercise account binding.
+        $otherSession=str_repeat('o',40);
+        $this->assertNotSame($ownerSession,$otherSession);
+        $this->sessionFor($other,$otherSession);
+        $this->actingAs($other)->withCookie(config('session.cookie'),$otherSession)->withCredentials()
+            ->withSession(['_token'=>'fixture-csrf-token']);
+        $this->postJson($url,[],$headers)->assertForbidden();
         $this->postJson($resource,['member'=>'index.html'],$freshHeaders)->assertForbidden();
+        $this->assertDatabaseHas('sessions',['id'=>$ownerSession,'user_id'=>$user->id]);
+        $this->assertDatabaseHas('sessions',['id'=>$otherSession,'user_id'=>$other->id]);
         $this->assertDatabaseMissing('games_savegames',['user_id'=>$other->id,'gamefile_id'=>$game['file']]);
     }
 }
