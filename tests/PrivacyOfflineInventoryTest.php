@@ -10,6 +10,10 @@ final class PrivacyOfflineInventoryTest extends TestCase
 {
     public function test_normal_application_cannot_run_privileged_offline_inventory(): void
     {
+        config(['session.driver'=>'database','cache.default'=>'file']);
+        $this->assertFalse(\App\Support\OfflinePrivacyRuntime::configure($this->app));
+        $this->assertSame('database',config('session.driver'));
+        $this->assertSame('file',config('cache.default'));
         $exit = Artisan::call('privacy:offline-inventory', [
             '--expected-server' => str_repeat('a', 64),
             '--source-server' => str_repeat('b', 64),

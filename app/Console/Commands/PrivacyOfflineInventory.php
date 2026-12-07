@@ -30,6 +30,7 @@ final class PrivacyOfflineInventory extends Command
 
     public function handle(PrivacyDatabaseInventory $inventory): int
     {
+        $stage = 'context';
         try {
             $server = (string) $this->option('expected-server');
             $source = (string) $this->option('source-server');
@@ -64,6 +65,7 @@ final class PrivacyOfflineInventory extends Command
 
             // A private read-only mount supplies existing offline DB credentials.
             // Never use the active application's connection, config or password.
+            $stage = 'private client';
             $path = '/run/privacy-client.cnf';
             $stat = @lstat($path);
             if (!$stat || ($stat['mode'] & 0170000) !== 0100000
@@ -97,6 +99,7 @@ final class PrivacyOfflineInventory extends Command
                 'engine' => null,
             ]]);
             unset($client);
+            $stage = 'database identity';
             $db = DB::connection('privacy_offline');
             $row = $db->selectOne("SELECT DATABASE() AS db_name, CURRENT_USER() AS account, @@hostname AS hostname, LOWER(SHA2(CONCAT_WS(':', @@hostname, @@port, @@server_id),256)) AS fingerprint, VERSION() AS version");
             $kind = $expected === null ? 'snapshot' : 'restore';
@@ -107,6 +110,7 @@ final class PrivacyOfflineInventory extends Command
                 || $db->transactionLevel() !== 0) {
                 throw new RuntimeException('Offline database identity mismatch.');
             }
+            $stage = 'table inventory';
             $db->statement('SET TRANSACTION READ ONLY');
             $receipt = $db->transaction(fn () => $expected === null
                 ? $inventory->capture($db, (string) $this->option('expected-table-list'))
@@ -114,7 +118,7 @@ final class PrivacyOfflineInventory extends Command
             $this->line(json_encode(['kind' => $kind, 'server_fingerprint' => $server] + $receipt, JSON_THROW_ON_ERROR));
             return self::SUCCESS;
         } catch (Throwable) {
-            $this->error('Offline database inventory refused or failed. Keep the copy quarantined.');
+            $this->error('Offline database inventory refused or failed at '.$stage.'. Keep the copy quarantined.');
             return self::FAILURE;
         } finally {
             DB::purge('privacy_offline');

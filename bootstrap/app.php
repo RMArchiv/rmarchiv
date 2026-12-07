@@ -12,6 +12,11 @@ $app = new Illuminate\Foundation\Application(
     realpath(__DIR__.'/../')
 );
 
+$app->afterBootstrapping(\Illuminate\Foundation\Bootstrap\LoadConfiguration::class,
+    static function (\Illuminate\Foundation\Application $app): void {
+        \App\Support\OfflinePrivacyRuntime::configure($app);
+    });
+
 /*
 |--------------------------------------------------------------------------
 | Bind Important Interfaces
