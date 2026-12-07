@@ -373,11 +373,11 @@ Route::get('player/{gamefileid}/play', 'Player2kController@index')->name('player
 // RPG Maker MV Player Routen
 Route::get('playermv/{gamefileid}/play', 'PlayerMvController@index')->name('playermv.run')->middleware('auth');
 Route::post('mv-player/{gamefileid}/resource', 'PlayerMvController@resource')
-    ->name('playermv.resource')->where('gamefileid', '[0-9]+')->middleware(['auth', 'throttle:600,1']);
+    ->name('playermv.resource')->where('gamefileid', '[0-9]+')->middleware(['auth', 'throttle:600,1,mv-resource']);
 Route::post('mv-player/{gamefileid}/saves', 'PlayerMvController@loadSaves')
-    ->name('playermv.saves')->middleware(['auth', 'throttle:60,1']);
+    ->name('playermv.saves')->middleware(['auth', 'throttle:60,1,mv-save']);
 Route::post('mv-player/{gamefileid}/saves/{slot}', 'PlayerMvController@saveSlot')
-    ->name('playermv.save')->middleware(['auth', 'throttle:60,1']);
+    ->name('playermv.save')->middleware(['auth', 'throttle:60,1,mv-save']);
 Route::get('playermv/{gamefileid}/{filename}', 'PlayerMvController@deliver')->name('playermv.deliver')->middleware('auth')->where('filename', '.*');
 
 //EasyRPG Player Ticketsystem

@@ -46,6 +46,37 @@ final class MvPlayerIsolationTest extends TestCase
         ]);
     }
 
+    public function test_resource_and_save_budgets_are_separate_but_save_read_and_write_share_the_same_limit(): void
+    {
+        [$user, , $game] = $this->fixture();
+        config(['player.mv_runtime_enabled'=>true,'player.mv_runtime_ingress_verified'=>true,'session.driver'=>'database']);
+        $this->actingAs($user)->withSession(['_token'=>'fixture-csrf-token']);
+        $launch=$this->get('/playermv/'.$game['file'].'/play')->assertOk();
+        $this->withCookie(config('session.cookie'),$launch->getCookie(config('session.cookie'))->getValue())->withCredentials();
+        $headers=['X-MV-Ticket'=>$launch->viewData('ticket'),'X-MV-Bridge'=>$launch->viewData('bridge')];
+        $resource='/mv-player/'.$game['file'].'/resource';
+        $saves='/mv-player/'.$game['file'].'/saves';
+        // Exercise the real route middleware at the boundary, rather than send
+        // hundreds of redundant ZIP reads. No middleware is disabled.
+        $limiter=app(\Illuminate\Cache\RateLimiter::class);
+        $signature=sha1((string)$user->getAuthIdentifier());
+        for($i=0;$i<599;$i++) $limiter->hit('mv-resource'.$signature,60);
+        $this->postJson($resource,['member'=>'index.html'],$headers)->assertOk()
+            ->assertHeader('X-RateLimit-Limit','600')->assertHeader('X-RateLimit-Remaining','0');
+        $this->postJson($resource,['member'=>'index.html'],$headers)->assertStatus(429);
+        $this->postJson($saves,[],$headers)->assertOk()
+            ->assertHeader('X-RateLimit-Limit','60')->assertHeader('X-RateLimit-Remaining','59');
+        for($i=0;$i<58;$i++) $limiter->hit('mv-save'.$signature,60);
+        $this->postJson($saves.'/1',['global'=>'{}','save'=>'fixture'],$headers)->assertOk()
+            ->assertHeader('X-RateLimit-Limit','60')->assertHeader('X-RateLimit-Remaining','0');
+        $this->postJson($saves,[],$headers)->assertStatus(429);
+        $this->postJson($saves.'/1',['global'=>'{}','save'=>'another'],$headers)->assertStatus(429);
+        $limiter->clear('mv-resource'.$signature);
+        $this->postJson($resource,['member'=>'index.html'],$headers)->assertOk()
+            ->assertHeader('X-RateLimit-Remaining','599');
+        $this->postJson($saves,[],$headers)->assertStatus(429);
+    }
+
     public function test_runtime_is_disabled_by_default_and_legacy_download_is_inert(): void
     {
         [$user, , $game] = $this->fixture();

@@ -226,7 +226,8 @@ jobs:
           node --check scripts/dev-legacy-editor-assets-browser.cjs
           node --test tests/js/browser-network-ready.test.cjs
       - run: node --check scripts/dev-mariadb-maintenance-browser.cjs
-      - run: node --test tests/js/playtime-client.test.js tests/js/year-share.test.js
+      - run: node --check scripts/dev-mv-live-browser.cjs
+      - run: node --test tests/js/playtime-client.test.js tests/js/year-share.test.js tests/js/dev-mv-ingress-logs.test.cjs
       - run: npm run build
       - name: Compile and lint Blade views
         shell: bash

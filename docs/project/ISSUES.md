@@ -616,3 +616,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 - #722 — 47872797063 echter B1-Start: lokale Script-Blob-Dateizugriffsprüfung, originaler Engine-Test plus echte Blob-XHR-Bytes; CI ausstehend. #720 PHPUnit grün, gesamte CI noch nicht grün.
 - #721 — begrenzte DEV-QA-Probe und gepinntes synthetisches B1-CI-Artefakt, Installation nur auf DEV mit Owner/Marker/SHA; isolierte Tests 7/7, 202 Assertions, Remote-CI und Live-Nachweise ausstehend.
+
+- #723 — 47877622107 realer B1-On-Start HTTP 429 trotz grünem B1-Off-Start: kollidierende Laravel-Throttle-Schlüssel. Ressourcen 600/min und gemeinsame Save-Lese-/Schreibgrenze 60/min getrennt, unveränderte Grenzen, Middleware-Grenztest. Neue CI offen.
