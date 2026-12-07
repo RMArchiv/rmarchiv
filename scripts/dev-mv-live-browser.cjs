@@ -9,12 +9,22 @@ const logs=require('./dev-mv-ingress-logs.cjs');
 const {launchReadyChromium}=require('./browser-network-ready.cjs');
 const origin='https://dev.rmarchiv.de';
 const [mode,ip,credentials,gameArg,fileArg,locale='de-DE',theme='modern',device='desktop',proofPath='']=process.argv.slice(2);
-assert.ok(['preflight','probe','live','rollback'].includes(mode));
+assert.ok(['preflight','probe','live','fault','off','rollback'].includes(mode));
 assert.ok(/^\d{1,3}(?:\.\d{1,3}){3}$/.test(ip)&&ip.split('.').every(x=>Number(x)<=255));
 assert.ok(['de-DE','en-US','es-ES'].includes(locale)&&['classic','modern'].includes(theme)&&['desktop','mobile'].includes(device));
 const game=Number(gameArg),file=Number(fileArg);
 assert.ok(mode==='preflight'||Number.isInteger(game)&&game>0&&Number.isInteger(file)&&file>0);
 const resource='/mv-player/'+file+'/resource',saves='/mv-player/'+file+'/saves',time='/playtime/data/mv/'+file+'/',launchPath='/playermv/'+file+'/play';
+const fixtureTitle='RMArchiv-QA-TEST genuine B1 MV ingress fixture';
+async function assertFixture(page){
+ assert.equal(await page.getByRole('heading',{name:fixtureTitle,exact:true}).count(),1,'Expected reserved synthetic QA game');
+ assert.ok(await page.evaluate(game=>Array.from(document.querySelectorAll('a[href]')).some(a=>new URL(a.href).origin===location.origin&&new URL(a.href).pathname==='/games/'+game),game),'Expected exact QA game link');
+ const panel=page.locator('[data-mv-playtime]');
+ if(await panel.count()){
+  assert.equal(await panel.getAttribute('data-game-id'),String(game));
+  assert.equal(await panel.getAttribute('data-file-id'),String(file));
+ }
+}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const agent='RMArchiv-DEV-MV-QA-'+randomBytes(8).toString('hex');
 const secrets=new Set(), expected=[];
@@ -113,9 +123,22 @@ async function tapPoint(page,frame,x,y){
  assert.ok(result.x>=0&&result.y>=0&&result.x<page.viewportSize().width&&result.y<page.viewportSize().height,'Touch target outside viewport');
  return result;
 }
-async function tap(page,frame,x,y){const point=await tapPoint(page,frame,x,y);await page.touchscreen.tap(point.x,point.y);await sleep(130);}
+async function tap(page,frame,x,y){
+ const point=await tapPoint(page,frame,x,y);
+ // MV map processing requires isPressed during an actual engine frame.
+ // Chromium's instantaneous tap can release before that frame. Hold a
+ // genuine CDP touch contact for several frames, then release normally.
+ const cdp=await ctx.newCDPSession(page);
+ try{
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:point.x,y:point.y,id:1}]});
+  await sleep(180);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ }finally{await cdp.detach();}
+ await sleep(130);
+}
 async function press(page,key){await page.keyboard.press(key,{delay:100});await sleep(130);}
 async function choose(page,frame,symbol){
+ await frame.waitForFunction(()=>SceneManager._scene?._commandWindow?.isOpenAndActive(),null,{timeout:15000});
  const w=await frame.evaluate(symbol=>{
   const win=SceneManager._scene._commandWindow,idx=win._list.findIndex(x=>x.symbol===symbol);
   const r=win.itemRect(idx);return {x:win.x+win.padding+r.x+r.width/2,y:win.y+win.padding+r.y+r.height/2,idx,current:win.index()};
@@ -141,33 +164,45 @@ async function slotOne(page,frame){
  }
 }
 async function move(page,frame){
- await focus(page,frame);
- await frame.waitForFunction(()=>SceneManager._scene.isActive()&&!SceneManager._scene.isBusy()&&!$gamePlayer.isMoving()&&$gamePlayer.canMove());
+ const priorStage=stage;
+ stage=priorStage+' focus';await focus(page,frame);
+ stage=priorStage+' readiness';await frame.waitForFunction(()=>SceneManager._scene.isActive()&&!SceneManager._scene.isBusy()&&!$gamePlayer.isMoving()&&$gamePlayer.canMove());
  const old=await pos(frame);
+ stage=priorStage+' input';
  if(mobile){
   const point=await frame.evaluate(()=>{const x=$gamePlayer.x<17?$gamePlayer.x+1:$gamePlayer.x-1;return {x:($gameMap.adjustX(x)+0.5)*$gameMap.tileWidth(),y:($gameMap.adjustY($gamePlayer.y)+0.5)*$gameMap.tileHeight()};});
+  await frame.evaluate(()=>{window.rmQaTouchEvidence=null;window.addEventListener('touchstart',e=>{const t=e.changedTouches[0];window.rmQaTouchEvidence={trusted:e.isTrusted,x:Graphics.pageToCanvasX(t.pageX),y:Graphics.pageToCanvasY(t.pageY)};},{capture:true,once:true});});
   await tap(page,frame,point.x,point.y);
- }else await press(page,old[0]<17?'ArrowRight':'ArrowLeft');
- await frame.waitForFunction(old=>$gamePlayer.x!==old[0]||$gamePlayer.y!==old[1],old,{timeout:10000});
+  try{await frame.waitForFunction(old=>$gamePlayer.x!==old[0]||$gamePlayer.y!==old[1],old,{timeout:10000});}
+  catch(error){console.error(JSON.stringify({touchDiagnostic:await frame.evaluate(()=>({touch:window.rmQaTouchEvidence,position:[$gamePlayer.x,$gamePlayer.y],destination:[$gameTemp.destinationX(),$gameTemp.destinationY()],touchInput:[TouchInput.x,TouchInput.y],canvas:Graphics._canvas.getBoundingClientRect().toJSON(),frameSize:[innerWidth,innerHeight],canMove:$gamePlayer.canMove(),mapDisplay:[$gameMap.displayX(),$gameMap.displayY()]})),target:point}));throw error;}
+ }else{
+  await press(page,old[0]<17?'ArrowRight':'ArrowLeft');
+  await frame.waitForFunction(old=>$gamePlayer.x!==old[0]||$gamePlayer.y!==old[1],old,{timeout:10000});
+ }
+ stage=priorStage+' movement completion';
  await frame.waitForFunction(()=>!$gamePlayer.isMoving());
  return pos(frame);
 }
 async function menu(page,frame){
  if(!mobile){await press(page,'Escape');return;}
- const p=await tapPoint(page,frame,GraphicsWidth()/2,300);
+ // Chromium can deliver the first of two contacts separately. Place both
+ // inside the player's current tile, so a first-contact map trigger does
+ // not change the intended saved position before the cancel/menu gesture.
+ const tile=await frame.evaluate(()=>({x:($gameMap.adjustX($gamePlayer.x)+0.5)*$gameMap.tileWidth(),y:($gameMap.adjustY($gamePlayer.y)+0.5)*$gameMap.tileHeight()}));
+ const p=await tapPoint(page,frame,tile.x,tile.y);
  const cdp=await ctx.newCDPSession(page);
  try{
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:p.x-12,y:p.y,id:1},{x:p.x+12,y:p.y,id:2}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:p.x-4,y:p.y,id:1},{x:p.x+4,y:p.y,id:2}]});
   await sleep(120);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  }finally{await cdp.detach();}
 }
-function GraphicsWidth(){return 816;}
 async function boot(page,lang){
  stage='real B1 boot';
  const response=page.waitForResponse(r=>new URL(r.url()).pathname===resource&&r.request().method()==='POST'&&r.request().postDataJSON()?.member==='img/system/Window.png',{timeout:35000});
  const load=page.waitForResponse(r=>new URL(r.url()).pathname===saves&&r.request().method()==='POST',{timeout:35000});
  const [entry,skin,list]=await Promise.all([page.goto(origin+launchPath,{waitUntil:'domcontentloaded'}),response,load]);
  assert.equal(entry.status(),200);assert.match(entry.headers()['cache-control'],/no-store/);
+ await assertFixture(page);
  assert.equal(skin.status(),200);assert.equal(list.status(),200);
  const headers=await skin.request().allHeaders();addSecrets(headers);
  const launchHeaders={'x-mv-ticket':headers['x-mv-ticket'],'x-mv-bridge':headers['x-mv-bridge'],'x-csrf-token':headers['x-csrf-token']};
@@ -232,6 +267,7 @@ async function storeRollback(headers){
    authenticated=true;
    const disabled=await main.goto(origin+launchPath,{waitUntil:'domcontentloaded'});
    assert.equal(disabled.status(),503);assert.equal(await main.locator('#mv-frame').count(),0);
+   await assertFixture(main);
    control(launchPath,503,'GET');
    for(const [url,body] of [[resource,{member:'index.html'}],[saves,null]]){
     assert.equal((await request(main,url,previous.headers,body)).status,404);control(url,404);
@@ -263,24 +299,77 @@ async function storeRollback(headers){
    const body={session_key:key,generation:0,_token:headers['x-csrf-token'],ticket:headers['x-mv-ticket'],bridge:headers['x-mv-bridge']};
    assert.equal((await request(main,time+'close',{},body)).status,404);control(time+'close',404);
    await storeRollback(headers);
+  }else if(mode==='off'){
+   // After normal DEV activation, preserve the pre-existing private tracking
+   // switches. Real save-load remains available, no tracking write occurs.
+   const tracking=[];
+   ctx.on('request',req=>{const u=new URL(req.url());if(u.origin===origin&&req.method()==='POST'&&u.pathname.startsWith(time))tracking.push(u.pathname);});
+   const {frame}=await boot(main,lang);
+   assert.equal(await main.locator('[data-mv-playtime]').count(),0);
+   assert.equal(await frame.evaluate(()=>DataManager.isAnySavefileExists()),true);
+   stage='tracking-off real continue';
+   await focus(main,frame);await choose(main,frame,'continue');await scene(frame,'Scene_Load');
+   await slotOne(main,frame);await scene(frame,'Scene_Map');await move(main,frame);
+   await sleep(2200);assert.deepEqual(tracking,[]);
+  }else if(mode==='fault'){
+   const {frame,headers}=await boot(main,lang);
+   stage='runtime fault new game';await focus(main,frame);await choose(main,frame,'newGame');await scene(frame,'Scene_Map');
+   stage='runtime fault arm and heartbeat';
+   const panel=main.locator('[data-mv-playtime]');await panel.waitFor({state:'visible'});
+   const activity=[];
+   const monitor=req=>{const u=new URL(req.url());if(u.origin===origin&&req.method()==='POST'&&u.pathname.startsWith(time))activity.push(u.pathname);};
+   ctx.on('request',monitor);
+   const started=main.waitForResponse(r=>new URL(r.url()).pathname===time+'start'&&r.request().method()==='POST',{timeout:25000});
+   await panel.locator('button').click();await main.waitForFunction(()=>{const p=document.querySelector('[data-mv-playtime]');return p?.querySelector('[role=status]')?.textContent===p?.dataset.waitingLabel;});
+   await move(main,frame);
+   const sr=await started;assert.equal(sr.status(),200);control(time+'start',200);
+   const body=sr.request().postDataJSON();secrets.add(body.session_key);
+   const initial=(await sr.json()).data;assert.equal(initial.state,'active');assert.equal(initial.seconds,0);
+   const beat=await main.waitForResponse(r=>new URL(r.url()).pathname===time+'event'&&r.request().postDataJSON()?.event==='heartbeat',{timeout:25000});
+   assert.equal(beat.status(),200);control(time+'event',200);
+   const heartbeat=(await beat.json()).data;assert.ok(heartbeat.seconds>=14&&heartbeat.seconds<=25);
+   stage='real engine uncaught synthetic QA fault';
+   const closed=main.waitForResponse(r=>new URL(r.url()).pathname===time+'close'&&r.request().method()==='POST',{timeout:15000});
+   // The engine is real; inject only a QA uncaught exception, never a save,
+   // session mutation or synthetic terminal message.
+   await frame.evaluate(()=>setTimeout(()=>{throw Error('RMArchiv synthetic QA runtime fault');},0));
+   const cr=await closed;assert.equal(cr.status(),200);control(time+'close',200);
+   const terminal=(await cr.json()).data;
+   assert.equal(terminal.state,'ended');assert.equal(terminal.session_key,heartbeat.session_key);
+   assert.equal(terminal.seconds,heartbeat.seconds);assert.equal(terminal.sequence,heartbeat.sequence+1);
+   await main.waitForFunction(()=>document.querySelector('#mv-frame')?.dataset.runtimeState==='failed');
+   await main.waitForFunction(()=>document.querySelector('[data-mv-playtime] button').disabled);
+   const count=activity.length;
+   if(mobile)await tap(main,frame,216,168);else await press(main,'ArrowRight');
+   await sleep(2200);assert.equal(activity.length,count,'Failed runtime restarted collection');
+   const replay=await request(main,time+'start',headers,body,{json:true});
+   assert.equal(replay.status,200);assert.deepEqual(replay.data.data,terminal);
+   const rejected=await request(main,time+'event',headers,{session_key:body.session_key,generation:body.generation,sequence:terminal.sequence+1,event:'heartbeat'});
+   assert.equal(rejected.status,409);control(time+'event',409);
+   ctx.off('request',monitor);
   }else{
    stage='open genuine native disposable tab';
    const opened=ctx.waitForEvent('page');
    await main.evaluate(()=>window.open('about:blank','_blank'));
    const page=await opened;page.setDefaultTimeout(15000);
    let {frame,headers}=await boot(page,lang);
-   await focus(page,frame);await choose(page,frame,'newGame');await scene(frame,'Scene_Map');
+   stage='genuine new game focus';await focus(page,frame);
+   stage='genuine new game command';await choose(page,frame,'newGame');
+   stage='genuine new game map';await scene(frame,'Scene_Map');
    assert.deepEqual(await pos(frame),[3,3]);
-   const savedPosition=await move(page,frame);
+   stage='genuine map movement';const savedPosition=await move(page,frame);
    stage='original MV save menu';
    await menu(page,frame);await scene(frame,'Scene_Menu');await choose(page,frame,'save');await scene(frame,'Scene_Save');
    const save=page.waitForResponse(r=>new URL(r.url()).pathname===saves+'/1'&&r.request().method()==='POST',{timeout:20000});
    await slotOne(page,frame);assert.equal((await save).status(),200);control(saves+'/1',200);
    await scene(frame,'Scene_Menu');
+   stage='persisted synthetic MV save payload';
    const saved=await request(page,saves,headers,null,{json:true});
    assert.equal(saved.status,200);assert.equal(typeof saved.data[1],'string');
    const proof=await frame.evaluate(raw=>{const p=JSON.parse(raw),d=JsonEx.parse(LZString.decompressFromBase64(p.save));return {position:[d.player.x,d.player.y],map:d.map.mapId(),count:d.system.saveCount()};},saved.data[1]);
-   assert.deepEqual(proof,{position:savedPosition,map:1,count:1});
+   const expectedSave={position:savedPosition,map:1,count:1};
+   if(JSON.stringify(proof)!==JSON.stringify(expectedSave))console.error(JSON.stringify({syntheticSaveDiagnostic:{actual:proof,expected:expectedSave}}));
+   assert.deepEqual(proof,expectedSave);
    stage='real reload and continue';
    ({frame,headers}=await boot(page,lang));
    assert.equal(await frame.evaluate(()=>DataManager.isAnySavefileExists()),true);
@@ -311,7 +400,7 @@ async function storeRollback(headers){
     if(terminal.state==='ended')break;
    }
    assert.equal(terminal.state,'ended');assert.equal(terminal.session_key,heartbeat.session_key);
-   assert.equal(terminal.seconds,heartbeat.seconds);assert.equal(terminal.sequence,heartbeat.sequence);
+   assert.equal(terminal.seconds,heartbeat.seconds);assert.equal(terminal.sequence,heartbeat.sequence+1); // terminal close consumes exactly one sequence
    control(time+'close',200);
    await storeRollback(headers);
   }
@@ -331,7 +420,7 @@ async function storeRollback(headers){
   if(!success){
    if(proofCreated)try{fs.unlinkSync(proofPath);}catch(_){console.error('Private rollback proof cleanup failed');}
    if(authenticated&&main&&!main.isClosed())try{await logout(main);}catch(_){console.error('QA logout failed');}
-   if(!auditAttempted&&auditStart&&secrets.size>=2)try{console.log(JSON.stringify({mode,failed:true,evidence:logs.audit(auditStart,{secrets,agent,expected})}));}catch(_){console.error('Incomplete failed-run log audit');}
+   if(!auditAttempted&&auditStart&&secrets.size>=2)try{const evidence=logs.audit(auditStart,{secrets,agent,expected});console.log(JSON.stringify({mode,failed:true,evidence:{...evidence,pass:false}}));}catch(_){console.error('Incomplete failed-run log audit');}
   }
   if(browser)await browser.close();
  }
