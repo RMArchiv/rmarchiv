@@ -52,15 +52,27 @@ final class MvPlayerSession
 
     public function authorizeBridge(Request $request, string $fileId, ?string $closeTicket=null, ?string $closeBridge=null): int
     {
+        [, $record] = $this->authenticatedLaunch($request,$fileId,$closeTicket,$closeBridge);
+        return $record['generation'];
+    }
+
+    public function authorizeResource(Request $request, string $fileId): GamesFile
+    {
+        [$file] = $this->authenticatedLaunch($request,$fileId);
+        return $file;
+    }
+
+    private function authenticatedLaunch(Request $request, string $fileId, ?string $closeTicket=null, ?string $closeBridge=null): array
+    {
         $ticket = $closeTicket ?? $request->header('X-MV-Ticket', '');
         $bridge = $closeBridge ?? $request->header('X-MV-Bridge', '');
-        [, $expected, $record] = $this->resolve($ticket, $fileId);
+        [$file, $expected, $record] = $this->resolve($ticket, $fileId);
         abort_unless($request->user() !== null
             && (string) $request->user()->id === (string) $record['user']
             && hash_equals($record['session'], $request->session()->getId())
             && hash_equals($expected, $bridge), 403);
         abort_unless(is_int($record['generation'] ?? null),409);
         app(PlaytimeGeneration::class)->requireCurrent($request->user(),$record['generation']);
-        return $record['generation'];
+        return [$file, $record];
     }
 }

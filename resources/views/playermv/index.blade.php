@@ -9,13 +9,13 @@
     <section class="card card-body" aria-label="{{ __('app.webplayer') }}">
     <p id="mv-status" role="status" aria-live="polite">{{ trans('app.player_loading') }}</p>
     <iframe id="mv-frame" title="{{ trans('app.webplayer') }}" sandbox="allow-scripts"
-        referrerpolicy="no-referrer" allow="fullscreen; gamepad" allowfullscreen
+        referrerpolicy="no-referrer" allow="fullscreen; gamepad; camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'; serial 'none'; clipboard-read 'none'; clipboard-write 'none'" allowfullscreen
         style="display:block;width:100%;height:min(75vh,720px);border:0;background:#000"></iframe>
                     @if($playtimeTracking ?? false)
                         <section class="card-body border-top" hidden data-mv-playtime
                             data-game-id="{{ $game->id }}" data-file-id="{{ $gamefileid }}"
                             data-privacy-url="{{ route('playtime.data.privacy',[],false) }}"
-                            data-channel="{{ $bridge }}" data-ticket="{{ $ticket }}"
+                            data-channel="{{ $frameChannel }}" data-ticket="{{ $ticket }}" data-bridge="{{ $bridge }}"
                             data-start-url="{{ route('playtime.data.mv.start',$gamefileid,false) }}"
                             data-event-url="{{ route('playtime.data.mv.event',$gamefileid,false) }}"
                             data-close-url="{{ route('playtime.data.mv.close',$gamefileid,false) }}"
@@ -35,12 +35,14 @@
     'use strict';
     const frame = document.getElementById('mv-frame');
     const status = document.getElementById('mv-status');
-    const channel = @json($bridge);
-    const saveUrl = @json(route('playermv.saves', $gamefileid));
+    const channel = @json($frameChannel);
+    const bridge = @json($bridge);
+    const saveUrl = @json(route('playermv.saves', $gamefileid, false));
+    const resourceUrl = @json(route('playermv.resource', $gamefileid, false));
     const csrf = @json(csrf_token());
     const ticket = @json($ticket);
     const headers = {'X-CSRF-TOKEN':csrf, 'Accept':'application/json','Content-Type':'application/json',
-        'X-MV-Ticket':ticket,'X-MV-Bridge':channel};
+        'X-MV-Ticket':ticket,'X-MV-Bridge':bridge};
     const errors = [@json(trans('app.player_save_error')), @json(trans('app.player_load_error'))];
     let requested = false;
     let loaded = false;
@@ -54,11 +56,46 @@
     };
     const timeout = setTimeout(failRuntime, 30000);
     frame.addEventListener('load', () => { if (frame.dataset.runtimeState === 'initialized') failRuntime(); });
-    const reply = (data) => frame.contentWindow.postMessage({channel, ...data}, '*');
+    const reply = (data,transfer=[]) => frame.contentWindow.postMessage({channel, ...data}, '*',transfer);
+    const resourceIds=new Set();
+    const mimeTypes=new Set(['text/html','application/javascript','text/css','application/json',
+        'image/png','image/jpeg','image/gif','image/webp','audio/ogg','audio/mp4','audio/mpeg',
+        'audio/wav','font/woff','font/woff2','font/ttf','font/otf','application/octet-stream']);
+    let resourceCount=0;
+    const memberAllowed=member=>typeof member==='string' && member.length>0
+        && new TextEncoder().encode(member).length<=4096
+        && !member.startsWith('/') && !member.endsWith('/') && !member.includes('//')
+        && !/[\\:\u0000-\u001f\u007f]/.test(member)
+        && !member.split('/').some(part=>part==='.'||part==='..');
+    async function resource(message) {
+        const {id,member}=message;
+        const reject=(status=404)=>reply({type:'resource-result',id,status});
+        if(Object.keys(message).length!==4||!Number.isSafeInteger(id)||id<1||resourceIds.has(id)
+            ||!memberAllowed(member)||resourceIds.size>=8||resourceCount>=100000
+            ||frame.dataset.runtimeState==='failed'){reject();return;}
+        resourceIds.add(id);resourceCount++;
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),20000);
+        try {
+            const response=await fetch(resourceUrl,{method:'POST',credentials:'same-origin',headers,
+                body:JSON.stringify({member}),cache:'no-store',redirect:'error',signal:controller.signal});
+            if(!response.ok){
+                if([401,403,409,419,429,503].includes(response.status))failRuntime();
+                reject(response.status);return;
+            }
+            const mime=response.headers.get('X-MV-Resource-Type');
+            const length=Number(response.headers.get('Content-Length')??0);
+            if(!mimeTypes.has(mime)||length>64*1024*1024)throw Error('resource');
+            const bytes=await response.arrayBuffer();
+            if(bytes.byteLength>64*1024*1024||frame.dataset.runtimeState==='failed')throw Error('resource');
+            reply({type:'resource-result',id,status:200,mime,bytes},[bytes]);
+        }catch(_){reject(503);}finally{clearTimeout(timer);resourceIds.delete(id);}
+    }
     window.addEventListener('message', async event => {
         if (event.source !== frame.contentWindow || event.origin !== 'null'
             || !event.data || event.data.channel !== channel) return;
         const message = event.data;
+        if (message.type === 'resource') {await resource(message);return;}
         if (message.type === 'ready' && !requested) {
             requested = true;
             try {
@@ -109,7 +146,7 @@
             });
         }
     });
-    frame.src = @json($frameUrl);
+    frame.srcdoc = @json($frameHtml);
 })();
 </script>
 @endsection

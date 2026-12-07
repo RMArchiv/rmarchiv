@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 HOST = "dev.rmarchiv.de:8443"
 MV_CLOSE = re.compile(r"/playtime/data/mv/[1-9][0-9]*/close")
-MV_IMAGE = re.compile(r"/mv-runtime/[1-9][0-9]*/[a-f0-9]{64}/img/system/(?:Window|Loading)\.png")
+MV_RESOURCE = re.compile(r"/mv-player/[1-9][0-9]*/resource")
 SESSION_KEY = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 receipt_fd = None
 MV_POLICY_FILE = "rm-mv-proxy-policy.json"
@@ -44,8 +44,10 @@ def mv_request_allowed(file_id, method, target):
     if parsed.scheme or parsed.netloc or not parsed.path.startswith("/") or parsed.path.startswith("//"):
         return False
     path = parsed.path
-    if path.startswith("/mv-runtime/") and not path.startswith(f"/mv-runtime/{file_id}/"):
+    if path.startswith("/mv-runtime/"):
         return False
+    if MV_RESOURCE.fullmatch(path):
+        return method == "POST" and not parsed.query and path == f"/mv-player/{file_id}/resource"
     if method in ("GET", "HEAD"):
         return True
     if method != "POST" or parsed.query:
@@ -128,18 +130,19 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             record_mv_close(self.path, self.command, body, response.status, data)
             self.send_response(response.status)
             for key, value in response.getheaders():
-                if key.lower() not in {"connection", "transfer-encoding", "content-length", "x-rmarchiv-test-anonymous-image", MV_POLICY_HEADER.lower()}:
+                if key.lower() not in {"connection", "transfer-encoding", "content-length", "x-rmarchiv-test-resource-bridge", MV_POLICY_HEADER.lower()}:
                     self.send_header(key, value)
             # The intercepted Playwright request may omit Chromium fetch metadata.
             # Attest the real request received at this loopback boundary, without
             # persisting or reflecting any header value, cookie or capability.
-            if (self.command == "GET" and MV_IMAGE.fullmatch(self.path) and response.status == 200
-                    and self.headers.get("Origin") == "null"
-                    and self.headers.get("Cookie") is None and self.headers.get("Authorization") is None
-                    and self.headers.get("Sec-Fetch-Mode") in (None, "cors")
-                    and response.getheader("Access-Control-Allow-Origin") == "*"
-                    and response.getheader("Access-Control-Allow-Credentials") is None):
-                self.send_header("X-RMArchiv-Test-Anonymous-Image", "origin-null-no-credentials")
+            if (self.command == "POST" and MV_RESOURCE.fullmatch(self.path) and response.status == 200
+                    and self.headers.get("Origin") == "https://" + HOST
+                    and self.headers.get("Cookie") and self.headers.get("Authorization") is None
+                    and all(self.headers.get(k) and self.headers[k] not in self.path
+                            for k in ("X-MV-Ticket", "X-MV-Bridge", "X-CSRF-TOKEN"))
+                    and response.getheader("Content-Type") == "application/octet-stream"
+                    and response.getheader("Access-Control-Allow-Origin") is None):
+                self.send_header("X-RMArchiv-Test-Resource-Bridge", "parent-post-no-url-capability")
             if mv_file is not None:
                 self.send_header(MV_POLICY_HEADER, "fixture-only")
             self.send_header("X-RMArchiv-Test-Proxy", "loopback-only")

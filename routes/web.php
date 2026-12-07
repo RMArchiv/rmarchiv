@@ -372,9 +372,8 @@ Route::get('player/{gamefileid}/play', 'Player2kController@index')->name('player
 
 // RPG Maker MV Player Routen
 Route::get('playermv/{gamefileid}/play', 'PlayerMvController@index')->name('playermv.run')->middleware('auth');
-Route::get('mv-runtime/{gamefileid}/{ticket}/{filename}', 'PlayerMvController@runtime')
-    ->name('playermv.runtime')->where(['gamefileid' => '[0-9]+', 'ticket' => '[a-f0-9]{64}', 'filename' => '.*'])
-    ->withoutMiddleware('web')->middleware('throttle:600,1');
+Route::post('mv-player/{gamefileid}/resource', 'PlayerMvController@resource')
+    ->name('playermv.resource')->where('gamefileid', '[0-9]+')->middleware(['auth', 'throttle:600,1']);
 Route::post('mv-player/{gamefileid}/saves', 'PlayerMvController@loadSaves')
     ->name('playermv.saves')->middleware(['auth', 'throttle:60,1']);
 Route::post('mv-player/{gamefileid}/saves/{slot}', 'PlayerMvController@saveSlot')

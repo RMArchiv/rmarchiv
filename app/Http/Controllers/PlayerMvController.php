@@ -32,13 +32,24 @@ class PlayerMvController extends Controller
         app(PlayerArchive::class)->member($gamefile->filename, $index->value.'index.html');
         $session = app(MvPlayerSession::class)->create($request->user(), $gamefile, $request->session()->getId());
 
+        // Separate message correlation from both server-side launch credentials.
+        $frameChannel = bin2hex(random_bytes(16));
+        $url = parse_url(route('playermv.run', $gamefileid));
+        $parentOrigin = $url['scheme'].'://'.$url['host'].(isset($url['port']) ? ':'.$url['port'] : '');
+        $tracking = $this->trackingEnabled() && $request->query() === [];
+        $frameHtml = view('playermv.runtime-shell', [
+            'frameChannel' => $frameChannel, 'parentOrigin' => $parentOrigin,
+            'playtimeTracking' => $tracking,
+        ])->render();
+
         return response()->view('playermv.index', [
             'gamefileid' => $gamefileid,
             'game' => $game,
-            'frameUrl' => route('playermv.runtime', [$gamefileid, $session['ticket'], 'index.html']),
+            'frameHtml' => $frameHtml,
+            'frameChannel' => $frameChannel,
             'bridge' => $session['bridge'],
             'ticket' => $session['ticket'],
-            'playtimeTracking' => $this->trackingEnabled() && $request->query()===[],
+            'playtimeTracking' => $tracking,
         ])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -48,40 +59,37 @@ class PlayerMvController extends Controller
             && config('playtime.sessions_http_enabled')===true && config('playtime.mv_tracking_enabled')===true;
     }
 
-    public function runtime(Request $request, string $gamefileid, string $ticket, string $filename)
+    /** The trusted parent alone can request inert member bytes. No URL capability. */
+    public function resource(Request $request, string $gamefileid)
     {
         \Debugbar::disable();
-        [$file, $bridge] = app(MvPlayerSession::class)->resolve($ticket, $gamefileid);
-        $content = $this->read($file, $filename);
-        $prefix = route('playermv.runtime', [$gamefileid, $ticket, 'index.html']);
-        $prefix = substr($prefix, 0, -strlen('index.html'));
-        $headers = [
-            'Cache-Control' => 'private, no-store',
-            'X-Content-Type-Options' => 'nosniff',
-            'Referrer-Policy' => 'no-referrer',
-            'Access-Control-Allow-Origin' => '*',
-            'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), clipboard-read=(), clipboard-write=()',
-            'Content-Security-Policy' => "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' {$prefix}; connect-src {$prefix}; img-src {$prefix} data: blob:; media-src {$prefix} data: blob:; font-src {$prefix} data:; style-src 'unsafe-inline' {$prefix}; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'; frame-ancestors 'self'",
-        ];
-        if ($filename === 'index.html') {
-            $url = parse_url($prefix);
-            $parentOrigin = $url['scheme'].'://'.$url['host'].(isset($url['port']) ? ':'.$url['port'] : '');
-            $hook = view('playermv.runtime-hook', ['bridge' => $bridge, 'parentOrigin' => $parentOrigin, 'playtimeTracking' => $this->trackingEnabled()])->render();
-            return response($content.$hook, 200, $headers + ['Content-Type' => 'text/html; charset=UTF-8']);
-        }
-
-        $mime = match (strtolower(pathinfo($filename, PATHINFO_EXTENSION))) {
+        abort_unless($request->query() === [] && $request->isJson()
+            && strlen($request->getContent()) <= 16384, 404);
+        $file = app(MvPlayerSession::class)->authorizeResource($request, $gamefileid);
+        $input = $request->json()->all();
+        abort_unless(array_keys($input) === ['member'] && is_string($input['member']), 404);
+        $member = $input['member'];
+        app(PlayerArchive::class)->validateMember($member);
+        $type = $member === 'index.html' ? 'text/html' : match (strtolower(pathinfo($member, PATHINFO_EXTENSION))) {
             'js' => 'application/javascript', 'css' => 'text/css', 'json' => 'application/json',
             'png' => 'image/png', 'jpg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif',
             'webp' => 'image/webp', 'ogg' => 'audio/ogg', 'm4a' => 'audio/mp4',
             'mp3' => 'audio/mpeg', 'wav' => 'audio/wav', 'woff' => 'font/woff',
             'woff2' => 'font/woff2', 'ttf' => 'font/ttf', 'otf' => 'font/otf',
-            default => 'application/octet-stream',
+            'rpgmvp', 'rpgmvo', 'rpgmvm', 'bin' => 'application/octet-stream',
+            default => null,
         };
-        if ($mime === 'application/octet-stream') {
-            $headers['Content-Disposition'] = 'attachment';
-        }
-        return response($content, 200, $headers + ['Content-Type' => $mime]);
+        abort_if($type === null, 404);
+        $content = $this->read($file, $member);
+        return response($content, 200, [
+            'Content-Type' => 'application/octet-stream',
+            'X-MV-Resource-Type' => $type,
+            'Content-Disposition' => 'attachment',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'Referrer-Policy' => 'no-referrer',
+            'Content-Security-Policy' => "sandbox; default-src 'none'",
+        ]);
     }
 
     public function deliver($gamefileid, $filename)

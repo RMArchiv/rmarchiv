@@ -16,11 +16,11 @@ let stage='setup', currentFrame=null;
 const diagnostics=[], resourceErrors=[];
 const bootMembers=[...['Actors','Classes','Skills','Items','Weapons','Armors','Enemies','Troops','States','Animations','Tilesets','CommonEvents','System','MapInfos'].map(n=>'data/'+n+'.json'),...['Window','Loading','IconSet','Balloon','Shadow1','Shadow2','Damage','States','Weapons1','Weapons2','Weapons3','ButtonSet'].map(n=>'img/system/'+n+'.png'),'img/titles1/B1Title.png'];
 // Never log the launch capability or an arbitrary request URL.
-const fixtureMember=url=>{
- const u=new URL(url), prefix='/mv-runtime/'+f.file+'/';
- if(u.origin!==origin||!u.pathname.startsWith(prefix))return null;
+const fixtureMember=req=>{
+ const u=new URL(req.url());
+ if(req.method()!=='POST'||u.origin!==origin||u.pathname!=='/mv-player/'+f.file+'/resource'||u.search)return null;
  let member;
- try{member=decodeURIComponent(u.pathname.slice(prefix.length).split('/').slice(1).join('/'));}catch(_){return null;}
+ try{member=req.postDataJSON().member;}catch(_){return null;}
  return /^(?:data\/[A-Za-z0-9]+\.json|img\/[A-Za-z0-9]+\/[A-Za-z0-9_$.-]+\.png|js\/[A-Za-z0-9_./-]+\.js|audio\/[A-Za-z0-9]+\/[A-Za-z0-9_.-]+\.(?:ogg|m4a|wav|mp3)|fonts\/[A-Za-z0-9_.-]+\.(?:ttf|otf|woff2?))$/.test(member)?member:null;
 };
 const scrub=s=>String(s).replace(/https?:\/\/[^\s<>"']+/g,'[url]').replace(/\/mv-runtime\/[^\s<>"']+/g,'[runtime]').replace(/[a-f0-9]{24,}/gi,'[redacted]').slice(0,250);
@@ -50,9 +50,9 @@ const readSaves=page=>page.evaluate(async path=>{
    await ctx.route(u=>u.origin!==origin||u.pathname!==time+'close'||u.search!=='',r=>{
     const req=r.request(),u=new URL(req.url());
     if(u.origin!==origin)return r.abort();
-    if(u.pathname.startsWith('/mv-runtime/')&&!u.pathname.startsWith('/mv-runtime/'+f.file+'/'))return r.abort();
+    if(u.pathname.startsWith('/mv-runtime/'))return r.abort();
     // The parent must complete the exact version-bound save-load handshake before MV boot.
-    if(req.method()==='POST'&&u.search===''&&['/login','/logout',saves,saves+'/1',time+'start',time+'event',time+'close'].includes(u.pathname))return r.continue();
+    if(req.method()==='POST'&&u.search===''&&['/login','/logout',saves,saves+'/1','/mv-player/'+f.file+'/resource',time+'start',time+'event',time+'close'].includes(u.pathname))return r.continue();
     if(!['GET','HEAD'].includes(req.method()))return r.abort();
     return r.continue();
    });
@@ -60,9 +60,9 @@ const readSaves=page=>page.evaluate(async path=>{
    ctx.on('request',r=>{const u=new URL(r.url());if(r.method()==='POST'&&u.origin===origin&&u.pathname.startsWith(time))requests.push(u.pathname);});
    const page=await ctx.newPage();
    const seen=new Set();
-   page.on('response',r=>{const member=fixtureMember(r.url());if(!member)return;if(r.status()===200)seen.add(member);else if(r.status()>=400&&resourceErrors.length<20)resourceErrors.push([member,r.status()]);});
+   page.on('response',r=>{const member=fixtureMember(r.request());if(!member)return;if(r.status()===200)seen.add(member);else if(r.status()>=400&&resourceErrors.length<20)resourceErrors.push([member,r.status()]);});
    page.on('console',m=>{if(['error','warning'].includes(m.type())&&diagnostics.length<30)diagnostics.push(scrub(m.type()+': '+m.text()));});
-   page.on('requestfailed',r=>{const member=fixtureMember(r.url());if(member&&resourceErrors.length<20)resourceErrors.push([member,'request failed']);});
+   page.on('requestfailed',r=>{const member=fixtureMember(r);if(member&&resourceErrors.length<20)resourceErrors.push([member,'request failed']);});
    page.on('pageerror',e=>{if(diagnostics.length<30)diagnostics.push(scrub(e.name+': '+e.message));});
    await page.goto(origin+'/login');
    await page.locator('#email').fill(f.accounts[role].email);
@@ -73,8 +73,8 @@ const readSaves=page=>page.evaluate(async path=>{
    const launch=async()=>{
     stage=mode+' '+role+' launch';
     seen.clear();resourceErrors.length=0;diagnostics.length=0;currentFrame=null;
-    const skinResponse=mode==='disabled'?null:page.waitForResponse(r=>fixtureMember(r.url())==='img/system/Window.png',{timeout:25000});
-    const loadingImage=mode==='disabled'?null:page.waitForResponse(r=>fixtureMember(r.url())==='img/system/Loading.png',{timeout:25000});
+    const skinResponse=mode==='disabled'?null:page.waitForResponse(r=>fixtureMember(r.request())==='img/system/Window.png',{timeout:25000});
+    const loadingImage=mode==='disabled'?null:page.waitForResponse(r=>fixtureMember(r.request())==='img/system/Loading.png',{timeout:25000});
     const load=mode==='disabled'?null:page.waitForResponse(r=>{
      const u=new URL(r.url());
      return u.origin===origin&&u.pathname===saves&&u.search===''&&r.request().method()==='POST';
@@ -93,15 +93,14 @@ const readSaves=page=>page.evaluate(async path=>{
     assert.equal(loading.status(),200,'Expected original fixture loading image');
     assert.equal(skin.status(),200,'Expected real window skin response');
     for(const response of [loading,skin]){
-     assert.equal(response.headers()['access-control-allow-origin'],'*');
-     assert.ok(!('access-control-allow-credentials' in response.headers()));
+     assert.equal(response.headers()['content-type'],'application/octet-stream');
+     assert.equal(response.headers()['x-mv-resource-type'],'image/png');
+     assert.ok(!('access-control-allow-origin' in response.headers()));
+     assert.equal(response.headers()['x-rmarchiv-test-resource-bridge'],'parent-post-no-url-capability');
      const headers=await response.request().allHeaders();
-     assert.equal(headers.origin,'null');
-     // The route-intercepted Playwright request omits optional Fetch Metadata.
-     // Require the independent actual loopback request proof, not an API guess.
-     assert.equal(response.headers()['x-rmarchiv-test-anonymous-image'],'origin-null-no-credentials');
-     assert.ok(headers['sec-fetch-mode']===undefined||headers['sec-fetch-mode']==='cors');
-     assert.ok(!('cookie' in headers)&&!('authorization' in headers),'Anonymous runtime image must not send credentials');
+     assert.ok(headers['x-mv-ticket']&&headers['x-mv-bridge']&&headers['x-csrf-token']);
+     assert.ok(!response.url().includes(headers['x-mv-ticket'])&&!response.url().includes(headers['x-mv-bridge']));
+     assert.equal(new URL(response.url()).search,'');
     }
     await frame.waitForFunction(()=>window.Utils?.RPGMAKER_NAME==='MV'&&window.Utils?.RPGMAKER_ENGINE==='community-1.3b'&&window.PIXI?.VERSION==='4.5.4',null,{timeout:25000});
     await page.waitForFunction(()=>document.querySelector('#mv-frame')?.dataset.runtimeState==='initialized',null,{timeout:15000});

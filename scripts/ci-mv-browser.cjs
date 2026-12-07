@@ -145,7 +145,7 @@ let stage='setup';
    const ending=observe('event','end');await panel.locator('button').click();
    const ended=await ending;assert.equal(ended.status(),200);
    const receipt=(await ended.json()).data;assert.equal(receipt.state,'ended');assert.ok(receipt.seconds>=heartbeat.seconds);
-   const creds=await panel.evaluate(p=>({ticket:p.dataset.ticket,bridge:p.dataset.channel,csrf:p.dataset.csrf}));
+   const creds=await panel.evaluate(p=>({ticket:p.dataset.ticket,bridge:p.dataset.bridge,csrf:p.dataset.csrf}));
    const headers={'X-MV-Ticket':creds.ticket,'X-MV-Bridge':creds.bridge,'X-CSRF-TOKEN':creds.csrf};
    if(role==='member') {
     member={ctx,page,frame,headers,start,receipt,saved};
@@ -195,7 +195,7 @@ let stage='setup';
      assert.equal(heartbeat.session_key,initial.session_key);
      assert.equal(heartbeat.sequence,1);
      assert.ok(heartbeat.seconds>=14&&heartbeat.seconds<=25);
-     const c=await controls.evaluate(p=>({ticket:p.dataset.ticket,bridge:p.dataset.channel,csrf:p.dataset.csrf}));
+     const c=await controls.evaluate(p=>({ticket:p.dataset.ticket,bridge:p.dataset.bridge,csrf:p.dataset.csrf}));
      return {canvas,controls,body,heartbeat,headers:{'X-MV-Ticket':c.ticket,'X-MV-Bridge':c.bridge,'X-CSRF-TOKEN':c.csrf}};
     };
     const exactTerminal=(terminal,heartbeat)=>{
@@ -266,12 +266,12 @@ let stage='setup';
     console.log('MV native tab context body observed: '+(closeKeys.has(tab.body.session_key)?'yes':'no')+' (proxy and server authoritative)');
     record('tab-close',terminal);
     console.log('MV sandbox native tab close: terminal server replay and zero-credit tail PASS');
-    const runtime=await page.locator('#mv-frame').getAttribute('src');
+    const runtime='/mv-player/'+f.file+'/resource';
     const logout=page.waitForResponse(r=>new URL(r.url()).pathname==='/logout'&&r.request().method()==='POST');
     await page.locator('form[action$="/logout"]').evaluate(form=>form.requestSubmit());
     assert.equal((await logout).status(),302);
     await page.waitForURL(origin+'/');
-    assert.equal((await request(page,runtime)).status,404);
+    assert.ok([401,419].includes((await request(page,runtime,'POST',headers,JSON.stringify({member:'index.html'}))).status),'Logged-out request must not receive archive bytes');
     fs.writeFileSync(process.argv[4],JSON.stringify({hash:createHash('sha256').update(saved).digest('hex'),key:receipt.session_key,seconds:receipt.seconds,sequence:receipt.sequence,lifecycle}),{flag:'wx',mode:0o600});
    }
    console.log(role+': original synthetic MV adapter, isolated browser start, save/reload and opt-in tracking PASS (not actual MV engine)');

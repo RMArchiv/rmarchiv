@@ -7,7 +7,7 @@ function setup() {
     if (!panel || !frame || !window.crypto?.randomUUID || !window.AbortController) return;
     const clock=()=>performance.now();
     const signal=new MvPlaytimeSignal(frame,panel.dataset.channel);
-    const client=panelClient(panel,clock,{'X-MV-Ticket':panel.dataset.ticket,'X-MV-Bridge':panel.dataset.channel});
+    const client=panelClient(panel,clock,{'X-MV-Ticket':panel.dataset.ticket,'X-MV-Bridge':panel.dataset.bridge});
     const button=panel.querySelector('button');
     let lastPoll=clock();
     const available=()=>frame.dataset.runtimeState==='initialized' && clock()-lastPoll<=20000;

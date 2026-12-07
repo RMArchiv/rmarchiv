@@ -16,7 +16,7 @@ class MvProxyPolicyTest(unittest.TestCase):
     def test_exact_allowed_operations(self):
         for method, target in [
             ("GET", "/login"),
-            ("HEAD", "/mv-runtime/12/synthetic/data.json"),
+            ("POST", "/mv-player/12/resource"),
             ("POST", "/login"),
             ("POST", "/logout"),
             ("POST", "/library/privacy/all/erase"),
@@ -32,6 +32,10 @@ class MvProxyPolicyTest(unittest.TestCase):
     def test_foreign_runtime_mutations_and_invalid_targets_denied(self):
         for method, target in [
             ("GET", "/mv-runtime/13/synthetic/data.json"),
+            ("GET", "/mv-runtime/12/synthetic/data.json"),
+            ("GET", "/mv-player/12/resource"),
+            ("POST", "/mv-player/13/resource"),
+            ("POST", "/mv-player/12/resource?unexpected=1"),
             ("POST", "/playtime/data/mv/13/close"),
             ("POST", "/mv-player/12/saves/3"),
             ("POST", "/games/1/delete"),

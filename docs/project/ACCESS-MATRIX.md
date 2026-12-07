@@ -206,7 +206,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `player/{gamefileid}/games/default/{fileid}` | `Player2kController@deliver_files` | web, auth | auth; play; index belongs to file; ZIP/path limits and shared player read slots P01-04 |
 | GET\|HEAD | `player/{gamefileid}/play` | `Player2kController@index` | web, auth | auth; GamesFilePolicy play; active non-forbidden file with game |
 | GET\|HEAD | `playermv/{gamefileid}/play` | `PlayerMvController@index` | web, auth | auth; play; GET-only launch; trusted shell, feature gate; no archived HTML in parent |
-| GET\|HEAD | `mv-runtime/{gamefileid}/{ticket}/{filename}` | `PlayerMvController@runtime` | throttle:600,1; no web session middleware | scoped expiring read-only archive capability; active database session and play policy; sandbox; no save access |
+| POST | `mv-player/{gamefileid}/resource` | `PlayerMvController@resource` | auth; CSRF; throttle:600,1 | header-bound current launch/session/file/generation; inert bounded archive bytes; no URL capability or CORS |
 | POST | `mv-player/{gamefileid}/saves` | `PlayerMvController@loadSaves` | web, auth, throttle:60,1 | current session and scoped bridge capability; own save data only; CSRF; no-store |
 | POST | `mv-player/{gamefileid}/saves/{slot}` | `PlayerMvController@saveSlot` | web, auth, throttle:60,1 | current session and scoped bridge capability; own file/slot; CSRF and existing size limit |
 | GET\|HEAD | `playermv/{gamefileid}/{filename}` | `PlayerMvController@deliver` | web, auth | auth; play; matching index and path; inert legacy byte download, nosniff and attachment |
