@@ -28,8 +28,69 @@ final class DevRestoreRehearsalTarget
         return $target;
     }
 
+    /** Shared offline-only context. Does not connect to any database. */
+    public static function assertOfflineContext(string $revision): void
+    {
+        $interfaces=function_exists('net_get_interfaces')?net_get_interfaces():false;
+        $readOnlyCode=false;
+        foreach (@file('/proc/self/mountinfo',FILE_IGNORE_NEW_LINES)?:[] as $line) {
+            $fields=explode(' ',$line);
+            if (($fields[4]??null)===base_path() && in_array('ro',explode(',',$fields[5]??''),true)) $readOnlyCode=true;
+        }
+        if (!app()->runningInConsole() || app()->environment('testing')
+            || InternalQaCommandEnvironment::refusal()!==null
+            || getenv('RMARCHIV_PRIVACY_OFFLINE')!=='1'
+            || config('app.url')!=='https://dev.rmarchiv.de' || config('app.debug')!==false
+            || config('database.default')!=='mysql'
+            || config('database.connections.mysql.host')!=='127.0.0.1'
+            || config('session.driver')!=='array' || config('cache.default')!=='array'
+            || config('mail.default')!=='array' || config('oidc.enabled')
+            || config('playtime.community_public_enabled')!==false
+            || config('playtime.community_aggregation_enabled')!==false
+            || config('player.mv_runtime_enabled')!==false
+            || !$readOnlyCode || !is_array($interfaces) || array_keys($interfaces)!==['lo']
+            || !preg_match('/\A[a-f0-9]{40}\z/',$revision)
+            || trim((string)@file_get_contents(base_path('.git/HEAD')))!=='ref: refs/heads/dev'
+            || trim((string)@file_get_contents(base_path('.git/refs/heads/dev')))!==$revision) {
+            throw new RuntimeException('Verified offline DEV context required.');
+        }
+    }
+
+    /** Exact reserved identities, no ordinary accounts in a mutating rehearsal. */
+    public static function syntheticIdentities(iterable $rows,string $database): array
+    {
+        if (!preg_match('/\Armarchiv_restore_([a-f0-9]{12})\z/',$database,$match)) {
+            throw new RuntimeException('Invalid synthetic restore scope.');
+        }
+        $prefix='rmarchiv-restore-'.$match[1].'-';
+        $roles=['catalog','erased','preserved','deleted'];
+        $ids=[];
+        foreach ($rows as $row) {
+            $role=substr((string)$row->name,strlen($prefix));
+            if (!in_array($role,$roles,true) || isset($ids[$role])
+                || $row->name!==$prefix.$role || $row->email!==$prefix.$role.'@example.invalid'
+                || (int)$row->id<1) {
+                throw new RuntimeException('Non-fixture account in synthetic rehearsal. Keep quarantined.');
+            }
+            $ids[$role]=(int)$row->id;
+        }
+        if (!isset($ids['catalog'],$ids['erased'],$ids['preserved']) || !in_array(count($ids),[3,4],true)
+            || count(array_unique($ids))!==count($ids)) {
+            throw new RuntimeException('Incomplete synthetic rehearsal identities.');
+        }
+        ksort($ids);
+        return $ids;
+    }
+
+    public function assertSyntheticAccounts(): array
+    {
+        $db=$this->connection();
+        return self::syntheticIdentities($db->table('users')->select('id','name','email')->limit(5)->get(),$this->database);
+    }
+
     public function connection(): Connection
     {
+        self::assertOfflineContext($this->revision);
         $interfaces=function_exists('net_get_interfaces')?net_get_interfaces():false;
         $mounts=@file('/proc/self/mountinfo',FILE_IGNORE_NEW_LINES);
         $readOnlyCode=false;

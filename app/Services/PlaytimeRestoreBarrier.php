@@ -29,7 +29,10 @@ final class PlaytimeRestoreBarrier
 
     private function database(): Connection
     {
-        if ($this->devTarget!==null) return $this->devTarget->connection();
+        if ($this->devTarget!==null) {
+            $this->devTarget->assertSyntheticAccounts();
+            return $this->devTarget->connection();
+        }
         $db=DB::connection('mysql');
         if (!app()->runningInConsole() || !app()->environment('testing')
             || getenv('GITHUB_ACTIONS')!=='true' || getenv('RMARCHIV_TEST_ISOLATED')!=='1'
