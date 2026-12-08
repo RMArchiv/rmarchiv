@@ -658,3 +658,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - [#748](https://github.com/RMArchiv/rmarchiv/issues/748) — P01-04.14 ambiguous historical hash key mappings (preserve IDs; no automatic choice).
 - [#749](https://github.com/RMArchiv/rmarchiv/issues/749) — P01-04.14 controlled completion decision for 32 ready historical hash previews.
 - [#750](https://github.com/RMArchiv/rmarchiv/issues/750) — P01-04.14 historical archive nonregular ZIP-entry rejections (no guard relaxation).
+
+- 2026-12-08 Owner clarification #746/#747/#744: all 361 originals present on PROD according to Marcel, DEV synchronization gap only. #746 remains DONE, #747 original-availability question DONE, #744 DEV-only limitation (no loss claim or independent PROD byte verification). #748 diagnostic remains open for approved resolution.

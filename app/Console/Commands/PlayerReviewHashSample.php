@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\GamesFile;
 use App\Services\PlayerHashBuilder;
+use App\Services\PlayerHashConflictReview;
 use App\Services\PlayerIndexRejected;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -36,6 +37,7 @@ final class PlayerReviewHashSample extends Command
             'expected_rows'=>0, 'existing_rows'=>0, 'missing_relations'=>0, 'missing_blobs'=>0,
             'ready_missing_relations'=>0, 'blocked_missing_exact_keys'=>0, 'rejection_reasons'=>[],
             'blocked_review'=>['exact'=>0, 'extra_key'=>0, 'changed_hash'=>0, 'duplicate_key'=>0, 'invalid_hash'=>0],
+            'conflict_review'=>array_fill_keys(PlayerHashConflictReview::COUNTERS,0),
             'next_after'=>(int) $after];
         $started = hrtime(true);
         foreach ($files as $id) {
@@ -50,6 +52,9 @@ final class PlayerReviewHashSample extends Command
                     $result['blocked']++;
                     $result['missing_relations'] += $review['missing_exact_keys'];
                     $result['blocked_missing_exact_keys'] += $review['missing_exact_keys'];
+                    foreach (array_keys($result['conflict_review']) as $key) {
+                        $result['conflict_review'][$key] += $review['conflict_review'][$key];
+                    }
                     foreach (array_keys($result['blocked_review']) as $key) {
                         $result['blocked_review'][$key] += $review['review'][$key];
                     }

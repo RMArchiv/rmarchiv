@@ -47,6 +47,53 @@ final class PlayerHashBuilderTest extends TestCase
         return 'games_hashed/'.substr($hash,0,2).'/'.$hash;
     }
 
+    public function test_conflicting_hash_rows_are_compared_to_real_bytes_without_selecting_or_mutating(): void
+    {
+        [$game,$path,$bytes] = $this->fixture('conflict-byte-review');
+        $id = $game['file'];
+        $builder = app(PlayerHashBuilder::class);
+        $disk = Storage::disk('local');
+        $builder->build($id,true);
+        $relations = DB::table('player_file_gamefile_rel')->where('gamefile_id',$id);
+        $key = 'picture\\/fixture';
+        $valid = (clone $relations)->where('orig_filename',$key)->first();
+        $wrong = DB::table('player_file_hashes')->insertGetId([
+            'filehash'=>sha1('synthetic unrelated bytes'),'supported'=>0,'description'=>'Synthetic old hash',
+        ]);
+        DB::table('player_file_gamefile_rel')->where('id',$valid->id)->update(['file_hash_id'=>$wrong]);
+        DB::table('player_file_gamefile_rel')->insert([
+            'gamefile_id'=>$id,'orig_filename'=>$key,'file_hash_id'=>$valid->file_hash_id,
+        ]);
+        $before = (clone $relations)->orderBy('id')->get();
+        $hashes = DB::table('player_file_hashes')->orderBy('id')->get();
+        $preview = $builder->build($id,false,true);
+        $this->assertSame('reconcile-blocked',$preview['state']);
+        $this->assertArrayNotHasKey('confirmation',$preview);
+        $c = $preview['conflict_review'];
+        $this->assertSame(1,$c['duplicate_groups']);
+        $this->assertSame(1,$c['conflicting_id_groups']);
+        $this->assertSame(1,$c['conflicting_digest_groups']);
+        $this->assertSame(1,$c['groups_one_matching_id']);
+        $this->assertSame(1,$c['matching_rows']);
+        $this->assertSame(1,$c['different_rows']);
+        $this->assertSame(0,$c['different_rows_matching_other_member']);
+        $this->assertSame(0,$c['first_relation_matches']);
+        $this->assertSame(1,$c['last_relation_matches']);
+        $this->assertSame(1,\Illuminate\Support\Facades\Artisan::call('player:review-hash-sample',['--limit'=>'1']));
+        $output = \Illuminate\Support\Facades\Artisan::output();
+        $report = json_decode($output,true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame($c,$report['conflict_review']);
+        $this->assertStringNotContainsString($key,$output);
+        $this->assertStringNotContainsString(sha1('synthetic unrelated bytes'),$output);
+        $this->artisan('player:test',['file'=>(string)$id,'--reconcile'=>true,
+            '--confirm-reconcile'=>str_repeat('a',64)])
+            ->expectsOutput('Historical hash relations are ambiguous; no reconciliation permitted.')->assertExitCode(1);
+        $this->assertEquals($before,(clone $relations)->orderBy('id')->get());
+        $this->assertEquals($hashes,DB::table('player_file_hashes')->orderBy('id')->get());
+        $this->assertSame($bytes,$disk->get($path));
+        $this->assertSame('same asset',$disk->get($this->blob('same asset')));
+    }
+
     public function test_hash_sample_reports_only_aggregates_and_preserves_history(): void
     {
         [$first,$firstPath,$firstBytes] = $this->fixture('sample-complete');

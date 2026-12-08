@@ -140,7 +140,8 @@ final class PlayerHashBuilder
                     throw new PlayerIndexRejected('Historical hash relations are ambiguous; no reconciliation permitted.');
                 }
                 return ['state'=>'reconcile-blocked','entries'=>count($manifest),
-                    'existing'=>$existing->count(),'review'=>$counts,'missing_exact_keys'=>count($additions)];
+                    'existing'=>$existing->count(),'review'=>$counts,'missing_exact_keys'=>count($additions),
+                    'conflict_review'=>app(PlayerHashConflictReview::class)->compare($existing,$manifest)];
             }
         } elseif (!$existing->isEmpty() && ($counts['exact'] !== $existing->count() || $old !== $manifest)) {
             throw new PlayerIndexRejected('Existing hash relations differ; manual review required.');
