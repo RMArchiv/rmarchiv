@@ -654,3 +654,7 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - [#746](https://github.com/RMArchiv/rmarchiv/issues/746) — separate P01-04 broader aggregate canonical availability finding from #745 (read-only classification, no confirmed loss).
 
 - [#747](https://github.com/RMArchiv/rmarchiv/issues/747) — P01-04 independent authorized recovery-source verification for 359 additional unindexed unavailable versions, excluding #744.
+
+- [#748](https://github.com/RMArchiv/rmarchiv/issues/748) — P01-04.14 ambiguous historical hash key mappings (preserve IDs; no automatic choice).
+- [#749](https://github.com/RMArchiv/rmarchiv/issues/749) — P01-04.14 controlled completion decision for 32 ready historical hash previews.
+- [#750](https://github.com/RMArchiv/rmarchiv/issues/750) — P01-04.14 historical archive nonregular ZIP-entry rejections (no guard relaxation).

@@ -27,13 +27,14 @@ final class PlayerReviewHashSample extends Command
         }
         $files = GamesFile::where('id', '>', (int) $after)
             ->where('extension', 'zip')->where('forbidden', 0)
-            ->whereHas('game', fn ($query) => $query->where('maker_id', (int) $maker)->where('is_banned', 0)->where('nsfw', 0))
+            ->whereHas('game', fn ($query) => $query->where('maker_id', (int) $maker)->where('is_banned', 0)->where('nsfw', 0)->where('internal_qa', 0))
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('player_file_gamefile_rel')
                 ->whereColumn('player_file_gamefile_rel.gamefile_id', 'games_files.id'))
             ->orderBy('id')->limit((int) $limit)->pluck('id');
         $result = ['maker'=>(int) $maker, 'requested'=>(int) $limit, 'selected'=>$files->count(),
             'reviewed'=>0, 'unchanged'=>0, 'ready'=>0, 'blocked'=>0, 'rejected'=>0, 'unexpected_errors'=>0,
             'expected_rows'=>0, 'existing_rows'=>0, 'missing_relations'=>0, 'missing_blobs'=>0,
+            'ready_missing_relations'=>0, 'blocked_missing_exact_keys'=>0, 'rejection_reasons'=>[],
             'blocked_review'=>['exact'=>0, 'extra_key'=>0, 'changed_hash'=>0, 'duplicate_key'=>0, 'invalid_hash'=>0],
             'next_after'=>(int) $after];
         $started = hrtime(true);
@@ -48,11 +49,13 @@ final class PlayerReviewHashSample extends Command
                 if ($review['state'] === 'reconcile-blocked') {
                     $result['blocked']++;
                     $result['missing_relations'] += $review['missing_exact_keys'];
+                    $result['blocked_missing_exact_keys'] += $review['missing_exact_keys'];
                     foreach (array_keys($result['blocked_review']) as $key) {
                         $result['blocked_review'][$key] += $review['review'][$key];
                     }
                 } elseif ($review['state'] === 'reconcile-ready') {
                     $result['missing_relations'] += $review['insert_missing'];
+                    $result['ready_missing_relations'] += $review['insert_missing'];
                     $result['missing_blobs'] += $review['missing'];
                     $result[$review['insert_missing'] || $review['missing'] ? 'ready' : 'unchanged']++;
                 } else {
@@ -62,8 +65,34 @@ final class PlayerReviewHashSample extends Command
                 $result['expected_rows'] += $review['entries'];
                 $result['existing_rows'] += $review['existing'];
                 // Never expose per-file hashes, paths or reconciliation tokens.
-            } catch (PlayerIndexRejected | ModelNotFoundException | HttpExceptionInterface) {
+            } catch (PlayerIndexRejected | ModelNotFoundException | HttpExceptionInterface $e) {
                 $result['rejected']++;
+                $reason = match (true) {
+                    $e instanceof ModelNotFoundException => 'ineligible',
+                    $e instanceof HttpExceptionInterface => $e->getStatusCode() === 413 ? 'member_limit' : 'path_or_member_access',
+                    default => match ($e->getMessage()) {
+                        'Missing or ambiguous EasyRPG root.' => 'engine_root',
+                        'Ambiguous case-insensitive ZIP path.' => 'case_collision',
+                        'Ambiguous or oversized player entry.' => match ($e->getCode()) {
+                            1 => 'player_key_collision',
+                            2 => 'player_key_length',
+                            3 => 'player_member_size',
+                            default => 'player_entry',
+                        },
+                        'Invalid ZIP directory.' => 'zip_directory',
+                        'Invalid or ambiguous ZIP path.' => 'zip_path',
+                        'Nonregular ZIP entry.' => 'nonregular_entry',
+                        'Archive exceeds entry count limit.', 'Existing hash relations exceed review limit.',
+                        'Archive exceeds input limits.', 'Unsupported ZIP entry or expanded size limit.',
+                        'Selected player data exceeds processing limit.' => 'limits_or_unsupported',
+                        'Ambiguous existing hash record.' => 'ambiguous_hash_record',
+                        'Existing derivative content differs; collision or corruption requires review.' => 'derivative_integrity',
+                        'Unsafe derivative directory.', 'Unsafe existing derivative file.' => 'derivative_path',
+                        'Hash indexing processing deadline exceeded.' => 'deadline',
+                        default => 'other_validation',
+                    },
+                };
+                $result['rejection_reasons'][$reason] = ($result['rejection_reasons'][$reason] ?? 0)+1;
             } catch (\Throwable) {
                 $result['unexpected_errors']++;
                 break;

@@ -26,7 +26,7 @@ final class PlayerReviewIndexSample extends Command
             return self::FAILURE;
         }
         $files = GamesFile::where('id','>',(int)$after)->where('extension','zip')->where('forbidden',0)
-            ->whereHas('game',fn ($query) => $query->where('maker_id',(int)$maker)->where('is_banned',0)->where('nsfw',0))
+            ->whereHas('game',fn ($query) => $query->where('maker_id',(int)$maker)->where('is_banned',0)->where('nsfw',0)->where('internal_qa',0))
             ->whereHas('playerIndex')->orderBy('id')->limit((int)$limit)->pluck('id');
         $result = ['maker'=>(int)$maker,'requested'=>(int)$limit,'selected'=>$files->count(),
             'reviewed'=>0,'unchanged'=>0,'different'=>0,'rejected'=>0,'unexpected_errors'=>0,

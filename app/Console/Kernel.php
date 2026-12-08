@@ -29,6 +29,7 @@ class Kernel extends ConsoleKernel
         Commands\PlayerAssessIndexBudget::class,
         Commands\PlayerAssessZipBudget::class,
         Commands\PlayerReviewHashSample::class,
+        Commands\PlayerAssessHashMetadata::class,
         Commands\PT::class,
         Commands\TestSearch::class,
         Commands\GetMissingGameFilesCommand::class,

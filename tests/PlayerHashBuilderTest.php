@@ -74,6 +74,8 @@ final class PlayerHashBuilderTest extends TestCase
         $this->assertSame(12,$report['expected_rows']);
         $this->assertSame(11,$report['existing_rows']);
         $this->assertSame(2,$report['missing_relations']);
+        $this->assertSame(1,$report['ready_missing_relations']);
+        $this->assertSame(1,$report['blocked_missing_exact_keys']);
         $this->assertSame(1,$report['blocked_review']['extra_key']);
         $this->assertSame(0,$report['missing_blobs']);
         $this->assertSame($third['file'],$report['next_after']);
@@ -100,7 +102,7 @@ final class PlayerHashBuilderTest extends TestCase
     public function test_hash_sample_excludes_ineligible_versions_and_rejects_bad_options(): void
     {
         $builder = app(PlayerHashBuilder::class);
-        foreach (['forbidden','deleted','banned','nsfw','nonzip','missing','unindexed'] as $state) {
+        foreach (['forbidden','deleted','banned','nsfw','nonzip','missing','unindexed','qa'] as $state) {
             [$game,$path] = $this->fixture('sample-'.$state);
             if ($state !== 'unindexed') {
                 $builder->build($game['file'],true);
@@ -112,6 +114,7 @@ final class PlayerHashBuilderTest extends TestCase
                 'nsfw' => DB::table('games')->where('id',$game['game'])->update(['nsfw'=>1]),
                 'nonzip' => DB::table('games_files')->where('id',$game['file'])->update(['extension'=>'rar']),
                 'missing' => Storage::disk('local')->delete($path),
+                'qa' => DB::table('games')->where('id',$game['game'])->update(['internal_qa'=>1]),
                 default => null,
             };
         }
@@ -122,6 +125,7 @@ final class PlayerHashBuilderTest extends TestCase
         $report = json_decode(\Illuminate\Support\Facades\Artisan::output(),true,512,JSON_THROW_ON_ERROR);
         $this->assertSame(1,$report['selected']);
         $this->assertSame(1,$report['rejected']);
+        $this->assertSame(['path_or_member_access'=>1],$report['rejection_reasons']);
         $this->assertSame(0,$report['reviewed']);
         $this->assertSame(0,$report['unexpected_errors']);
         $this->assertTrue($report['complete_sample']);
