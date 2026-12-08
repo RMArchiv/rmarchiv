@@ -1,0 +1,28 @@
+<?php
+
+return [
+    'title' => 'Datenschutz-Zugang',
+    'kicker' => 'Datenschutz',
+    'intro' => 'Dieser separate Zugang ermöglicht ausschließlich den einmaligen Export deiner persönlichen Bibliotheks- und Spielzeitdaten. Er entsperrt dein Konto nicht.',
+    'operator_intro' => 'Nur nach persönlich bestätigter Identität und ausdrücklicher Genehmigung einen Exportzugang für genau ein gesperrtes Konto ausstellen. Eine neue Ausgabe ersetzt alle bisherigen Freigaben dieses Kontos.',
+    'subject' => 'Interne Konto-ID',
+    'code' => 'Einmaliger Zugangscode',
+    'sign_in' => 'Datenschutz-Zugang öffnen',
+    'contact' => 'Kein gültiger Zugang? Kontaktiere webmaster@rmarchiv.de. Sende keine Zugangsdaten oder Spielstände per gewöhnlicher E-Mail.',
+    'once' => 'Der Download ist nur einmal möglich und läuft nach spätestens 30 Minuten ab. Auch ein abgebrochener Versuch verbraucht die Freigabe. Speichere die NDJSON-Datei vertraulich.',
+    'download' => 'Datenauskunft einmalig herunterladen',
+    'failed' => 'Der Vorgang wurde nicht freigegeben oder konnte nicht sicher abgeschlossen werden. Bitte wende dich an den Betreiber.',
+    'case' => 'Private Fall-ID (ohne Namen oder andere personenbezogene Angaben)',
+    'method' => 'Art der Identitätsprüfung',
+    'choose' => 'Bitte auswählen',
+    'known' => 'Bekannter, bestätigter Community-Kontakt',
+    'alternative' => 'Über eine andere Community verifizierter Kontakt',
+    'verified' => 'Ich habe die Identität und Kontozuordnung geprüft und genehmige ausschließlich diesen Export.',
+    'operator_password' => 'Eigenes Betreiberpasswort zur Bestätigung',
+    'issue' => 'Einmaligen Zugang ausstellen',
+    'revoke' => 'Zugang widerrufen',
+    'revoked' => 'Der Zugang wurde widerrufen.',
+    'issued' => 'Der Code wird nur hier angezeigt. Übergib ihn mit der Konto-ID über den persönlich verifizierten sicheren Kanal. Nicht in Protokolle oder gewöhnliche E-Mails kopieren.',
+    'expires' => 'Ablauf',
+    'back' => 'Zur Betreiberansicht',
+];

@@ -1,0 +1,28 @@
+<?php
+
+return [
+    'title' => 'Privacy access',
+    'kicker' => 'Privacy',
+    'intro' => 'This separate access allows a single export of your personal library and playtime data only. It does not lift your account suspension.',
+    'operator_intro' => 'Issue an export grant for exactly one suspended account only after personally confirming identity and explicitly approving the request. New issuance replaces all previous grants for that account.',
+    'subject' => 'Internal account ID',
+    'code' => 'One-time access code',
+    'sign_in' => 'Open privacy access',
+    'contact' => 'No valid access? Contact webmaster@rmarchiv.de. Do not send access credentials or saved games by ordinary email.',
+    'once' => 'The download is available only once and expires within 30 minutes. An interrupted attempt also consumes the grant. Keep the NDJSON file private.',
+    'download' => 'Download data export once',
+    'failed' => 'The request was not authorized or could not be completed securely. Please contact the operator.',
+    'case' => 'Private case ID (no names or other personal information)',
+    'method' => 'Identity verification method',
+    'choose' => 'Please select',
+    'known' => 'Known, confirmed community contact',
+    'alternative' => 'Contact verified in another community',
+    'verified' => 'I have verified the identity and account association and approve this export only.',
+    'operator_password' => 'Your operator password to confirm',
+    'issue' => 'Issue one-time access',
+    'revoke' => 'Revoke access',
+    'revoked' => 'Access has been revoked.',
+    'issued' => 'The code is shown only here. Deliver it with the account ID through the personally verified secure channel. Do not copy it into logs or ordinary email.',
+    'expires' => 'Expires',
+    'back' => 'Back to operator view',
+];

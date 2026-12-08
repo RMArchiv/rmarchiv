@@ -25,6 +25,9 @@
                 <button type="submit" class="btn btn-primary">{{ __('app.login') }}</button>
                 <a href="{{ url('/password/reset') }}">{{ __('app.password_reset') }}</a>
                 <a href="{{ url('/register') }}">{{ __('app.register') }}</a>
+                @if(\App\Services\PrivacyDeliveryStore::enabled())
+                    <a href="{{ route('privacy-delivery.login') }}">{{ __('privacy_delivery.title') }}</a>
+                @endif
             </div>
         </div>
     </form>

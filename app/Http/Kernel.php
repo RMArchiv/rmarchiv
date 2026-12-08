@@ -23,6 +23,7 @@ class Kernel extends HttpKernel
         \App\Http\Middleware\TrustProxies::class,
         \App\Http\Middleware\PreventNonPublicIndexing::class,
         \App\Http\Middleware\DebugBarMiddleware::class,
+        \App\Http\Middleware\PrivacyDeliveryHeaders::class,
     ];
 
     /**

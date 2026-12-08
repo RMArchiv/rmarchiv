@@ -49,6 +49,16 @@ Route::auth();
 Route::get('auth/oidc', 'Auth\OidcController@redirect')->name('oidc.redirect');
 Route::get('auth/oidc/callback', 'Auth\OidcController@callback')->name('oidc.callback');
 // Route::auth() provides POST logout; GET must never terminate a session.
+// Restricted privacy delivery is never a normal web authentication guard.
+Route::prefix('privacy-delivery')->group(function () {
+    Route::get('/', 'PrivacyDeliveryController@show')->name('privacy-delivery.login');
+    Route::post('login', 'PrivacyDeliveryController@login')->middleware('throttle:6,1,privacy-delivery-login')->name('privacy-delivery.authenticate');
+    Route::get('download', 'PrivacyDeliveryController@ready')->middleware('throttle:30,1,privacy-delivery-read')->name('privacy-delivery.ready');
+    Route::post('download', 'PrivacyDeliveryController@download')->middleware('throttle:6,1,privacy-delivery-download')->name('privacy-delivery.download');
+    Route::get('operator', 'PrivacyDeliveryController@operator')->middleware('auth')->name('privacy-delivery.operator');
+    Route::post('operator/issue', 'PrivacyDeliveryController@issue')->middleware(['auth','throttle:12,1,privacy-delivery-issue'])->name('privacy-delivery.issue');
+    Route::post('operator/revoke', 'PrivacyDeliveryController@revoke')->middleware(['auth','throttle:12,1,privacy-delivery-revoke'])->name('privacy-delivery.revoke');
+});
 //Benutzereinstellungen
 Route::get('user_settings', 'UserSettingsController@index')->middleware('auth')->name('user-settings');
 Route::post('user_settings/password', 'UserSettingsController@store_password')->middleware('auth');

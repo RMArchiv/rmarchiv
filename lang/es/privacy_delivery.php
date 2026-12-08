@@ -1,0 +1,28 @@
+<?php
+
+return [
+    'title' => 'Acceso de privacidad',
+    'kicker' => 'Privacidad',
+    'intro' => 'Este acceso independiente permite únicamente una exportación de tus datos personales de biblioteca y tiempo de juego. No levanta la suspensión de tu cuenta.',
+    'operator_intro' => 'Emite un acceso de exportación para una sola cuenta suspendida únicamente tras confirmar personalmente la identidad y aprobar expresamente la solicitud. Una nueva emisión sustituye todos los accesos anteriores de esa cuenta.',
+    'subject' => 'ID interno de la cuenta',
+    'code' => 'Código de acceso de un solo uso',
+    'sign_in' => 'Abrir acceso de privacidad',
+    'contact' => '¿No tienes acceso válido? Contacta con webmaster@rmarchiv.de. No envíes credenciales ni partidas guardadas por correo electrónico ordinario.',
+    'once' => 'La descarga solo está disponible una vez y caduca en un máximo de 30 minutos. Un intento interrumpido también consume la autorización. Conserva el archivo NDJSON de forma privada.',
+    'download' => 'Descargar los datos una sola vez',
+    'failed' => 'La solicitud no fue autorizada o no pudo completarse de forma segura. Ponte en contacto con el operador.',
+    'case' => 'ID privado del caso (sin nombres ni otros datos personales)',
+    'method' => 'Método de verificación de identidad',
+    'choose' => 'Selecciona una opción',
+    'known' => 'Contacto conocido y confirmado de la comunidad',
+    'alternative' => 'Contacto verificado en otra comunidad',
+    'verified' => 'He verificado la identidad y la asociación con la cuenta y autorizo exclusivamente esta exportación.',
+    'operator_password' => 'Tu contraseña de operador para confirmar',
+    'issue' => 'Emitir acceso de un solo uso',
+    'revoke' => 'Revocar acceso',
+    'revoked' => 'Se ha revocado el acceso.',
+    'issued' => 'El código solo se muestra aquí. Entrégalo junto con el ID de la cuenta por el canal seguro verificado personalmente. No lo copies en registros ni correos electrónicos ordinarios.',
+    'expires' => 'Caduca',
+    'back' => 'Volver a la vista del operador',
+];

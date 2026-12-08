@@ -164,7 +164,7 @@ final class P04Privacy
     }
 
     /** Streaming JSON records: raw bytes encoded in base64, not interpreted as saves or images. */
-    public function records(User $actor,?IsolatedSuspendedPrivacyGrant $grant=null): iterable
+    public function records(User $actor,IsolatedSuspendedPrivacyGrant|RestrictedPrivacyExport|null $grant=null): iterable
     {
         $actor=$grant?$grant->actor($actor,'export'):$this->actor($actor);
         yield ['kind'=>'manifest','version'=>1,'scope'=>'P04','binary_encoding'=>'base64',

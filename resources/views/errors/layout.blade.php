@@ -16,6 +16,7 @@
         :focus-visible{outline:2px solid var(--rm-accent);outline-offset:3px}
         footer{max-width:42rem;margin:auto;color:var(--rm-muted)}select{font:inherit;background:var(--rm-surface);color:var(--rm-fg);border:1px solid var(--rm-border);padding:.35rem;max-width:100%}
         [hidden]{display:none!important}
+        @yield('additional_styles')
     </style>
     <script>try{if(localStorage.getItem('rmarchiv.theme.v1')==='classic')document.documentElement.dataset.rmTheme='classic'}catch(_){}</script>
 </head>

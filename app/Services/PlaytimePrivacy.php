@@ -33,7 +33,7 @@ final class PlaytimePrivacy
     }
 
     /** Bounded keyset reads; only the authenticated account's own records. */
-    public function records(User $actor,?IsolatedSuspendedPrivacyGrant $grant=null): iterable
+    public function records(User $actor,IsolatedSuspendedPrivacyGrant|RestrictedPrivacyExport|null $grant=null): iterable
     {
         $actor=$grant?$grant->actor($actor,'export'):$this->authorize($actor);
         $consent=app(CommunityPlaytimeConsent::class)->export($actor);

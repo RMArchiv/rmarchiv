@@ -43,6 +43,9 @@ class Handler extends ExceptionHandler
      */
     public function report(Throwable $exception): void
     {
+        // Restricted delivery may carry an access code or operator password.
+        // Never send request context or exception arguments to log/APM sinks.
+        if (app()->bound('request') && request()->is('privacy-delivery','privacy-delivery/*')) return;
         parent::report($exception);
     }
 
@@ -56,6 +59,16 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $exception): SymfonyResponse
     {
+        if ($request->is('privacy-delivery','privacy-delivery/*')) {
+            // No debug traces, reflected input, old form values, or generic
+            // authentication redirects for this narrowly scoped surface.
+            $status=$exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
+                ? $exception->getStatusCode() : 503;
+            if ($exception instanceof \Illuminate\Session\TokenMismatchException) $status=419;
+            if ($exception instanceof AuthenticationException || $exception instanceof \Illuminate\Auth\Access\AuthorizationException) $status=403;
+            $response=response()->view('privacy.delivery',['stage'=>'login','failed'=>true],$status);
+            return \App\Http\Middleware\PrivacyDeliveryHeaders::apply($response);
+        }
         if (!$request->expectsJson() && $exception instanceof NotFoundHttpException) {
             $response = response()->view('errors.404', [], 404);
         } elseif (!$request->expectsJson() && $exception instanceof AccessDeniedHttpException) {

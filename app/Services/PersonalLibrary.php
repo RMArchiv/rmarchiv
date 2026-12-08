@@ -197,7 +197,7 @@ final class PersonalLibrary
     }
 
     /** Explicit owner-only data export, without resolving hidden catalog metadata. */
-    public function export(User $actor,?IsolatedSuspendedPrivacyGrant $grant=null): iterable
+    public function export(User $actor,IsolatedSuspendedPrivacyGrant|RestrictedPrivacyExport|null $grant=null): iterable
     {
         $actor = $grant?$grant->actor($actor,'export'):$this->privacyActor($actor);
         foreach ($this->owned($actor)->lazyById(200) as $state) {
