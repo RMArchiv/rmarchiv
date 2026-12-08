@@ -3,9 +3,19 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 final class ArchiveDownload
 {
+    /** Stream an already authorized, resolved backup archive without shared caching. */
+    public function privateBackupAttachment(string $path, int $fileId): BinaryFileResponse
+    {
+        // Laravel's download factory passes public=true to BinaryFileResponse,
+        // which overrides a private Cache-Control header. Keep it private.
+        $response = new BinaryFileResponse($path, 200, ['Cache-Control'=>'private, no-store'], false);
+        return $response->setContentDisposition('attachment', (string) $fileId);
+    }
+
     /** Resolve a stored archive path within its designated storage subtree. */
     public function path(?string $relative, string $folder, string $diskName = 'local'): string
     {

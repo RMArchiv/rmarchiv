@@ -49,9 +49,13 @@ const params={id:fixture.id,size:fixture.size,sha256:fixture.sha256,token};
     stage='positive-receipt';
     assert.deepEqual(receipt,{verified:true,bytes:fixture.size,sha256:fixture.sha256});
     assert.equal(observed.status,200);
+    stage='positive-proxy';
     assert.equal(observed.headers['x-rmarchiv-test-proxy'],'loopback-only');
-    assert.match(observed.headers['cache-control'],/no-store/);
-    assert.match(observed.headers['cache-control'],/private/);
+    stage='positive-cache';
+    const directives=observed.headers['cache-control'].split(',').map(value=>value.trim().toLowerCase());
+    assert.ok(directives.includes('no-store'));
+    assert.ok(directives.includes('private'));
+    assert.ok(!directives.includes('public'));
     stage='positive-disposition';
     // Match the exact numeric filename parameter, independent of optional
     // RFC 6266 parameters or quoting, without accepting a different name.

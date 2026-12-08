@@ -93,9 +93,10 @@ class GameFileController extends Controller
             return response()->json(['message' => 'Archive not accessible.'], 403)
                 ->header('Cache-Control', 'private, no-store');
         }
-        $path = app(\App\Services\ArchiveDownload::class)->path($file->filename, 'games');
+        $download = app(\App\Services\ArchiveDownload::class);
+        $path = $download->path($file->filename, 'games');
 
-        return response()->download($path, (string) $file->id, ['Cache-Control' => 'private, no-store']);
+        return $download->privateBackupAttachment($path, (int) $file->id);
     }
 
     /**

@@ -98,7 +98,9 @@ final class ArchiveBoundaryTest extends TestCase
         $this->postJson($route, ['id' => $file], ['Authorization' => 'Bearer wrong'])->assertForbidden();
         $headers = ['Authorization' => 'Bearer '.$secret];
         $this->postJson($route, ['id' => $file, 'filename' => '../fixture'], $headers)->assertUnprocessable();
-        $this->postJson($route, ['id' => $file], $headers)->assertOk()->assertDownload((string) $file);
+        $backup = $this->postJson($route, ['id' => $file], $headers)->assertOk()
+            ->assertDownload((string) $file)->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertFalse($backup->baseResponse->headers->hasCacheControlDirective('public'));
         $this->assertDatabaseHas('games_files', ['id' => $file, 'downloadcount' => 0]);
         $url = '/games/download/'.$file.'/'.time();
         $this->get('/games/download/'.$file.'/'.(time() - 1801))->assertRedirect('/games/'.$game['game']);
