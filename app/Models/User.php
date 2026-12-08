@@ -127,10 +127,11 @@ class User extends Authenticatable implements BannableContract, LaratrustUser
      * @var array
      */
     // Never archive credentials or token hashes in revision history.
-    protected $dontKeepRevisionOf = ['password', 'remember_token', 'api_token', 'api_token_created_at', 'api_token_last_used_at'];
+    protected $dontKeepRevisionOf = ['password', 'remember_token', 'api_token', 'api_token_created_at', 'api_token_last_used_at',
+        'backup_token_hash', 'backup_token_created_at', 'backup_token_last_used_at'];
 
     protected $hidden = [
-        'password', 'remember_token', 'api_token',
+        'password', 'remember_token', 'api_token', 'backup_token_hash', 'backup_token_created_at', 'backup_token_last_used_at',
     ];
 
     public static function boot()

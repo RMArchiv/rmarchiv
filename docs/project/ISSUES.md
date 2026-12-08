@@ -662,3 +662,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - 2026-12-08 Owner clarification #746/#747/#744: all 361 originals present on PROD according to Marcel, DEV synchronization gap only. #746 remains DONE, #747 original-availability question DONE, #744 DEV-only limitation (no loss claim or independent PROD byte verification). #748 diagnostic remains open for approved resolution.
 
 - 2026-12-08 binding Owner decision: #748/#749 DEFERRED UNTIL PRODUCTION (Marcel handles later, no further DEV/TEST work or dry-run command unless explicitly requested). #743 DONE, existing 64 MiB limit retained.
+
+- [#751](https://github.com/RMArchiv/rmarchiv/issues/751) — P01-04.01 / #449: Marcel's explicit direct Backup permission, per-user hashed profile tokens, audit and Env replacement. IN_PROGRESS step 1 additive schema and audited assignments. External client on second root server exclusively operator-managed. CI 48112922337 green, #465 root binding slice accepted, parent remains open.

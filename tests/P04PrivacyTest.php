@@ -376,8 +376,14 @@ final class P04PrivacyTest extends TestCase
         $ownSave=ArchiveFixtures::savegame($a,$game['file'],3);
         $foreignSave=ArchiveFixtures::savegame($b,$game['file'],3);
         DB::table('sessions')->insert(['id'=>'ci-account-erasure-session','user_id'=>$a->id,'payload'=>'synthetic','last_activity'=>1]);
+        $audit1=DB::table('backup_permission_audit')->insertGetId(['actor_id'=>$b->id,'target_user_id'=>$a->id,'granted'=>true,'created_at'=>now()]);
+        $audit2=DB::table('backup_permission_audit')->insertGetId(['actor_id'=>$a->id,'target_user_id'=>$b->id,'granted'=>false,'created_at'=>now()]);
+        $audit3=DB::table('backup_permission_audit')->insertGetId(['actor_id'=>$b->id,'target_user_id'=>$b->id,'granted'=>true,'created_at'=>now()]);
         app(\App\Services\IsolatedAccountErasure::class)->erase($a,0);
         $this->assertDatabaseMissing('users',['id'=>$a->id]);
+        $this->assertDatabaseHas('backup_permission_audit',['id'=>$audit1,'actor_id'=>$b->id,'target_user_id'=>null,'granted'=>1]);
+        $this->assertDatabaseHas('backup_permission_audit',['id'=>$audit2,'actor_id'=>null,'target_user_id'=>$b->id,'granted'=>0]);
+        $this->assertDatabaseHas('backup_permission_audit',['id'=>$audit3,'actor_id'=>$b->id,'target_user_id'=>$b->id,'granted'=>1]);
         foreach (['user_settings','user_role_user','sessions','user_game_states','user_manual_playtimes','play_sessions',
             'playtime_generations','playtime_community_consents','user_lists','games_savegames','content_attachments'] as $table) {
             $this->assertDatabaseMissing($table,['user_id'=>$a->id]);

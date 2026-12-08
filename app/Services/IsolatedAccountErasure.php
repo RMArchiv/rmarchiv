@@ -43,6 +43,8 @@ final class IsolatedAccountErasure
             $table=$column->TABLE_NAME;
             $name=$column->COLUMN_NAME;
             if ($table==='users') continue;
+            // These exact audit references are anonymized before account removal.
+            if (!$after && $table==='backup_permission_audit' && in_array($name,['actor_id','target_user_id'],true)) continue;
             if (!preg_match('/\A(?:.*_user_id|user_id|actor_id|causer_id|bannable_id|created_by_id|subject_id|recorded_by|reviewed_by|withdrawn_by|owner_id|created_by|updated_by|deleted_by|author_id)\z/',$name)) continue;
             if ($name==='user_id' && in_array($table,self::ACCOUNT,true)) continue;
             if (!$after && $name==='user_id' && in_array($table,self::P04,true)) continue;
@@ -66,6 +68,8 @@ final class IsolatedAccountErasure
             ->select('TABLE_NAME','COLUMN_NAME')->get();
         foreach ($foreign as $column) {
             if ($column->COLUMN_NAME==='user_id' && in_array($column->TABLE_NAME,self::ACCOUNT,true)) continue;
+            if (!$after && $column->TABLE_NAME==='backup_permission_audit'
+                && in_array($column->COLUMN_NAME,['actor_id','target_user_id'],true)) continue;
             if (!$after && $column->COLUMN_NAME==='user_id'
                 && in_array($column->TABLE_NAME,[...self::P04,'content_attachments'],true)) continue;
             abort_if($db->table($column->TABLE_NAME)->where($column->COLUMN_NAME,$actor->id)->exists(),409);
@@ -119,6 +123,9 @@ final class IsolatedAccountErasure
             // barriers until physical deletion, which cascades them below.
             foreach (['playtime_generations','playtime_community_consents'] as $table) {
                 $db->table($table)->where('user_id',$fresh->id)->delete();
+            }
+            foreach (['actor_id','target_user_id'] as $column) {
+                $db->table('backup_permission_audit')->where($column,$fresh->id)->update([$column=>null]);
             }
             $this->dependencies($db,$fresh,true);
             foreach (self::ACCOUNT as $table) {

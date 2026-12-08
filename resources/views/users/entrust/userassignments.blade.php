@@ -21,10 +21,10 @@
                 <legend class="h5">{{ __('permissions_ui.'.($kind === 'roles' ? 'roles' : 'direct')) }}</legend>
                 <div class="row g-3">
                     @forelse($items as $item)
-                        @php($protected = $kind === 'roles' ? in_array($item->id, $protectedRoleIds) : (!$isOwner && $item->name === 'admin-user'))
+                        @php($protected = $kind === 'roles' ? in_array($item->id, $protectedRoleIds) : ((!$isOwner && $item->name === 'admin-user') || (!$canManageBackup && $item->name === 'backup')))
                         <div class="col-12 col-md-6 col-xl-4">
                             <div class="form-check text-break">
-                                <input class="form-check-input" type="checkbox" name="{{ $kind }}[]" id="{{ $kind }}_{{ $item->id }}" value="{{ $item->id }}" @checked(!$protected && in_array($item->id, $selected)) @disabled($protected)>
+                                <input class="form-check-input" type="checkbox" name="{{ $kind }}[]" id="{{ $kind }}_{{ $item->id }}" value="{{ $item->id }}" @checked((!$protected && in_array($item->id, $selected)) || ($kind === 'permissions' && $item->name === 'backup' && $protected && in_array($item->id, $assignedPermissionIds))) @disabled($protected)>
                                 <label class="form-check-label" for="{{ $kind }}_{{ $item->id }}">
                                     {{ $item->name }}
                                     @if($item->display_name)<small class="text-muted d-block">{{ $item->display_name }}</small>@endif

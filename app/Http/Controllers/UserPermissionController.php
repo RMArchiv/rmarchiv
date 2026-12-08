@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\UserRole;
 use Illuminate\Http\Request;
 use App\Models\UserPermission;
+use App\Services\BackupPermission;
 
 class UserPermissionController extends Controller
 {
@@ -34,6 +35,7 @@ class UserPermissionController extends Controller
     private function authorizePermission(UserPermission $permission): void
     {
         abort_if($permission->name === 'admin-user' && !\Auth::user()->hasRole('owner'), 403);
+        abort_if($permission->name === BackupPermission::NAME && !app(BackupPermission::class)->canManage(\Auth::user()),403);
     }
 
     public function createRole()
@@ -70,6 +72,7 @@ class UserPermissionController extends Controller
     public function storePermission(Request $request)
     {
         $request->validate(['name' => 'required|string|max:255|regex:/\\A[a-zA-Z0-9_-]+\\z/|unique:user_permissions,name', 'dname' => 'required|string|max:255', 'desc' => 'nullable|string|max:255']);
+        abort_if(strtolower($request->input('name')) === BackupPermission::NAME,403);
         abort_if(strtolower($request->input('name')) === 'admin-user' && !\Auth::user()->hasRole('owner'), 403);
         $p = new UserPermission();
         $p->name = $request->get('name');
@@ -91,6 +94,7 @@ class UserPermissionController extends Controller
         $canEditRole = $this->canEditRole($role);
         $isOwner = \Auth::user()->hasRole('owner');
         $ptoadd = UserPermission::whereNotIn('id', $p->pluck('id')->filter()->all())
+            ->where('name','!=',BackupPermission::NAME)
             ->when(!$isOwner, fn ($query) => $query->where('name', '!=', 'admin-user'))
             ->orderBy('name')->get();
 
@@ -112,6 +116,7 @@ class UserPermissionController extends Controller
         $perm = UserPermission::findOrFail($data['perm']);
         $this->authorizePermission($perm);
 
+        abort_if($perm->name === BackupPermission::NAME,403);
         $role->givePermission($perm);
 
         return redirect()->action('UserPermissionController@showRole', $roleid);
@@ -170,6 +175,7 @@ class UserPermissionController extends Controller
                     ->orWhereHas('permissions', fn ($permissions) => $permissions->where('name', 'admin-user')))
                 ->pluck('id')->all(),
             'isOwner' => \Auth::user()->hasRole('owner'),
+            'canManageBackup' => app(BackupPermission::class)->canManage(\Auth::user()),
             'assignedRoleIds' => $user->roles->pluck('id')->all(),
             'assignedPermissionIds' => $user->permissions->pluck('id')->all(),
         ]);
@@ -197,8 +203,28 @@ class UserPermissionController extends Controller
             }
         }
         \DB::transaction(function () use ($user, $data) {
-            $user->syncRoles($data['roles'] ?? []);
-            $user->syncPermissions($data['permissions'] ?? []);
+            // Serialize all direct grant changes with future token operations.
+            $actorId=(int)\Auth::id();
+            $locked=User::whereIn('id',[$actorId,$user->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $actor=$locked->get($actorId);
+            $target=$locked->get($user->id);
+            abort_unless($actor && $target && \Gate::forUser($actor)->allows('assign',$target),403);
+            $backup=app(BackupPermission::class);
+            $id=$backup->id();
+            $permissions=array_map('intval',$data['permissions'] ?? []);
+            $before=$id!==null && $backup->assigned($target);
+            if ($id!==null && !$backup->canManage($actor)) {
+                // A disabled checkbox is omitted by the browser. Preserve an
+                // existing protected grant, but reject explicit submissions.
+                abort_if(in_array($id,$permissions,true),403);
+                if ($before) $permissions[]=$id;
+            }
+            $after=$id!==null && in_array($id,$permissions,true);
+            abort_if(!$before && $after && $target->isBanned(),403);
+            $target->syncRoles($data['roles'] ?? []);
+            $target->syncPermissions($permissions);
+            abort_unless($backup->assigned($target)===$after,409);
+            $backup->recordChange($actor,$target,$before,$after);
         });
 
         return redirect()

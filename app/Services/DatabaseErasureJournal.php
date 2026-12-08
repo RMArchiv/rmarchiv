@@ -108,7 +108,7 @@ final class DatabaseErasureJournal
         if (in_array($scope,['p04','account'],true)) {
             array_push($tables,'user_game_states','games_savegames','revisions','content_attachments','user_list_items','user_lists');
         }
-        if ($scope==='account') array_push($tables,'user_settings','user_role_user','permission_user','sessions','user_online','password_resets');
+        if ($scope==='account') array_push($tables,'user_settings','user_role_user','permission_user','sessions','user_online','password_resets','backup_permission_audit');
         $db=DB::connection('mysql');
         $engines=$db->table('information_schema.TABLES')->where('TABLE_SCHEMA',$db->getDatabaseName())
             ->whereIn('TABLE_NAME',$tables)->pluck('ENGINE','TABLE_NAME')->all();
