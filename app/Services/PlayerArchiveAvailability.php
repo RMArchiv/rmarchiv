@@ -10,7 +10,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 final class PlayerArchiveAvailability
 {
     public const COUNTERS = ['available','missing_leaf','path_rejected','unreadable_or_empty',
-        'with_filename_history','with_available_historical_path','with_size_matching_historical_path','with_same_size_sibling',
+        'with_filename_history','with_available_historical_path','with_size_matching_historical_path','with_same_size_sibling','with_actual_size_matching_sibling',
         'with_file_source','with_approved_file_source','with_game_source','with_fixity_reference',
         'with_latest_missing_check','with_current_matching_receipt_candidate','candidate_review_truncated'];
 
@@ -78,6 +78,10 @@ final class PlayerArchiveAvailability
         foreach ($siblings->take(100) as $sibling) {
             if ($this->state($sibling->filename) === 'available') {
                 $counts['with_same_size_sibling'] = 1;
+                $size = @filesize($this->archive->path($sibling->filename,'games'));
+                if (is_int($size) && $size > 0 && $size === (int) $file->filesize) {
+                    $counts['with_actual_size_matching_sibling'] = 1;
+                }
             }
         }
 

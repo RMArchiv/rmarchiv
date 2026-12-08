@@ -652,3 +652,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - [#745](https://github.com/RMArchiv/rmarchiv/issues/745) — separate P01-04 privacy-boundary review of legacy missing-file diagnostic (code finding only, exposure not established).
 
 - [#746](https://github.com/RMArchiv/rmarchiv/issues/746) — separate P01-04 broader aggregate canonical availability finding from #745 (read-only classification, no confirmed loss).
+
+- [#747](https://github.com/RMArchiv/rmarchiv/issues/747) — P01-04 independent authorized recovery-source verification for 359 additional unindexed unavailable versions, excluding #744.
