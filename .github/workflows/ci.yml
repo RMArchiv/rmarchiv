@@ -549,6 +549,14 @@ jobs:
           done
           node "$RUNNER_TEMP/rm-browser/ci-qa-boundaries-browser.cjs" "$RUNNER_TEMP/rm-qa-boundaries.json"
           rm -f "$RUNNER_TEMP/rm-qa-boundaries.json"
+          # Final independent archive lifecycle fixture, isolated DB/storage only.
+          php -l scripts/ci-archive-lifecycle-fixture.php
+          node --check scripts/archive-lifecycle-browser.cjs
+          cp scripts/archive-lifecycle-browser.cjs scripts/browser-network-ready.cjs "$RUNNER_TEMP/rm-browser/"
+          php scripts/ci-archive-lifecycle-fixture.php setup
+          node "$RUNNER_TEMP/rm-browser/archive-lifecycle-browser.cjs" ci "$RUNNER_TEMP/rm-archive-lifecycle.json"
+          php scripts/ci-archive-lifecycle-fixture.php verify
+          test ! -f "$RUNNER_TEMP/rm-archive-lifecycle.json"
           # All independent runtime probes must pass. Preserve a Legacy failure
           # while allowing the isolated MV probes to produce their own evidence.
           test "$legacy_status" = 0

@@ -28,12 +28,12 @@
                     <p class="text-muted">{{ trans('app.archive_withdrawn_help') }}</p>
                     <ul class="list-group">
                         @foreach ($withdrawn as $file)
-                            <li class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                            <li class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-center" data-archive-withdrawn="{{ $file->id }}">
                                 <div class="text-break">
                                     <strong>#{{ $file->id }} – {{ $file->release_version }}</strong>
-                                    <div class="small text-muted">{{ trans('app.archive_withdrawn_at') }}: {{ $file->deleted_at->format('Y-m-d H:i') }}</div>
+                                    <div class="small text-muted">{{ trans('app.archive_withdrawn_at') }}: <time datetime="{{ $file->deleted_at->toAtomString() }}">{{ $file->deleted_at->copy()->locale(app()->getLocale())->isoFormat('LLL') }}</time></div>
                                     @if ($file->forbidden)
-                                        <span class="text-warning">{{ trans('app.archive_still_blocked') }}</span>
+                                        <span class="text-warning" data-archive-still-blocked>{{ trans('app.archive_still_blocked') }}</span>
                                     @endif
                                 </div>
                                 @can('restoreWithdrawn', $file)
@@ -44,7 +44,7 @@
                                             <button type="submit" class="btn btn-sm btn-outline-primary">{{ trans('app.archive_restore') }}</button>
                                         </form>
                                     @else
-                                        <span class="text-danger">{{ trans('app.archive_restore_unavailable') }}</span>
+                                        <span class="text-danger" data-archive-restore-unavailable>{{ trans('app.archive_restore_unavailable') }}</span>
                                     @endif
                                 @endcan
                             </li>

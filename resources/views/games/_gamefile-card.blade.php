@@ -1,4 +1,4 @@
-<article class="card rm-gamefile-card" aria-labelledby="rm-gamefile-{{ $gf->id }}">
+<article class="card rm-gamefile-card" aria-labelledby="rm-gamefile-{{ $gf->id }}" data-archive-active="{{ $gf->id }}">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>
             <div class="text-muted small">#{{ $gf->id }} · {{ $gf->gamefiletype?->title ?? '–' }}</div>

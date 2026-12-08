@@ -79,7 +79,9 @@ final class ArchiveLifecycleTest extends TestCase
         $this->assertDatabaseHas('player_indexjson',['gamefile_id'=>$id]);
         $this->assertDatabaseHas('player_file_gamefile_rel',['gamefile_id'=>$id,'file_hash_id'=>$hash]);
         $this->assertDatabaseHas('games_savegames',['id'=>$save,'save_data'=>'synthetic-save-data']);
-        $this->get($base)->assertOk()->assertSee('action="'.url($restore).'"',false)->assertDontSee('action="'.url($withdraw).'"',false);
+        $this->get($base)->assertOk()->assertSee('action="'.url($restore).'"',false)->assertDontSee('action="'.url($withdraw).'"',false)
+            ->assertSee('data-archive-withdrawn="'.$id.'"',false)->assertSee('<time datetime="',false)
+            ->assertDontSee('data-archive-active="'.$id.'"',false);
         $this->postJson($withdraw,$token)->assertNotFound();
         $this->getJson('/games/download/'.$id.'/'.time())->assertNotFound();
         $this->getJson('/easyrpg/download/'.$digest)->assertNotFound();
@@ -119,7 +121,8 @@ final class ArchiveLifecycleTest extends TestCase
         $this->postJson('/games/restoregamefile/'.$id)->assertNotFound();
         $disk = Storage::disk('local');
         $disk->delete($path);
-        $this->get($base)->assertOk()->assertDontSee('action="'.url($restore).'"',false);
+        $this->get($base)->assertOk()->assertDontSee('action="'.url($restore).'"',false)
+            ->assertSee('data-archive-restore-unavailable',false)->assertSee('data-archive-still-blocked',false);
         $this->postJson($restore)->assertConflict();
         $disk->put('outside-fixture.zip',$bytes);
         symlink($disk->path('outside-fixture.zip'),$disk->path($path));
@@ -142,6 +145,22 @@ final class ArchiveLifecycleTest extends TestCase
         $this->assertNotSoftDeleted('games_files',['id'=>$game['file']]);
         $this->assertSame($bytes,Storage::disk('local')->get($path));
         $this->assertDatabaseMissing('activity_log',['description'=>'archive-withdrawn','subject_id'=>$game['file']]);
+    }
+
+    public function test_failed_restoration_preserves_withdrawal_original_and_audit(): void
+    {
+        [$admin, , , ,$game,,$path,$bytes] = $this->fixture();
+        $this->actingAs($admin);
+        $base='/games/'.$game['game'].'/gamefiles';
+        $id=$game['file'];
+        $this->post($base.'/delete/'.$id)->assertRedirect();
+        $original=DB::table('games_files')->where('id',$id)->first();
+        GamesFile::restored(fn () => throw new \RuntimeException('synthetic post-restore failure'));
+        $this->postJson($base.'/restore/'.$id)->assertStatus(500);
+        $this->assertSame((array)$original,(array)DB::table('games_files')->where('id',$id)->first());
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+        $this->assertDatabaseHas('activity_log',['description'=>'archive-withdrawn','subject_id'=>$id]);
+        $this->assertDatabaseMissing('activity_log',['description'=>'archive-restored','subject_id'=>$id]);
     }
 
     public function test_legacy_converter_is_disabled_without_touching_original(): void
