@@ -9,7 +9,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\GamesFile;
-use App\Models\PlayerIndexjson;
 use App\Services\MvPlayerSession;
 use App\Services\PlayerArchive;
 use Illuminate\Http\Request;
@@ -28,10 +27,10 @@ class PlayerMvController extends Controller
                 'game' => $game, 'gamefileid' => $gamefileid,
             ], 503)->header('Cache-Control', 'private, no-store');
         }
-        $index = PlayerIndexjson::whereGamefileId($gamefileid)->firstOrFail();
+        $index = MvPlayerSession::index($gamefile);
         // Confirm the entry point exists before issuing a capability.
         app(PlayerArchive::class)->member($gamefile->filename, $index->value.'index.html');
-        $session = app(MvPlayerSession::class)->create($request->user(), $gamefile, $request->session()->getId());
+        $session = app(MvPlayerSession::class)->create($request->user(), $gamefile, $request->session()->getId(), $index);
 
         // Separate message correlation from both server-side launch credentials.
         $frameChannel = bin2hex(random_bytes(16));
@@ -66,7 +65,7 @@ class PlayerMvController extends Controller
         \Debugbar::disable();
         abort_unless($request->query() === [] && $request->isJson()
             && strlen($request->getContent()) <= 16384, 404);
-        $file = app(MvPlayerSession::class)->authorizeResource($request, $gamefileid);
+        [$file, $root] = app(MvPlayerSession::class)->authorizeResource($request, $gamefileid);
         $input = $request->json()->all();
         abort_unless(array_keys($input) === ['member'] && is_string($input['member']), 404);
         $member = $input['member'];
@@ -81,7 +80,7 @@ class PlayerMvController extends Controller
             default => null,
         };
         abort_if($type === null, 404);
-        $content = $this->read($file, $member);
+        $content = $this->read($file, $member, $root);
         return response($content, 200, [
             'Content-Type' => 'application/octet-stream',
             'X-MV-Resource-Type' => $type,
@@ -127,9 +126,9 @@ class PlayerMvController extends Controller
         return response('',200);
     }
 
-    private function read(GamesFile $file, string $filename): string
+    private function read(GamesFile $file, string $filename, ?string $root = null): string
     {
-        $index = PlayerIndexjson::whereGamefileId($file->id)->firstOrFail();
+        $root ??= MvPlayerSession::index($file)->value;
         $reader = app(PlayerArchive::class);
         $reader->validateMember($filename);
         if ($filename === 'js/plugins/OrangeMouseData.js') {
@@ -137,6 +136,6 @@ class PlayerMvController extends Controller
             abort_unless(is_file($path) && !is_link($path) && realpath($path) === $path, 404);
             return file_get_contents($path);
         }
-        return $reader->member($file->filename, $index->value.$filename);
+        return $reader->member($file->filename, $root.$filename);
     }
 }

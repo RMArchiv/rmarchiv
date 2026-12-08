@@ -77,6 +77,36 @@ final class MvPlayerIsolationTest extends TestCase
         $this->postJson($saves,[],$headers)->assertStatus(429);
     }
 
+    public function test_launch_cannot_follow_a_changed_archive_root_or_replaced_index_id(): void
+    {
+        [$user, , $game] = $this->fixture();
+        config(['player.mv_runtime_enabled'=>true,'player.mv_runtime_ingress_verified'=>true,'session.driver'=>'database']);
+        $this->actingAs($user)->withSession(['_token'=>'fixture-csrf-token']);
+        $path='/playermv/'.$game['file'].'/play';
+        $base='/mv-player/'.$game['file'];
+        $launch=$this->get($path)->assertOk();
+        $this->withCookie(config('session.cookie'),$launch->getCookie(config('session.cookie'))->getValue())->withCredentials();
+        $headers=['X-MV-Ticket'=>$launch->viewData('ticket'),'X-MV-Bridge'=>$launch->viewData('bridge')];
+        $this->postJson($base.'/resource',['member'=>'index.html'],$headers)->assertOk()->assertSee('Synthetic MV frame');
+        $this->postJson($base.'/saves',[],$headers)->assertOk();
+        $index=DB::table('player_indexjson')->where('gamefile_id',$game['file']);
+        $id=$index->value('id');
+        $index->update(['value'=>'alternate/']);
+        $this->postJson($base.'/resource',['member'=>'index.html'],$headers)->assertNotFound();
+        $this->postJson($base.'/saves',[],$headers)->assertNotFound();
+        $this->postJson($base.'/saves/1',['global'=>'{}','save'=>'fixture'],$headers)->assertNotFound();
+        $index->where('id',$id)->delete();
+        DB::table('player_indexjson')->insert(['gamefile_id'=>$game['file'],'key'=>'mv','value'=>'www/','filename'=>null]);
+        $this->postJson($base.'/resource',['member'=>'index.html'],$headers)->assertNotFound();
+        $this->postJson($base.'/saves',[],$headers)->assertNotFound();
+        $this->assertDatabaseCount('games_savegames',0);
+        $fresh=$this->get($path)->assertOk();
+        $this->withCookie(config('session.cookie'),$fresh->getCookie(config('session.cookie'))->getValue())->withCredentials();
+        $new=['X-MV-Ticket'=>$fresh->viewData('ticket'),'X-MV-Bridge'=>$fresh->viewData('bridge')];
+        $this->postJson($base.'/resource',['member'=>'index.html'],$new)->assertOk()->assertSee('Synthetic MV frame');
+        $this->postJson($base.'/saves',[],$new)->assertOk();
+    }
+
     public function test_runtime_is_disabled_by_default_and_legacy_download_is_inert(): void
     {
         [$user, , $game] = $this->fixture();

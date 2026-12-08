@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\GamesFile;
+use App\Models\PlayerIndexjson;
 use App\Models\User;
 use App\Support\DevMvQaProbe;
 use Illuminate\Support\Facades\Cache;
@@ -21,15 +22,31 @@ final class MvPlayerSession
             && config('session.driver') === 'database';
     }
 
-    public function create(User $user, GamesFile $file, string $sessionId): array
+    /** Select exactly the same legacy first row for launch and subsequent reads. */
+    public static function index(GamesFile $file): PlayerIndexjson
+    {
+        return PlayerIndexjson::whereGamefileId($file->id)->orderBy('id')->firstOrFail();
+    }
+
+    private static function rootIdentity(PlayerIndexjson $index): string
+    {
+        abort_unless(is_string($index->value),404);
+        return hash('sha256',json_encode([(int)$index->id,$index->value],JSON_THROW_ON_ERROR));
+    }
+
+    public function create(User $user, GamesFile $file, string $sessionId, ?PlayerIndexjson $index = null): array
     {
         Gate::forUser($user)->authorize('play', $file);
         $scope = self::runtimeReady() ? 'normal' : (DevMvQaProbe::active($user,$file) ? 'dev-probe' : null);
         abort_unless($scope !== null, 503);
+        $index ??= self::index($file);
+        abort_unless((int)$index->gamefile_id === (int)$file->id,404);
+        $root = self::rootIdentity($index);
+        abort_unless(hash_equals($root,self::rootIdentity(self::index($file))),404);
         $ticket = bin2hex(random_bytes(32));
         $bridge = bin2hex(random_bytes(32));
         $record = ['user' => $user->id, 'file' => $file->id, 'bridge' => $bridge, 'session' => $sessionId, 'archive' => hash('sha256', $file->filename ?? ''),
-            'generation' => app(PlaytimeGeneration::class)->current($user), 'scope' => $scope];
+            'generation' => app(PlaytimeGeneration::class)->current($user), 'scope' => $scope, 'root' => $root];
         // Read-only, single archive capability; never a website/session credential.
         $expires = now()->addHours(2);
         if ($scope === 'dev-probe') {
@@ -60,7 +77,10 @@ final class MvPlayerSession
                 && ($record['probe_until'] ?? null) === (int) config('player.mv_dev_qa_probe_until'),404);
         }
         abort_unless(is_string($record['archive'] ?? null) && hash_equals($record['archive'], hash('sha256', $file->filename ?? '')), 404);
-        return [$file, $record['bridge'], $record];
+        $index = self::index($file);
+        abort_unless(is_string($record['root'] ?? null)
+            && hash_equals($record['root'],self::rootIdentity($index)),404);
+        return [$file, $record['bridge'], $record, $index->value];
     }
 
     public function authorizeBridge(Request $request, string $fileId, ?string $closeTicket=null, ?string $closeBridge=null, bool $readOnly=false): int
@@ -70,23 +90,24 @@ final class MvPlayerSession
         return $record['generation'];
     }
 
-    public function authorizeResource(Request $request, string $fileId): GamesFile
+    /** Return the already authorized root, never resolve the index a second time. */
+    public function authorizeResource(Request $request, string $fileId): array
     {
-        [$file] = $this->authenticatedLaunch($request,$fileId);
-        return $file;
+        [$file, , $root] = $this->authenticatedLaunch($request, $fileId);
+        return [$file, $root];
     }
 
     private function authenticatedLaunch(Request $request, string $fileId, ?string $closeTicket=null, ?string $closeBridge=null): array
     {
         $ticket = $closeTicket ?? $request->header('X-MV-Ticket', '');
         $bridge = $closeBridge ?? $request->header('X-MV-Bridge', '');
-        [$file, $expected, $record] = $this->resolve($ticket, $fileId);
+        [$file, $expected, $record, $root] = $this->resolve($ticket, $fileId);
         abort_unless($request->user() !== null
             && (string) $request->user()->id === (string) $record['user']
             && hash_equals($record['session'], $request->session()->getId())
             && hash_equals($expected, $bridge), 403);
         abort_unless(is_int($record['generation'] ?? null),409);
         app(PlaytimeGeneration::class)->requireCurrent($request->user(),$record['generation']);
-        return [$file, $record];
+        return [$file, $record, $root];
     }
 }

@@ -386,6 +386,7 @@ jobs:
           php -l scripts/ci-backup-transfer-fixture.php
           node --check scripts/ci-backup-transfer.cjs
           trap 'if [ -f "$RUNNER_TEMP/rm-backup-transfer.json" ]; then php scripts/ci-backup-transfer-fixture.php cleanup || true; fi; kill "$web_pid" "$proxy_pid" 2>/dev/null || true' EXIT
+          php artisan security:backup-readiness
           php scripts/ci-backup-transfer-fixture.php setup
           node scripts/ci-backup-transfer.cjs
           php scripts/ci-backup-transfer-fixture.php cleanup
