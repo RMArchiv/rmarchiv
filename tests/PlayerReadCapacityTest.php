@@ -6,6 +6,7 @@ namespace Tests;
 
 use App\Services\PlayerReadCapacity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\ArchiveFixtures;
@@ -25,6 +26,54 @@ final class PlayerReadCapacityTest extends TestCase
             'gamefile_id'=>$game['file'], 'key'=>'picture\\/fixture', 'value'=>'picture\\/fixture.png', 'filename'=>'fixture.txt',
         ]);
         return [$user,$game['file'],$id];
+    }
+
+    private function markBudgetEligible(int $file, int $user): void
+    {
+        DB::table('makers')->insertOrIgnore([
+            'id'=>2, 'title'=>'Synthetic engine', 'short'=>'fixture', 'website_url'=>'',
+            'user_id'=>$user, 'created_at'=>now(), 'updated_at'=>now(),
+        ]);
+        DB::table('games')->where('id', DB::table('games_files')->where('id',$file)->value('game_id'))
+            ->update(['maker_id'=>2]);
+    }
+
+    private function assess(int $after, int $limit = 1, int $exit = 0): array
+    {
+        $this->assertSame($exit, Artisan::call('player:assess-index-budget', ['--after'=>(string) $after, '--limit'=>(string) $limit]));
+        return json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public function test_read_only_index_budget_cursor_and_exclusions(): void
+    {
+        [$user,$file,$entry] = $this->fixture();
+        $this->markBudgetEligible($file,$user->id);
+        $next = ArchiveFixtures::game($user);
+        $this->markBudgetEligible($next['file'],$user->id);
+        $restricted = ArchiveFixtures::game($user, true);
+        $this->markBudgetEligible($restricted['file'],$user->id);
+        $qa = ArchiveFixtures::game($user);
+        $this->markBudgetEligible($qa['file'],$user->id);
+        DB::table('games')->where('id',$qa['game'])->update(['internal_qa'=>1]);
+        foreach ([$next,$restricted,$qa] as $game) {
+            DB::table('player_indexjson')->insert([
+                'gamefile_id'=>$game['file'],'key'=>'synthetic-private-key-ä','value'=>'fixture','filename'=>'fixture.txt',
+            ]);
+        }
+        $before = DB::table('player_indexjson')->orderBy('id')->get()->all();
+        $first = $this->assess($file-1);
+        $this->assertSame(1,$first['within_budget']);
+        $this->assertSame($file,$first['next_after']);
+        $this->assertTrue($first['has_more']);
+        $second = $this->assess($first['next_after']);
+        $this->assertSame($next['file'],$second['next_after']);
+        $this->assertSame(strlen('synthetic-private-key-ä'),$second['max_key_bytes_observed']);
+        $this->assertFalse($second['has_more']);
+        $this->assertStringNotContainsString('synthetic-private-key', Artisan::output());
+        $this->assertSame(0,$this->assess($second['next_after'],1,1)['checked']);
+        $this->artisan('player:assess-index-budget',['--limit'=>'26'])->assertExitCode(1);
+        $this->artisan('player:assess-index-budget',['--after'=>'-1'])->assertExitCode(1);
+        $this->assertEquals($before, DB::table('player_indexjson')->orderBy('id')->get()->all());
     }
 
     public function test_both_player_routes_share_real_nonblocking_file_locks(): void
@@ -108,8 +157,13 @@ final class PlayerReadCapacityTest extends TestCase
         $response = $this->get($url)->assertOk();
         $this->assertSame($entry,$response->json()['picture/fixture']);
         $this->assertArrayHasKey('fixture-19998',$response->json());
+        $this->markBudgetEligible($file,$user->id);
+        $this->assertSame(20000,$this->assess($file-1)['max_rows_observed']);
         $table->insert(['gamefile_id'=>$file,'key'=>'overflow','value'=>'fixture','filename'=>'fixture.txt']);
         $this->getJson($url)->assertStatus(413);
+        $overflow = $this->assess($file-1,1,1);
+        $this->assertSame(20001,$overflow['max_rows_observed']);
+        $this->assertSame(1,$overflow['row_limit_exceeded']);
         $this->assertDatabaseCount('player_indexjson',20001);
         $this->assertDatabaseHas('player_indexjson',['id'=>$entry,'key'=>'picture\\/fixture']);
     }
@@ -124,6 +178,11 @@ final class PlayerReadCapacityTest extends TestCase
             $table->insert($rows);
         }
         $this->getJson('/player/'.$file.'/games/default/index.json')->assertStatus(413);
+        $this->markBudgetEligible($file,$user->id);
+        $overflow = $this->assess($file-1,1,1);
+        $this->assertSame(1,$overflow['key_byte_limit_exceeded']);
+        $this->assertSame(0,$overflow['row_limit_exceeded']);
+        $this->assertSame(8 * 1024 * 1024 + strlen('picture\\/fixture'),$overflow['max_key_bytes_observed']);
         $this->assertDatabaseCount('player_indexjson',8193);
         $this->assertDatabaseHas('player_indexjson',['id'=>$entry]);
     }

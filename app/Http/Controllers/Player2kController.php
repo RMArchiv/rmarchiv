@@ -10,6 +10,7 @@ namespace App\Http\Controllers;
 use App\Models\Game;
 use App\Models\GamesFile;
 use App\Models\PlayerIndexjson;
+use App\Services\PlayerIndexBudget;
 
 class Player2kController extends Controller
 {
@@ -100,8 +101,8 @@ class Player2kController extends Controller
         // Match the metadata builder's entry limit without loading unused
         // filename/value columns or silently truncating historical indexes.
         $index = \Illuminate\Support\Facades\DB::table('player_indexjson')
-            ->where('gamefile_id', $gamefileid)->orderBy('id')->limit(20001)->get(['id','key']);
-        abort_if($index->count() > 20000, 413);
+            ->where('gamefile_id', $gamefileid)->orderBy('id')->limit(PlayerIndexBudget::MAX_ROWS + 1)->get(['id','key']);
+        abort_if($index->count() > PlayerIndexBudget::MAX_ROWS, 413);
         $game = $gamefile->game()->firstOrFail();
         abort_unless($game->maker !== null, 404);
         $maker = '_'.$game->maker->short;
@@ -1486,7 +1487,7 @@ class Player2kController extends Controller
         $keyBytes = 0;
         foreach ($index as $ind) {
             $keyBytes += strlen($ind->key);
-            abort_if($keyBytes > 8 * 1024 * 1024, 413);
+            abort_if($keyBytes > PlayerIndexBudget::MAX_KEY_BYTES, 413);
             $res[$ind->key] = (int) $ind->id;
         }
 

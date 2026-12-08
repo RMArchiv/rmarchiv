@@ -640,3 +640,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - [#738](https://github.com/RMArchiv/rmarchiv/issues/738) — P01-04.01 / #449: external DEV transfer integrity probe (client-side verifier only).
 - [#739](https://github.com/RMArchiv/rmarchiv/issues/739) — P01-04.04 / #452: nonregular DOS ZIP entry types.
 - [#740](https://github.com/RMArchiv/rmarchiv/issues/740) — P01-04.04 / #452: ZIP directory consistency during player reads.
+
+- [#741](https://github.com/RMArchiv/rmarchiv/issues/741) — P01-04.04 / #452: bounded read-only historical EasyRPG index budget assessment.

@@ -26,6 +26,7 @@ class Kernel extends ConsoleKernel
         Commands\PlayerRar2Zip::class,
         Commands\PlayerVerifyRarDerivative::class,
         Commands\PlayerReviewIndexSample::class,
+        Commands\PlayerAssessIndexBudget::class,
         Commands\PlayerReviewHashSample::class,
         Commands\PT::class,
         Commands\TestSearch::class,
