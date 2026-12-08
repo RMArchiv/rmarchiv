@@ -57,6 +57,67 @@ final class PlayerIndexBuilderTest extends TestCase
         ];
     }
 
+    public function test_entry_type_review_reports_rejected_metadata_without_enabling_player_access(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members()+[
+            'Game/EmptyFolder'=>'',
+            'Game/Folder'=>'',
+            'Game/Folder/child.txt'=>'synthetic child',
+            'Game/Picture/Directory.png'=>'',
+            'Game/Link'=>'not an actual link',
+            'Game/Volume'=>'',
+        ],2,function (ZipArchive $zip) {
+            foreach (['Game/EmptyFolder','Game/Folder','Game/Picture/Directory.png'] as $name) {
+                $this->assertTrue($zip->setExternalAttributesName($name,ZipArchive::OPSYS_DOS,0x10));
+            }
+            $this->assertTrue($zip->setExternalAttributesName('Game/Link',ZipArchive::OPSYS_UNIX,0120777 << 16));
+            $this->assertTrue($zip->setExternalAttributesName('Game/Volume',ZipArchive::OPSYS_DOS,0x08));
+            $this->assertTrue($zip->addEmptyDir('Game/RegularFolder'));
+            $this->assertTrue($zip->setExternalAttributesName('Game/RegularFolder/',ZipArchive::OPSYS_DOS,0x10));
+        });
+        $id = $game['file'];
+        DB::table('player_indexjson')->insert([
+            ['gamefile_id'=>$id,'key'=>'folder','value'=>'folder','filename'=>'Game/Folder'],
+            ['gamefile_id'=>$id,'key'=>'picture\\/directory','value'=>'picture\\/directory.png','filename'=>'Game/Picture/Directory.png'],
+        ]);
+        $hash = DB::table('player_file_hashes')->insertGetId([
+            'filehash'=>sha1('synthetic metadata'),'supported'=>0,'description'=>'Synthetic metadata',
+        ]);
+        DB::table('player_file_gamefile_rel')->insert([
+            'gamefile_id'=>$id,'orig_filename'=>'folder','file_hash_id'=>$hash,
+        ]);
+        $before = DB::table('player_indexjson')->orderBy('id')->get();
+        $relations = DB::table('player_file_gamefile_rel')->orderBy('id')->get();
+        $hashes = DB::table('player_file_hashes')->orderBy('id')->get();
+        $this->assertSame(1,Artisan::call('player:assess-hash-metadata',['--entry-types'=>true,'--limit'=>'1']));
+        $output = Artisan::output();
+        $receipt = json_decode($output,true,512,JSON_THROW_ON_ERROR);
+        $r = $receipt['entry_types'];
+        $this->assertSame(1,$receipt['checked']);
+        $this->assertFalse($receipt['has_more']);
+        $this->assertSame(1,$r['complete']);
+        $this->assertSame(5,$r['rejected_entries']);
+        $this->assertSame(3,$r['dos_directory_without_slash']);
+        $this->assertSame(1,$r['dos_volume_label']);
+        $this->assertSame(1,$r['unix_symlink']);
+        $this->assertSame(4,$r['rejected_zero_size']);
+        $this->assertSame(1,$r['rejected_nonempty']);
+        $this->assertSame(2,$r['exact_index_member']);
+        $this->assertSame(1,$r['canonical_index_member']);
+        $this->assertSame(1,$r['hash_mapping_candidate']);
+        $this->assertSame(3,$r['no_known_reference']);
+        $this->assertSame(0,$r['unresolved_references']);
+        $this->assertSame(1,$r['rejected_names_with_descendants']);
+        $this->assertSame(0,$r['rejected_names_with_slash_alias']);
+        $this->assertStringNotContainsString('Game/EmptyFolder',$output);
+        $this->assertStringNotContainsString(sha1('synthetic metadata'),$output);
+        $this->artisan('player:createinfo',['file'=>(string)$id])->expectsOutput('Nonregular ZIP entry.')->assertExitCode(1);
+        $this->assertEquals($before,DB::table('player_indexjson')->orderBy('id')->get());
+        $this->assertEquals($relations,DB::table('player_file_gamefile_rel')->orderBy('id')->get());
+        $this->assertEquals($hashes,DB::table('player_file_hashes')->orderBy('id')->get());
+        $this->assertSame($bytes,Storage::disk('local')->get($path));
+    }
+
     public function test_zip_budget_assessment_reads_metadata_without_mutating_archives_or_index(): void
     {
         [$user,$game,$path,$bytes] = $this->fixture(['fixture.bin'=>'synthetic data']);
