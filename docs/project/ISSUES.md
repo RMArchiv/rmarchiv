@@ -668,3 +668,6 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - [#752](https://github.com/RMArchiv/rmarchiv/issues/752) — #751 online private Artisan DB backup, verification and isolated restore. IN_PROGRESS. Marcel disallows manual maintenance window; mixed storage engines must fail closed, client and persistent mount prerequisites, DEV migration after fresh valid evidence only.
 
 - [#753](https://github.com/RMArchiv/rmarchiv/issues/753) — #751/#752: verpflichtende Restore-Invalidierung und externe Epoch-Freigabe. IN_PROGRESS, isolierte CI pending, keine DEV-Aktivierung. #752 CI-Cleanup-Korrektur und aktuelle DEV-MyISAM-Metadaten (2 statt 3), Betreiberentscheidung ausstehend.
+
+- [#754](https://github.com/RMArchiv/rmarchiv/issues/754) — P01-04 CI regression, Solid build signed Ubuntu mirror alignment. IN_PROGRESS until full remote CI green. Related #498/#493/#752.
+- 2026-12-08 20:50 Owner decisions: #751 audit 90 days with automatic cleanup/test. #752 DEV-only private persistent backup mount/client approved, consistent lock-based verified backup before reviewed versioned MyISAM-to-InnoDB conversion, then verified transactional backup before #751/#753 migration. No production/proxy changes. Implementation pending.

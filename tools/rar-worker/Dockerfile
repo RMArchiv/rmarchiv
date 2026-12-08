@@ -35,7 +35,11 @@ COPY test_supervisor_worker.py /worker/convert.py
 # Experimental Solid candidate: independently pinned source and toolchain.
 # Not the default, not an approved supervisor image.
 FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS solid-build
-RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update \
+# Match the worker's signed suite mirror policy (also inherited by solid-security-review).
+RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu/|http://de.archive.ubuntu.com/ubuntu/|' \
+           -e 's|http://security.ubuntu.com/ubuntu/|http://de.archive.ubuntu.com/ubuntu/|' \
+           /etc/apt/sources.list.d/ubuntu.sources \
+    && apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update \
     && DEBIAN_FRONTEND=noninteractive apt-get -o APT::Get::Always-Include-Phased-Updates=true dist-upgrade -y --no-remove --no-install-recommends \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl \
     && remaining="$(LC_ALL=C apt-get -o APT::Get::Always-Include-Phased-Updates=true -s dist-upgrade)" \
