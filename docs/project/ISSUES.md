@@ -676,3 +676,6 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - [#755](https://github.com/RMArchiv/rmarchiv/issues/755) — #752 step (a), versioned DEV client image/private persistent bind, isolated tests, operator-only live Portainer rollout blocked by inaccessible active Compose file. Code/CI pending acceptance.
 
 - #755: 6b31055e / CI 48156704500 success 4/4, backup-specific actual DEV checks PASS. Overall acceptance BLOCKED: DB and nginx recreated during operator stack deployment, DB image changed despite identical reported version. Owner review required before #752 step (b). No automatic rollback or further live changes.
+
+- #755: Marcel accepts all three container recreations and new DB image 10731763b027. Technical acceptance PASS, closure pending full CI 48181100318 success. Future digest pin operator note in tools/dev-backup/README.md, not implemented.
+- #752 step (b): fresh DEV preflight confirms 90 InnoDB/2 MyISAM and no direct global RELOAD for existing app account. Real execution BLOCKED pending authorized locking identity and bounded isolated-tested lock mode. No live lock, grant, backup or migration.

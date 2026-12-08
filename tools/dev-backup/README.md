@@ -47,3 +47,7 @@ Use the returned filename only. Check it exists on the host under the dedicated 
 ## Tests
 
 CI tests the Compose fragment, builds the extension on an official PHP 8.4 Bookworm test base, executes the client, checks the private bind owner/mode, persistence across separate disposable containers and unrelated UID refusal, and checks real HTTP requests against a synthetic document root with the same UID as the backup owner. Existing actual isolated Artisan dump/restore fixture now uses the exact default backup directory instead of overriding config; artifact hash, mode, verification, restore and cleanup assertions remain. The isolated HTTP test is not a substitute for the live Portainer/nginx acceptance described above.
+
+## Operator decision after actual rollout (2026-12-08)
+
+Marcel accepts the Portainer recreation of all three DEV containers at 23:47:48 Europe/Berlin and the changed MariaDB image 10731763b027 (MariaDB 13.0.2). No rollback or restart requested. For the next separately authorized DEV deployment, Marcel should review and pin the approved MariaDB image by immutable registry digest rather than a floating tag. The currently observed digest is `mariadb@sha256:f4054da26e3a9dd6c8b5cc97363e544408b15c0fb369d7359c25dc04826eb6e1`. Record the reviewed digest and verify the DB/container identity, backup and restore plan before any future change. This is a recommendation only; no pin or stack edit performed by the agent.
