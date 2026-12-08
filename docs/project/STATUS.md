@@ -924,3 +924,7 @@ Independent #449 client-side slice: DEV-only streaming SHA-256/size verifier wit
 ## 2026-12-08 — #739 DOS ZIP entry types (IN_PROGRESS)
 
 Independent #452 slice: shared runtime/index entry-type validation now rejects DOS volume labels and directory flags on file paths while preserving ordinary DOS files and valid directories. Existing Unix checks unchanged. Synthetic HTTP and index tests cover positive/negative cases; PHP lint 4/4 and diff-check PASS. Remote CI pending; no original changes or production/proxy changes. #452 stays open; #738 awaits Owner CI confirmation. [Handoff](handoffs/2026-12-08-P01-04-dos-zip-types.md).
+
+## 2026-12-08 — #740 ZIP structural consistency (IN_PROGRESS)
+
+Independent #452 slice: runtime ZIP opening now requires the same libzip CHECKCONS validation as upload/indexing. Synthetic HTTP regression covers a valid archive and inconsistent local/central member names, with unchanged bytes and existing index after rejection. PHP lint 2/2 and diff-check PASS. Remote CI pending; no original changes. Owner confirms ae49c129 CI 47984763547 green, #738/#739 remain open pending CI. No production/proxy changes. [Handoff](handoffs/2026-12-08-P01-04-zip-consistency.md).

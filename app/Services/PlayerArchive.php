@@ -24,7 +24,8 @@ final class PlayerArchive
         abort_if(filesize($path) > StagedUpload::MAX_GAME_BYTES, 413);
         return $this->capacity->run(function () use ($path, $member) {
             $zip = new ZipArchive();
-            abort_unless(@$zip->open($path, ZipArchive::RDONLY) === true, 404);
+            // Apply the same structural consistency check as upload and indexing.
+            abort_unless(@$zip->open($path, ZipArchive::RDONLY | ZipArchive::CHECKCONS) === true, 404);
             try {
                 abort_if($zip->numFiles > 100000, 413);
                 return $this->readOpenMember($zip, $member);

@@ -176,6 +176,27 @@ final class PlayerIndexBuilderTest extends TestCase
         $this->actingAs($user)->getJson('/player/'.$game['file'].'/games/default/'.$index)->assertNotFound();
     }
 
+    public function test_inconsistent_local_zip_filename_is_rejected_by_player(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture(['fixture.bin'=>'synthetic directory consistency']);
+        $disk = Storage::disk('local');
+        $index = DB::table('player_indexjson')->insertGetId(['gamefile_id'=>$game['file'],
+            'key'=>'fixture','value'=>'fixture','filename'=>'fixture.bin']);
+        $url = '/player/'.$game['file'].'/games/default/'.$index;
+        $this->actingAs($user)->get($url)->assertOk()->assertContent('synthetic directory consistency');
+
+        // Modify only the local header name; the central directory still names fixture.bin.
+        $this->assertSame("PK\x03\x04", substr($bytes, 0, 4));
+        $this->assertSame('fixture.bin', substr($bytes, 30, 11));
+        $inconsistent = substr_replace($bytes, 'altered.bin', 30, 11);
+        $this->assertTrue($disk->put($path, $inconsistent));
+        $zip = new ZipArchive();
+        $this->assertNotSame(true, @$zip->open($disk->path($path), ZipArchive::RDONLY | ZipArchive::CHECKCONS));
+        $this->getJson($url)->assertNotFound();
+        $this->assertSame($inconsistent, $disk->get($path));
+        $this->assertDatabaseHas('player_indexjson', ['id'=>$index,'filename'=>'fixture.bin']);
+    }
+
     public function test_entry_count_limit_rejects_archive_before_indexing(): void
     {
         [$user,$game,$path] = $this->fixture($this->members(),2,function ($zip) {
