@@ -1,12 +1,15 @@
 'use strict';
 const {chromium}=require('playwright');
 const {verifyPlayerCapacity}=require('./ci-player-capacity-browser.cjs');
+const {verifyPlayerBoundary}=require('./ci-player-boundary-browser.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {X509Certificate,createHash}=require('node:crypto');
 const origin='https://dev.rmarchiv.de:8443';
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.RMARCHIV_TEST_ISOLATED!=='1'||process.env.APP_URL!==origin) throw Error('Disposable CI only.');
 const f=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+const boundary=JSON.parse(fs.readFileSync(process.argv[4],'utf8'));
+const allowedFiles=[...f.files,boundary.file,boundary.absent];
 const pin=createHash('sha256').update(new X509Certificate(fs.readFileSync(process.env.RMARCHIV_CI_TLS_CERT)).publicKey.export({type:'spki',format:'der'})).digest('base64');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -22,7 +25,7 @@ const networkCode=s=>String(s??'').match(/(?:net::)?ERR_[A-Z_]+/)?.[0]??'unclass
   await ctx.route('**/*',r=>{
    const req=r.request(),u=new URL(req.url());
    if(u.origin!==origin) return r.abort();
-   if(/^\/player\//.test(u.pathname)&&!f.files.some(id=>u.pathname.startsWith('/player/'+id+'/'))) return r.abort();
+   if(/^\/player\//.test(u.pathname)&&!allowedFiles.some(id=>u.pathname.startsWith('/player/'+id+'/'))) return r.abort();
    if(req.method()==='POST'&&['/login','/logout','/playtime/data/sessions/start','/playtime/data/sessions/event','/playtime/data/sessions/close','/savegame/manager/save/upload'].includes(u.pathname))return r.continue();
    if(req.method()==='POST'&&u.pathname.startsWith('/savegames/'))return r.continue();
    if(!['GET','HEAD'].includes(req.method()))return r.abort();
@@ -244,6 +247,8 @@ const networkCode=s=>String(s??'').match(/(?:net::)?ERR_[A-Z_]+/)?.[0]??'unclass
    if(role==='member'){
     stage='historical player capacity and client retry';
     await verifyPlayerCapacity(page,base,chosen);
+    stage='actual HTTPS archive boundary';
+    await verifyPlayerBoundary(page,boundary);
    }
    stage=role+' explicit upload and manager resume';
    await page.goto(origin+'/savegames/manager/game/'+f.file);

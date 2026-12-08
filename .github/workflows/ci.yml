@@ -437,9 +437,15 @@ jobs:
           php -l scripts/ci-player-capacity-lock.php
           node --check scripts/ci-player-capacity-browser.cjs
           node --check scripts/ci-legacy-player-browser.cjs
-          cp scripts/ci-legacy-player-browser.cjs scripts/ci-player-capacity-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          php -l scripts/ci-player-boundary-fixture.php
+          node --check scripts/ci-player-boundary-browser.cjs
+          cp scripts/ci-legacy-player-browser.cjs scripts/ci-player-capacity-browser.cjs scripts/ci-player-boundary-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          trap 'if [ -f "$RUNNER_TEMP/rm-player-boundary.json" ]; then php scripts/ci-player-boundary-fixture.php cleanup || true; fi; if [ -f "$RUNNER_TEMP/rm-resume-fixture.json" ]; then php scripts/ci-resume-fixture.php cleanup || true; fi; kill "$web_pid" "$proxy_pid" 2>/dev/null || true' EXIT
+          php scripts/ci-player-boundary-fixture.php setup
           legacy_status=0
-          node "$RUNNER_TEMP/rm-browser/ci-legacy-player-browser.cjs" "$RUNNER_TEMP/rm-resume-fixture.json" "$RUNNER_TEMP/rm-legacy-proof.json" || legacy_status=$?
+          node "$RUNNER_TEMP/rm-browser/ci-legacy-player-browser.cjs" "$RUNNER_TEMP/rm-resume-fixture.json" "$RUNNER_TEMP/rm-legacy-proof.json" "$RUNNER_TEMP/rm-player-boundary.json" || legacy_status=$?
+          php scripts/ci-player-boundary-fixture.php cleanup || legacy_status=1
+          test ! -f "$RUNNER_TEMP/rm-player-boundary.json"
           if [ "$legacy_status" = 0 ]; then
             php scripts/ci-resume-fixture.php legacy-verify || legacy_status=$?
           fi
