@@ -928,3 +928,12 @@ Independent #452 slice: shared runtime/index entry-type validation now rejects D
 ## 2026-12-08 — #740 ZIP structural consistency (IN_PROGRESS)
 
 Independent #452 slice: runtime ZIP opening now requires the same libzip CHECKCONS validation as upload/indexing. Synthetic HTTP regression covers a valid archive and inconsistent local/central member names, with unchanged bytes and existing index after rejection. PHP lint 2/2 and diff-check PASS. Remote CI pending; no original changes. Owner confirms ae49c129 CI 47984763547 green, #738/#739 remain open pending CI. No production/proxy changes. [Handoff](handoffs/2026-12-08-P01-04-zip-consistency.md).
+
+## 2026-12-08 — #738/#739/#740 technical DONE (ADR-0007)
+
+Clean dev baseline `541d4beb` matched origin/dev; issue bodies and implementation/test diffs reviewed. Owner confirms and independent GitHub run/step metadata verifies all three exact revisions completed/success, 4/4 jobs:
+- #738 `3f3b93aa` / [CI 47986345489](https://github.com/RMArchiv/rmarchiv/actions/runs/47986345489): dedicated Node transfer test step success (five synthetic groups); actual authorized external client configuration and transfer remain #449.
+- #739 `a93c37c4` / [CI 47986924184](https://github.com/RMArchiv/rmarchiv/actions/runs/47986924184): isolated PHP suite success, DOS regular-file/directory and nonregular-entry HTTP/index regressions.
+- #740 `541d4beb` / [CI 47987330831](https://github.com/RMArchiv/rmarchiv/actions/runs/47987330831): isolated PHP suite success, ordinary and inconsistent ZIP HTTP fixtures, unchanged original fixture bytes/index; isolated HTTPS browser regression and both audits success on all three runs.
+
+Full verify-log retrieval did not return usable text; evidence is exact run and step conclusions plus reviewed committed tests, not a fresh per-test log or measured performance result. Actual DEV /games HTTPS 200; no new UI or shared-DEV archive mutation. No credentials accessed, no production/proxy changes. Only independent issue scopes complete; #452 and #449 IN_PROGRESS, #394 BLOCKED. Next: review outstanding original #452 criteria (including representative synthetic compatibility/capacity where needed), then #449 authorized synthetic transfer where possible and #465. #647, #736 and real identity verification remain operator boundaries; #415 IN_PROGRESS, #646 gated. [Handoff](handoffs/2026-12-08-P01-04-archive-transfer-acceptance.md).
