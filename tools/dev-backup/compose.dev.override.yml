@@ -1,0 +1,15 @@
+# Merge ONLY into the rmarchiv_dev stack, php service.
+# Existing environment, networks, volumes and other services must be preserved.
+# Remove an existing php.build entry in Portainer when selecting this local image.
+services:
+  php:
+    image: rmarchiv_dev_backup:step-a
+    pull_policy: never
+    environment:
+      RMARCHIV_DB_BACKUP_DIRECTORY: /var/lib/rmarchiv/db-backups
+    volumes:
+      - type: bind
+        source: /home/docker/rmarchiv/dev/.backups/db-artisan
+        target: /var/lib/rmarchiv/db-backups
+        bind:
+          create_host_path: false

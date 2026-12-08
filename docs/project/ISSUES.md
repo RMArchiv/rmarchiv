@@ -671,3 +671,6 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 - [#754](https://github.com/RMArchiv/rmarchiv/issues/754) — P01-04 CI regression, Solid build signed Ubuntu mirror alignment. IN_PROGRESS until full remote CI green. Related #498/#493/#752.
 - 2026-12-08 20:50 Owner decisions: #751 audit 90 days with automatic cleanup/test. #752 DEV-only private persistent backup mount/client approved, consistent lock-based verified backup before reviewed versioned MyISAM-to-InnoDB conversion, then verified transactional backup before #751/#753 migration. No production/proxy changes. Implementation pending.
+
+- #754 CLOSED: 01487017 / CI 48147876370 completed success 4/4 including verify and HTTPS browser. Step (0) DONE.
+- [#755](https://github.com/RMArchiv/rmarchiv/issues/755) — #752 step (a), versioned DEV client image/private persistent bind, isolated tests, operator-only live Portainer rollout blocked by inaccessible active Compose file. Code/CI pending acceptance.

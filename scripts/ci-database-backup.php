@@ -35,9 +35,14 @@ try {
         && $service->inventory($target)===['tables'=>[],'engines'=>[],'objects'=>0]);
     DB::purge('backup_restore_ci');
     $target=null;
-    $dir=getenv('RUNNER_TEMP').'/rm-db-backup-'.bin2hex(random_bytes(8));
-    backupCheck(mkdir($dir,0700));
-    config(['database_backup.directory'=>$dir,'database_backup.retention_days'=>30]);
+    // The disposable workflow provisions the same default path as the DEV mount.
+    // Never override it here: actual db:backup must use the configured default.
+    $configured=(string)config('database_backup.directory');
+    backupCheck($configured==='/var/lib/rmarchiv/db-backups'
+        && DatabaseBackup::privateDirectory($configured)===$configured
+        && count(scandir($configured))===2);
+    $dir=$configured;
+    config(['database_backup.retention_days'=>30]);
     $stage='synthetic mixed-engine refusal';
     $source->statement('CREATE TABLE backup_probe (id INT PRIMARY KEY, payload VARBINARY(1024) NOT NULL) ENGINE=InnoDB');
     $created=true;

@@ -243,6 +243,8 @@ jobs:
             exit 1
           fi
           php artisan view:clear
+      - name: DEV backup image and persistent private mount contract
+        run: bash tools/dev-backup/test-image.sh
       - name: Actual private Artisan database backup and independent restore
         env:
           APP_URL: http://localhost
@@ -271,8 +273,14 @@ jobs:
             sleep 1
           done
           docker exec "$clone" healthcheck.sh --connect --innodb_initialized >/dev/null
+          # Only the disposable runner. Exercise the exact DEV default path.
+          unset RMARCHIV_DB_BACKUP_DIRECTORY
+          test ! -e /var/lib/rmarchiv
+          sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /var/lib/rmarchiv /var/lib/rmarchiv/db-backups
           php -l scripts/ci-database-backup.php
           php scripts/ci-database-backup.php
+          test ! -e /var/lib/rmarchiv/db-backups
+          sudo rmdir /var/lib/rmarchiv
       - name: Isolated MariaDB playtime backup and restore erasure proof
         shell: bash
         env:
