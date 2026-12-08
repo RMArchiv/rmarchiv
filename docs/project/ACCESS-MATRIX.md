@@ -560,3 +560,16 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `lists/{listid}/edit` | `UserListController@update` | web, auth, throttle | Owner only, CSRF, metadata validation and revision conflict check |
 
 | POST | `lists/{listid}/move/{gameid}` | `UserListController@move` | web, auth, throttle | Owner only, current visible neighboring games, CSRF, order revision |
+
+
+## #734 — restricted privacy delivery (DEV acceptance, production default off)
+
+| Methode | URI | Controller/Aktion | Registrierte Middleware | Aktueller Review |
+|---|---|---|---|---|
+| GET\|HEAD | `privacy-delivery` | `PrivacyDeliveryController@show` | web | feature enabled, guest only, exact HTTPS host, no-store, no regular authentication |
+| POST | `privacy-delivery/login` | `PrivacyDeliveryController@login` | web, throttle | guest, CSRF, exact account-bound code, consume code, rotate guest session, 30 min server expiry |
+| GET\|HEAD | `privacy-delivery/download` | `PrivacyDeliveryController@ready` | web, throttle | guest, restricted session and current account/issuer/generation/journal binding; no export |
+| POST | `privacy-delivery/download` | `PrivacyDeliveryController@download` | web, throttle | CSRF, restricted session, atomic one-shot claim before complete own P04 export, no foreign selector, no-store, no erasure |
+| GET\|HEAD | `privacy-delivery/operator` | `PrivacyDeliveryController@operator` | web, auth | exact approved active Owner, DEV synthetic only, private form |
+| POST | `privacy-delivery/operator/issue` | `PrivacyDeliveryController@issue` | web, auth, throttle | CSRF, Owner password confirmation, verified case and suspended account, issue one code, replace previous grant, no-store |
+| POST | `privacy-delivery/operator/revoke` | `PrivacyDeliveryController@revoke` | web, auth, throttle | CSRF, Owner password confirmation, revoke exact account grant, no-store |

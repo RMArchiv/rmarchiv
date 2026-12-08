@@ -34,7 +34,7 @@ function snapshot(sources){
 }
 function audit(before,{secrets,agent,expected}){
  assert.ok(secrets instanceof Set&&secrets.size>=2&&[...secrets].every(x=>typeof x==='string'&&x.length>=24));
- assert.match(agent,/^RMArchiv-DEV-MV-QA-[a-f0-9]{16}$/);
+ assert.match(agent,/^RMArchiv-DEV-(?:MV|PRIVACY)-QA-[a-f0-9]{16}$/);
  const counters={},nginx=new Map(),traefik=new Map();
  const key=(method,url,status)=>method+' '+url+' '+status;
  const increment=(map,k)=>map.set(k,(map.get(k)||0)+1);

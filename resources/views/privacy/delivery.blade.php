@@ -48,8 +48,12 @@
                 <input id="issue-subject" name="subject" inputmode="numeric" pattern="[1-9][0-9]{0,18}" maxlength="19" required autocomplete="off">
             </div>
             <div>
+                <label for="issue-name">{{ __('privacy_delivery.subject_name') }}</label>
+                <input id="issue-name" name="subject_name" maxlength="255" autocomplete="off" required>
+            </div>
+            <div>
                 <label for="issue-case">{{ __('privacy_delivery.case') }}</label>
-                <input id="issue-case" name="case" pattern="[a-zA-Z0-9-]{1,48}" maxlength="48" autocomplete="off" required>
+                <input id="issue-case" name="case" pattern="[a-zA-Z0-9\-]{1,48}" maxlength="48" autocomplete="off" required>
             </div>
             <div>
                 <label for="issue-method">{{ __('privacy_delivery.method') }}</label>

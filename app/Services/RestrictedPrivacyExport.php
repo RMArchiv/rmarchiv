@@ -27,22 +27,28 @@ final class RestrictedPrivacyExport
     public static function download(int $id,string $session): Response
     {
         abort_unless(Auth::guard('web')->guest(),403);
-        $claim=app(PrivacyDeliveryStore::class)->claim($id,$session);
+        $store=app(PrivacyDeliveryStore::class);
+        $claim=$store->claim($id,$session);
         $grant=new self($claim);
-        $body=DB::transaction(function () use ($id,$grant) {
-            $actor=User::query()->lockForUpdate()->findOrFail($id);
-            $grant->actor($actor,'export');
-            $body='';
-            foreach (app(P04Privacy::class)->records($actor,$grant) as $record) {
-                abort_if($record['kind']==='ownership_review_required'
-                    || ($record['kind']==='collection_attachment' && ($record['status']??null)!=='available'),409);
-                $line=json_encode($record,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)."\n";
-                abort_if(strlen($body)+strlen($line)+15>16*1024*1024,413);
-                $body.=$line;
-            }
-            $grant->actor($actor,'export');
-            return $body."{\"kind\":\"end\"}\n";
-        });
+        try {
+            $body=DB::transaction(function () use ($id,$grant) {
+                $actor=User::query()->lockForUpdate()->findOrFail($id);
+                $grant->actor($actor,'export');
+                $body='';
+                foreach (app(P04Privacy::class)->records($actor,$grant) as $record) {
+                    abort_if($record['kind']==='ownership_review_required'
+                        || ($record['kind']==='collection_attachment' && ($record['status']??null)!=='available'),409);
+                    $line=json_encode($record,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)."\n";
+                    abort_if(strlen($body)+strlen($line)+15>16*1024*1024,413);
+                    $body.=$line;
+                }
+                $grant->actor($actor,'export');
+                return $body."{\"kind\":\"end\"}\n";
+            });
+        } finally {
+            $finished=$store->finish($claim,$id);
+        }
+        abort_unless($finished,403);
         return response($body,200,[
             'Content-Type'=>'application/x-ndjson',
             'Content-Disposition'=>'attachment; filename="rmarchiv-privacy.ndjson"',

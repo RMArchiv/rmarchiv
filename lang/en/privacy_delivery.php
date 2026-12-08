@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'subject_name' => 'Exact verified account name',
     'title' => 'Privacy access',
     'kicker' => 'Privacy',
     'intro' => 'This separate access allows a single export of your personal library and playtime data only. It does not lift your account suspension.',

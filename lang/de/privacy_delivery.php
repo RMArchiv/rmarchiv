@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'subject_name' => 'Exakter verifizierter Kontoname',
     'title' => 'Datenschutz-Zugang',
     'kicker' => 'Datenschutz',
     'intro' => 'Dieser separate Zugang ermöglicht ausschließlich den einmaligen Export deiner persönlichen Bibliotheks- und Spielzeitdaten. Er entsperrt dein Konto nicht.',

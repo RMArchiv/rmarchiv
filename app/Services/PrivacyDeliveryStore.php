@@ -27,7 +27,8 @@ final class PrivacyDeliveryStore
 
     private function dev(): bool
     {
-        return app()->environment('dev') && config('app.url') === 'https://dev.rmarchiv.de';
+        return !app()->environment('testing') && config('app.url')==='https://dev.rmarchiv.de'
+            && \App\Support\InternalQaCommandEnvironment::refusal()===null;
     }
 
     public function operator(User $actor): User
@@ -61,6 +62,7 @@ final class PrivacyDeliveryStore
         if ($this->dev() || app()->environment('testing')) {
             $prefix=$this->dev()?'RMArchiv-QA-TEST-privacy-':'ci-privacy-delivery-';
             abort_unless(str_starts_with($actor->name,$prefix)
+                && (!$this->dev() || in_array($actor->name,['RMArchiv-QA-TEST-privacy-a-734','RMArchiv-QA-TEST-privacy-b-734'],true))
                 && $actor->email===$actor->name.'@example.invalid',403);
         }
         return $actor;
@@ -113,17 +115,26 @@ final class PrivacyDeliveryStore
             if (is_string($raw) && $raw!=='' && strlen($raw)<=4096) {
                 try {$row=json_decode($raw,true,8,JSON_THROW_ON_ERROR);} catch (\JsonException) {}
             }
+            // Remove expired grant metadata on its next access, even if the
+            // request is rejected. Keep only a non-authorizing state marker.
+            if (is_array($row) && is_int($row['expires']??null) && $row['expires']<=now()->timestamp) {
+                $row=['state'=>'expired'];
+                $this->writeRecord($fp,$row);
+            }
             // Callback returns replacement record and result. An invalid or
             // interrupted write never grants access (only fresh issuance can replace it).
             [$replacement,$result]=$fn(is_array($row)?$row:null);
-            if ($replacement!==null) {
-                $bytes=json_encode($replacement,JSON_THROW_ON_ERROR);
-                if (!rewind($fp)||!ftruncate($fp,0)||fwrite($fp,$bytes)!==strlen($bytes)||!fflush($fp)||!fsync($fp)) {
-                    throw new RuntimeException('Grant state write failed.');
-                }
-            }
+            if ($replacement!==null) $this->writeRecord($fp,$replacement);
             return $result;
         } finally {fclose($fp);}
+    }
+
+    private function writeRecord($fp,array $row): void
+    {
+        $bytes=json_encode($row,JSON_THROW_ON_ERROR);
+        if (!rewind($fp)||!ftruncate($fp,0)||fwrite($fp,$bytes)!==strlen($bytes)||!fflush($fp)||!fsync($fp)) {
+            throw new RuntimeException('Grant state write failed.');
+        }
     }
 
     private function identity(User $actor): string
@@ -140,13 +151,13 @@ final class PrivacyDeliveryStore
         return $head;
     }
 
-    public function issue(User $operator,int $id,string $case,string $method,bool $verified): array
+    public function issue(User $operator,int $id,string $case,string $method,bool $verified,string $verifiedName): array
     {
         $issuer=$this->operator($operator);
         abort_unless($verified && preg_match('/\A[a-zA-Z0-9-]{1,48}\z/',$case)
             && in_array($method,['known-contact','alternative-community'],true),422);
         $actor=$this->subject($id);
-        abort_if((int)$actor->id===(int)$issuer->id,403);
+        abort_unless((int)$actor->id!==(int)$issuer->id && hash_equals($actor->name,$verifiedName),403);
         $code=bin2hex(random_bytes(32));
         $expires=now()->timestamp+self::TTL;
         $row=['subject'=>$id,'identity'=>$this->identity($actor),'generation'=>app(PlaytimeGeneration::class)->current($actor),
@@ -207,6 +218,16 @@ final class PrivacyDeliveryStore
             abort_unless(is_string($row['session']??null)&&hash_equals($row['session'],hash('sha256',$session)),403);
             $row['state']='claimed';$row['session']=null;
             return [$row,$row];
+        });
+    }
+
+    public function finish(array $claim,int $id): bool
+    {
+        return $this->access($id,false,function ($current) use ($claim,$id) {
+            if ($current!==$claim) return [null,false];
+            // Final atomic release check, including expiry and revocation.
+            try {$this->valid($current,$id,'claimed');} catch (\Throwable) {return [['state'=>'consumed'],false];}
+            return [['state'=>'consumed'],true];
         });
     }
 

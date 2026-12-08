@@ -17,7 +17,8 @@ final class PrivacyDeliveryController extends Controller
     private function guard(Request $request,array $fields,bool $owner=false): void
     {
         abort_unless(PrivacyDeliveryStore::enabled(),404);
-        abort_unless(app()->environment('testing') || $request->isSecure(),403);
+        abort_unless(app()->environment('testing') || ($request->isSecure()
+            && $request->getSchemeAndHttpHost()===config('app.url')),403);
         abort_if($request->query()!==[] || array_diff(array_keys($request->all()),$fields),422);
         if ($owner) {
             abort_unless(Auth::guard('web')->check(),403);
@@ -113,12 +114,14 @@ final class PrivacyDeliveryController extends Controller
 
     public function issue(Request $request,PrivacyDeliveryStore $store): Response
     {
-        $this->guard($request,['_token','subject','case','method','verified','password'],true);
+        $this->guard($request,['_token','subject','subject_name','case','method','verified','password'],true);
         try {
             $this->reauthenticate($request);
-            $case=$request->input('case');$method=$request->input('method');
-            abort_unless(is_string($case)&&is_string($method)&&$request->input('verified')==='1',422);
-            $grant=$store->issue($request->user(),$this->id($request->input('subject')),$case,$method,true);
+            $case=$request->input('case');$method=$request->input('method');$name=$request->input('subject_name');
+            abort_unless(is_string($case)&&is_string($method)&&is_string($name)&&strlen($name)<=255
+                && $request->input('verified')==='1',422);
+            $grant=$store->issue($request->user(),$this->id($request->input('subject')),$case,$method,true,$name);
+            $request->session()->regenerateToken();
             return $this->view('issued',['grant'=>$grant]);
         } catch (\Throwable $error) {
             return $this->fail($error,'operator');
@@ -131,6 +134,7 @@ final class PrivacyDeliveryController extends Controller
         try {
             $this->reauthenticate($request);
             $store->revoke($request->user(),$this->id($request->input('subject')));
+            $request->session()->regenerateToken();
             return $this->view('operator',['revoked'=>true]);
         } catch (\Throwable $error) {
             return $this->fail($error,'operator');

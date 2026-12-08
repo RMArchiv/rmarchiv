@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'subject_name' => 'Nombre exacto de la cuenta verificada',
     'title' => 'Acceso de privacidad',
     'kicker' => 'Privacidad',
     'intro' => 'Este acceso independiente permite únicamente una exportación de tus datos personales de biblioteca y tiempo de juego. No levanta la suspensión de tu cuenta.',

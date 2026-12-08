@@ -63,14 +63,14 @@ final class RestrictedPrivacyDeliveryTest extends TestCase
     {
         $this->actingAs($this->owner,'web');
         $result=app(PrivacyDeliveryStore::class)->issue($this->owner,(int)($actor??$this->a)->id,
-            'ci-case','known-contact',true);
+            'ci-case','known-contact',true,($actor??$this->a)->name);
         Auth::logout();
         return $result;
     }
 
     private function form(User $subject): array
     {
-        return ['subject'=>(string)$subject->id,'case'=>'ci-case','method'=>'alternative-community',
+        return ['subject'=>(string)$subject->id,'subject_name'=>$subject->name,'case'=>'ci-case','method'=>'alternative-community',
             'verified'=>'1','password'=>$this->ownerPassword];
     }
 
@@ -87,6 +87,7 @@ final class RestrictedPrivacyDeliveryTest extends TestCase
         $this->post('/privacy-delivery/operator/issue',array_replace($this->form($this->a),['verified'=>'0']))->assertStatus(422);
         $this->post('/privacy-delivery/operator/issue',array_replace($this->form($this->a),['password'=>bin2hex(random_bytes(24))]))->assertForbidden();
         $this->post('/privacy-delivery/operator/issue',$this->form($member))->assertForbidden();
+        $this->post('/privacy-delivery/operator/issue',array_replace($this->form($this->a),['subject_name'=>$this->b->name]))->assertForbidden();
         $issued=$this->post('/privacy-delivery/operator/issue',$this->form($this->a));
         $issued->assertOk()->assertHeader('X-Frame-Options','DENY');
         $this->assertTrue(str_contains((string)$issued->getContent(),'data-privacy-issued'));
