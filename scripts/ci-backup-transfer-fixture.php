@@ -66,6 +66,19 @@ if ($mode==='setup') {
     $machine=ArchiveFixtures::account($accountName);
     $token=ArchiveFixtures::backupToken($machine);
     $f['machine']=(int)$machine->id;
+    $f['permission']=app(\App\Services\BackupPermission::class)->id();
+    $f['profiles']=[];
+    foreach (['de','en','es'] as $locale) {
+        $pair=[];
+        foreach (['owner','member'] as $role) {
+            $name='ci-backup-profile-'.$locale.'-'.$role;
+            requireBackupFixture(!DB::table('users')->where('name',$name)->exists(),'Unexpected profile fixture account.');
+            $account=ArchiveFixtures::account($name,$role);
+            DB::table('user_settings')->where('user_id',$account->id)->update(['language'=>$locale]);
+            $pair[$role]=(int)$account->id;
+        }
+        $f['profiles'][$locale]=$pair;
+    }
     $f['snapshot']=backupSnapshot([$f['id'],$f['forbidden'],$f['absent']]);
     $old=umask(0077);
     try {
@@ -81,6 +94,18 @@ if ($mode==='setup') {
         fclose($fp);
     } finally {umask($old);}
     echo "Isolated backup transfer fixture ready.\n";
+} elseif ($mode==='verify-profiles') {
+    $f=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
+    foreach ($f['profiles'] as $locale=>$pair) {
+        $target=\App\Models\User::findOrFail($pair['member']);
+        requireBackupFixture($target->name==='ci-backup-profile-'.$locale.'-member','Profile target mismatch.');
+        $events=DB::table('backup_permission_audit')->where('actor_id',$pair['owner'])
+            ->where('target_user_id',$target->id)->orderBy('id')->pluck('granted')->map(fn($v)=>(int)$v)->all();
+        requireBackupFixture($events===[1,0,1,0] && !app(\App\Services\BackupPermission::class)->assigned($target)
+            && $target->backup_token_hash===null && $target->backup_token_created_at===null
+            && $target->backup_token_last_used_at===null,'Profile audit or final state mismatch.');
+    }
+    echo "Actual admin grant/revoke audit and final credential invalidation PASS (3 locales, 12 events).\n";
 } elseif ($mode==='cleanup') {
     $f=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
     $files=array_map('intval',[$f['id'],$f['forbidden'],$f['absent']]);
@@ -93,7 +118,23 @@ if ($mode==='setup') {
     $machine=\App\Models\User::findOrFail($f['machine']);
     requireBackupFixture($machine->name===$accountName && $machine->email===$accountName.'@example.invalid','Backup identity mismatch.');
     $used=$machine->backup_token_created_at!==null && $machine->backup_token_last_used_at!==null;
-    DB::transaction(function () use ($files,$f,$machine) {
+    $profiles=[];
+    foreach ($f['profiles'] as $locale=>$pair) {
+        requireBackupFixture(in_array($locale,['de','en','es'],true),'Unexpected profile locale.');
+        foreach (['owner','member'] as $role) {
+            $account=\App\Models\User::findOrFail($pair[$role]);
+            $name='ci-backup-profile-'.$locale.'-'.$role;
+            requireBackupFixture($account->name===$name && $account->email===$name.'@example.invalid','Profile cleanup identity mismatch.');
+            $profiles[]=(int)$account->id;
+        }
+    }
+    DB::transaction(function () use ($files,$f,$machine,$profiles) {
+        // Only exact fixture identities and their own audit rows in this disposable database.
+        DB::table('backup_permission_audit')->whereIn('actor_id',$profiles)->whereIn('target_user_id',$profiles)->delete();
+        foreach (['permission_user','user_role_user','user_settings','sessions','user_online'] as $table) {
+            DB::table($table)->whereIn('user_id',$profiles)->delete();
+        }
+        DB::table('users')->whereIn('id',$profiles)->delete();
         DB::table('permission_user')->where('user_id',$machine->id)->where('user_type',\App\Models\User::class)->delete();
         DB::table('user_role_user')->where('user_id',$machine->id)->where('user_type',\App\Models\User::class)->delete();
         DB::table('user_settings')->where('user_id',$machine->id)->delete();
@@ -103,7 +144,7 @@ if ($mode==='setup') {
     });
     requireBackupFixture($disk->delete($filename) && !$disk->exists($filename)
         && !DB::table('games_files')->whereIn('id',$files)->exists(),'Backup fixture cleanup failed.');
-    requireBackupFixture(!DB::table('users')->where('id',$f['machine'])->exists() && unlink($tokenPath),'Backup identity cleanup failed.');
+    requireBackupFixture(!DB::table('users')->whereIn('id',[$f['machine'],...$profiles])->exists() && unlink($tokenPath),'Backup identity cleanup failed.');
     unlink($path);
     requireBackupFixture($used,'No actual successful token usage recorded.');
     requireBackupFixture($unchanged,'Backup transfer changed original or download records.');

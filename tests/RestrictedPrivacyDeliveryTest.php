@@ -77,6 +77,10 @@ final class RestrictedPrivacyDeliveryTest extends TestCase
     public function test_owner_review_only_restricted_http_session_and_complete_one_shot_export(): void
     {
         $id=(int)$this->a->id;
+        DB::table('backup_permission_audit')->insert([
+            ['actor_id'=>$this->owner->id,'target_user_id'=>$id,'granted'=>true,'created_at'=>'2020-01-02 03:04:05'],
+            ['actor_id'=>$this->owner->id,'target_user_id'=>$this->b->id,'granted'=>false,'created_at'=>'2020-02-03 04:05:06'],
+        ]);
         $this->get('/privacy-delivery')->assertOk()->assertHeader('Referrer-Policy','no-referrer');
         $this->post('/privacy-delivery/operator/issue',$this->form($this->a))->assertForbidden();
         $member=ArchiveFixtures::account('ci-privacy-delivery-member');
@@ -113,6 +117,12 @@ final class RestrictedPrivacyDeliveryTest extends TestCase
         $this->assertStringContainsString('no-store',$download->headers->get('Cache-Control'));
         $this->assertStringContainsString('synthetic-delivery-0',$download->getContent());
         $this->assertStringNotContainsString('synthetic-delivery-1',$download->getContent());
+        $records=collect(array_map(fn($line)=>json_decode($line,true,512,JSON_THROW_ON_ERROR),
+            explode("\n",trim($download->getContent()))));
+        $this->assertSame([['kind'=>'backup_permission_event','performed_by_me'=>false,
+            'affected_me'=>true,'action'=>'granted','created_at'=>'2020-01-02 03:04:05']],
+            $records->where('kind','backup_permission_event')->values()->all());
+        $this->assertStringNotContainsString('2020-02-03 04:05:06',$download->getContent());
         $this->assertStringEndsWith("{\"kind\":\"end\"}\n",$download->getContent());
         $this->assertGuest('web');
         $this->assertNotSame($sessionId,session()->getId());

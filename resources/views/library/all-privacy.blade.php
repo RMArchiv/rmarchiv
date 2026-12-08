@@ -14,6 +14,7 @@
         <h2 class="h5">{{ __('p04privacy.export') }}</h2>
         <p>{{ __('p04privacy.format') }}</p>
         <p data-p04-backup>{{ __('p04privacy.backup') }}</p>
+        <p>{{ __('backup_token.privacy_scope') }}</p>
         <p class="mb-0">{{ __('p04privacy.legacy') }}</p>
     </section>
     <section class="card card-body mb-3">

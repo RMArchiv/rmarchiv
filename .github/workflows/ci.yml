@@ -388,6 +388,10 @@ jobs:
           php scripts/ci-backup-transfer-fixture.php setup
           php artisan security:backup-readiness
           node scripts/ci-backup-transfer.cjs
+          node --check scripts/ci-backup-profile-browser.cjs
+          cp scripts/ci-backup-profile-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          node "$RUNNER_TEMP/rm-browser/ci-backup-profile-browser.cjs"
+          php scripts/ci-backup-transfer-fixture.php verify-profiles
           php scripts/ci-backup-transfer-fixture.php cleanup
           test ! -f "$RUNNER_TEMP/rm-backup-transfer.json"
           test ! -f "$RUNNER_TEMP/rm-backup-transfer.token"

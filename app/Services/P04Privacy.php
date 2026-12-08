@@ -172,6 +172,7 @@ final class P04Privacy
         foreach ($this->ownershipConflicts($actor) as $scope) {
             yield ['kind'=>'ownership_review_required','scope'=>$scope];
         }
+        foreach (app(BackupPrivacy::class)->records($actor) as $record) yield $record;
         foreach (app(PersonalLibrary::class)->export($actor,$grant) as $record) yield ['kind'=>'library']+$record;
         foreach ($this->lists($actor)->select('id','is_public','created_at','updated_at')
             ->selectRaw('CAST(title AS BINARY) AS title, CAST(desc_md AS BINARY) AS description, CAST(desc_html AS BINARY) AS description_html')

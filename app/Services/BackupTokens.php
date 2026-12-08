@@ -63,7 +63,7 @@ final class BackupTokens
      * lock serializes authorization with profile rotation, revoke and grants.
      * last-used records an authorized response, not completion of streaming.
      */
-    public function download(?string $authorization, callable $deliver): Response
+    public function download(#[\SensitiveParameter] ?string $authorization, callable $deliver): Response
     {
         abort_unless(self::enabled(),403);
         $digest=self::bearerDigest($authorization);
@@ -85,7 +85,7 @@ final class BackupTokens
     }
 
     /** Only an exact 256-bit lowercase hex bearer is admitted to lookup. */
-    public static function bearerDigest(?string $authorization): ?string
+    public static function bearerDigest(#[\SensitiveParameter] ?string $authorization): ?string
     {
         if ($authorization===null || preg_match('/\A(?i:Bearer) ([a-f0-9]{64})\z/',$authorization,$parts)!==1) return null;
         return hash('sha256',$parts[1]);

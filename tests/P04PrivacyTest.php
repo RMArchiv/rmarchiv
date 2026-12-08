@@ -376,6 +376,10 @@ final class P04PrivacyTest extends TestCase
         $ownSave=ArchiveFixtures::savegame($a,$game['file'],3);
         $foreignSave=ArchiveFixtures::savegame($b,$game['file'],3);
         DB::table('sessions')->insert(['id'=>'ci-account-erasure-session','user_id'=>$a->id,'payload'=>'synthetic','last_activity'=>1]);
+        ArchiveFixtures::backupToken($a);
+        $foreignToken=ArchiveFixtures::backupToken($b);
+        $foreignHash=hash('sha256',$foreignToken);
+        unset($foreignToken);
         $audit1=DB::table('backup_permission_audit')->insertGetId(['actor_id'=>$b->id,'target_user_id'=>$a->id,'granted'=>true,'created_at'=>now()]);
         $audit2=DB::table('backup_permission_audit')->insertGetId(['actor_id'=>$a->id,'target_user_id'=>$b->id,'granted'=>false,'created_at'=>now()]);
         $audit3=DB::table('backup_permission_audit')->insertGetId(['actor_id'=>$b->id,'target_user_id'=>$b->id,'granted'=>true,'created_at'=>now()]);
@@ -384,6 +388,10 @@ final class P04PrivacyTest extends TestCase
         $this->assertDatabaseHas('backup_permission_audit',['id'=>$audit1,'actor_id'=>$b->id,'target_user_id'=>null,'granted'=>1]);
         $this->assertDatabaseHas('backup_permission_audit',['id'=>$audit2,'actor_id'=>null,'target_user_id'=>$b->id,'granted'=>0]);
         $this->assertDatabaseHas('backup_permission_audit',['id'=>$audit3,'actor_id'=>$b->id,'target_user_id'=>$b->id,'granted'=>1]);
+        $this->assertDatabaseMissing('backup_permission_audit',['actor_id'=>$a->id]);
+        $this->assertDatabaseMissing('backup_permission_audit',['target_user_id'=>$a->id]);
+        $this->assertDatabaseMissing('permission_user',['user_id'=>$a->id]);
+        $this->assertTrue(hash_equals($foreignHash,$b->fresh()->backup_token_hash));
         foreach (['user_settings','user_role_user','sessions','user_game_states','user_manual_playtimes','play_sessions',
             'playtime_generations','playtime_community_consents','user_lists','games_savegames','content_attachments'] as $table) {
             $this->assertDatabaseMissing($table,['user_id'=>$a->id]);

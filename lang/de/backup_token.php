@@ -18,4 +18,5 @@ return [
     'revoke' => 'Token widerrufen',
     'failed' => 'Der Vorgang konnte nicht ausgeführt werden.',
     'back' => 'Zu den Benutzereinstellungen',
+    'privacy_scope' => 'Die Auskunft umfasst auch eigene Backup-Berechtigungsereignisse und Token-Zeitstempel, aber keine geheimen Werte oder fremden Identitäten. Das Löschen der Bibliotheksdaten löscht keine Sicherheitsprotokolle und widerruft keinen Backup-Token.',
 ];

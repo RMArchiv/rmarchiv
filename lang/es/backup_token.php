@@ -18,4 +18,5 @@ return [
     'revoke' => 'Revocar token',
     'failed' => 'No se pudo completar la operación.',
     'back' => 'Volver a los ajustes de usuario',
+    'privacy_scope' => 'La exportación también incluye tus eventos de permisos de copia de seguridad y las fechas del token, pero no valores secretos ni identidades ajenas. Borrar los datos de la biblioteca no elimina los eventos de auditoría de seguridad ni revoca el token.',
 ];

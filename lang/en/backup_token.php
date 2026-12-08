@@ -18,4 +18,5 @@ return [
     'revoke' => 'Revoke token',
     'failed' => 'The operation could not be completed.',
     'back' => 'Back to user settings',
+    'privacy_scope' => 'The export also includes your Backup permission events and token timestamps, but no secret values or other account identities. Erasing library data does not delete security audit events or revoke a Backup token.',
 ];
