@@ -650,3 +650,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - [#744](https://github.com/RMArchiv/rmarchiv/issues/744) — P01-04.04 / #452: two unavailable canonical historical ZIP originals from #742 census.
 
 - [#745](https://github.com/RMArchiv/rmarchiv/issues/745) — separate P01-04 privacy-boundary review of legacy missing-file diagnostic (code finding only, exposure not established).
+
+- [#746](https://github.com/RMArchiv/rmarchiv/issues/746) — separate P01-04 broader aggregate canonical availability finding from #745 (read-only classification, no confirmed loss).

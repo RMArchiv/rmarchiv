@@ -48,6 +48,13 @@ return [
 
     'disks' => [
 
+        'missing_archive_reports' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/missing-archive-reports'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         'rar_candidates' => [
             'driver' => 'local',
             'root' => storage_path('app/private/rar-candidates'),

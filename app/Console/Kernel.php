@@ -77,7 +77,8 @@ class Kernel extends ConsoleKernel
             $schedule->command('archive:recurring-fixity')->everyFiveMinutes()->timezone('UTC');
         }
         $schedule->command('ban:delete-expired')->everyMinute();
-        $schedule->command('debug:missingfiles')->everyFiveMinutes();
+        $schedule->command('debug:missingfiles')->hourly()->withoutOverlapping(60);
+        $schedule->command('debug:missingfiles --prune-only')->everyFiveMinutes()->withoutOverlapping(5);
         if (config('playtime.maintenance_enabled') === true) {
             $schedule->command('playtime:expire')->everyMinute()->withoutOverlapping(5);
         }

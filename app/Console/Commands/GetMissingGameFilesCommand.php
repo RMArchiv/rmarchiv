@@ -2,62 +2,24 @@
 
 namespace App\Console\Commands;
 
-use Carbon\Carbon;
-use App\Models\Developer;
-use App\Models\GamesFile;
-use App\Models\GamesDeveloper;
+use App\Services\MissingArchiveReport;
 use Illuminate\Console\Command;
 
-class GetMissingGameFilesCommand extends Command
+final class GetMissingGameFilesCommand extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'debug:missingfiles';
+    protected $signature = 'debug:missingfiles {--prune-only : Remove expired private report without scanning}';
+    protected $description = 'Maintain a short-lived private aggregate archive availability report';
 
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Command description';
-
-    /**
-     * Create a new command instance.
-     */
-    public function __construct()
+    public function handle(MissingArchiveReport $report): int
     {
-        parent::__construct();
-    }
-
-    /**
-     * Execute the console command.
-     *
-     * @return mixed
-     */
-    public function handle()
-    {
-        $gf = GamesFile::all();
-        $i = 0;
-
-        $doc_root = './public';
-        echo $doc_root;
-
-        $content = 'Missing Gamefiles:'.PHP_EOL;
-        $content .= 'Created at: '.Carbon::now()->toDateTimeString().PHP_EOL;
-        $content .= '----------------------------------------------------------------'.PHP_EOL;
-        $content .= 'No., Title, Subtitle, Developer, Engine, RMAGameID, Version, Uploader'.PHP_EOL;
-
-        foreach ($gf as $g) {
-            $filepath = storage_path('app/public/'.$g->filename);
-            if (! file_exists($filepath)) {
-                $i += 1;
-                $content .= $i.' - '.$g->game->title.' - '.$g->game->subtitle.' - '.$g->game_id.' - '.$g->game->maker->short.' - '.$g->filename.' - '.$g->release_version.' - '.$g->user->name.PHP_EOL;
-            }
+        try {
+            $result = $report->run((bool) $this->option('prune-only'));
+            $this->line(json_encode($result, JSON_THROW_ON_ERROR));
+            return self::SUCCESS;
+        } catch (\Throwable) {
+            // Do not emit database values, paths or exceptions.
+            $this->error('Private archive availability report could not be maintained.');
+            return self::FAILURE;
         }
-
-        file_put_contents($doc_root.'/missfiles.txt', $content);
     }
 }
