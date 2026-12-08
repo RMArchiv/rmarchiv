@@ -229,6 +229,7 @@ jobs:
       - run: node --check scripts/dev-mv-live-browser.cjs
       - run: node --check scripts/dev-privacy-delivery-browser.cjs
       - run: node --test tests/js/playtime-client.test.js tests/js/year-share.test.js tests/js/dev-mv-ingress-logs.test.cjs
+      - run: node --test tests/js/dev-backup-transfer.test.cjs
       - run: npm run build
       - name: Compile and lint Blade views
         shell: bash
