@@ -157,6 +157,43 @@ final class RestrictedPrivacyDeliveryTest extends TestCase
         $this->assertTrue($this->a->refresh()->isBanned());
     }
 
+    public function test_final_claim_fencing_distinguishes_same_second_reissuance_and_minimizes_state(): void
+    {
+        $this->freezeTime();
+        $store=app(PrivacyDeliveryStore::class);$id=(int)$this->a->id;
+        $first=$this->issue();
+        $store->login($id,$first['code'],'first-session');
+        $oldClaim=$store->claim($id,'first-session');
+
+        // Identical account, operator, case, generation, journal and expiry.
+        $second=$this->issue();
+        $this->assertSame($first['expires'],$second['expires']);
+        $store->login($id,$second['code'],'second-session');
+        $newClaim=$store->claim($id,'second-session');
+        $this->assertNotSame($oldClaim['issuance'],$newClaim['issuance']);
+        $this->refuse(fn()=>$store->checkClaim($oldClaim,$id));
+        $this->assertFalse($store->finish($oldClaim,$id));
+        $this->assertSame($id,(int)$store->checkClaim($newClaim,$id)->id);
+        $this->assertTrue($store->finish($newClaim,$id));
+        $this->assertFalse($store->finish($newClaim,$id));
+
+        $third=$this->issue();
+        $store->login($id,$third['code'],'third-session');
+        $revoked=$store->claim($id,'third-session');
+        $this->actingAs($this->owner);
+        $store->revoke($this->owner,$id);
+        Auth::logout();
+        $this->assertFalse($store->finish($revoked,$id));
+
+        $fourth=$this->issue();
+        $store->login($id,$fourth['code'],'fourth-session');
+        $expired=$store->claim($id,'fourth-session');
+        $this->travel(PrivacyDeliveryStore::TTL)->seconds();
+        $this->assertFalse($store->finish($expired,$id));
+        $this->refuse(fn()=>$store->checkClaim($expired,$id));
+        $this->travelBack();
+    }
+
     public function test_failed_export_consumes_and_normal_suspended_guard_is_unchanged(): void
     {
         $id=(int)$this->a->id;

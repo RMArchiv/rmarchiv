@@ -41,7 +41,8 @@ async function go(page,path,status=200){
 function privateHeaders(r){
  assert.ok((r.headers()['cache-control']??'').includes('no-store'));
  assert.equal(r.headers()['referrer-policy'],'no-referrer');
- assert.equal(r.headers()['x-frame-options'],'DENY');
+ // DEV ingress supplies SAMEORIGIN; the enforced CSP still forbids all framing.
+ assert.ok(['DENY','SAMEORIGIN'].includes(r.headers()['x-frame-options']));
  assert.ok((r.headers()['content-security-policy']??'').includes("frame-ancestors 'none'"));
 }
 async function layout(page,locale,selector){
@@ -60,11 +61,11 @@ async function layout(page,locale,selector){
  }
 }
 async function ownerLogin(page,c){
- await go(page,'/login');
- await page.locator('#email').fill(c.email??c.username??c.login);
+ stage+=' page';await go(page,'/login');
+ stage+=' form';await page.locator('#email').fill(c.email??c.username??c.login);
  await page.locator('#password').fill(c.password);
- await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('.rm-auth-form button[type=submit]').click()]);
- assert.equal((await page.locator('#rm-account-menu .rm-account-name').innerText()).trim(),'RMArchiv-QA');
+ stage+=' submit';await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('.rm-auth-form button[type=submit]').click()]);
+ stage+=' identity';assert.equal((await page.locator('#rm-account-menu .rm-account-name').innerText()).trim(),'RMArchiv-QA');
 }
 async function setLocale(page,locale){
  await go(page,'/user_settings');
@@ -76,12 +77,15 @@ async function setLocale(page,locale){
 async function post(page,path,values,csrf=true){
  const token=csrf?await page.locator('input[name="_token"]').first().inputValue():'';
  if(token)secrets.add(token);
- return page.evaluate(async({path,values,token})=>{
-  const body=new URLSearchParams(values);
-  if(token)body.set('_token',token);
-  const r=await fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'manual',body});
-  return {status:r.status,cache:r.headers.get('cache-control')};
- },{path,values,token});
+ // Use actual same-origin form navigation; the privacy CSP denies fetch.
+ const [r]=await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.evaluate(({path,values,token})=>{
+  const form=document.createElement('form');form.method='POST';form.action=path;
+  for(const [name,value] of Object.entries(token?{...values,_token:token}:values)){
+   const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;form.append(input);
+  }
+  document.body.append(form);form.submit();
+ },{path,values,token})]);
+ return {status:r.status()};
 }
 (async()=>{
  let before;
@@ -92,10 +96,10 @@ async function post(page,path,values,csrf=true){
   browser=await launchReadyChromium(chromium,{args:['--host-resolver-rules=MAP dev.rmarchiv.de '+ip+', MAP * ~NOTFOUND','--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=dev.rmarchiv.de;<-loopback>']});
   for(const locale of matrix){
    const owner=await context(locale),guest=await context(locale);
-   let op,original=null,changed=false;
+   let op,original=null,changed=false,authenticated=false,pendingId=null;
    try{
     op=await owner.newPage();
-    stage='owner login '+locale;await ownerLogin(op,c);
+    stage='owner login '+locale;await ownerLogin(op,c);authenticated=true;
     stage='owner locale '+locale;await go(op,'/user_settings');
     const selected=op.locator('#language option[selected]');
     if(await selected.count()===1){
@@ -115,6 +119,7 @@ async function post(page,path,values,csrf=true){
     await op.locator('[data-privacy-issue] input[name=verified]').check();
     await op.locator('#issue-password').fill(c.password);
     secrets.add(await op.locator('[data-privacy-issue] input[name=_token]').inputValue());
+    pendingId=id; // A lost response can still have created a grant.
     const [issued]=await Promise.all([op.waitForNavigation({waitUntil:'domcontentloaded'}),op.locator('[data-privacy-issue] button').click()]);
     assert.equal(issued.status(),200);privateHeaders(issued);control('/privacy-delivery/operator/issue',200);
     assert.ok(await op.locator('[data-privacy-issued]').isVisible());
@@ -148,8 +153,9 @@ async function post(page,path,values,csrf=true){
     await layout(page,locale,'[data-privacy-download]');
     stage='normal rights denied '+locale;
     for(const path of ['/library/privacy/all','/user_settings','/privacy-delivery/operator']){
-     const response=await guest.request.get(origin+path,{maxRedirects:0});
-     assert.ok([302,403].includes(response.status()));negative++;
+     const response=await page.goto(origin+path,{waitUntil:'domcontentloaded'});
+     assert.ok(response.status()===403||(response.status()===200&&new URL(page.url()).pathname==='/login'));negative++;
+     await go(page,'/privacy-delivery/download');
     }
     stage='actual download '+locale;
     secrets.add(await page.locator('[data-privacy-download] input[name=_token]').inputValue());
@@ -166,7 +172,7 @@ async function post(page,path,values,csrf=true){
     assert.ok(records.some(row=>row.kind==='library'&&row.note==='RMArchiv-QA-TEST-privacy-note-'+own+'-734'));
     assert.ok(!data.includes('RMArchiv-QA-TEST-privacy-note-'+foreign+'-734'));
     assert.ok(records.some(row=>row.kind==='manual'&&row.seconds===(own==='a'?101:102)));
-    control('/privacy-delivery/download',200);flows++;
+    control('/privacy-delivery/download',200);flows++;pendingId=null;
     stage='replay denied '+locale;
     await go(page,'/privacy-delivery');
     if(locale==='de'){
@@ -174,14 +180,27 @@ async function post(page,path,values,csrf=true){
      assert.ok([403,422].includes((await post(page,'/privacy-delivery/download',{})).status));negative++;
     }
    }finally{
-    if(op){
-     if(changed)await setLocale(op,original);
-     // POST logout from the normal web session, never the restricted session.
-     await go(op,'/');
-     const form=op.locator('form[action$="/logout"]');
-     if(await form.count())await Promise.all([op.waitForNavigation({waitUntil:'domcontentloaded'}),form.evaluate(f=>f.requestSubmit())]);
+    if(op&&authenticated){
+     if(pendingId!==null){
+      try{
+       await go(op,'/privacy-delivery/operator');
+       await op.locator('#revoke-subject').fill(String(pendingId));
+       await op.locator('#revoke-password').fill(c.password);
+       secrets.add(await op.locator('[data-privacy-revoke] input[name=_token]').inputValue());
+       const [revoked]=await Promise.all([op.waitForNavigation({waitUntil:'domcontentloaded'}),op.locator('[data-privacy-revoke] button').click()]);
+       assert.equal(revoked.status(),200);privateHeaders(revoked);
+       control('/privacy-delivery/operator/revoke',200);
+      }catch(_){console.error('QA pending grant revocation failed');process.exitCode=1;}
+     }
+     try{if(changed)await setLocale(op,original);}catch(_){console.error('QA locale restoration failed');process.exitCode=1;}
+     try{
+      // POST logout from the normal web session, never the restricted session.
+      await go(op,'/');
+      const form=op.locator('form[action$="/logout"]');
+      if(await form.count())await Promise.all([op.waitForNavigation({waitUntil:'domcontentloaded'}),form.evaluate(f=>f.requestSubmit())]);
+     }catch(_){console.error('QA logout failed');process.exitCode=1;}
     }
-    await guest.close();await owner.close();
+    for(const ctx of [guest,owner])try{await ctx.close();}catch(_){console.error('QA browser context cleanup failed');process.exitCode=1;}
    }
   }
   assert.equal(flows,matrix.length);assert.equal(layouts,16*matrix.length);
@@ -194,6 +213,6 @@ async function post(page,path,values,csrf=true){
   }
   console.log(JSON.stringify({layouts,flows,negative,actualDownload:true,noNormalAuth:true,
    audit:audit?{pass:audit.pass,logSources:Object.keys(audit.counters).length,controls:audit.controls}:null}));
- }catch(error){console.error('Privacy delivery FAIL '+stage+' '+error.name);process.exitCode=1;}
+ }catch(error){const diagnostic=String(error.message).match(/net::ERR_[A-Z_]+|HTTP [0-9]{3}/)?.[0]??'';const line=String(error.stack).match(/dev-privacy-delivery-browser\.cjs:(\d+):\d+/)?.[1]??'';console.error('Privacy delivery FAIL '+stage+' '+error.name+' '+diagnostic+' line '+line);process.exitCode=1;}
  finally{if(browser)await browser.close();}
 })();

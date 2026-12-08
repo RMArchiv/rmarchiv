@@ -160,7 +160,9 @@ final class PrivacyDeliveryStore
         abort_unless((int)$actor->id!==(int)$issuer->id && hash_equals($actor->name,$verifiedName),403);
         $code=bin2hex(random_bytes(32));
         $expires=now()->timestamp+self::TTL;
-        $row=['subject'=>$id,'identity'=>$this->identity($actor),'generation'=>app(PlaytimeGeneration::class)->current($actor),
+        // Keep an independent issuance identity through the claim. Two grants
+        // for the same case in the same second must never compare equal.
+        $row=['issuance'=>bin2hex(random_bytes(32)),'subject'=>$id,'identity'=>$this->identity($actor),'generation'=>app(PlaytimeGeneration::class)->current($actor),
             'journal'=>$this->journalHead(),'expires'=>$expires,'state'=>'issued','code'=>hash('sha256',$code),
             'session'=>null,'case'=>$case,'method'=>$method,'issuer'=>(int)$issuer->id,
             'issuer_identity'=>$this->identity($issuer)];
@@ -177,7 +179,8 @@ final class PrivacyDeliveryStore
 
     private function valid(?array $row,int $id,string $state): User
     {
-        abort_unless(is_array($row) && ($row['subject']??null)===$id && ($row['state']??null)===$state
+        abort_unless(is_array($row) && is_string($row['issuance']??null)
+            && preg_match('/\A[a-f0-9]{64}\z/',$row['issuance']) && ($row['subject']??null)===$id && ($row['state']??null)===$state
             && is_int($row['expires']??null) && $row['expires']>now()->timestamp
             && $row['expires']<=now()->timestamp+self::TTL,403);
         abort_unless(is_int($row['issuer']??null) && is_string($row['issuer_identity']??null),403);
