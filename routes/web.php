@@ -61,6 +61,11 @@ Route::prefix('privacy-delivery')->group(function () {
 });
 //Benutzereinstellungen
 Route::get('user_settings', 'UserSettingsController@index')->middleware('auth')->name('user-settings');
+Route::prefix('user_settings/backup')->middleware('auth')->group(function () {
+    Route::get('/', 'BackupTokenController@show')->middleware('throttle:30,1,backup-token-read')->name('backup-token.show');
+    Route::post('rotate', 'BackupTokenController@rotate')->middleware('throttle:6,1,backup-token-rotate')->name('backup-token.rotate');
+    Route::post('revoke', 'BackupTokenController@revoke')->middleware('throttle:12,1,backup-token-revoke')->name('backup-token.revoke');
+});
 Route::post('user_settings/password', 'UserSettingsController@store_password')->middleware('auth');
 Route::post('user_settings/change/{setting}/{value}', 'UserSettingsController@change_setting')->middleware('auth');
 Route::post('user_settings/rowsperpage', 'UserSettingsController@store_rowsPerPage')->middleware('auth');

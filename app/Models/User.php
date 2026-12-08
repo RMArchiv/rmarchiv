@@ -137,6 +137,14 @@ class User extends Authenticatable implements BannableContract, LaratrustUser
     public static function boot()
     {
         parent::boot();
+        static::updating(function (User $user) {
+            // Both suspension and clearing a legacy suspension invalidate
+            // any old backup credential. Safe before the additive migration.
+            if ($user->isDirty('banned_at') && (array_key_exists('backup_token_hash',$user->getAttributes())
+                || \Illuminate\Support\Facades\Schema::hasColumn('users','backup_token_hash'))) {
+                $user->forceFill(\App\Services\BackupTokens::emptyMetadata());
+            }
+        });
     }
 
     public function games()

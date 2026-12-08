@@ -45,7 +45,7 @@ class Handler extends ExceptionHandler
     {
         // Restricted delivery may carry an access code or operator password.
         // Never send request context or exception arguments to log/APM sinks.
-        if (app()->bound('request') && request()->is('privacy-delivery','privacy-delivery/*')) return;
+        if (app()->bound('request') && request()->is('privacy-delivery','privacy-delivery/*','user_settings/backup','user_settings/backup/*')) return;
         parent::report($exception);
     }
 
@@ -59,6 +59,16 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $exception): SymfonyResponse
     {
+        if ($request->is('user_settings/backup','user_settings/backup/*')) {
+            $status=$exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
+                ? $exception->getStatusCode() : 503;
+            if ($exception instanceof \Illuminate\Session\TokenMismatchException) $status=419;
+            if ($exception instanceof AuthenticationException || $exception instanceof \Illuminate\Auth\Access\AuthorizationException) $status=403;
+            if ($exception instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) $status=404;
+            return \App\Http\Middleware\PrivacyDeliveryHeaders::apply(
+                response()->view('auth.backup-token',['stage'=>'failed'],$status)
+            );
+        }
         if ($request->is('privacy-delivery','privacy-delivery/*')) {
             // No debug traces, reflected input, old form values, or generic
             // authentication redirects for this narrowly scoped surface.

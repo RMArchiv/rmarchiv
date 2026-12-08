@@ -12,6 +12,9 @@
             <a href="#settings-home">{{ __('app.indexpage_widget_settings') }}</a>
             <a href="#settings-password">{{ __('app.change_password') }}</a>
             <a href="#settings-username">{{ __('app.change_username') }}</a>
+            @if(\App\Services\BackupTokens::enabled() && app(\App\Services\BackupPermission::class)->allows(Auth::user()))
+                <a href="{{ route('backup-token.show') }}" data-backup-token-link>{{ __('backup_token.title') }}</a>
+            @endif
         </nav>
         <div class="rm-settings-grid">
         <section class="rm-settings-panel" id="settings-visibility">

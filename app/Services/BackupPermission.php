@@ -42,9 +42,7 @@ final class BackupPermission
         abort_unless(DB::transactionLevel()>0 && $this->canManage($actor),403);
         // Clear all credential metadata on both edges. A later grant never
         // revives a revoked credential. No actual token issuance in this slice.
-        DB::table('users')->where('id',$target->id)->update([
-            'backup_token_hash'=>null,'backup_token_created_at'=>null,'backup_token_last_used_at'=>null,
-        ]);
+        DB::table('users')->where('id',$target->id)->update(BackupTokens::emptyMetadata());
         DB::table('backup_permission_audit')->insert([
             'actor_id'=>$actor->id,'target_user_id'=>$target->id,'granted'=>$after,'created_at'=>now(),
         ]);

@@ -26,7 +26,12 @@ final class PrivacyDeliveryHeaders
 
     public function handle(Request $request,Closure $next): Response
     {
+        $backup=$request->is('user_settings/backup','user_settings/backup/*');
+        if ($backup) {
+            \Debugbar::disable();
+            \Laravel\Nightwatch\Facades\Nightwatch::dontSample();
+        }
         $response=$next($request);
-        return $request->is('privacy-delivery','privacy-delivery/*')?self::apply($response):$response;
+        return ($backup || $request->is('privacy-delivery','privacy-delivery/*'))?self::apply($response):$response;
     }
 }
