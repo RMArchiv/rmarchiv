@@ -646,3 +646,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - [#742](https://github.com/RMArchiv/rmarchiv/issues/742) — P01-04.04 / #452: bounded read-only ZIP archive and member budget assessment.
 
 - [#743](https://github.com/RMArchiv/rmarchiv/issues/743) — P01-04.04 / #452: historical ZIP oversized member finding from #742 census.
+
+- [#744](https://github.com/RMArchiv/rmarchiv/issues/744) — P01-04.04 / #452: two unavailable canonical historical ZIP originals from #742 census.

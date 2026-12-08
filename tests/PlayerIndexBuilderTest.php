@@ -94,7 +94,11 @@ final class PlayerIndexBuilderTest extends TestCase
         $disk->put($path,'not a ZIP');
         $this->assertSame(1, Artisan::call('player:assess-zip-budget',$options));
         $this->assertSame(1,json_decode(Artisan::output(),true)['invalid_metadata']);
-        $this->artisan('player:assess-zip-budget',['--limit'=>'4'])->assertExitCode(1);
+        $this->artisan('player:assess-zip-budget',['--limit'=>'101'])->assertExitCode(1);
+        $this->assertSame(0, Artisan::call('player:assess-zip-budget',['--count'=>true,'--after'=>(string) $game['file'],'--limit'=>'100']));
+        $count = json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame(1,$count['total']);
+        $this->assertSame(0,$count['remaining']);
         $handle = fopen($disk->path($path),'r+');
         $this->assertTrue(ftruncate($handle,PlayerZipLimits::MAX_ARCHIVE_BYTES+1));
         fclose($handle);

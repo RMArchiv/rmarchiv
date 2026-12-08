@@ -10,7 +10,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class PlayerAssessZipBudget extends Command
 {
-    protected $signature = 'player:assess-zip-budget {--after=0 : Exclusive gamefile ID cursor} {--limit=1 : At most three indexed ZIP versions}';
+    protected $signature = 'player:assess-zip-budget {--after=0 : Exclusive gamefile ID cursor} {--limit=1 : At most 100 indexed ZIP versions} {--count : Count eligible versions without opening archives}';
     protected $description = 'Read-only bounded ZIP metadata budget assessment, aggregate output only';
 
     public function handle(ArchiveDownload $archive, PlayerZipBudget $budget): int
@@ -18,14 +18,20 @@ final class PlayerAssessZipBudget extends Command
         $after = (string) $this->option('after');
         $limit = (string) $this->option('limit');
         if (!preg_match('/\A(?:0|[1-9][0-9]{0,9})\z/', $after) || (int) $after > 4294967295
-            || !preg_match('/\A[1-3]\z/', $limit)) {
-            $this->error('Specify a valid cursor and page size of 1–3.');
+            || !preg_match('/\A(?:[1-9]|[1-9][0-9]|100)\z/', $limit)) {
+            $this->error('Specify a valid cursor and page size of 1–100.');
             return self::FAILURE;
         }
-        $files = GamesFile::where('id', '>', (int) $after)->where('extension', 'zip')->where('forbidden', 0)
+        $eligible = GamesFile::where('extension', 'zip')->where('forbidden', 0)
             ->whereHas('game', fn ($query) => $query->whereIn('maker_id', [2,3,6,9,11])
                 ->where('is_banned', 0)->where('nsfw', 0)->where('internal_qa', 0))
-            ->whereHas('playerIndex')->orderBy('id')->limit((int) $limit + 1)->get(['id','filename']);
+            ->whereHas('playerIndex');
+        if ($this->option('count')) {
+            $this->line(json_encode(['total'=>(clone $eligible)->count(),
+                'remaining'=>(clone $eligible)->where('id', '>', (int) $after)->count()], JSON_THROW_ON_ERROR));
+            return self::SUCCESS;
+        }
+        $files = $eligible->where('id', '>', (int) $after)->orderBy('id')->limit((int) $limit + 1)->get(['id','filename']);
         $receipt = ['selected'=>min($files->count(), (int) $limit), 'checked'=>0,
             'within_budget'=>0, 'complete_metadata'=>0, 'unavailable'=>0,
             'archive_limit'=>0, 'runtime_entry_limit'=>0, 'index_entry_limit'=>0,
