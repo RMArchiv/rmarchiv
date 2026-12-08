@@ -7,7 +7,7 @@ use ZipArchive;
 /** Metadata-only observations; never extract or read member contents. */
 final class PlayerZipBudget
 {
-    public function inspect(string $path): array
+    public function inspect(string $path, ?callable $oversized = null): array
     {
         clearstatcache(true, $path);
         $size = @filesize($path);
@@ -42,9 +42,13 @@ final class PlayerZipBudget
                 $result['invalid_metadata'] = true;
                 return $result;
             }
-            $sizes = (function () use ($zip) {
+            $sizes = (function () use ($zip, $oversized) {
                 for ($i = 0; $i < $zip->numFiles; $i++) {
                     $stat = $zip->statIndex($i);
+                    if ($oversized !== null && is_array($stat) && is_int($stat['size'] ?? null)
+                        && $stat['size'] > PlayerZipLimits::MAX_MEMBER_BYTES) {
+                        $oversized($stat['name']);
+                    }
                     yield is_array($stat) ? ($stat['size'] ?? null) : null;
                 }
             })();

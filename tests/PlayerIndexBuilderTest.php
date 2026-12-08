@@ -88,6 +88,21 @@ final class PlayerIndexBuilderTest extends TestCase
         $this->assertSame(1,$receipt['oversized_members']);
         $this->assertSame(PlayerZipLimits::MAX_MEMBER_BYTES+1,$receipt['max_member_bytes']);
         $this->assertSame(1,$receipt['complete_metadata']);
+        $this->assertSame(1, Artisan::call('player:assess-zip-budget',$options+['--references'=>true]));
+        $refs = json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR)['references'];
+        $this->assertSame(1,$refs['no_known_reference']);
+        $this->assertSame(0,$refs['exact_index_member']);
+        $largeIndex = DB::table('player_indexjson')->insertGetId([
+            'gamefile_id'=>$game['file'],'key'=>'legacy-large','value'=>'legacy-large','filename'=>'large.bin',
+        ]);
+        $this->assertSame(1, Artisan::call('player:assess-zip-budget',$options+['--references'=>true]));
+        $refs = json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR)['references'];
+        $this->assertSame(1,$refs['oversized_classified']);
+        $this->assertSame(1,$refs['exact_index_member']);
+        $this->assertSame(0,$refs['canonical_index_member']);
+        $this->assertSame(0,$refs['no_known_reference']);
+        $this->assertStringNotContainsString('large.bin', Artisan::output());
+        $this->assertDatabaseHas('player_indexjson',['id'=>$largeIndex,'filename'=>'large.bin']);
         $this->assertSame($before,$disk->get($path));
         $this->assertDatabaseHas('player_indexjson',['id'=>$index,'filename'=>'fixture.bin']);
 
@@ -107,6 +122,42 @@ final class PlayerIndexBuilderTest extends TestCase
         $this->assertSame(1,$receipt['archive_limit']);
         $this->assertSame(0,$receipt['complete_metadata']);
         $this->assertSame(0,$receipt['invalid_metadata']);
+    }
+
+    public function test_oversized_reference_classifier_distinguishes_exact_canonical_and_mv_candidates(): void
+    {
+        [$user,$game] = $this->fixture($this->members());
+        $file = \App\Models\GamesFile::findOrFail($game['file']);
+        DB::table('player_indexjson')->insert([
+            'gamefile_id'=>$file->id,'key'=>'music\\/large','value'=>'music\\/large.ogg','filename'=>'Game/Music/Large.ogg',
+        ]);
+        $hash = DB::table('player_file_hashes')->insertGetId([
+            'filehash'=>sha1('synthetic hash fixture'),'supported'=>0,'description'=>'Synthetic metadata only',
+        ]);
+        DB::table('player_file_gamefile_rel')->insert([
+            'gamefile_id'=>$file->id,'file_hash_id'=>$hash,'orig_filename'=>'music\\/large',
+        ]);
+        $classifier = app(\App\Services\PlayerOversizedReferences::class);
+        $refs = $classifier->inspect($file,['Game/Music/Large.ogg','Game/Music/LARGE.ogg','../outside']);
+        $this->assertSame(3,$refs['oversized_classified']);
+        $this->assertSame(1,$refs['exact_index_member']);
+        $this->assertSame(1,$refs['canonical_index_member']);
+        $this->assertSame(1,$refs['hash_mapping_candidate']);
+        $this->assertSame(1,$refs['no_known_reference']);
+        $this->assertSame(1,$refs['invalid_member_path']);
+        DB::table('makers')->insertOrIgnore([
+            'id'=>6,'title'=>'Synthetic MV','short'=>'fixture','website_url'=>'',
+            'user_id'=>$user->id,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        DB::table('games')->where('id',$game['game'])->update(['maker_id'=>6]);
+        DB::table('player_indexjson')->where('gamefile_id',$file->id)->update([
+            'key'=>'www','value'=>'Game/www/','filename'=>'Game/www/',
+        ]);
+        $refs = $classifier->inspect($file,['Game/www/audio/large.ogg','Game/www/other.exe',
+            'Game/www/js/plugins/OrangeMouseData.js','Game/outside.ogg']);
+        $this->assertSame(1,$refs['mv_resource_candidate']);
+        $this->assertSame(1,$refs['mv_legacy_only_candidate']);
+        $this->assertSame(2,$refs['no_known_reference']);
     }
 
     public function test_zip_budget_expanded_sum_saturates_and_rejects_invalid_sizes(): void

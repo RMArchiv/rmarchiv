@@ -5,15 +5,16 @@ namespace App\Console\Commands;
 use App\Models\GamesFile;
 use App\Services\ArchiveDownload;
 use App\Services\PlayerZipBudget;
+use App\Services\PlayerOversizedReferences;
 use Illuminate\Console\Command;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class PlayerAssessZipBudget extends Command
 {
-    protected $signature = 'player:assess-zip-budget {--after=0 : Exclusive gamefile ID cursor} {--limit=1 : At most 100 indexed ZIP versions} {--count : Count eligible versions without opening archives}';
+    protected $signature = 'player:assess-zip-budget {--after=0 : Exclusive gamefile ID cursor} {--limit=1 : At most 100 indexed ZIP versions} {--count : Count eligible versions without opening archives} {--references : Classify oversized member references without reading payloads}';
     protected $description = 'Read-only bounded ZIP metadata budget assessment, aggregate output only';
 
-    public function handle(ArchiveDownload $archive, PlayerZipBudget $budget): int
+    public function handle(ArchiveDownload $archive, PlayerZipBudget $budget, PlayerOversizedReferences $references): int
     {
         $after = (string) $this->option('after');
         $limit = (string) $this->option('limit');
@@ -39,9 +40,19 @@ final class PlayerAssessZipBudget extends Command
             'oversized_members'=>0, 'max_archive_bytes'=>0, 'max_entries'=>0,
             'max_member_bytes'=>0, 'max_expanded_bytes_capped'=>0,
             'next_after'=>(int) $after, 'has_more'=>$files->count() > (int) $limit];
+        if ($this->option('references')) {
+            $receipt['references'] = array_fill_keys(PlayerOversizedReferences::COUNTERS, 0);
+        }
         foreach ($files->take((int) $limit) as $file) {
             try {
-                $result = $budget->inspect($archive->path($file->filename, 'games'));
+                $members = [];
+                $collect = $this->option('references') ? function (string $name) use (&$members) { $members[] = $name; } : null;
+                $result = $budget->inspect($archive->path($file->filename, 'games'), $collect);
+                if ($collect !== null) {
+                    foreach ($references->inspect($file, $members) as $key => $count) {
+                        $receipt['references'][$key] += $count;
+                    }
+                }
                 $bad = !$result['complete'] || $result['oversized_members'] > 0;
                 foreach (['archive_limit','runtime_entry_limit','index_entry_limit','expanded_limit','invalid_metadata'] as $key) {
                     $receipt[$key] += (int) $result[$key];

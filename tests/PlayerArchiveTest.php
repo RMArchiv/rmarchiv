@@ -56,7 +56,11 @@ final class PlayerArchiveTest extends TestCase
         foreach (['../fixture', 'data/link', 'data/missing', '/data/fixture.bin', 'data\\fixture.bin', 'data/dos-directory.bin', 'data/dos-volume.bin', null] as $member) {
             $this->getJson($base.$index($member))->assertNotFound();
         }
-        $this->getJson($base.$index('data/large.bin'))->assertStatus(413);
+        $this->getJson($base.$index('data/large.bin'))->assertStatus(413)
+            ->assertHeader('X-RM-Player-Error','member-too-large')
+            ->assertHeader('Cache-Control','no-store, private')
+            ->assertJsonPath('message','Archive member exceeds the player size limit.')
+            ->assertDontSee('data/large.bin');
         $disk->put('rtp/fixture.png', 'rtp fixture');
         $this->get($base.'rtp/fixture.png')->assertOk()->assertDownload('fixture.png');
         symlink($disk->path('rtp/fixture.png'), $disk->path('rtp/link.png'));
@@ -72,6 +76,10 @@ final class PlayerArchiveTest extends TestCase
         $this->get($mv.'/css/fixture.css')->assertOk()->assertContent('/* fixture stylesheet */');
         $this->get($mv.'/play')->assertStatus(503)->assertDontSee('Synthetic MV index')->assertHeader('Cache-Control', 'no-store, private');
         $this->getJson($mv.'/missing.js')->assertNotFound();
+        DB::table('player_indexjson')->where('gamefile_id', $game['file'])->update(['value' => 'data/']);
+        $this->getJson($mv.'/large.bin')->assertStatus(413)
+            ->assertHeader('X-RM-Player-Error','member-too-large')
+            ->assertHeader('Cache-Control','no-store, private');
         DB::table('player_indexjson')->where('gamefile_id', $game['file'])->update(['value' => '../']);
         $this->getJson($mv.'/js/fixture.js')->assertNotFound();
         DB::table('player_indexjson')->where('gamefile_id', $game['file'])->update(['value' => 'www/']);

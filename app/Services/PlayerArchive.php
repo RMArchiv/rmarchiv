@@ -39,7 +39,8 @@ final class PlayerArchive
         $this->validateMember($member);
         $stat = $zip->statName($member);
         abort_unless(is_array($stat) && $stat['name'] === $member, 404);
-        abort_if($stat['size'] < 0 || $stat['size'] > PlayerZipLimits::MAX_MEMBER_BYTES, 413);
+        abort_if($stat['size'] < 0, 413);
+        $this->rejectOversizedMember($stat['size']);
         abort_unless(($stat['encryption_method'] ?? 0) === 0, 404);
         // Unix ZIP entries can encode symlinks, directories and devices.
         // Non-Unix creators have no portable Unix file-type information.
@@ -56,10 +57,19 @@ final class PlayerArchive
             fclose($stream);
         }
         abort_unless(is_string($data), 404);
-        abort_if(strlen($data) > PlayerZipLimits::MAX_MEMBER_BYTES, 413);
+        $this->rejectOversizedMember(strlen($data));
         abort_unless(strlen($data) === $stat['size']
             && hash_equals(sprintf('%08x', $stat['crc']), hash('crc32b', $data)), 404);
         return $data;
+    }
+
+    private function rejectOversizedMember(int $size): void
+    {
+        abort_if($size > PlayerZipLimits::MAX_MEMBER_BYTES, 413,
+            'Archive member exceeds the player size limit.', [
+                'X-RM-Player-Error' => 'member-too-large',
+                'Cache-Control' => 'private, no-store',
+            ]);
     }
 
     /** Reject explicit nonregular types consistently in runtime and indexing. */
