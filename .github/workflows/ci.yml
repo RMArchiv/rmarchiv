@@ -241,8 +241,8 @@ jobs:
             exit 1
           fi
           php artisan view:clear
-      - run: vendor/bin/phpunit
       - name: Isolated MariaDB playtime backup and restore erasure proof
+        shell: bash
         env:
           APP_URL: http://localhost
           APP_DEBUG: "false"
@@ -258,6 +258,7 @@ jobs:
           CI_MARIADB_ID: ${{ job.services.mariadb.id }}
         run: |
           # Only the disposable service for this job. Never a deployed DB or external backup.
+          set -euo pipefail
           test "$GITHUB_ACTIONS" = true
           test "$RMARCHIV_TEST_ISOLATED" = 1
           test "$DB_HOST" = 127.0.0.1
@@ -276,7 +277,30 @@ jobs:
           mkdir -m 700 "$native_journal" "$native_head"
           trap 'rm -f "$dir/empty.sql" "$dir/older.sql" "$dir/fixture.json" "$dir/current-checkpoint.json" "$dir/current-checkpoint.sha256" "$dir/suspension-checkpoint.json" "$dir/suspension-checkpoint.sha256" "$journal/current.journal" "$journal/truncated.journal" "$journal/partial.journal" "$journal/tampered.journal" "$head/key" "$head/head.json" "$head/head.json.next" "$dir/native-receipt.json" "$native_journal/current.journal" "$native_head/key" "$native_head/head.json" "$native_head/head.json.next" "$native_head/writer.lock"; rmdir "$dir" "$journal" "$head" "$native_journal" "$native_head"' EXIT
           php -l scripts/ci-playtime-restore.php
-          php scripts/ci-playtime-restore.php empty
+          run_restore_phase() {
+            local output
+            output=$(php "$1" "$2")
+            printf '%s\n' "$output"
+            grep -Fxq "$3" <<< "$output"
+          }
+          # Both entrypoints must fail closed after Laravel bootstrap; a PHP
+          # error printed with exit 0 is not a successful restore proof.
+          expect_restore_failure() {
+            local output
+            if output=$(php "$1" invalid-phase 2>&1); then
+              echo "Restore fixture exception did not propagate" >&2
+              exit 1
+            else
+              test "$?" -eq 1
+              printf '%s\n' "$output"
+              grep -Eq "^Restore fixture failed at ${1##*/}:[0-9]+$" <<< "$output"
+            fi
+          }
+          php -l scripts/ci-database-journal-restore.php
+          run_restore_phase scripts/ci-playtime-restore.php schema 'Isolated restore schema ready PASS.'
+          run_restore_phase scripts/ci-playtime-restore.php empty 'Isolated restore database empty PASS.'
+          expect_restore_failure scripts/ci-playtime-restore.php
+          expect_restore_failure scripts/ci-database-journal-restore.php
           dump_test_db() {
             docker exec -e MYSQL_PWD="$DB_PASSWORD" "$CI_MARIADB_ID" mariadb-dump --single-transaction --skip-lock-tables --hex-blob --no-tablespaces -u "$DB_USERNAME" "$DB_DATABASE"
           }
@@ -284,30 +308,30 @@ jobs:
             docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$CI_MARIADB_ID" mariadb -u "$DB_USERNAME" "$DB_DATABASE"
           }
           dump_test_db > "$dir/empty.sql"
-          php scripts/ci-playtime-restore.php prepare
+          run_restore_phase scripts/ci-playtime-restore.php prepare 'Disposable pre-erasure backup fixture ready.'
           dump_test_db > "$dir/older.sql"
-          php scripts/ci-playtime-restore.php erase
+          run_restore_phase scripts/ci-playtime-restore.php erase 'Actual erasure, account deletion, consent withdrawal, encrypted journal intent, retry, stale head, tamper and partial-record quarantine PASS.'
           # Actual older SQL restore, with independently retained current checkpoint.
           # No application web process is running in this step.
           import_test_db < "$dir/older.sql"
-          php scripts/ci-playtime-restore.php reconcile
+          run_restore_phase scripts/ci-playtime-restore.php reconcile 'Actual older MariaDB SQL restore: erased sessions, manual time and credit cascade absent, unrelated exact 15-second history retained, consent withdrawn, replay denied, invalid evidence atomic, suspension drift quarantined, promotion blocked PASS.'
           # Restore exact pre-fixture database before the same-DB journal proof.
           import_test_db < "$dir/empty.sql"
-          php scripts/ci-playtime-restore.php empty
+          run_restore_phase scripts/ci-playtime-restore.php empty 'Isolated restore database empty PASS.'
           dbjournal="$RUNNER_TEMP/rm-db-journal-restore"
           mkdir -m 700 "$dbjournal" "$dbjournal/storage" "$dbjournal/storage/images" "$dbjournal/current"
-          php -l scripts/ci-database-journal-restore.php
-          php scripts/ci-database-journal-restore.php prepare
+          run_restore_phase scripts/ci-database-journal-restore.php prepare 'Same-DB journal nonempty older backup fixture ready.'
           dump_test_db > "$dbjournal/older.sql"
           cp -a "$dbjournal/storage" "$dbjournal/older-storage"
-          php scripts/ci-database-journal-restore.php erase
+          run_restore_phase scripts/ci-database-journal-restore.php erase 'Actual playtime, P04, attachment and physical-account erasure journal committed; current encrypted journal retained separately.'
           import_test_db < "$dbjournal/older.sql"
           mv "$dbjournal/storage" "$dbjournal/erased-storage"
           mv "$dbjournal/older-storage" "$dbjournal/storage"
-          php scripts/ci-database-journal-restore.php reconcile
+          run_restore_phase scripts/ci-database-journal-restore.php reconcile 'Actual older DB and storage restored, exact current same-DB journal suffix reapplied, removed account absent, foreign history and files preserved, stale/tampered/unrelated/repeated evidence rejected PASS.'
           import_test_db < "$dir/empty.sql"
-          php scripts/ci-playtime-restore.php empty
+          run_restore_phase scripts/ci-playtime-restore.php empty 'Isolated restore database empty PASS.'
           rm -rf "$dbjournal"
+      - run: vendor/bin/phpunit
       - name: Build pinned redistributable B1 MV fixture
         run: |
           umask 077

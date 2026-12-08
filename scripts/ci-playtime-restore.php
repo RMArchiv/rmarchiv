@@ -11,7 +11,24 @@ if (getenv('GITHUB_ACTIONS')!=='true' || getenv('RMARCHIV_TEST_ISOLATED')!=='1'
     throw new RuntimeException('Only disposable CI may exercise the restore barrier.');
 }
 $app=require dirname(__DIR__).'/bootstrap/app.php';
+// The legacy application hard-codes database sessions and has no mail.default.
+// Use the same isolated configuration as the PHPUnit base class, only after
+// the disposable CI/environment guard above. Never change deployed config.
+$app->afterBootstrapping(\Illuminate\Foundation\Bootstrap\LoadConfiguration::class, static function ($app): void {
+    $app['config']->set([
+        'app.debug'=>false,'session.driver'=>'array','session.domain'=>null,
+        'cache.default'=>'array','mail.default'=>'array',
+        'mail.mailers.array'=>['transport'=>'array'],'scout.driver'=>'null',
+        'nightwatch.enabled'=>false,'debugbar.enabled'=>false,'oidc.enabled'=>false,
+    ]);
+});
 $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+// Laravel's console exception renderer can return exit status zero in a
+// standalone PHP entrypoint. Fail explicitly without exposing row values.
+set_exception_handler(static function (\Throwable $error): void {
+    fwrite(STDERR,'Restore fixture failed at '.basename($error->getFile()).':'.$error->getLine()."\n");
+    exit(1);
+});
 
 use App\Models\User;
 use App\Services\CommunityPlaytimeConsent;
@@ -150,7 +167,12 @@ $sessions=app(PlaySessions::class);
 $manual=app(ManualPlaytime::class);
 $consent=app(CommunityPlaytimeConsent::class);
 
-if ($mode==='empty') {
+if ($mode==='schema') {
+    // This mode is reached only after the disposable CI and DB identity guards.
+    ensureRestore(\Illuminate\Support\Facades\Artisan::call('migrate',['--force'=>true])===0,'Isolated schema migration failed.');
+    emptyRestore($tables);
+    echo "Isolated restore schema ready PASS.\n";
+} elseif ($mode==='empty') {
     emptyRestore($tables);
     echo "Isolated restore database empty PASS.\n";
 } elseif ($mode==='prepare') {

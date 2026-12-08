@@ -10,7 +10,24 @@ if (getenv('GITHUB_ACTIONS')!=='true'||getenv('RMARCHIV_TEST_ISOLATED')!=='1'
     ||!getenv('RUNNER_TEMP')) throw new RuntimeException('Disposable CI only.');
 
 $app=require dirname(__DIR__).'/bootstrap/app.php';
+// The legacy application hard-codes database sessions and has no mail.default.
+// Use the same isolated configuration as the PHPUnit base class, only after
+// the disposable CI/environment guard above. Never change deployed config.
+$app->afterBootstrapping(\Illuminate\Foundation\Bootstrap\LoadConfiguration::class, static function ($app): void {
+    $app['config']->set([
+        'app.debug'=>false,'session.driver'=>'array','session.domain'=>null,
+        'cache.default'=>'array','mail.default'=>'array',
+        'mail.mailers.array'=>['transport'=>'array'],'scout.driver'=>'null',
+        'nightwatch.enabled'=>false,'debugbar.enabled'=>false,'oidc.enabled'=>false,
+    ]);
+});
 $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+// Laravel's console exception renderer can return exit status zero in a
+// standalone PHP entrypoint. Fail explicitly without exposing row values.
+set_exception_handler(static function (\Throwable $error): void {
+    fwrite(STDERR,'Restore fixture failed at '.basename($error->getFile()).':'.$error->getLine()."\n");
+    exit(1);
+});
 
 use App\Services\DatabaseErasureJournal;
 use App\Services\DatabaseJournalSnapshot;

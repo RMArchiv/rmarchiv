@@ -632,3 +632,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #732/#735: same-DB Journal, retained-current export, exact authenticated ancestry and automatic synthetic quarantined replay. Code/CI/actual DEV proof required. #733: two-target R1 evidence. #734: S1 account-bound delivery. Parent issues open until acceptance.
 
 - #733 R1 two-target evidence and operator runbook, actual second host receipt remains with Marcel. #734 S1 identity protocol and isolated account-bound one-shot download proposal, actual restricted session needs explicit decision. #736 named DEV journal replay blocked at private provisioning by tool safety; no bypass. Parent #647/#652/#677 and #415 stay open.
+
+- #737 — Restore CI false positive: full log exceptions despite green conclusions; require exit failure and exact positive phase receipts for both isolated restore entrypoints. Prior restore receipts not accepted, new CI required. Parents #732/#677/#415 remain open.
