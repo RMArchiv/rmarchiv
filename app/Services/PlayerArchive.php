@@ -11,8 +11,6 @@ use ZipArchive;
  */
 final class PlayerArchive
 {
-    private const MAX_MEMBER_BYTES = 64 * 1024 * 1024;
-
     public function __construct(private ArchiveDownload $archive, private PlayerReadCapacity $capacity)
     {
     }
@@ -21,13 +19,13 @@ final class PlayerArchive
     {
         $this->validateMember($member);
         $path = $this->archive->path($archivePath, 'games');
-        abort_if(filesize($path) > StagedUpload::MAX_GAME_BYTES, 413);
+        abort_if(filesize($path) > PlayerZipLimits::MAX_ARCHIVE_BYTES, 413);
         return $this->capacity->run(function () use ($path, $member) {
             $zip = new ZipArchive();
             // Apply the same structural consistency check as upload and indexing.
             abort_unless(@$zip->open($path, ZipArchive::RDONLY | ZipArchive::CHECKCONS) === true, 404);
             try {
-                abort_if($zip->numFiles > 100000, 413);
+                abort_if($zip->numFiles > PlayerZipLimits::MAX_RUNTIME_ENTRIES, 413);
                 return $this->readOpenMember($zip, $member);
             } finally {
                 $zip->close();
@@ -41,7 +39,7 @@ final class PlayerArchive
         $this->validateMember($member);
         $stat = $zip->statName($member);
         abort_unless(is_array($stat) && $stat['name'] === $member, 404);
-        abort_if($stat['size'] < 0 || $stat['size'] > self::MAX_MEMBER_BYTES, 413);
+        abort_if($stat['size'] < 0 || $stat['size'] > PlayerZipLimits::MAX_MEMBER_BYTES, 413);
         abort_unless(($stat['encryption_method'] ?? 0) === 0, 404);
         // Unix ZIP entries can encode symlinks, directories and devices.
         // Non-Unix creators have no portable Unix file-type information.
@@ -53,12 +51,12 @@ final class PlayerArchive
         $stream = @$zip->getStreamIndex($stat['index']);
         abort_unless(is_resource($stream), 404);
         try {
-            $data = @stream_get_contents($stream, self::MAX_MEMBER_BYTES + 1);
+            $data = @stream_get_contents($stream, PlayerZipLimits::MAX_MEMBER_BYTES + 1);
         } finally {
             fclose($stream);
         }
         abort_unless(is_string($data), 404);
-        abort_if(strlen($data) > self::MAX_MEMBER_BYTES, 413);
+        abort_if(strlen($data) > PlayerZipLimits::MAX_MEMBER_BYTES, 413);
         abort_unless(strlen($data) === $stat['size']
             && hash_equals(sprintf('%08x', $stat['crc']), hash('crc32b', $data)), 404);
         return $data;

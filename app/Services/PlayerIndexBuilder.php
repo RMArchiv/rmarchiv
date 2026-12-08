@@ -14,10 +14,10 @@ use ZipArchive;
  */
 final class PlayerIndexBuilder
 {
-    private const MAX_ENTRIES = 20000;
-    private const MAX_TOTAL_BYTES = 4294967296;
-    private const MAX_ARCHIVE_BYTES = 2147483647;
-    private const MAX_MEMBER_BYTES = 67108864;
+    private const MAX_ENTRIES = PlayerZipLimits::MAX_INDEX_ENTRIES;
+    private const MAX_TOTAL_BYTES = PlayerZipLimits::MAX_INDEX_EXPANDED_BYTES;
+    private const MAX_ARCHIVE_BYTES = PlayerZipLimits::MAX_ARCHIVE_BYTES;
+    private const MAX_MEMBER_BYTES = PlayerZipLimits::MAX_MEMBER_BYTES;
     private const MAX_PATH_BYTES = 1024;
     private const ENGINES = [2, 3, 6, 9, 11];
     public const ASSET_FOLDERS = [

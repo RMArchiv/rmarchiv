@@ -6,6 +6,9 @@ namespace Tests;
 
 use App\Services\PlayerIndexBuilder;
 use App\Services\PlayerIndexReconcile;
+use App\Services\PlayerZipBudget;
+use App\Services\PlayerZipLimits;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -52,6 +55,71 @@ final class PlayerIndexBuilderTest extends TestCase
             'Game/Save01.lsd'=>'inert fixture',
             'Other/Picture/Outside.png'=>'unrelated',
         ];
+    }
+
+    public function test_zip_budget_assessment_reads_metadata_without_mutating_archives_or_index(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture(['fixture.bin'=>'synthetic data']);
+        $disk = Storage::disk('local');
+        $index = DB::table('player_indexjson')->insertGetId([
+            'gamefile_id'=>$game['file'],'key'=>'fixture','value'=>'fixture','filename'=>'fixture.bin',
+        ]);
+        $options = ['--after'=>(string) ($game['file']-1),'--limit'=>'1'];
+        $this->assertSame(0, Artisan::call('player:assess-zip-budget', $options));
+        $receipt = json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame(1,$receipt['within_budget']);
+        $this->assertSame(strlen('synthetic data'),$receipt['max_member_bytes']);
+        $this->assertSame(strlen($bytes),$receipt['max_archive_bytes']);
+        $this->assertStringNotContainsString('fixture.bin', Artisan::output());
+        $this->assertSame($bytes,$disk->get($path));
+
+        $disk->put('oversized-budget-fixture','');
+        $handle = fopen($disk->path('oversized-budget-fixture'),'r+');
+        $this->assertTrue(ftruncate($handle,PlayerZipLimits::MAX_MEMBER_BYTES+1));
+        fclose($handle);
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($disk->path($path)));
+        $this->assertTrue($zip->addFile($disk->path('oversized-budget-fixture'),'large.bin'));
+        $this->assertTrue($zip->setCompressionName('large.bin',ZipArchive::CM_DEFLATE));
+        $this->assertTrue($zip->close());
+        $before = $disk->get($path);
+        $this->assertSame(1, Artisan::call('player:assess-zip-budget',$options));
+        $receipt = json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame(1,$receipt['oversized_members']);
+        $this->assertSame(PlayerZipLimits::MAX_MEMBER_BYTES+1,$receipt['max_member_bytes']);
+        $this->assertSame(1,$receipt['complete_metadata']);
+        $this->assertSame($before,$disk->get($path));
+        $this->assertDatabaseHas('player_indexjson',['id'=>$index,'filename'=>'fixture.bin']);
+
+        $disk->put($path,'not a ZIP');
+        $this->assertSame(1, Artisan::call('player:assess-zip-budget',$options));
+        $this->assertSame(1,json_decode(Artisan::output(),true)['invalid_metadata']);
+        $this->artisan('player:assess-zip-budget',['--limit'=>'4'])->assertExitCode(1);
+        $handle = fopen($disk->path($path),'r+');
+        $this->assertTrue(ftruncate($handle,PlayerZipLimits::MAX_ARCHIVE_BYTES+1));
+        fclose($handle);
+        $this->assertSame(1, Artisan::call('player:assess-zip-budget',$options));
+        $receipt = json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame(1,$receipt['archive_limit']);
+        $this->assertSame(0,$receipt['complete_metadata']);
+        $this->assertSame(0,$receipt['invalid_metadata']);
+    }
+
+    public function test_zip_budget_expanded_sum_saturates_and_rejects_invalid_sizes(): void
+    {
+        $sizes = array_fill(0,64,PlayerZipLimits::MAX_MEMBER_BYTES);
+        $atLimit = PlayerZipBudget::summarizeSizes($sizes);
+        $this->assertTrue($atLimit['complete']);
+        $this->assertFalse($atLimit['expanded_limit']);
+        $this->assertSame(0,$atLimit['oversized_members']);
+        $this->assertSame(PlayerZipLimits::MAX_INDEX_EXPANDED_BYTES,$atLimit['expanded_bytes_capped']);
+        $over = PlayerZipBudget::summarizeSizes([...$sizes,PHP_INT_MAX,PHP_INT_MAX]);
+        $this->assertTrue($over['expanded_limit']);
+        $this->assertSame(2,$over['oversized_members']);
+        $this->assertSame(PlayerZipLimits::MAX_INDEX_EXPANDED_BYTES+1,$over['expanded_bytes_capped']);
+        $invalid = PlayerZipBudget::summarizeSizes([1,-1]);
+        $this->assertTrue($invalid['invalid_metadata']);
+        $this->assertFalse($invalid['complete']);
     }
 
     public function test_preview_apply_and_repeat_preserve_archive_and_index_ids(): void
@@ -208,6 +276,10 @@ final class PlayerIndexBuilderTest extends TestCase
         });
         $this->artisan('player:createinfo',['file'=>(string)$game['file'],'--apply'=>true])->assertExitCode(1);
         $this->assertDatabaseCount('player_indexjson',0);
+        $budget = app(PlayerZipBudget::class)->inspect(Storage::disk('local')->path($path));
+        $this->assertTrue($budget['index_entry_limit']);
+        $this->assertFalse($budget['runtime_entry_limit']);
+        $this->assertTrue($budget['complete']);
     }
 
     public function test_failed_index_insert_rolls_back_without_original_changes(): void
