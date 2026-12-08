@@ -42,7 +42,12 @@ if ($mode==='setup') {
     requireResume(!file_exists($path)&&!DB::table('games')->where('title',$title)->exists()
         && !$disk->exists($names[0])&&!$disk->exists($names[1]),'Existing resume fixture.');
     $members=EasyRpgResumeFixture::members();
-    $f=DB::transaction(function () use ($title,$names,$members) {
+    // Second version models historical storage: a nested mixed-case root,
+    // a duplicate logical asset key with two valid formats, and an inert
+    // native extra. The existing last-ID selection must remain unchanged.
+    $historicalMembers=EasyRpgResumeFixture::historicalMembers($members);
+    $variants=[$members,$historicalMembers];
+    $f=DB::transaction(function () use ($title,$names,$variants) {
         $accounts=[];
         foreach (['member','admin'] as $role) {
             $name='ci-resume-603-'.$role;
@@ -63,15 +68,23 @@ if ($mode==='setup') {
         $new=DB::table('games_files')->insertGetId(array_replace($base,['filename'=>$names[1],'release_version'=>'RMArchiv-QA-TEST 2','release_year'=>2001]));
         $files=[$entry['file'],$new];
         $mapMembers=[];
-        foreach ($files as $file) {
-            foreach (array_keys($members) as $member) {
+        $historical=[];
+        foreach ($files as $i=>$file) {
+            foreach ($variants[$i] as $member=>$bytes) {
                 $lower=strtolower($member);
-                $key=str_contains($member,'/')?preg_replace('/\.png$/','',$lower):'./'.$lower;
+                $key=str_contains($member,'/')?preg_replace('/\.(?:png|bmp)$/','',$lower):'./'.$lower;
                 $key=str_replace('/','\\/',$key);
-                $id=DB::table('player_indexjson')->insertGetId(['gamefile_id'=>$file,'key'=>$key,'value'=>$key,'filename'=>$member]);
-                if ($file===$files[0] && preg_match('/^Map000([123])\.lmu$/',$member,$m)) $mapMembers[(int)$m[1]]=$id;
+                $name=$i===1?'Historical Game/'.$member:$member;
+                $value=$i===1?strtoupper(str_contains($member,'/')?$member:'./'.$member):$key;
+                $id=DB::table('player_indexjson')->insertGetId(['gamefile_id'=>$file,'key'=>$key,'value'=>$value,'filename'=>$name]);
+                if ($i===0 && preg_match('/^Map000([123])\.lmu$/',$member,$m)) $mapMembers[(int)$m[1]]=$id;
+                if ($i===1 && in_array($member,['ChipSet/QA.bmp','ChipSet/QA.png','RPG_RT.exe'],true)) {
+                    $historical[$member]=['id'=>$id,'sha256'=>hash('sha256',$bytes)];
+                }
             }
         }
+        $historical['indexSnapshot']=hash('sha256',json_encode(DB::table('player_indexjson')
+            ->where('gamefile_id',$files[1])->orderBy('id')->get()->all(),JSON_THROW_ON_ERROR));
         $saves=[];
         $hashes=[];
         foreach ($accounts as $role=>$account) {
@@ -89,7 +102,7 @@ if ($mode==='setup') {
         $bad=ArchiveFixtures::savegame(\App\Models\User::findOrFail($accounts['member']['id']),$files[0],4);
         DB::table('games_savegames')->where('id',$bad)->update(['save_data'=>EasyRpgResumeFixture::save(9999,'QA incompatible'),'updated_at'=>'2020-01-01 10:00:00']);
         return $entry+['files'=>$files,'accounts'=>$accounts,'password'=>'fixture-password-not-for-deployment',
-            'mapMembers'=>$mapMembers,'saves'=>$saves,'saveHashes'=>$hashes,'bad'=>$bad,
+            'mapMembers'=>$mapMembers,'historical'=>$historical,'saves'=>$saves,'saveHashes'=>$hashes,'bad'=>$bad,
             'trackingSaves'=>['member'=>$saves['member'],'admin'=>$adminSecond]];
     });
     $f['snapshot']=fixtureSnapshot($f);
@@ -105,14 +118,28 @@ if ($mode==='setup') {
         $disk->makeDirectory('games');
         $zip=new ZipArchive();
         requireResume($zip->open($disk->path($filename),ZipArchive::CREATE|ZipArchive::EXCL)===true,'Cannot create synthetic ZIP.');
-        foreach ($members as $member=>$bytes) {
-            requireResume($zip->addFromString($member,$bytes),'Cannot add synthetic member.');
-            $zip->setMtimeName($member,946684800);
+        foreach ($variants[$i] as $member=>$bytes) {
+            $name=$i===1?'Historical Game/'.$member:$member;
+            requireResume($zip->addFromString($name,$bytes),'Cannot add synthetic member.');
+            $zip->setMtimeName($name,946684800);
         }
         requireResume($zip->close(),'Cannot finalize synthetic ZIP.');
         DB::table('games_files')->where('id',$f['files'][$i])->update(['filesize'=>$disk->size($filename)]);
     }
-    echo "Isolated resume fixture ready: original LCF game, two versions, two accounts, distinct saves and incompatible map.\n";
+    $preview=app(\App\Services\PlayerIndexReconcile::class)->reconcile($f['files'][1],null,true,false,true);
+    requireResume($preview['state']==='reconcile-ready' && $preview['collision_keys']===1
+        && $preview['retained_collision_rows']===2 && $preview['retained_native']===1
+        && $preview['insert_missing']===0 && $preview['update_values']>0,
+        'Historical fixture does not match the existing read-only reconciliation contract.');
+    requireResume(hash_equals($f['historical']['indexSnapshot'],hash('sha256',json_encode(DB::table('player_indexjson')
+        ->where('gamefile_id',$f['files'][1])->orderBy('id')->get()->all(),JSON_THROW_ON_ERROR))),
+        'Historical fixture preview changed index.');
+    echo "Historical exact collision-set/native retention preview PASS, no apply.\n";
+    $f['historical']['archiveSnapshot']=hash_file('sha256',$disk->path($names[1]));
+    requireResume(is_string($f['historical']['archiveSnapshot']),'Cannot hash historical fixture.');
+    $json=json_encode($f,JSON_THROW_ON_ERROR);
+    requireResume(file_put_contents($path,$json,LOCK_EX)===strlen($json),'Cannot update isolated fixture manifest.');
+    echo "Isolated resume fixture ready: original LCF game, baseline and historical index version, two accounts, distinct saves and incompatible map.\n";
 } elseif ($mode==='tracking-empty' || $mode==='tracking-verify') {
     $f=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
     $rows=DB::table('play_sessions')->where('game_id',$f['game'])->orderBy('id')->get();
@@ -236,6 +263,10 @@ if ($mode==='setup') {
     echo "Private overview fixture: all ten exact EasyRPG, year-review and legacy sessions verified; per-account automatic totals PASS.\n";
 } elseif ($mode==='legacy-verify') {
     $f=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
+    requireResume(hash_equals($f['historical']['archiveSnapshot'],hash_file('sha256',$disk->path($names[1]))),'Historical fixture original changed.');
+    requireResume(hash_equals($f['historical']['indexSnapshot'],hash('sha256',json_encode(DB::table('player_indexjson')
+        ->where('gamefile_id',$f['files'][1])->orderBy('id')->get()->all(),JSON_THROW_ON_ERROR))),'Historical fixture index IDs or metadata changed.');
+    echo "Historical nested archive and duplicate-key index snapshot unchanged PASS.\n";
     $proof=json_decode(file_get_contents(rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-legacy-proof.json'),true,512,JSON_THROW_ON_ERROR);
     requireResume(count($proof)===2 && array_column($proof,'role')===['member','admin'],'Expected two actual legacy receipts.');
     DB::transaction(function () use ($f,$proof) {

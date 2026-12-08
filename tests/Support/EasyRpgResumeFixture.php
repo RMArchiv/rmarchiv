@@ -107,6 +107,25 @@ final class EasyRpgResumeFixture
         return $files;
     }
 
+    /** Representative historical alternatives, all authored synthetic bytes. */
+    public static function historicalMembers(array $members): array
+    {
+        $image=imagecreatefromstring($members['ChipSet/QA.png']);
+        if ($image===false) throw new \RuntimeException('Synthetic alternate image failed.');
+        ob_start();
+        try {
+            if (!imagebmp($image)) throw new \RuntimeException('Synthetic BMP failed.');
+            $alternate=ob_get_contents();
+        } finally {
+            ob_end_clean();
+            imagedestroy($image);
+        }
+        if (!is_string($alternate)||!str_starts_with($alternate,'BM')) {
+            throw new \RuntimeException('Synthetic BMP failed.');
+        }
+        return ['ChipSet/QA.bmp'=>$alternate]+$members+['RPG_RT.exe'=>'inert synthetic native extra'];
+    }
+
     public static function save(int $map,string $name): string
     {
         $substitutions=implode('',array_map('chr',range(0,143)));

@@ -199,10 +199,47 @@ const networkCode=s=>String(s??'').match(/(?:net::)?ERR_[A-Z_]+/)?.[0]??'unclass
    assert.equal(end.status(),200);
    const receipt=(await end.json()).data;
    assert.equal(receipt.state,'ended');
-   stage=role+' other version';
-   await launch('/player/'+f.files[1]+'/play?new-game&start-map-id='+map,map);
+   stage=role+' historical index version';
+   const base='/player/'+f.files[1]+'/games/default/';
+   const chosen=f.historical['ChipSet/QA.png'];
+   const alternate=f.historical['ChipSet/QA.bmp'];
+   assert.ok(chosen.id>alternate.id);
+   const assetResponse=page.waitForResponse(r=>new URL(r.url()).origin===origin
+     &&new URL(r.url()).pathname===base+chosen.id&&r.status()===200,{timeout:40000});
+   const [,asset]=await Promise.all([
+     launch('/player/'+f.files[1]+'/play?new-game&start-map-id='+map,map),assetResponse
+   ]);
+   assert.equal(decodeURIComponent(asset.headers()['x-rm-player-path']),'chipset/qa.png');
+   assert.equal(sha(await asset.body()),chosen.sha256);
    assert.notEqual(await page.locator('#rm-easyrpg-storage').getAttribute('data-scope'),scope);
    assert.equal(await saveExists(),false,'Other version local save visible');
+   await waitScene(c=>c[map===4?'green':'red']>c.total/20,'historical version map');
+   // Direct ID reads must retain both historic alternatives while the
+   // actual JSON key selects the existing highest-ID PNG.
+   const observed=await page.evaluate(async ({base,alternate,chosen,native,otherFile})=>{
+     const idx=await fetch(base+'index.json',{cache:'no-store'});
+     const index=await idx.json();
+     const reads=[];
+     for(const id of [alternate,chosen,native]){
+       const response=await fetch(base+id,{cache:'no-store'});
+       const digest=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());
+       reads.push({status:response.status,path:response.headers.get('x-rm-player-path'),
+         sha:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')});
+     }
+     const foreign=await fetch('/player/'+otherFile+'/games/default/'+chosen,{cache:'no-store'});
+     return {status:idx.status,selected:index['chipset/qa'],reads,foreign:foreign.status};
+   },{base,alternate:alternate.id,chosen:chosen.id,native:f.historical['RPG_RT.exe'].id,otherFile:f.files[0]});
+   assert.equal(observed.status,200);
+   assert.equal(observed.selected,chosen.id);
+   for(const [i,entry] of [alternate,chosen,f.historical['RPG_RT.exe']].entries()){
+     assert.equal(observed.reads[i].status,200);
+     assert.equal(observed.reads[i].sha,entry.sha256);
+   }
+   assert.equal(decodeURIComponent(observed.reads[0].path),'chipset/qa.bmp');
+   assert.equal(decodeURIComponent(observed.reads[1].path),'chipset/qa.png');
+   assert.equal(observed.reads[2].path,null,'Inert native extra must have no canonical runtime path');
+   assert.equal(observed.foreign,404);
+   console.log(role+': historical nested root, duplicate-key PNG selection, exact alternative ID bytes, native extra and actual rendered map PASS');
    stage=role+' explicit upload and manager resume';
    await page.goto(origin+'/savegames/manager/game/'+f.file);
    await page.locator('#file').setInputFiles({name:'Save01.lsd',mimeType:'application/octet-stream',buffer:downloaded});
