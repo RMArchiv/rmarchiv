@@ -920,3 +920,7 @@ Owner confirms #652/#734 technical completion and green 47975233322/47977613782.
 ## 2026-12-08 — #738 external backup transfer verifier (IN_PROGRESS)
 
 Independent #449 client-side slice: DEV-only streaming SHA-256/size verifier with pinned HTTPS endpoint, private credential file, no redirects, no persisted archive and safe failure receipt. Five automated positive/negative test groups registered in remote CI. Local Node execution denied by shell policy, not bypassed. Actual authorized external DEV transfer and client configuration remain outstanding under #449; #647 operator retention/restore evidence is separate. No production/proxy changes. [Handoff](handoffs/2026-12-08-P01-04-backup-transfer-verifier.md).
+
+## 2026-12-08 — #739 DOS ZIP entry types (IN_PROGRESS)
+
+Independent #452 slice: shared runtime/index entry-type validation now rejects DOS volume labels and directory flags on file paths while preserving ordinary DOS files and valid directories. Existing Unix checks unchanged. Synthetic HTTP and index tests cover positive/negative cases; PHP lint 4/4 and diff-check PASS. Remote CI pending; no original changes or production/proxy changes. #452 stays open; #738 awaits Owner CI confirmation. [Handoff](handoffs/2026-12-08-P01-04-dos-zip-types.md).

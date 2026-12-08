@@ -165,11 +165,8 @@ final class PlayerIndexBuilder
                 if (!$zip->getExternalAttributesIndex($i,$opsys,$attributes)) {
                     throw new PlayerIndexRejected('Missing ZIP attributes.');
                 }
-                if ($opsys === ZipArchive::OPSYS_UNIX) {
-                    $type = ($attributes >> 16) & 0170000;
-                    if ($type !== 0 && $type !== ($directory ? 0040000 : 0100000)) {
-                        throw new PlayerIndexRejected('Nonregular ZIP entry.');
-                    }
+                if (!PlayerArchive::entryTypeMatches($opsys, $attributes, $directory)) {
+                    throw new PlayerIndexRejected('Nonregular ZIP entry.');
                 }
                 if ($stat['size'] < 0 || ($stat['encryption_method'] ?? 0) !== 0
                     || $stat['size'] > self::MAX_TOTAL_BYTES - $total) {

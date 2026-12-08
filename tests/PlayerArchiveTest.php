@@ -24,6 +24,12 @@ final class PlayerArchiveTest extends TestCase
         $zip = new ZipArchive();
         $this->assertTrue($zip->open($disk->path($filename), ZipArchive::CREATE | ZipArchive::OVERWRITE));
         $zip->addFromString('data/fixture.bin', 'synthetic data');
+        $this->assertTrue($zip->addFromString('data/dos-file.bin', 'ordinary DOS file'));
+        $this->assertTrue($zip->setExternalAttributesName('data/dos-file.bin', ZipArchive::OPSYS_DOS, 0x20));
+        $this->assertTrue($zip->addFromString('data/dos-directory.bin', 'not a regular file'));
+        $this->assertTrue($zip->setExternalAttributesName('data/dos-directory.bin', ZipArchive::OPSYS_DOS, 0x10));
+        $this->assertTrue($zip->addFromString('data/dos-volume.bin', 'not a regular file'));
+        $this->assertTrue($zip->setExternalAttributesName('data/dos-volume.bin', ZipArchive::OPSYS_DOS, 0x08));
         $zip->addFromString('data/link', 'fixture.bin');
         $zip->setExternalAttributesName('data/link', ZipArchive::OPSYS_UNIX, 0120777 << 16);
         $zip->addFromString('../fixture', 'outside');
@@ -46,7 +52,8 @@ final class PlayerArchiveTest extends TestCase
         $this->actingAs($user)->get($base.$index('data/fixture.bin'))->assertOk()
             ->assertContent('synthetic data')->assertHeader('Content-Type', 'application/octet-stream')
             ->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Cache-Control', 'no-store, private');
-        foreach (['../fixture', 'data/link', 'data/missing', '/data/fixture.bin', 'data\\fixture.bin', null] as $member) {
+        $this->get($base.$index('data/dos-file.bin'))->assertOk()->assertContent('ordinary DOS file');
+        foreach (['../fixture', 'data/link', 'data/missing', '/data/fixture.bin', 'data\\fixture.bin', 'data/dos-directory.bin', 'data/dos-volume.bin', null] as $member) {
             $this->getJson($base.$index($member))->assertNotFound();
         }
         $this->getJson($base.$index('data/large.bin'))->assertStatus(413);

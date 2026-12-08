@@ -46,10 +46,7 @@ final class PlayerArchive
         // Non-Unix creators have no portable Unix file-type information.
         $opsys = $attributes = 0;
         abort_unless($zip->getExternalAttributesIndex($stat['index'], $opsys, $attributes), 404);
-        if ($opsys === ZipArchive::OPSYS_UNIX) {
-            $type = ($attributes >> 16) & 0170000;
-            abort_unless($type === 0 || $type === 0100000, 404);
-        }
+        abort_unless(self::entryTypeMatches($opsys, $attributes, false), 404);
 
         // Limit the actual decompressed bytes as well as declared size.
         $stream = @$zip->getStreamIndex($stat['index']);
@@ -64,6 +61,20 @@ final class PlayerArchive
         abort_unless(strlen($data) === $stat['size']
             && hash_equals(sprintf('%08x', $stat['crc']), hash('crc32b', $data)), 404);
         return $data;
+    }
+
+    /** Reject explicit nonregular types consistently in runtime and indexing. */
+    public static function entryTypeMatches(int $opsys, int $attributes, bool $directory): bool
+    {
+        if ($opsys === ZipArchive::OPSYS_UNIX) {
+            $type = ($attributes >> 16) & 0170000;
+            return $type === 0 || $type === ($directory ? 0040000 : 0100000);
+        }
+        if ($opsys === ZipArchive::OPSYS_DOS) {
+            // DOS volume labels are not files. A directory flag cannot identify a file.
+            return ($attributes & 0x08) === 0 && ($directory || ($attributes & 0x10) === 0);
+        }
+        return true;
     }
 
     public function validateMember(?string $member): void

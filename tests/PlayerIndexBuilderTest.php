@@ -56,7 +56,11 @@ final class PlayerIndexBuilderTest extends TestCase
 
     public function test_preview_apply_and_repeat_preserve_archive_and_index_ids(): void
     {
-        [$user,$game,$path,$bytes] = $this->fixture($this->members());
+        [$user,$game,$path,$bytes] = $this->fixture($this->members(), 2, function (ZipArchive $zip) {
+            $this->assertTrue($zip->addEmptyDir('Game/Empty'));
+            $this->assertTrue($zip->setExternalAttributesName('Game/Empty/', ZipArchive::OPSYS_DOS, 0x10));
+            $this->assertTrue($zip->setExternalAttributesName('Game/RPG_RT.ldb', ZipArchive::OPSYS_DOS, 0x20));
+        });
         $id = $game['file'];
         $builder = app(PlayerIndexBuilder::class);
         $this->artisan('player:createinfo')->assertExitCode(1);
@@ -107,6 +111,8 @@ final class PlayerIndexBuilderTest extends TestCase
             ['Game/Picture/Fixture.bmp'=>'duplicate normalized key'],
             ['Another/RPG_RT.ldb'=>'second database','Another/RPG_RT.lmt'=>'second map tree'],
             ['Game/BadLink'=>'fixture'],
+            ['Game/BadDosDirectory'=>'fixture'],
+            ['Game/BadDosVolume'=>'fixture'],
             ['Game/Picture/Large.png'=>'placeholder'],
         ] as $case) {
             $disk->put($path,$bytes);
@@ -117,6 +123,12 @@ final class PlayerIndexBuilderTest extends TestCase
             }
             if (isset($case['Game/BadLink'])) {
                 $zip->setExternalAttributesName('Game/BadLink',ZipArchive::OPSYS_UNIX,0120777 << 16);
+            }
+            if (isset($case['Game/BadDosDirectory'])) {
+                $this->assertTrue($zip->setExternalAttributesName('Game/BadDosDirectory', ZipArchive::OPSYS_DOS, 0x10));
+            }
+            if (isset($case['Game/BadDosVolume'])) {
+                $this->assertTrue($zip->setExternalAttributesName('Game/BadDosVolume', ZipArchive::OPSYS_DOS, 0x08));
             }
             if (isset($case['Game/Picture/Large.png'])) {
                 $disk->put('oversized-index-fixture','');
