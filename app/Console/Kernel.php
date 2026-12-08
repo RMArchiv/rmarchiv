@@ -47,6 +47,8 @@ class Kernel extends ConsoleKernel
         Commands\VerifyHistoricalQaBackup::class,
         Commands\TransferHistoricalQaDev::class,
         Commands\RehearsePlaytimeRestore::class,
+        Commands\ReconcileDatabaseJournal::class,
+        Commands\RehearseDatabaseJournalFixture::class,
         Commands\RehearseSyntheticRestoreFixture::class,
         Commands\AssessPrivacyRetention::class,
         Commands\PlaytimeBackupPreflight::class,

@@ -628,3 +628,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #729/#730 (Parent #677): synthetic-only source inventory capture and authenticated ancestor check for native reapply, negative mode/ancestry regressions. Real named clone and CI acceptance pending.
 
 - #677 funktionaler DEV-Nachweis PASS, `9ebe7131` CI 47937969622 und `8a49a37b` CI 47938965944 beide 4/4 success, #728/#729/#730 CLOSED. Echte benannte synthetische Clone-Kaltbackup-/Restore-/Reapply-Probe 89/89, zwei Tombstones, unabhängiger Verlauf und fachfremde Tabellen erhalten, keine Promotion. Parent bleibt wegen tatsächlicher unabhängig dauerhafter L1-Betriebsgrenze OPEN. #731 native private R1-Inventarprüfung mit getrenntem Zielregister-Pin, keine tatsächliche Speicherprüfung oder Löschfreigabe. #647/#652/#415 bleiben offen.
+
+- #732/#735: same-DB Journal, retained-current export, exact authenticated ancestry and automatic synthetic quarantined replay. Code/CI/actual DEV proof required. #733: two-target R1 evidence. #734: S1 account-bound delivery. Parent issues open until acceptance.

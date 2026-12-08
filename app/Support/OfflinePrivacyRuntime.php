@@ -18,6 +18,8 @@ final class OfflinePrivacyRuntime
         'privacy:backup-envelope',
         'privacy:restore-inventory',
         'privacy:restore-checkpoint',
+        'privacy:db-journal',
+        'privacy:db-journal-fixture',
         'privacy:restore-fixture',
         'privacy:retention-assess',
     ];

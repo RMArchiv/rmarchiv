@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__).'/tests/bootstrap.php';
+
+if (getenv('GITHUB_ACTIONS')!=='true'||getenv('RMARCHIV_TEST_ISOLATED')!=='1'
+    ||getenv('RMARCHIV_RESTORE_CI')!=='1'||getenv('APP_URL')!=='http://localhost'
+    ||getenv('DB_HOST')!=='127.0.0.1'||getenv('DB_TEST_HOST')!=='127.0.0.1'
+    ||!getenv('RUNNER_TEMP')) throw new RuntimeException('Disposable CI only.');
+
+$app=require dirname(__DIR__).'/bootstrap/app.php';
+$app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+use App\Services\DatabaseErasureJournal;
+use App\Services\DatabaseJournalSnapshot;
+use App\Services\PrivacyDatabaseInventory;
+use App\Support\JournalRestoreContext;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\DatabaseJournalFixture as Fixture;
+
+Fixture::check($app->environment('testing')&&config('database.default')==='mysql'
+    &&config('session.driver')==='array'&&config('cache.default')==='array'
+    &&config('mail.default')==='array'&&!config('oidc.enabled')
+    &&config('playtime.community_public_enabled')===false
+    &&config('playtime.community_aggregation_enabled')===false);
+foreach (['mysql','tracker','testing'] as $name) {
+    $db=config('database.connections.'.$name);
+    Fixture::check($db['host']==='127.0.0.1'&&$db['database']==='rmarchiv_test'&&$db['username']==='rmarchiv_test');
+}
+$root=realpath((string)getenv('RUNNER_TEMP')).'/rm-db-journal-restore';
+$journal=app(DatabaseErasureJournal::class);
+$snapshot=app(DatabaseJournalSnapshot::class);
+$mode=$argv[1]??'';
+
+function writeEvidence(string $path,array $value): void
+{
+    $old=umask(0077);
+    try {$fp=fopen($path,'xb');} finally {umask($old);}
+    Fixture::check(is_resource($fp));
+    $bytes=json_encode($value,JSON_THROW_ON_ERROR);
+    try {Fixture::check(fwrite($fp,$bytes)===strlen($bytes)&&fflush($fp)&&fsync($fp));}
+    finally {fclose($fp);}
+}
+function inventory(?array $expected=null): array
+{
+    $db=DB::connection('mysql');
+    $names=$db->select('SELECT TABLE_NAME AS table_name FROM information_schema.TABLES WHERE TABLE_SCHEMA=?',[$db->getDatabaseName()]);
+    $names=array_map(fn($row)=>(string)$row->table_name,$names);
+    sort($names,SORT_STRING);
+    $pin=$expected['table_list_sha256']??hash('sha256',implode("\n",$names)."\n");
+    $db->statement('SET TRANSACTION READ ONLY');
+    return $db->transaction(fn()=>$expected===null
+        ? app(PrivacyDatabaseInventory::class)->capture($db,$pin)
+        : app(PrivacyDatabaseInventory::class)->verify($db,$pin,$expected['inventory_sha256']));
+}
+function rejected(callable $fn): void
+{
+    try {$fn();} catch (RuntimeException $error) {return;}
+    throw new RuntimeException('Invalid journal evidence accepted.');
+}
+if ($mode==='prepare') {
+    $ids=Fixture::createAccounts('ci-db-journal-');
+    $context=JournalRestoreContext::ci($root.'/storage');
+    Fixture::prepare($context,$root,$ids);
+    writeEvidence($root.'/older-inventory.json',inventory());
+    echo "Same-DB journal nonempty older backup fixture ready.\n";
+} elseif ($mode==='erase') {
+    $context=JournalRestoreContext::ci($root.'/storage');
+    Fixture::erase($context,$root);
+    $pin=$snapshot->capture($root.'/current');
+    Fixture::check($pin['head']['sequence']===5);
+    writeEvidence($root.'/independent-head.json',$pin);
+    echo "Actual playtime, P04, attachment and physical-account erasure journal committed; current encrypted journal retained separately.\n";
+} elseif ($mode==='reconcile') {
+    $context=JournalRestoreContext::ci($root.'/storage');
+    $older=json_decode(file_get_contents($root.'/older-inventory.json'),true,8,JSON_THROW_ON_ERROR);
+    $pin=json_decode(file_get_contents($root.'/independent-head.json'),true,8,JSON_THROW_ON_ERROR);
+    Fixture::check(inventory($older)===$older&&$journal->head($journal->snapshot())['sequence']===1);
+    $head=$pin['head'];
+    $latest=$snapshot->read($root.'/current',$pin['snapshot_sha256'],$head['sequence'],$head['digest'],false);
+    rejected(fn()=>$snapshot->read($root.'/current',str_repeat('f',64),$head['sequence'],$head['digest'],false));
+    rejected(fn()=>$snapshot->read($root.'/current',$pin['snapshot_sha256'],1,$latest[1]['digest'],false));
+    rejected(fn()=>$journal->plan([$journal->newGenesis()],$latest,$head['sequence'],$head['digest']));
+    $tampered=$latest;$tampered[2]['generation']++;
+    rejected(fn()=>$journal->reapply($context,$tampered,$head['sequence'],$head['digest']));
+    rejected(fn()=>$journal->reapply($context,array_slice($latest,0,2),$head['sequence'],$head['digest']));
+    Fixture::check(inventory($older)===$older);
+    $receipt=$journal->reapply($context,$latest,$head['sequence'],$head['digest']);
+    Fixture::check($receipt===['journal_events'=>4,'playtime'=>1,'p04'=>2,'accounts'=>1,'absent'=>0,'promotion_authorized'=>false]);
+    Fixture::verify($context,$root);
+    Fixture::check($journal->snapshot()===$latest);
+    rejected(fn()=>$journal->reapply($context,$latest,$head['sequence'],$head['digest']));
+    Fixture::verify($context,$root);
+    echo "Actual older DB and storage restored, exact current same-DB journal suffix reapplied, removed account absent, foreign history and files preserved, stale/tampered/unrelated/repeated evidence rejected PASS.\n";
+} else throw new RuntimeException('Unsupported journal fixture phase.');

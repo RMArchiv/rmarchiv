@@ -242,9 +242,32 @@ final class P04Privacy
      */
     public function erase(User $actor,int $generation,?IsolatedSuspendedPrivacyGrant $grant=null): int
     {
-        $next=DB::transaction(function () use ($actor,$generation,$grant) {
+        return $this->eraseScoped($actor,$generation,$grant,null);
+    }
+
+    /** Offline replay only; use the existing ownership and media checks, not a second deletion implementation. */
+    public function replayErasure(User $actor,int $generation,\App\Support\JournalRestoreContext $context): int
+    {
+        $context->configureStorage();
+        $context->actor($actor);
+        return $this->eraseScoped($actor,$generation,null,$context);
+    }
+
+    public function replayPendingCleanup(User $actor,\App\Support\JournalRestoreContext $context): void
+    {
+        $context->configureStorage();
+        $fresh=$context->actor($actor);
+        $this->cleanup($fresh,app(PlaytimeGeneration::class)->current($fresh),null,$context);
+    }
+
+    private function eraseScoped(User $actor,int $generation,?IsolatedSuspendedPrivacyGrant $grant,
+        ?\App\Support\JournalRestoreContext $context): int
+    {
+        app(DatabaseErasureJournal::class)->requireTransactionalScope('p04');
+        $next=DB::transaction(function () use ($actor,$generation,$grant,$context) {
             $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
-            if ($grant) $grant->actor($fresh,'erase');
+            if ($context) $context->actor($fresh);
+            elseif ($grant) $grant->actor($fresh,'erase');
             else abort_if($fresh->isBanned(),403);
             // Lock the live parents before checking attribution and deleting.
             $this->lists($fresh)->orderBy('id')->lockForUpdate()->get(['id']);
@@ -266,20 +289,24 @@ final class P04Privacy
             $this->media($fresh)->update(['list_id'=>null,'bound_at'=>now(),'updated_at'=>now()]);
             $this->items($fresh)->delete();
             $this->lists($fresh)->delete();
+            // A committed DB tombstone also covers interrupted attachment cleanup.
+            if (!$context) app(DatabaseErasureJournal::class)->append($fresh,'p04',$next);
             return $next;
         },3);
 
         // Only rows invalidated by the committed transaction are eligible. A new
         // upload after the commit is a new draft and cannot match this predicate.
-        $this->cleanup($actor,$next,$grant);
+        $this->cleanup($actor,$next,$grant,$context);
         return $next;
     }
 
-    private function cleanup(User $actor,int $generation,?IsolatedSuspendedPrivacyGrant $grant): void
+    private function cleanup(User $actor,int $generation,?IsolatedSuspendedPrivacyGrant $grant,
+        ?\App\Support\JournalRestoreContext $context): void
     {
-        DB::transaction(function () use ($actor,$generation,$grant) {
+        DB::transaction(function () use ($actor,$generation,$grant,$context) {
             $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
-            if ($grant) $grant->actor($fresh,'erase');
+            if ($context) $context->actor($fresh);
+            elseif ($grant) $grant->actor($fresh,'erase');
             else abort_if($fresh->isBanned(),403);
             app(PlaytimeGeneration::class)->requireCurrent($fresh,$generation);
             $pending=$this->media($fresh)->whereNull('list_id')->whereNotNull('bound_at');

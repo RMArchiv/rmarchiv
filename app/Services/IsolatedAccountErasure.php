@@ -20,8 +20,9 @@ final class IsolatedAccountErasure
         'user_manual_playtimes','play_sessions','playtime_generations','playtime_community_consents'];
     private const ACCOUNT = ['user_settings','user_role_user','permission_user','sessions','user_online'];
 
-    private function database(): Connection
+    private function database(?\App\Support\JournalRestoreContext $context=null): Connection
     {
+        if ($context) return $context->connection();
         $db=DB::connection('mysql');
         if (!app()->runningInConsole() || !app()->environment('testing')
             || getenv('GITHUB_ACTIONS')!=='true' || getenv('RMARCHIV_TEST_ISOLATED')!=='1'
@@ -73,20 +74,47 @@ final class IsolatedAccountErasure
 
     public function erase(User $actor,int $generation): void
     {
-        $db=$this->database();
-        $fresh=$db->transaction(function () use ($db,$actor) {
+        $this->eraseScoped($actor,$generation,null,false);
+    }
+
+    /** Source and replay operations restricted to the named synthetic deleted account. */
+    public function eraseForJournalFixture(User $actor,int $generation,\App\Support\JournalRestoreContext $context): void
+    {
+        $this->eraseScoped($actor,$generation,$context,false);
+    }
+
+    public function replayErasure(User $actor,int $generation,\App\Support\JournalRestoreContext $context): void
+    {
+        $this->eraseScoped($actor,$generation,$context,true);
+    }
+
+    private function eraseScoped(User $actor,int $generation,?\App\Support\JournalRestoreContext $context,bool $replay): void
+    {
+        $db=$this->database($context);
+        app(DatabaseErasureJournal::class)->requireTransactionalScope('account');
+        $fresh=$db->transaction(function () use ($db,$actor,$context) {
             $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
             // Restrict to explicitly named synthetic rehearsal accounts, not arbitrary users.
-            abort_unless(str_starts_with($fresh->name,'ci-account-erasure-')
-                && $fresh->email===$fresh->name.'@example.invalid' && !$fresh->isBanned(),403);
+            if ($context) {
+                $context->actor($fresh);
+                abort_unless(str_ends_with($fresh->name,'-deleted'),403);
+            } else {
+                abort_unless(str_starts_with($fresh->name,'ci-account-erasure-')
+                    && $fresh->email===$fresh->name.'@example.invalid' && !$fresh->isBanned(),403);
+            }
             $this->dependencies($db,$fresh,false);
             return $fresh;
         });
         // Preserve the existing two-phase attachment cleanup contract. A failed
         // cleanup never deletes the account, and the next generation permits retry.
-        app(P04Privacy::class)->erase($fresh,$generation);
-        $db->transaction(function () use ($db,$fresh) {
+        if ($context) $context->configureStorage();
+        $next=$replay
+            ? app(P04Privacy::class)->replayErasure($fresh,$generation,$context)
+            : app(P04Privacy::class)->erase($fresh,$generation);
+        $db->transaction(function () use ($db,$fresh,$next,$replay) {
             $fresh=User::query()->lockForUpdate()->findOrFail($fresh->id);
+            app(PlaytimeGeneration::class)->requireCurrent($fresh,$next);
+            if (!$replay) app(DatabaseErasureJournal::class)->append($fresh,'account',$next);
             // Generation and disabled consent are the intentional P04 replay
             // barriers until physical deletion, which cascades them below.
             foreach (['playtime_generations','playtime_community_consents'] as $table) {

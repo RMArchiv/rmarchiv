@@ -291,9 +291,23 @@ jobs:
           # No application web process is running in this step.
           import_test_db < "$dir/older.sql"
           php scripts/ci-playtime-restore.php reconcile
-          # Restore exact pre-fixture database before the independent browser suite.
+          # Restore exact pre-fixture database before the same-DB journal proof.
           import_test_db < "$dir/empty.sql"
           php scripts/ci-playtime-restore.php empty
+          dbjournal="$RUNNER_TEMP/rm-db-journal-restore"
+          mkdir -m 700 "$dbjournal" "$dbjournal/storage" "$dbjournal/storage/images" "$dbjournal/current"
+          php -l scripts/ci-database-journal-restore.php
+          php scripts/ci-database-journal-restore.php prepare
+          dump_test_db > "$dbjournal/older.sql"
+          cp -a "$dbjournal/storage" "$dbjournal/older-storage"
+          php scripts/ci-database-journal-restore.php erase
+          import_test_db < "$dbjournal/older.sql"
+          mv "$dbjournal/storage" "$dbjournal/erased-storage"
+          mv "$dbjournal/older-storage" "$dbjournal/storage"
+          php scripts/ci-database-journal-restore.php reconcile
+          import_test_db < "$dir/empty.sql"
+          php scripts/ci-playtime-restore.php empty
+          rm -rf "$dbjournal"
       - name: Build pinned redistributable B1 MV fixture
         run: |
           umask 077

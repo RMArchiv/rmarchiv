@@ -19,6 +19,7 @@ final class PlaytimePrivacy
 
     public function erase(User $actor,int $generation): int
     {
+        app(DatabaseErasureJournal::class)->requireTransactionalScope('playtime');
         return DB::transaction(function () use ($actor,$generation) {
             $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
             abort_if($fresh->isBanned(),403);
@@ -26,6 +27,7 @@ final class PlaytimePrivacy
             app(CommunityPlaytimeConsent::class)->revokeForErasure($fresh);
             DB::table('play_sessions')->where('user_id',$fresh->id)->delete();
             DB::table('user_manual_playtimes')->where('user_id',$fresh->id)->delete();
+            app(DatabaseErasureJournal::class)->append($fresh,'playtime',$next);
             return $next;
         },3);
     }
