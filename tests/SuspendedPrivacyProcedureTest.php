@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\Services\IsolatedSuspendedPrivacyGrant;
+use App\Services\IsolatedAccountExportDelivery;
 use App\Services\P04Privacy;
 use App\Services\PersonalLibrary;
 use App\Services\ManualPlaytime;
@@ -102,6 +103,46 @@ final class SuspendedPrivacyProcedureTest extends TestCase
         $this->assertDatabaseHas('user_settings',['user_id'=>$a->id,'is_banned'=>1]);
         $this->reject(fn()=>iterator_to_array(app(P04Privacy::class)->records($a)));
         $this->reject(fn()=>app(P04Privacy::class)->erase($a,1));
+    }
+
+    public function test_account_bound_delivery_proposal_rejects_replay_foreign_session_expiry_and_generation(): void
+    {
+        $a=ArchiveFixtures::account('ci-suspended-privacy-delivery-a');
+        $b=ArchiveFixtures::account('ci-suspended-privacy-delivery-b');
+        $game=ArchiveFixtures::game($b);
+        config(['library.enabled'=>true,'playtime.enabled'=>true]);
+        app(PersonalLibrary::class)->save($a,$game['game'],['status'=>'playing','favorite'=>false,'note'=>'S1-delivery-own']);
+        app(PersonalLibrary::class)->save($b,$game['game'],['status'=>'playing','favorite'=>false,'note'=>'S1-delivery-foreign']);
+        DB::table('users')->whereIn('id',[$a->id,$b->id])->update(['banned_at'=>now()]);
+        DB::table('user_settings')->whereIn('user_id',[$a->id,$b->id])->update(['is_banned'=>1]);
+        $a->refresh();$b->refresh();
+        // A synthetic authenticated identity, not a bypass of actual web login.
+        $this->actingAs($b,'web');
+        $this->reject(fn()=>IsolatedAccountExportDelivery::prepare($a,$this->review($a,'export','wrong-account')));
+        $this->actingAs($a,'web');
+        $delivery=IsolatedAccountExportDelivery::prepare($a,$this->review($a,'export','delivery'));
+        $this->actingAs($b,'web');
+        $this->reject(fn()=>$delivery->download());
+        $this->actingAs($a,'web');
+        $response=$delivery->download();
+        $this->assertSame(200,$response->getStatusCode());
+        $this->assertStringContainsString('no-store',$response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('attachment',$response->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('S1-delivery-own',$response->getContent());
+        $this->assertStringNotContainsString('S1-delivery-foreign',$response->getContent());
+        $this->assertStringEndsWith("{\"kind\":\"end\"}\n",$response->getContent());
+        $this->reject(fn()=>$delivery->download());
+        $changed=IsolatedAccountExportDelivery::prepare($a,$this->review($a,'export','changed-session'));
+        session()->migrate(true);
+        $this->reject(fn()=>$changed->download());
+        $expired=IsolatedAccountExportDelivery::prepare($a,$this->review($a,'export','expired-download'));
+        $this->travel(601)->seconds();
+        $this->reject(fn()=>$expired->download());
+        $stale=IsolatedAccountExportDelivery::prepare($a,$this->review($a,'export','stale-generation'));
+        DB::table('playtime_generations')->insert(['user_id'=>$a->id,'generation'=>1]);
+        $this->reject(fn()=>$stale->download(),409);
+        $this->assertTrue($a->refresh()->isBanned());
+        $this->reject(fn()=>iterator_to_array(app(P04Privacy::class)->records($a)));
     }
 
     public function test_s1_approved_case_expiry_and_legacy_conflict_fail_closed(): void

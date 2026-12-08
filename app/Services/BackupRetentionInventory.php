@@ -13,6 +13,8 @@ use InvalidArgumentException;
  */
 final class BackupRetentionInventory
 {
+    public const OPERATOR_TARGETS = ['rmarchiv-local','rmarchiv-second-root'];
+
     private function id(mixed $value): bool
     {
         return is_string($value) && preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/', $value) === 1;
@@ -43,7 +45,7 @@ final class BackupRetentionInventory
         }
         if (!is_array($manifest)
             || array_keys($manifest)!==['version','as_of','expected_targets','attestations','copies']
-            || $manifest['version']!==1 || !is_int($manifest['as_of'])
+            || !in_array($manifest['version'],[1,2],true) || !is_int($manifest['as_of'])
             || $manifest['as_of']>$now || $manifest['as_of']<$now-300
             || !is_array($manifest['expected_targets']) || !array_is_list($manifest['expected_targets'])
             || $manifest['expected_targets']===[] || count($manifest['expected_targets'])>10000
@@ -59,8 +61,69 @@ final class BackupRetentionInventory
             || !hash_equals($targetSha,hash('sha256',implode("\n",$targets)."\n"))) {
             throw new InvalidArgumentException('Independent target coverage pin mismatch.');
         }
-        return $this->assess($targets,$manifest['attestations'],$manifest['copies'],$manifest['as_of'])
+        if ($manifest['version']===1 && array_intersect($targets,self::OPERATOR_TARGETS)!==[]) {
+            throw new InvalidArgumentException('Actual operator targets require R1 checksum evidence version 2.');
+        }
+        if ($manifest['version']===2 && $targets!==self::OPERATOR_TARGETS) {
+            throw new InvalidArgumentException('R1 operator inventory must cover both approved hosts.');
+        }
+        $receipt = $manifest['version']===2
+            ? $this->assessOperatorCopies($targets,$manifest['attestations'],$manifest['copies'],$manifest['as_of'])
+            : $this->assess($targets,$manifest['attestations'],$manifest['copies'],$manifest['as_of']);
+        return $receipt
             + ['manifest_sha256'=>$expectedSha,'target_list_sha256'=>$targetSha,'as_of'=>$manifest['as_of']];
+    }
+
+    private function sha(mixed $value): bool
+    {
+        return is_string($value) && preg_match('/\A[a-f0-9]{64}\z/',$value)===1;
+    }
+
+    private function assessOperatorCopies(array $targets,array $attestations,array $copies,int $asOf): array
+    {
+        if (!array_is_list($copies) || count($copies)>100000) {
+            throw new InvalidArgumentException('Invalid operator copy evidence.');
+        }
+        $legacy = [];
+        $verifiedTargets = [];
+        $extra = ['checksum_mismatch'=>0,'unverified_checksum'=>0,'missing_deletion_receipt'=>0,'missing_present_backup'=>0];
+        foreach ($copies as $row) {
+            if (!is_array($row) || array_keys($row)!==[
+                'id','target','created_at','encrypted','restricted_access','state','deleted_at','verified_at',
+                'bytes','expected_sha256','observed_sha256','hash_verified_at','deletion_evidence_sha256'
+            ] || !is_int($row['bytes']) || $row['bytes']<1 || !$this->sha($row['expected_sha256'])
+                || ($row['observed_sha256']!==null && !$this->sha($row['observed_sha256']))
+                || ($row['deletion_evidence_sha256']!==null && !$this->sha($row['deletion_evidence_sha256']))
+                || !is_int($row['created_at']) || !$this->id($row['target'])
+                || !in_array($row['state'],['present','deleted'],true)) {
+                throw new InvalidArgumentException('Invalid R1 SHA-256 evidence.');
+            }
+            $hashTime = $row['hash_verified_at'];
+            if (($hashTime===null)!==($row['observed_sha256']===null)
+                || ($hashTime!==null && (!$this->validEpoch($hashTime,$asOf)
+                    || $hashTime<$row['created_at']
+                    || ($row['state']==='deleted' && (!is_int($row['deleted_at']) || $hashTime>$row['deleted_at']))))) {
+                throw new InvalidArgumentException('Invalid checksum observation time.');
+            }
+            if ($row['state']==='present' && $row['deletion_evidence_sha256']!==null) {
+                throw new InvalidArgumentException('Present copy cannot have deletion evidence.');
+            }
+            $matched = $row['observed_sha256']!==null && hash_equals($row['expected_sha256'],$row['observed_sha256']);
+            if ($hashTime===null || ($row['state']==='present' && $hashTime<$asOf-86400)) $extra['unverified_checksum']++;
+            elseif (!$matched) $extra['checksum_mismatch']++;
+            if ($row['state']==='deleted' && $row['deletion_evidence_sha256']===null) $extra['missing_deletion_receipt']++;
+            if ($row['state']==='present' && $matched && $hashTime!==null && $hashTime>=$asOf-86400
+                && $row['created_at']>$asOf-30*86400 && $row['encrypted']===true && $row['restricted_access']===true) {
+                $verifiedTargets[$row['target']] = true;
+            }
+            $legacy[] = array_slice($row,0,8,true);
+        }
+        $receipt = $this->assess($targets,$attestations,$legacy,$asOf);
+        $extra['missing_present_backup'] = count(array_diff($targets,array_keys($verifiedTargets)));
+        $receipt['violations'] += $extra;
+        $receipt['declared_inventory_pass'] = array_sum($receipt['violations'])===0;
+        $receipt['evidence_version'] = 2;
+        return $receipt;
     }
 
     public function assess(array $expectedTargets, array $attestations, array $copies, int $asOf): array

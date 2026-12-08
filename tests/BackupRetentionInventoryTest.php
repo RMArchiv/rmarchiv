@@ -116,6 +116,71 @@ final class BackupRetentionInventoryTest extends TestCase
         }
     }
 
+    private function operatorManifest(array $copies, ?array $targets = null, int $version = 2): array
+    {
+        $targets ??= BackupRetentionInventory::OPERATOR_TARGETS;
+        $bytes = json_encode([
+            'version'=>$version,'as_of'=>self::NOW,'expected_targets'=>$targets,
+            'attestations'=>array_map(fn($target)=>['target'=>$target,'complete'=>true,'as_of'=>self::NOW],$targets),
+            'copies'=>$copies,
+        ],JSON_THROW_ON_ERROR);
+        sort($targets,SORT_STRING);
+        return [$bytes,hash('sha256',$bytes),hash('sha256',implode("\n",$targets)."\n"),self::NOW];
+    }
+
+    private function operatorCopy(string $id,string $target,int $age=1,string $state='present'): array
+    {
+        return $this->copy($id,$target,$age,$state) + [
+            'bytes'=>4096,'expected_sha256'=>str_repeat('a',64),'observed_sha256'=>str_repeat('a',64),
+            'hash_verified_at'=>$state==='present'?self::NOW:self::NOW-86400,
+            'deletion_evidence_sha256'=>$state==='deleted'?str_repeat('b',64):null,
+        ];
+    }
+
+    public function test_operator_inventory_requires_both_hosts_and_verified_hashes(): void
+    {
+        $service=app(BackupRetentionInventory::class);
+        $copies=[$this->operatorCopy('local-1','rmarchiv-local'),
+            $this->operatorCopy('remote-1','rmarchiv-second-root'),
+            $this->operatorCopy('remote-old','rmarchiv-second-root',31,'deleted')];
+        $receipt=$service->assessManifest(...$this->operatorManifest($copies));
+        $this->assertTrue($receipt['declared_inventory_pass']);
+        $this->assertSame(2,$receipt['evidence_version']);
+        $this->assertFalse($receipt['actual_inventory_verified']);
+        $this->assertFalse($receipt['cleanup_authorized']);
+        $copies[1]['observed_sha256']=str_repeat('f',64);
+        $copies[2]['deletion_evidence_sha256']=null;
+        $receipt=$service->assessManifest(...$this->operatorManifest($copies));
+        $this->assertFalse($receipt['declared_inventory_pass']);
+        $this->assertSame(1,$receipt['violations']['checksum_mismatch']);
+        $this->assertSame(1,$receipt['violations']['missing_deletion_receipt']);
+        $this->assertSame(1,$receipt['violations']['missing_present_backup']);
+        $copies[1]['observed_sha256']=null;
+        $copies[1]['hash_verified_at']=null;
+        $receipt=$service->assessManifest(...$this->operatorManifest($copies));
+        $this->assertSame(1,$receipt['violations']['unverified_checksum']);
+    }
+
+    public function test_operator_inventory_rejects_missing_host_and_legacy_evidence(): void
+    {
+        $service=app(BackupRetentionInventory::class);
+        foreach ([
+            $this->operatorManifest([],['rmarchiv-local']),
+            $this->operatorManifest([],['rmarchiv-local','rmarchiv-second-root','extra']),
+            $this->operatorManifest([],BackupRetentionInventory::OPERATOR_TARGETS,1),
+        ] as $args) {
+            try {
+                $service->assessManifest(...$args);
+                $this->fail('Invalid operator coverage accepted.');
+            } catch (InvalidArgumentException $error) {
+                $this->assertNotEmpty($error->getMessage());
+            }
+        }
+        $receipt=$service->assessManifest(...$this->operatorManifest([$this->operatorCopy('local-1','rmarchiv-local')]));
+        $this->assertFalse($receipt['declared_inventory_pass']);
+        $this->assertSame(1,$receipt['violations']['missing_present_backup']);
+    }
+
     public function test_normal_application_cannot_read_private_retention_manifest(): void
     {
         $this->assertSame(1,\Illuminate\Support\Facades\Artisan::call('privacy:retention-assess',[
