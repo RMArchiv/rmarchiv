@@ -37,6 +37,7 @@ class Kernel extends ConsoleKernel
         Commands\AuditAccessDefaults::class,
         Commands\IssueRegistrationInvitation::class,
         Commands\AuditBackupReadiness::class,
+        Commands\CreateDatabaseBackup::class,
         Commands\AuditStagedUploads::class,
         Commands\ExpirePlaySessions::class,
         Commands\CheckArchiveFixity::class,

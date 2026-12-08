@@ -243,6 +243,36 @@ jobs:
             exit 1
           fi
           php artisan view:clear
+      - name: Actual private Artisan database backup and independent restore
+        env:
+          APP_URL: http://localhost
+          APP_DEBUG: "false"
+          DB_TEST_DATABASE: ${{ env.DB_DATABASE }}
+          DB_TEST_USERNAME: ${{ env.DB_USERNAME }}
+          DB_TEST_PASSWORD: ${{ env.DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$RMARCHIV_TEST_ISOLATED" = 1
+          test "$DB_HOST" = 127.0.0.1
+          test "$DB_DATABASE" = rmarchiv_test
+          test "$DB_USERNAME" = rmarchiv_test
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mariadb-client
+          export MARIADB_USER="$DB_USERNAME"
+          export MARIADB_PASSWORD="$DB_PASSWORD"
+          clone=$(docker run --rm -d --name rmarchiv-db-backup-restore-ci \
+            -p 127.0.0.1:3307:3306 -e MARIADB_DATABASE=rmarchiv_backup_restore \
+            -e MARIADB_USER -e MARIADB_PASSWORD -e MARIADB_RANDOM_ROOT_PASSWORD=1 mariadb:10.11)
+          unset MARIADB_PASSWORD MARIADB_USER
+          trap 'docker rm -f "$clone" >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 60); do
+            if docker exec "$clone" healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$clone" healthcheck.sh --connect --innodb_initialized >/dev/null
+          php -l scripts/ci-database-backup.php
+          php scripts/ci-database-backup.php
       - name: Isolated MariaDB playtime backup and restore erasure proof
         shell: bash
         env:
