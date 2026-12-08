@@ -160,6 +160,71 @@ final class PlayerIndexBuilderTest extends TestCase
         $this->assertSame(2,$refs['no_known_reference']);
     }
 
+    public function test_archive_availability_reports_historical_clues_without_fallback_or_mutation(): void
+    {
+        [$user,$game,$path,$bytes] = $this->fixture($this->members());
+        $disk = Storage::disk('local');
+        $file = $game['file'];
+        $missing = 'games/missing-current-fixture.zip';
+        $index = DB::table('player_indexjson')->insertGetId([
+            'gamefile_id'=>$file,'key'=>'fixture','value'=>'fixture','filename'=>'Game/RPG_RT.ldb',
+        ]);
+        DB::table('games_files')->where('id',$file)->update(['filename'=>$missing,'filesize'=>strlen($bytes)+1]);
+        DB::table('revisions')->insert([
+            'revisionable_type'=>\App\Models\GamesFile::class,'revisionable_id'=>$file,
+            'key'=>'filename','old_value'=>$path,'new_value'=>$missing,
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        DB::table('archive_sources')->insert([
+            'game_id'=>$game['game'],'gamefile_id'=>$file,'kind'=>'original_file',
+            'source_label'=>'Synthetic evidence','evidence'=>'Synthetic evidence only','status'=>'approved',
+            'visibility'=>'private','created_at'=>now(),'updated_at'=>now(),
+        ]);
+        DB::table('archive_file_checks')->insert([
+            'gamefile_id'=>$file,'request_key'=>(string) \Illuminate\Support\Str::uuid(),
+            'status'=>'reference','sha256'=>hash('sha256','synthetic reference'),
+            'byte_size'=>strlen($bytes)+1,'snapshot'=>str_repeat('a',64),'checked_at'=>now(),
+        ]);
+        DB::table('archive_file_checks')->insert([
+            'gamefile_id'=>$file,'request_key'=>(string) \Illuminate\Support\Str::uuid(),
+            'status'=>'missing','checked_at'=>now(),
+        ]);
+        $options = ['--availability'=>true,'--after'=>(string) ($file-1),'--limit'=>'1'];
+        $this->assertSame(1, Artisan::call('player:assess-zip-budget',$options));
+        $receipt = json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $a = $receipt['availability'];
+        $this->assertSame(1,$a['missing_leaf']);
+        $this->assertSame(1,$a['with_filename_history']);
+        $this->assertSame(1,$a['with_available_historical_path']);
+        $this->assertSame(0,$a['with_size_matching_historical_path']);
+        $this->assertSame(1,$a['with_approved_file_source']);
+        $this->assertSame(1,$a['with_fixity_reference']);
+        $this->assertSame(1,$a['with_latest_missing_check']);
+        $this->assertSame(0,$a['with_current_matching_receipt_candidate']);
+        $this->assertStringNotContainsString($missing, Artisan::output());
+        $this->assertStringNotContainsString($path, Artisan::output());
+        $this->assertDatabaseHas('games_files',['id'=>$file,'filename'=>$missing]);
+        $this->assertDatabaseHas('player_indexjson',['id'=>$index,'filename'=>'Game/RPG_RT.ldb']);
+        $this->assertSame($bytes,$disk->get($path));
+        $this->assertFalse($disk->exists($missing));
+        $this->artisan('player:createinfo',['file'=>(string)$file])->assertExitCode(1);
+        $this->assertDatabaseHas('player_indexjson',['id'=>$index]);
+
+        DB::table('games_files')->where('id',$file)->update(['filesize'=>strlen($bytes)]);
+        $this->assertSame(1, Artisan::call('player:assess-zip-budget',$options));
+        $this->assertSame(1,json_decode(Artisan::output(),true)['availability']['with_size_matching_historical_path']);
+        $disk->put($missing,'');
+        $this->assertSame(1, Artisan::call('player:assess-zip-budget',$options));
+        $this->assertSame(1,json_decode(Artisan::output(),true)['availability']['unreadable_or_empty']);
+        DB::table('games_files')->where('id',$file)->update(['filename'=>'games/../invalid.zip']);
+        $this->assertSame(1, Artisan::call('player:assess-zip-budget',$options));
+        $this->assertSame(1,json_decode(Artisan::output(),true)['availability']['path_rejected']);
+        DB::table('games_files')->where('id',$file)->update(['filename'=>$path]);
+        $this->assertSame(0, Artisan::call('player:assess-zip-budget',$options));
+        $this->assertSame(1,json_decode(Artisan::output(),true)['availability']['available']);
+        $this->artisan('player:assess-zip-budget',['--availability'=>true,'--references'=>true])->assertExitCode(1);
+    }
+
     public function test_zip_budget_expanded_sum_saturates_and_rejects_invalid_sizes(): void
     {
         $sizes = array_fill(0,64,PlayerZipLimits::MAX_MEMBER_BYTES);

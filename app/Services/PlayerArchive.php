@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use ZipArchive;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * Read one bounded, regular ZIP member without extracting it to disk.
@@ -18,12 +19,26 @@ final class PlayerArchive
     public function member(?string $archivePath, ?string $member): string
     {
         $this->validateMember($member);
-        $path = $this->archive->path($archivePath, 'games');
-        abort_if(filesize($path) > PlayerZipLimits::MAX_ARCHIVE_BYTES, 413);
+        try {
+            $path = $this->archive->path($archivePath, 'games');
+        } catch (HttpExceptionInterface $e) {
+            if ($e->getStatusCode() !== 404) {
+                throw $e;
+            }
+            $this->rejectUnavailableArchive();
+        }
+        clearstatcache(true, $path);
+        $size = @filesize($path);
+        if (!is_int($size) || $size <= 0 || !is_readable($path)) {
+            $this->rejectUnavailableArchive();
+        }
+        abort_if($size > PlayerZipLimits::MAX_ARCHIVE_BYTES, 413);
         return $this->capacity->run(function () use ($path, $member) {
             $zip = new ZipArchive();
             // Apply the same structural consistency check as upload and indexing.
-            abort_unless(@$zip->open($path, ZipArchive::RDONLY | ZipArchive::CHECKCONS) === true, 404);
+            if (@$zip->open($path, ZipArchive::RDONLY | ZipArchive::CHECKCONS) !== true) {
+                $this->rejectUnavailableArchive();
+            }
             try {
                 abort_if($zip->numFiles > PlayerZipLimits::MAX_RUNTIME_ENTRIES, 413);
                 return $this->readOpenMember($zip, $member);
@@ -61,6 +76,14 @@ final class PlayerArchive
         abort_unless(strlen($data) === $stat['size']
             && hash_equals(sprintf('%08x', $stat['crc']), hash('crc32b', $data)), 404);
         return $data;
+    }
+
+    private function rejectUnavailableArchive(): never
+    {
+        abort(404, 'Archive unavailable for player delivery.', [
+            'X-RM-Player-Error' => 'archive-unavailable',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     private function rejectOversizedMember(int $size): void

@@ -71,6 +71,10 @@ class Handler extends ExceptionHandler
         }
         if (!$request->expectsJson() && $exception instanceof NotFoundHttpException) {
             $response = response()->view('errors.404', [], 404);
+            if (($exception->getHeaders()['X-RM-Player-Error'] ?? null) === 'archive-unavailable') {
+                $response->headers->set('X-RM-Player-Error','archive-unavailable');
+                $response->headers->set('Cache-Control','private, no-store');
+            }
         } elseif (!$request->expectsJson() && $exception instanceof AccessDeniedHttpException) {
             $response = response()->view('errors.403', [], 403);
         } else {

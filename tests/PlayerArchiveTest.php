@@ -61,6 +61,14 @@ final class PlayerArchiveTest extends TestCase
             ->assertHeader('Cache-Control','no-store, private')
             ->assertJsonPath('message','Archive member exceeds the player size limit.')
             ->assertDontSee('data/large.bin');
+        $missingEntry = $index('data/fixture.bin');
+        DB::table('games_files')->where('id', $game['file'])->update(['filename'=>'games/missing.zip']);
+        $this->getJson($base.$missingEntry)->assertNotFound()
+            ->assertHeader('X-RM-Player-Error','archive-unavailable')
+            ->assertHeader('Cache-Control','no-store, private')
+            ->assertJsonPath('message','Archive unavailable for player delivery.');
+        DB::table('games_files')->where('id', $game['file'])->update(['filename'=>$filename]);
+        $this->get($base.$missingEntry)->assertOk()->assertContent('synthetic data');
         $disk->put('rtp/fixture.png', 'rtp fixture');
         $this->get($base.'rtp/fixture.png')->assertOk()->assertDownload('fixture.png');
         symlink($disk->path('rtp/fixture.png'), $disk->path('rtp/link.png'));
@@ -85,9 +93,17 @@ final class PlayerArchiveTest extends TestCase
         DB::table('player_indexjson')->where('gamefile_id', $game['file'])->update(['value' => 'www/']);
         symlink($disk->path($filename), $disk->path('games/archive-link.zip'));
         $disk->put('games/invalid.zip', 'not a ZIP');
-        foreach (['games/archive-link.zip', 'games/../player-fixture.zip', 'games/missing.zip', 'games/invalid.zip'] as $path) {
+        $disk->put('games/empty.zip', '');
+        foreach (['games/archive-link.zip', 'games/../player-fixture.zip', 'games/missing.zip', 'games/invalid.zip', 'games/empty.zip'] as $path) {
             DB::table('games_files')->where('id', $game['file'])->update(['filename' => $path]);
-            $this->getJson($mv.'/js/fixture.js')->assertNotFound();
+            $this->getJson($mv.'/js/fixture.js')->assertNotFound()
+                ->assertHeader('X-RM-Player-Error','archive-unavailable')
+                ->assertHeader('Cache-Control','no-store, private')
+                ->assertJsonPath('message','Archive unavailable for player delivery.')
+                ->assertDontSee($path);
+            $this->get($mv.'/js/fixture.js')->assertNotFound()
+                ->assertHeader('X-RM-Player-Error','archive-unavailable')
+                ->assertHeader('Cache-Control','no-store, private');
         }
         DB::table('games_files')->where('id', $game['file'])->update(['filename' => $filename, 'forbidden' => 1]);
         $this->getJson($mv.'/js/fixture.js')->assertForbidden();
