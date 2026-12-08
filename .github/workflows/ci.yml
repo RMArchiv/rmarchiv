@@ -370,10 +370,32 @@ jobs:
           "$RUNNER_TEMP/rm-browser/node_modules/.bin/playwright" install chromium --with-deps
           cp scripts/browser-session-ci.cjs "$RUNNER_TEMP/rm-browser/"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=dev.rmarchiv.de' -keyout "$RUNNER_TEMP/test-tls.key" -out "$RUNNER_TEMP/test-tls.crt" >/dev/null 2>&1
+          # Ephemeral test-only machine identity, never an operator credential.
+          fixture_identity="$(openssl rand -hex 32)"
+          export BACKUP_DOWNLOAD_TOKEN="$fixture_identity"
+          unset fixture_identity
           php -S 127.0.0.1:8000 -t public server.php >"$RUNNER_TEMP/session-web.log" 2>&1 &
           web_pid=$!
           python3 scripts/ci-https-proxy.py "$RUNNER_TEMP/test-tls.crt" "$RUNNER_TEMP/test-tls.key" &
           proxy_pid=$!
+          trap 'kill "$web_pid" "$proxy_pid" 2>/dev/null || true' EXIT
+          for i in {1..20}; do
+            if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
+            sleep 1
+          done
+          php -l scripts/ci-backup-transfer-fixture.php
+          node --check scripts/ci-backup-transfer.cjs
+          trap 'if [ -f "$RUNNER_TEMP/rm-backup-transfer.json" ]; then php scripts/ci-backup-transfer-fixture.php cleanup || true; fi; kill "$web_pid" "$proxy_pid" 2>/dev/null || true' EXIT
+          php scripts/ci-backup-transfer-fixture.php setup
+          node scripts/ci-backup-transfer.cjs
+          php scripts/ci-backup-transfer-fixture.php cleanup
+          test ! -f "$RUNNER_TEMP/rm-backup-transfer.json"
+          # Subsequent phases must not inherit even the synthetic identity.
+          kill "$web_pid"
+          wait "$web_pid" || true
+          unset BACKUP_DOWNLOAD_TOKEN
+          php -S 127.0.0.1:8000 -t public server.php >"$RUNNER_TEMP/session-web.log" 2>&1 &
+          web_pid=$!
           trap 'kill "$web_pid" "$proxy_pid" 2>/dev/null || true' EXIT
           for i in {1..20}; do
             if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
