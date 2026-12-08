@@ -43,6 +43,17 @@ final class ArchiveFixtures
         return User::findOrFail($id);
     }
 
+    /** Isolated synthetic machine identity, never shared with a real environment. */
+    public static function backupToken(User $actor): string
+    {
+        config(['backup.profile_enabled'=>true]);
+        DB::table('permission_user')->insertOrIgnore([
+            'permission_id'=>app(\App\Services\BackupPermission::class)->id(),
+            'user_id'=>$actor->id,'user_type'=>User::class,
+        ]);
+        return app(\App\Services\BackupTokens::class)->rotate((int)$actor->id);
+    }
+
     public static function zipBytes(string $content): string
     {
         $path = tempnam(sys_get_temp_dir(), 'rm-fixture-');

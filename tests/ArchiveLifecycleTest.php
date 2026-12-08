@@ -59,8 +59,7 @@ final class ArchiveLifecycleTest extends TestCase
         $hash = DB::table('player_file_hashes')->insertGetId(['filehash'=>$digest,'supported'=>1,'description'=>'Fixture']);
         DB::table('player_file_gamefile_rel')->insert(['gamefile_id'=>$id,'file_hash_id'=>$hash,'orig_filename'=>'RPG_RT.ldb']);
         DB::table('player_indexjson')->insert(['gamefile_id'=>$id,'key'=>'fixture','value'=>'fixture','filename'=>'fixture.txt']);
-        $secret = str_repeat('synthetic-fixture-',3);
-        config(['services.backup_download.token'=>$secret]);
+        $secret = ArchiveFixtures::backupToken($member);
         $this->actingAs($admin)->withSession($token);
         $this->enforceCsrf();
         foreach ([$withdraw,$restore] as $url) {

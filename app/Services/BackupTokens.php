@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 
 final class BackupTokens
 {
@@ -55,6 +56,39 @@ final class BackupTokens
             $user=$this->actor($id,true);
             DB::table('users')->where('id',$user->id)->update(self::emptyMetadata());
         });
+    }
+
+    /**
+     * Authenticate a machine independently of any web session. The account
+     * lock serializes authorization with profile rotation, revoke and grants.
+     * last-used records an authorized response, not completion of streaming.
+     */
+    public function download(?string $authorization, callable $deliver): Response
+    {
+        abort_unless(self::enabled(),403);
+        $digest=self::bearerDigest($authorization);
+        unset($authorization);
+        abort_unless($digest!==null,403);
+        return DB::transaction(function () use ($digest,$deliver) {
+            $user=User::query()->where('backup_token_hash',$digest)->lockForUpdate()->first();
+            // Constant-time confirmation after indexed lookup, including miss.
+            $stored=$user?->backup_token_hash ?? str_repeat('0',64);
+            $matches=hash_equals($stored,$digest);
+            abort_unless($user && $matches && $user->backup_token_created_at!==null
+                && app(BackupPermission::class)->allows($user),403);
+            $response=$deliver($user);
+            if ($response->getStatusCode()===200) {
+                DB::table('users')->where('id',$user->id)->update(['backup_token_last_used_at'=>now()]);
+            }
+            return $response;
+        });
+    }
+
+    /** Only an exact 256-bit lowercase hex bearer is admitted to lookup. */
+    public static function bearerDigest(?string $authorization): ?string
+    {
+        if ($authorization===null || preg_match('/\A(?i:Bearer) ([a-f0-9]{64})\z/',$authorization,$parts)!==1) return null;
+        return hash('sha256',$parts[1]);
     }
 
     public static function emptyMetadata(): array

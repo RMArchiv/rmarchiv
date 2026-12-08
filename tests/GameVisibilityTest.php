@@ -107,8 +107,7 @@ final class GameVisibilityTest extends TestCase
                 $this->getJson($path)->assertNotFound();
             }
         }
-        $secret = str_repeat('synthetic-backup-token-', 3);
-        config(['services.backup_download.token' => $secret]);
+        $secret = ArchiveFixtures::backupToken($owner);
         $headers = ['Authorization' => 'Bearer '.$secret];
         $this->postJson('/tako/downlbla', ['id' => $restricted['file']], $headers)->assertOk();
         $this->postJson('/tako/downlbla', ['id' => $banned['file']], $headers)->assertForbidden()

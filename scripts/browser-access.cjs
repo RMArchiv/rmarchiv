@@ -191,7 +191,12 @@ const sizes = [320, 390, 768, 1024, 1440];
         await postAction(banned.ctx, paths.add, 419);
         await status(banned.ctx, paths.save + '/download', 403, { headers: { Accept: 'application/json' } });
         // Real HTTP backup service contract on synthetic file, not a live client.
-        const token = 'isolated-browser-backup-fixture-token-not-for-deployment';
+        const machine=await login('backup');
+        await go(machine,'/user_settings/backup');
+        await Promise.all([machine.page.waitForNavigation(),machine.page.locator('[data-backup-rotate] button').click()]);
+        const token=await machine.page.locator('[data-backup-token-once]').textContent();
+        assert.ok(/^[a-f0-9]{64}$/.test(token));
+        await machine.ctx.close();
         const backup = (headers, data, expected) => status(owner.ctx, '/tako/downlbla', expected, { method: 'POST', headers: { Accept: 'application/json', ...headers }, data });
         await backup({}, { id: f.game.file }, 403);
         await backup({ Authorization: 'Bearer wrong' }, { id: f.game.file }, 403);

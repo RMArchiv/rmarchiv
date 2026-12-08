@@ -28,10 +28,10 @@ class GamesFilePolicy
             && (int) $file->forbidden === 0;
     }
 
-    /** Machine backup identity is checked separately by the controller. */
-    public function backup(?User $user, GamesFile $file): bool
+    /** Machine identity is verified separately, never inferred from web roles. */
+    public function backup(User $user, GamesFile $file): bool
     {
-        return (!$user || !$user->isBanned()) && !$file->trashed()
+        return app(\App\Services\BackupPermission::class)->allows($user) && !$file->trashed()
             && (int) $file->forbidden === 0 && $file->game()->catalogVisible(true)->exists();
     }
 

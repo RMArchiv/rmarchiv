@@ -83,20 +83,21 @@ class GameFileController extends Controller
     /** Backup service: explicit machine identity, never arbitrary client paths. */
     public function download_wo_count(Request $request)
     {
-        $secret = config('services.backup_download.token');
-        $token = $request->bearerToken();
-        abort_unless(is_string($secret) && strlen($secret) >= 32
-            && is_string($token) && hash_equals($secret, $token), 403);
-        $request->validate(['id' => 'required|integer|min:1', 'filename' => 'prohibited']);
-        $file = GamesFile::findOrFail($request->input('id'));
-        if (\Gate::denies('backup', $file)) {
-            return response()->json(['message' => 'Archive not accessible.'], 403)
-                ->header('Cache-Control', 'private, no-store');
-        }
-        $download = app(\App\Services\ArchiveDownload::class);
-        $path = $download->path($file->filename, 'games');
-
-        return $download->privateBackupAttachment($path, (int) $file->id);
+        abort_unless(app()->environment('testing') || ($request->isSecure()
+            && $request->getSchemeAndHttpHost()===rtrim(config('app.url'),'/')),403);
+        $authorization=$request->headers->all('authorization');
+        abort_unless(count($authorization)===1,403);
+        return app(\App\Services\BackupTokens::class)->download(
+            $authorization[0], function (\App\Models\User $actor) use ($request) {
+                $request->validate(['id' => 'required|integer|min:1', 'filename' => 'prohibited']);
+                abort_if($request->query()!==[] || array_diff(array_keys($request->all()),['id']),422);
+                $file = GamesFile::findOrFail($request->input('id'));
+                abort_if(\Gate::forUser($actor)->denies('backup', $file),403);
+                $download = app(\App\Services\ArchiveDownload::class);
+                $path = $download->path($file->filename, 'games');
+                return $download->privateBackupAttachment($path, (int) $file->id);
+            }
+        );
     }
 
     /**

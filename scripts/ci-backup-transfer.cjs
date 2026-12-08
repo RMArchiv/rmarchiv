@@ -1,8 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict');
 const https=require('node:https');
-const {readFileSync}=require('node:fs');
+const {readFileSync,lstatSync}=require('node:fs');
 const {Readable}=require('node:stream');
+const {randomBytes}=require('node:crypto');
 const {verifyTransfer}=require('./dev-backup-transfer.cjs');
 
 const origin='https://dev.rmarchiv.de:8443';
@@ -10,7 +11,10 @@ if(process.env.GITHUB_ACTIONS!=='true'||process.env.RMARCHIV_TEST_ISOLATED!=='1'
     ||process.env.APP_URL!==origin||!process.env.RUNNER_TEMP)throw Error('Disposable HTTPS CI only.');
 const fixture=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/rm-backup-transfer.json','utf8'));
 const ca=readFileSync(process.env.RUNNER_TEMP+'/test-tls.crt');
-const token=process.env.BACKUP_DOWNLOAD_TOKEN;
+const tokenPath=process.env.RUNNER_TEMP+'/rm-backup-transfer.token';
+const tokenStat=lstatSync(tokenPath);
+if(!tokenStat.isFile()||(tokenStat.mode&0o077)!==0||tokenStat.size!==64)throw Error('Private synthetic token file required.');
+const token=readFileSync(tokenPath,'utf8');
 if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))throw Error('Synthetic token required.');
 const allowed=new Set([fixture.id,fixture.forbidden,fixture.absent]);
 
@@ -66,7 +70,7 @@ const params={id:fixture.id,size:fixture.size,sha256:fixture.sha256,token};
     assert.equal(names.length,1);
     assert.equal(names[0][1]??names[0][2],String(fixture.id));
     assert.ok(!/;\s*filename\*/i.test(disposition),'Unexpected alternate filename');
-    for(const [patch,status] of [[{token:'x'.repeat(64)},403],[{id:fixture.forbidden},403],[{id:fixture.absent},404]]){
+    for(const [patch,status] of [[{token:'x'.repeat(64)},403],[{token:randomBytes(32).toString('hex')},403],[{id:fixture.forbidden},403],[{id:fixture.absent},404]]){
         stage='negative-'+status+(patch.token?'wrong-token':patch.id===fixture.forbidden?'forbidden':'missing');
         observed=null;
         await assert.rejects(verifyTransfer({...params,...patch},transport),/HTTP response rejected/);

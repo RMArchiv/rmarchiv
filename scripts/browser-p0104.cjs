@@ -28,7 +28,12 @@ const fixture = JSON.parse(process.argv[3]);
         const game = fixture.game.game;
         const old = fixture.game.file;
         const management = '/games/'+game+'/gamefiles';
-        const backupToken = 'isolated-browser-backup-fixture-token-not-for-deployment';
+        const machine=await login('backup');
+        assert.equal((await machine.page.goto(target+'/user_settings/backup')).status(),200);
+        await Promise.all([machine.page.waitForNavigation(),machine.page.locator('[data-backup-rotate] button').click()]);
+        const backupToken=await machine.page.locator('[data-backup-token-once]').textContent();
+        assert.ok(/^[a-f0-9]{64}$/.test(backupToken));
+        await machine.ctx.close();
         const backup = (file, token=backupToken) => owner.ctx.request.post(target+'/tako/downlbla',{
             headers:{Accept:'application/json',Authorization:'Bearer '+token},data:{id:file},maxRedirects:0
         });

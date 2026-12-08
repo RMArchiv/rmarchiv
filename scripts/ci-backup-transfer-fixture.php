@@ -26,6 +26,8 @@ foreach (['mysql','tracker','testing'] as $name) {
         && $c['username']==='rmarchiv_test','Unsafe backup fixture database.');
 }
 $path=rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-backup-transfer.json';
+$tokenPath=rtrim((string)getenv('RUNNER_TEMP'),'/').'/rm-backup-transfer.token';
+$accountName='ci-backup-transfer-751';
 $filename='games/RMArchiv-QA-TEST-backup-transfer-449.zip';
 $missing='games/RMArchiv-QA-TEST-backup-transfer-449-absent.zip';
 $title='RMArchiv-QA-TEST Backup transfer 449';
@@ -39,7 +41,9 @@ function backupSnapshot(array $files): string
     ],JSON_THROW_ON_ERROR));
 }
 if ($mode==='setup') {
-    requireBackupFixture(!file_exists($path) && !$disk->exists($filename) && !$disk->exists($missing)
+    requireBackupFixture(\App\Services\BackupTokens::enabled() && !file_exists($path) && !file_exists($tokenPath)
+        && !DB::table('users')->where('name',$accountName)->exists()
+        && !$disk->exists($filename) && !$disk->exists($missing)
         && !DB::table('games')->where('title',$title)->exists(),'Existing backup fixture.');
     $actor=\App\Models\User::where('name','ci-browser-session')->firstOrFail();
     $bytes=ArchiveFixtures::zipBytes('synthetic backup acceptance bytes');
@@ -59,9 +63,17 @@ if ($mode==='setup') {
         return ['game'=>$entry['game'],'id'=>$entry['file'],'forbidden'=>$forbidden,'absent'=>$absent,
             'size'=>strlen($bytes),'sha256'=>hash('sha256',$bytes)];
     });
+    $machine=ArchiveFixtures::account($accountName);
+    $token=ArchiveFixtures::backupToken($machine);
+    $f['machine']=(int)$machine->id;
     $f['snapshot']=backupSnapshot([$f['id'],$f['forbidden'],$f['absent']]);
     $old=umask(0077);
     try {
+        $secretFile=fopen($tokenPath,'xb');
+        requireBackupFixture(is_resource($secretFile),'Cannot create private synthetic token file.');
+        requireBackupFixture(fwrite($secretFile,$token)===64 && fflush($secretFile),'Cannot write synthetic token file.');
+        fclose($secretFile);
+        unset($token);
         $fp=fopen($path,'xb');
         requireBackupFixture(is_resource($fp),'Cannot create backup manifest.');
         $json=json_encode($f,JSON_THROW_ON_ERROR);
@@ -78,13 +90,22 @@ if ($mode==='setup') {
     }
     $unchanged=hash_equals($f['snapshot'],backupSnapshot($files))
         && hash_equals($f['sha256'],(string)hash_file('sha256',$disk->path($filename))) && !$disk->exists($missing);
-    DB::transaction(function () use ($files,$f) {
+    $machine=\App\Models\User::findOrFail($f['machine']);
+    requireBackupFixture($machine->name===$accountName && $machine->email===$accountName.'@example.invalid','Backup identity mismatch.');
+    $used=$machine->backup_token_created_at!==null && $machine->backup_token_last_used_at!==null;
+    DB::transaction(function () use ($files,$f,$machine) {
+        DB::table('permission_user')->where('user_id',$machine->id)->where('user_type',\App\Models\User::class)->delete();
+        DB::table('user_role_user')->where('user_id',$machine->id)->where('user_type',\App\Models\User::class)->delete();
+        DB::table('user_settings')->where('user_id',$machine->id)->delete();
+        DB::table('users')->where('id',$machine->id)->where('name',$machine->name)->delete();
         DB::table('games_files')->whereIn('id',$files)->where('game_id',$f['game'])->delete();
         DB::table('games')->where('id',$f['game'])->delete();
     });
     requireBackupFixture($disk->delete($filename) && !$disk->exists($filename)
         && !DB::table('games_files')->whereIn('id',$files)->exists(),'Backup fixture cleanup failed.');
+    requireBackupFixture(!DB::table('users')->where('id',$f['machine'])->exists() && unlink($tokenPath),'Backup identity cleanup failed.');
     unlink($path);
+    requireBackupFixture($used,'No actual successful token usage recorded.');
     requireBackupFixture($unchanged,'Backup transfer changed original or download records.');
     echo "Backup original, versions, download counters and logs unchanged, exact fixture cleanup PASS.\n";
 } else {

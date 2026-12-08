@@ -7,7 +7,6 @@
 
 return [
     'telegram' => ['webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET')],
-    'backup_download' => ['token' => env('BACKUP_DOWNLOAD_TOKEN')],
 
     /*
     |--------------------------------------------------------------------------

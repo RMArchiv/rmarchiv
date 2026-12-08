@@ -45,7 +45,7 @@ class Handler extends ExceptionHandler
     {
         // Restricted delivery may carry an access code or operator password.
         // Never send request context or exception arguments to log/APM sinks.
-        if (app()->bound('request') && request()->is('privacy-delivery','privacy-delivery/*','user_settings/backup','user_settings/backup/*')) return;
+        if (app()->bound('request') && request()->is('privacy-delivery','privacy-delivery/*','user_settings/backup','user_settings/backup/*','tako/downlbla')) return;
         parent::report($exception);
     }
 
@@ -59,6 +59,25 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $exception): SymfonyResponse
     {
+        if ($request->is('tako/downlbla')) {
+            $status=$exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
+                ? $exception->getStatusCode() : 503;
+            if ($exception instanceof \Illuminate\Validation\ValidationException) $status=422;
+            if ($exception instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) $status=404;
+            if ($exception instanceof AuthenticationException || $exception instanceof \Illuminate\Auth\Access\AuthorizationException) $status=403;
+            $response=response()->json(['message'=>'Backup request rejected.'],$status)
+                ->header('Cache-Control','private, no-store')
+                ->header('Referrer-Policy','no-referrer')
+                ->header('X-Robots-Tag','noindex, nofollow');
+            if ($exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+                foreach ($exception->getHeaders() as $name=>$value) {
+                    if (in_array(strtolower($name),['retry-after','allow','x-ratelimit-limit','x-ratelimit-remaining','x-ratelimit-reset'],true)) {
+                        $response->headers->set($name,$value);
+                    }
+                }
+            }
+            return $response;
+        }
         if ($request->is('user_settings/backup','user_settings/backup/*')) {
             $status=$exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
                 ? $exception->getStatusCode() : 503;

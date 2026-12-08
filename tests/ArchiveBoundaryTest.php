@@ -89,12 +89,10 @@ final class ArchiveBoundaryTest extends TestCase
         $file = $game['file'];
         DB::table('games_files')->where('id', $file)->update(['filename' => 'games/fixture.zip']);
         Storage::disk('local')->put('games/fixture.zip', 'fixture');
-        $secret = str_repeat('synthetic-token-', 3);
         $route = '/tako/downlbla';
         $this->postJson($route, ['id' => $file])->assertForbidden();
-        config(['services.backup_download.token' => 'too-short']);
+        $secret = ArchiveFixtures::backupToken($owner);
         $this->postJson($route, ['id' => $file], ['Authorization' => 'Bearer too-short'])->assertForbidden();
-        config(['services.backup_download.token' => $secret]);
         $this->postJson($route, ['id' => $file], ['Authorization' => 'Bearer wrong'])->assertForbidden();
         $headers = ['Authorization' => 'Bearer '.$secret];
         $this->postJson($route, ['id' => $file, 'filename' => '../fixture'], $headers)->assertUnprocessable();

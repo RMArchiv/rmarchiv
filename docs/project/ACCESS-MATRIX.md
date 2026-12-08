@@ -288,11 +288,14 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `tags/delete/game/{gameid}/{tagid}` | `TaggingController@delete_gametag` | web, permission:create-games | create-games; existing game+tag relation; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `tags/game/{id}/{orderby?}/{direction?}` | `TaggingController@showGames` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | GET\|HEAD | `tags/{orderby?}/{direction?}` | `TaggingController@index` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
-| POST | `tako/downlbla` | `GameFileController@download_wo_count` | web, throttle:60,1 | machine-only BACKUP_DOWNLOAD_TOKEN (min 32 chars), bearer header, throttle 60/min; active permitted archive ID, no arbitrary filename or counter |
+| POST | `tako/downlbla` | `GameFileController@download_wo_count` | web, throttle:60,1 | gated machine-only personal Backup bearer; exact 64 lowercase hex, SHA256 and hash_equals, fresh direct grant and active account; active permitted archive ID, no arbitrary filename or counter; successful authorization updates last-used |
 | GET\|HEAD | `test` | `TestController@index` | web, permission:admin-user | admin-user; minimal status, no phpinfo |
 | POST | `tlg/webhook` | `TestController@webhook` | web | configured Telegram secret header required; fail closed; authenticated acknowledgment only |
 | POST | `user_Settings/change_download_template` | `UserSettingsController@change_download_template` | web, auth | auth; own settings; string max 255; download filename safety P01-04 |
 | GET\|HEAD | `user_settings` | `UserSettingsController@index` | web, auth | auth; own settings |
+| GET\|HEAD | `user_settings/backup` | `BackupTokenController@show` | web, auth, throttle:30,1,backup-token-read | gated; own direct Backup permission; fresh active account; private metadata only |
+| POST | `user_settings/backup/rotate` | `BackupTokenController@rotate` | web, auth, throttle:6,1,backup-token-rotate | gated; own direct Backup permission, CSRF, private one-time response |
+| POST | `user_settings/backup/revoke` | `BackupTokenController@revoke` | web, auth, throttle:12,1,backup-token-revoke | gated; own direct Backup permission, CSRF, atomic revoke |
 | POST | `user_settings/change/{setting}/{value}` | `UserSettingsController@change_setting` | web, auth | auth; own settings; explicit widget allowlist and 0/1; POST + CSRF |
 | POST | `user_settings/change_language` | `UserSettingsController@change_language` | web, auth | auth; own settings; de/en/es |
 | POST | `user_settings/nsfw` | `UserSettingsController@change_nsfw` | web, auth | auth; CSRF; own content preference; validated boolean; default off |
@@ -573,3 +576,5 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `privacy-delivery/operator` | `PrivacyDeliveryController@operator` | web, auth | exact approved active Owner, DEV synthetic only, private form |
 | POST | `privacy-delivery/operator/issue` | `PrivacyDeliveryController@issue` | web, auth, throttle | CSRF, Owner password confirmation, verified case and suspended account, issue one code, replace previous grant, no-store |
 | POST | `privacy-delivery/operator/revoke` | `PrivacyDeliveryController@revoke` | web, auth, throttle | CSRF, Owner password confirmation, revoke exact account grant, no-store |
+
+2026-12-08 #751: three personal Backup profile routes registered in the matrix above. CI 48127439785 failed on their missing inventory entries, corrected without weakening the inventory assertion. Former server Env identity described in historical P01-02 notes is superseded by gated personal SHA256 Backup authentication, no legacy fallback. See BACKUP-DOWNLOAD.md.

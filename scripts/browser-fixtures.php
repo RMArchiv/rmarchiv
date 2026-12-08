@@ -45,6 +45,13 @@ foreach (['user' => ['login', 'create-games'], 'moderator' => ['login', 'admin-g
         DB::table('user_permission_role')->insertOrIgnore(['role_id' => DB::table('user_roles')->where('name', $role)->value('id'), 'permission_id' => $permissionId]);
     }
 }
+// Separate isolated machine account. The browser obtains its credential
+// from the actual profile, never from fixture stdout or command arguments.
+$machine=ArchiveFixtures::account('browser-backup','user');
+DB::table('permission_user')->insert([
+    'user_id'=>$machine->id,'user_type'=>\App\Models\User::class,
+    'permission_id'=>app(\App\Services\BackupPermission::class)->id(),
+]);
 // Real form publication triggers the existing Obyx listener.
 DB::table('obyx')->insert(['reason'=>'gamefile-add', 'value'=>1, 'reason_visible'=>'Synthetic fixture']);
 $game = ArchiveFixtures::game($roles['user']);

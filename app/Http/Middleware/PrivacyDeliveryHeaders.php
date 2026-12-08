@@ -27,11 +27,17 @@ final class PrivacyDeliveryHeaders
     public function handle(Request $request,Closure $next): Response
     {
         $backup=$request->is('user_settings/backup','user_settings/backup/*');
-        if ($backup) {
+        $machine=$request->is('tako/downlbla');
+        if ($backup || $machine) {
             \Debugbar::disable();
             \Laravel\Nightwatch\Facades\Nightwatch::dontSample();
         }
         $response=$next($request);
+        if ($machine) {
+            $response->headers->set('Cache-Control','private, no-store');
+            $response->headers->set('Referrer-Policy','no-referrer');
+            $response->headers->set('X-Robots-Tag','noindex, nofollow');
+        }
         return ($backup || $request->is('privacy-delivery','privacy-delivery/*'))?self::apply($response):$response;
     }
 }

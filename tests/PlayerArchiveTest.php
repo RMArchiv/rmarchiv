@@ -112,9 +112,14 @@ final class PlayerArchiveTest extends TestCase
 
     public function test_backup_readiness_does_not_display_credentials(): void
     {
-        config(['services.backup_download.token' => null]);
-        $this->artisan('security:backup-readiness')->expectsOutput('Backup download: not configured or invalid configuration.')->assertExitCode(1);
-        config(['services.backup_download.token' => str_repeat('synthetic-fixture-', 3)]);
-        $this->artisan('security:backup-readiness')->expectsOutput('Backup download: service credential configured. External client compatibility not verified.')->assertExitCode(0);
+        config(['backup.profile_enabled'=>false]);
+        $this->artisan('security:backup-readiness')->expectsOutput('Backup download: disabled.')->assertExitCode(1);
+        config(['backup.profile_enabled'=>true]);
+        $this->artisan('security:backup-readiness')->expectsOutput('Backup download: no active authorized credential.')->assertExitCode(1);
+        $actor=ArchiveFixtures::account('backup-readiness-fixture');
+        ArchiveFixtures::backupToken($actor);
+        $this->artisan('security:backup-readiness')->expectsOutput('Backup download: active authorized credential exists. External client compatibility not verified.')->assertExitCode(0);
+        DB::table('users')->where('id',$actor->id)->update(['banned_at'=>now()]);
+        $this->artisan('security:backup-readiness')->expectsOutput('Backup download: no active authorized credential.')->assertExitCode(1);
     }
 }
