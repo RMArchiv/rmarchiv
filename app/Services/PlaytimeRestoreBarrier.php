@@ -235,6 +235,7 @@ final class PlaytimeRestoreBarrier
                     $receipt['revoked_consents']++;
                 }
             }
+            app(BackupRestoreEpoch::class)->quarantine($db);
             $this->noOrphans($db);
             return $receipt;
         });

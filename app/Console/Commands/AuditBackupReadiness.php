@@ -15,8 +15,12 @@ final class AuditBackupReadiness extends Command
 
     public function handle(): int
     {
-        if (!BackupTokens::enabled()) {
+        if (config('backup.profile_enabled')!==true) {
             $this->warn('Backup download: disabled.');
+            return self::FAILURE;
+        }
+        if (!BackupTokens::enabled()) {
+            $this->warn('Backup download: restore epoch not acknowledged.');
             return self::FAILURE;
         }
         try {

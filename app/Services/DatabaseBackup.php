@@ -387,6 +387,8 @@ final class DatabaseBackup
             self::require(self::consistent($restored) && $restored['tables']===$m['table_names']);
             // The schema pin excludes mutable AUTO_INCREMENT counters.
             self::require(hash_equals($m['schema_sha256'],$this->schemaPin($target,$restored['tables'])));
+            // Exact import checks precede mandatory quarantine. No promotion.
+            app(BackupRestoreEpoch::class)->quarantine($target);
         });
     }
 

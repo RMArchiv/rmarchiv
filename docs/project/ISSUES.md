@@ -666,3 +666,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - [#751](https://github.com/RMArchiv/rmarchiv/issues/751) — P01-04.01 / #449: Marcel's explicit direct Backup permission, per-user hashed profile tokens, audit and Env replacement. IN_PROGRESS step 1 additive schema and audited assignments. External client on second root server exclusively operator-managed. CI 48112922337 green, #465 root binding slice accepted, parent remains open.
 
 - [#752](https://github.com/RMArchiv/rmarchiv/issues/752) — #751 online private Artisan DB backup, verification and isolated restore. IN_PROGRESS. Marcel disallows manual maintenance window; mixed storage engines must fail closed, client and persistent mount prerequisites, DEV migration after fresh valid evidence only.
+
+- [#753](https://github.com/RMArchiv/rmarchiv/issues/753) — #751/#752: verpflichtende Restore-Invalidierung und externe Epoch-Freigabe. IN_PROGRESS, isolierte CI pending, keine DEV-Aktivierung. #752 CI-Cleanup-Korrektur und aktuelle DEV-MyISAM-Metadaten (2 statt 3), Betreiberentscheidung ausstehend.

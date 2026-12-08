@@ -41,12 +41,19 @@ try {
     $stage='synthetic mixed-engine refusal';
     $source->statement('CREATE TABLE backup_probe (id INT PRIMARY KEY, payload VARBINARY(1024) NOT NULL) ENGINE=InnoDB');
     $created=true;
+    // Minimal pre-restore credential schema, exclusively synthetic.
+    $source->statement('CREATE TABLE users (id INT PRIMARY KEY, backup_token_hash VARCHAR(64) NULL, backup_token_created_at TIMESTAMP NULL, backup_token_last_used_at TIMESTAMP NULL) ENGINE=InnoDB');
+    $source->statement('CREATE TABLE backup_restore_epoch (id TINYINT UNSIGNED PRIMARY KEY, epoch VARCHAR(64) NULL, cleared_at TIMESTAMP NULL) ENGINE=InnoDB');
+    $oldEpoch=bin2hex(random_bytes(32));
+    $oldHash=hash('sha256',random_bytes(32));
+    $source->table('backup_restore_epoch')->insert(['id'=>1,'epoch'=>$oldEpoch,'cleared_at'=>now()]);
+    $source->table('users')->insert(['id'=>1,'backup_token_hash'=>$oldHash,'backup_token_created_at'=>now(),'backup_token_last_used_at'=>now()]);
     $source->statement('CREATE TABLE backup_nontransactional (id INT PRIMARY KEY) ENGINE=MyISAM');
     $bytes=random_bytes(1024);
     $source->table('backup_probe')->insert(['id'=>1,'payload'=>$bytes]);
     backupCheck(Artisan::call('db:backup')===1);
     $refusal=json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR);
-    backupCheck($refusal['backup_created']===false && $refusal['engines']===['InnoDB'=>1,'MyISAM'=>1]
+    backupCheck($refusal['backup_created']===false && $refusal['engines']===['InnoDB'=>3,'MyISAM'=>1]
         && count(scandir($dir))===2);
     $source->statement('DROP TABLE backup_nontransactional');
     echo "Mixed-engine backup refused without artifact PASS.\n";
@@ -54,7 +61,7 @@ try {
     backupCheck(Artisan::call('db:backup')===0);
     $m=json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR);
     $id=$m['id'];
-    backupCheck($m['database']==='rmarchiv_test' && $m['tables']===1 && $m['verified']===true
+    backupCheck($m['database']==='rmarchiv_test' && $m['tables']===3 && $m['verified']===true
         && $m['isolated_restore_verified']===false && $m['bytes']>0);
     $path=$dir.'/'.$id.'/dump.sql.gz';
     backupCheck(hash_equals($m['sha256'],hash_file('sha256',$path))
@@ -69,7 +76,22 @@ try {
     backupCheck($target->table('backup_probe')->count()===1
         && hash_equals($bytes,$target->table('backup_probe')->where('id',1)->value('payload'))
         && hash_equals($bytes,$source->table('backup_probe')->where('id',1)->value('payload')));
+    backupCheck($target->table('users')->where('id',1)->whereNull('backup_token_hash')
+        ->whereNull('backup_token_created_at')->whereNull('backup_token_last_used_at')->exists()
+        && $target->table('backup_restore_epoch')->where('id',1)->whereNull('cleared_at')->exists()
+        && hash_equals($oldHash,$source->table('users')->where('id',1)->value('backup_token_hash'))
+        && $source->table('backup_restore_epoch')->where('id',1)->whereNotNull('cleared_at')->exists());
+    echo "Actual restored older Backup credential cleared, epoch quarantined, source untouched PASS.\n";
     backupCheck(Artisan::call('db:backup',['--verify'=>$id,'--restore-check'=>true])===1);
+    // The command purges its named restore connection in finally even on
+    // refusal. Recreate the independently checked fixture connection.
+    $c=$source->getConfig();$c['port']=3307;$c['database']='rmarchiv_backup_restore';
+    config(['database.connections.backup_restore_ci'=>$c]);unset($c);
+    $target=DB::connection('backup_restore_ci');
+    backupCheck($target->selectOne('SELECT DATABASE() AS db')->db==='rmarchiv_backup_restore'
+        && $target->selectOne('SELECT @@hostname AS host')->host!==$source->selectOne('SELECT @@hostname AS host')->host
+        && $service->inventory($target)['tables']===['backup_probe','backup_restore_epoch','users']
+        && hash_equals($bytes,$target->table('backup_probe')->where('id',1)->value('payload')));
     echo "Actual compressed dump, private manifest, independent empty MariaDB import and exact binary row PASS.\n";
     $stage='tamper and retention';
     backupCheck(Artisan::call('db:backup',['--prune'=>true])===0);
@@ -97,10 +119,32 @@ try {
     clearstatcache(true,$path);
     backupCheck(Artisan::call('db:backup',['--verify'=>$id])===0);
     echo "Tampered dump rejected and fresh artifact retained PASS.\n";
+    $stage='restore acknowledgement command';
+    config(['backup.profile_enabled'=>false,'backup.restore_epoch'=>$oldEpoch]);
+    $ack='security:backup-reset-after-restore';
+    $options=['--writers-fenced'=>true,'--grants-reviewed'=>true];
+    backupCheck(Artisan::call($ack,$options)===1);
+    $newEpoch=bin2hex(random_bytes(32));
+    config(['backup.restore_epoch'=>$newEpoch]);
+    backupCheck(Artisan::call($ack)===1);
+    config(['backup.profile_enabled'=>true]);
+    backupCheck(Artisan::call($ack,$options)===1);
+    config(['backup.profile_enabled'=>false]);
+    backupCheck(Artisan::call($ack,$options)===0);
+    $receipt=json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR);
+    backupCheck($receipt===['credentials_invalidated'=>1,'epoch_acknowledged'=>true,
+        'profile_enabled'=>false,'promotion_authorized'=>false]);
+    backupCheck($source->table('users')->where('id',1)->whereNull('backup_token_hash')
+        ->whereNull('backup_token_created_at')->whereNull('backup_token_last_used_at')->exists()
+        && $source->table('backup_restore_epoch')->where('id',1)->where('epoch',$newEpoch)->whereNotNull('cleared_at')->exists()
+        && Artisan::call($ack,$options)===1);
+    echo "Mandatory fresh external epoch and all-credential invalidation command PASS.\n";
     $stage='cleanup';
-    $source->statement('DROP TABLE backup_probe');
+    foreach (['backup_probe','backup_restore_epoch','users'] as $table) {
+        $source->statement('DROP TABLE '.$table);
+        $target->statement('DROP TABLE '.$table);
+    }
     $created=false;
-    $target->statement('DROP TABLE backup_probe');
     backupCheck($service->inventory($source)===['tables'=>[],'engines'=>[],'objects'=>0]
         && $service->inventory($target)===['tables'=>[],'engines'=>[],'objects'=>0]);
     echo "Isolated database backup source and restore cleanup PASS.\n";
@@ -110,7 +154,7 @@ try {
     $exit=1;
 } finally {
     if ($created && $source!==null) {
-        try {$source->statement('DROP TABLE IF EXISTS backup_nontransactional');$source->statement('DROP TABLE IF EXISTS backup_probe');} catch (Throwable) {}
+        try {$source->statement('DROP TABLE IF EXISTS backup_nontransactional');$source->statement('DROP TABLE IF EXISTS backup_probe');$source->statement('DROP TABLE IF EXISTS backup_restore_epoch');$source->statement('DROP TABLE IF EXISTS users');} catch (Throwable) {}
     }
     if ($dir!==null) {
         // Only this invocation's private test directory, not any real backup.

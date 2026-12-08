@@ -25,3 +25,6 @@ Vorschlag A: 90 Tage rollierend für alle Backup-Berechtigungsereignisse, unabh�
 ## Tests
 
 BackupPrivacyTest: zwei Beteiligungsrichtungen, dritte fremde Identität, mehr als 100 Auditzeilen und ältere Ereignisse, eigene Metadaten, keine Geheimnisse/fremden Identitäten, Flag-off, P04-Löschgrenze, Tokenwiderruf. RestrictedPrivacyDeliveryTest: tatsächliche eingeschränkte Einmal-Auskunft enthält genau eigenes Auditereignis, fremdes Ereignis nicht enthalten. P04PrivacyTest: isolierte physische Kontolöschung entfernt Credential und direkte Berechtigung, nullt eigene Referenzen, fremde Daten bleiben. Vollständige isolierte CI noch ausstehend.
+
+## 08.12.2026 — verpflichtende Restore-Invalidierung (#753)
+Supervisor-Entscheidung umgesetzt: gemeinsamer Gate plus extern gehaltene Generation und bestätigter DB-Marker, verwaltete Restore-Pfade löschen sämtliche Backup-Credentials und schließen den Marker. Neue Generation, Writer-Fence, aktuelle Rechteprüfung und expliziter Reset vor Freigabe. Siehe BACKUP-RESTORE-EPOCH-RUNBOOK.md. Keine automatische Erkennung eines ungekennzeichneten Roh-Rollbacks mit gleicher externer Generation; Betriebsablauf zwingend. Remote-CI ausstehend. Aufbewahrungsentscheidung weiterhin offen, keine Purge-Aktivierung.

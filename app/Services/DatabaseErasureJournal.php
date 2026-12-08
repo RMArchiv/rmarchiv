@@ -279,6 +279,7 @@ final class DatabaseErasureJournal
                 $db->table('play_sessions')->where('user_id',$row->id)->whereIn('state',['active','paused'])
                     ->update(['state'=>'superseded','updated_at'=>now()]);
             }
+            app(BackupRestoreEpoch::class)->quarantine($db);
             $this->install($context,$latest,$sequence,$digest);
         });
         if ($this->head($this->snapshot())!==['sequence'=>$sequence,'digest'=>$digest]) {

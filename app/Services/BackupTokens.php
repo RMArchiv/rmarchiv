@@ -12,12 +12,14 @@ final class BackupTokens
 {
     public static function enabled(): bool
     {
-        return config('backup.profile_enabled') === true;
+        return config('backup.profile_enabled') === true
+            && app(BackupRestoreEpoch::class)->matches(DB::connection());
     }
 
     private function actor(int $id, bool $lock=false): User
     {
         abort_unless(self::enabled(),404);
+        if ($lock) app(BackupRestoreEpoch::class)->requireReady(true);
         $query=User::query();
         if ($lock) $query->lockForUpdate();
         $user=$query->findOrFail($id);
@@ -70,6 +72,7 @@ final class BackupTokens
         unset($authorization);
         abort_unless($digest!==null,403);
         return DB::transaction(function () use ($digest,$deliver) {
+            app(BackupRestoreEpoch::class)->requireReady(true);
             $user=User::query()->where('backup_token_hash',$digest)->lockForUpdate()->first();
             // Constant-time confirmation after indexed lookup, including miss.
             $stored=$user?->backup_token_hash ?? str_repeat('0',64);

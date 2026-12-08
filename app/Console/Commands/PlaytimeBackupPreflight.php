@@ -19,7 +19,8 @@ final class PlaytimeBackupPreflight extends Command
         {--expected-hostname= : Independently verified DEV database container hostname}
         {--expected-server= : Independently verified DEV server fingerprint}
         {--quiesced-inventory : Operator confirms all source writers are fenced}
-        {--expected-table-list= : Independent privileged source table-list SHA-256}';
+        {--expected-table-list= : Independent privileged source table-list SHA-256}
+        {--nontransactional : List non-InnoDB table names and aggregate write metadata only}';
     protected $description='Inspect DEV backup consistency and restore identity prerequisites without exposing credentials or rows';
 
     public function handle(): int
@@ -81,7 +82,14 @@ final class PlaytimeBackupPreflight extends Command
                 // No SHOW GRANTS output (which may include authentication material).
                 $grantee="CONCAT(QUOTE(SUBSTRING_INDEX(CURRENT_USER(),'@',1)),'@',QUOTE(SUBSTRING_INDEX(CURRENT_USER(),'@',-1)))";
                 $globalReload=(int)$db->selectOne("SELECT COUNT(*) AS n FROM information_schema.USER_PRIVILEGES WHERE GRANTEE=$grantee AND PRIVILEGE_TYPE='RELOAD'")->n>0;
-                return ['server_fingerprint'=>(string)$server->fingerprint,'base_tables'=>array_sum($engines),'engines'=>$engines,'visible_sql_objects'=>$objects,
+                $nontransactional=[];
+                if ($this->option('nontransactional')) {
+                    foreach ($db->select("SELECT TABLE_NAME AS name, ENGINE AS engine, UPDATE_TIME AS updated_at FROM information_schema.TABLES WHERE TABLE_SCHEMA=? AND TABLE_TYPE='BASE TABLE' AND ENGINE<>'InnoDB' ORDER BY TABLE_NAME",[$server->db_name]) as $table) {
+                        if (!preg_match('/\A[a-zA-Z0-9_]{1,64}\z/',(string)$table->name)) throw new RuntimeException('Unexpected table identifier.');
+                        $nontransactional[]=['table'=>$table->name,'engine'=>$table->engine,'last_update'=>$table->updated_at];
+                    }
+                }
+                return ($this->option('nontransactional')?['nontransactional_tables'=>$nontransactional]:[]) + ['server_fingerprint'=>(string)$server->fingerprint,'base_tables'=>array_sum($engines),'engines'=>$engines,'visible_sql_objects'=>$objects,
                     'application_account_global_reload'=>$globalReload,
                     'unverified_account_identities'=>$invalid,'orphan_playtime_rows'=>$orphans,
                     'single_transaction_sufficient_for_visible_base_tables'=>array_keys($engines)===['InnoDB'],
