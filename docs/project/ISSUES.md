@@ -634,3 +634,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #733 R1 two-target evidence and operator runbook, actual second host receipt remains with Marcel. #734 S1 identity protocol and isolated account-bound one-shot download proposal, actual restricted session needs explicit decision. #736 named DEV journal replay blocked at private provisioning by tool safety; no bypass. Parent #647/#652/#677 and #415 stay open.
 
 - #737 — Restore CI false positive: full log exceptions despite green conclusions; require exit failure and exact positive phase receipts for both isolated restore entrypoints. Prior restore receipts not accepted, new CI required. Parents #732/#677/#415 remain open.
+
+- #737 CLOSED: de9ecaa3 / 47962357958 completed success 4/4, full logs confirm both intentional failure exits and actual SQL/storage replay receipts, PHPUnit 445/24816 and browser suite PASS. #733 technical contract/runbook CLOSED; actual operator evidence remains #647. #736 BLOCKED, operator provisioning or permitted tool-administration path required, no bypass. #732/#735/#677 and #734/#652 OPEN, #415 IN_PROGRESS, #646 gated. Issues synchronized.

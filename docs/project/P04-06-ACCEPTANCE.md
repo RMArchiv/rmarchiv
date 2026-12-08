@@ -244,3 +244,23 @@ Die bisherige Regression bewies unregistrierte private/öffentliche Dateien bei 
 ## 2026-12-08 — DEV named restore and remaining operator boundary
 
 MV live DEV acceptance 12/12 and rollback completed in `0ac3e321`, CI 47931273038 4/4, #468/#716/#721–724 CLOSED. MV enabled only on DEV, temporary private tracking and community flags restored off. #677 native tombstone reapply in separately named isolated synthetic DEV clone PASS (two network-none MariaDB instances, 89/89 physical restore inventory, authenticated encrypted backup, separate current head, two tombstones reapplied, retained independent history, unchanged unrelated tables, negative/replay tests, no promotion). `9ebe7131` CI 47937969622 and `8a49a37b` CI 47938965944 both 4/4 success, #728/#729/#730 CLOSED. Real DEV historical database cold backup inventory 91/91 separately proved #718/#724; no real user deletion. This satisfies the technical named-clone rehearsal, not independently durable operational L1 custody or live erasure acknowledgement. #647 R1 actual target/expiry verification and #652 real operator identity/secure delivery remain unverified. #731 declared-only read-only assessment added; no actual retention activation. #415 stays IN_PROGRESS and #646 flags stay false.
+
+
+## 2026-12-08 — Restore evidence correction and gate checklist (#737)
+
+The full logs of CI 47954083654 and 47955930021 contained restore-fixture exceptions despite successful job conclusions. Their restore steps are **not** accepted evidence. Earlier external-journal CI assertions in this matrix are likewise not sufficient on their own: the actual phase receipts and exit status must be inspected. This does not invalidate separately documented physical clone proofs for their exact earlier revisions, or unrelated successful PHPUnit/browser checks. The new same-DB journal requires its own physical named-clone proof.
+
+Gate #415 remains IN_PROGRESS. Required acceptance boundaries:
+
+| Issue | Required evidence | Remaining operator action |
+|---|---|---|
+| #737 | Both standalone fixtures fail on invalid phase, and every actual SQL/storage phase returns its expected positive receipt; entire remote run green and log reviewed. | None for disposable CI. |
+| #732/#735/#736/#677 | Authenticated current journal suffix retained outside older backup, exact old ancestry, full named synthetic DEV DB/storage physical replay, preserved foreign data, refusal tests and quarantine; independent latest pin and writer/promotion fence for operational use. | #736 private clone provision denied by tool policy; operator must provision privately or arrange allowed tool administration. No bypass. |
+| #733/#647 | Two-host R1 inventory contract, actual complete DB/storage copies on both hosts, encrypted bytes and keys, expiry/deletion control, independently retained evidence. | Operator supplies genuine private local/second-root evidence and retention operation proof; no actual deletion authorized by assessor. |
+| #734/#652 | Community identity verification, separate account/action approval, safe once-only expiring delivery; banned account cannot establish normal session. | Decide restricted privacy-only authentication versus separately verified safe manual delivery; actual operator workflow and case-register policy still required. |
+| #415 | Confirm all original P04 criteria and P04-01–05 dependencies with the applicable validated evidence and prior-phase gates. | No gate closure, no #646 activation, and no production promotion before all remaining conditions. |
+
+The supported same-DB physical procedure and operator prerequisite are documented in [PLAYTIME-RESTORE-RUNBOOK.md](PLAYTIME-RESTORE-RUNBOOK.md); R1 and S1 in their existing runbooks. No confidential files or real account data are part of the proof.
+
+
+Evidence update: `de9ecaa3`, [CI 47962357958](https://github.com/RMArchiv/rmarchiv/actions/runs/47962357958) completed/success 4/4. Actual restore log timestamps 01:26:37–01:26:45 UTC: empty schema PASS, both intentional invalid-phase failures, playtime pre-erasure backup, actual erasure/restore, full inventory and negative/replay checks, same-DB fixture, retained-current journal, actual older DB and storage replay, preserved foreign history/files and stale/tampered/unrelated/repeated evidence refusal PASS. 445 PHPUnit tests / 24816 assertions, isolated HTTPS browser and security audits green. #737 CLOSED, #733 technical scope CLOSED, other rows retain their open boundaries. No new named physical DEV proof.

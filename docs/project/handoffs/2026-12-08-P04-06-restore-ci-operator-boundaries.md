@@ -1,0 +1,12 @@
+# Übergabe — 2026-12-08 / P04-06
+- Status: #737 DONE/CLOSED, #733 technical DONE/CLOSED. #736 BLOCKED, #647/#652/#732/#734/#735/#677 OPEN, #415 IN_PROGRESS.
+- Branch / Ausgangsrevision / Implementierungscommit: dev / 4124f935 / de9ecaa3, accompanying documentation commit.
+- Ziel: restore CI must fail on errors, actual SQL/storage replay, identify remaining independent physical/operational acceptance.
+- Änderungen: CI and standalone scripts in de9ecaa3, runbook, gate checklist, STATUS and ISSUES updated. No live schema/config/UI changes in this round.
+- Entscheidungen: ADR-0015 unchanged. No alternate execution path around private provisioning denial. #652 restricted authentication versus secure manual delivery is an explicit operator decision, not an implemented live route.
+- Tests: git diff --check PASS, direct local PHP lint denied and not bypassed. CI 47962357958 4/4 success, full log verified. Intentional invalid-phase exit 1 both scripts, actual old SQL restore with full inventory, actual same-DB SQL and storage replay, preserved unrelated history/files and negative evidence/replay rejection. 445 PHPUnit tests, 24816 assertions, HTTPS browser and audits PASS. Older runs 47954083654 and 47955930021 not accepted as restore evidence. No physical new same-DB named DEV restore.
+- Manuelle Prüfung: DEV /games HTTP 200. No UI change.
+- Blocker: #736 operator privately provisions clone or arranges permitted tool administration. #647 two actual targets and retention/deletion/key custody require genuine operator evidence. #652 actual safe delivery, case-register policy and real identity verification require operator decision/acceptance. P04 dependencies and #415 not promoted.
+- Rollback/Backup: no actual backups, keys, accounts, flags, PROD or proxy touched. Do not remove fail-closed CI checks. No promotion.
+- Git: regular dev push of code de9ecaa3, docs-only follow-up accompanying this handoff. #737 and #733 closed with evidence, parent and blocker issues commented.
+- Next: operator prerequisites documented in PLAYTIME-RESTORE-RUNBOOK.md, R1-BACKUP-TARGET-RUNBOOK.md and SUSPENDED-PRIVACY-PROCEDURE.md. Then verify named physical replay, actual R1/S1 operation and gate checklist. #646 only after #415 passes.
