@@ -1,0 +1,7 @@
+# Übergabe — 2026-12-08 / P01-04.05 (#462)
+
+- Status: technical DONE under ADR-0007. Parent #394 BLOCKED; no release clearance. Implementation `9d599212`, remote CI 47981916044 completed/success 4/4; verified positive receipts, 450 PHPUnit tests/25139 assertions, both audits green.
+- Isolated CI Chromium: 24 layouts, 24 cancelled confirmations, 12 actual withdrawal/restore cycles, 62 negative checks, 27 byte checks, 1 blocked-version cycle. Separate fixture verifier confirms exact original SHA-256, retained save/index/hash relations, exact audit sequence and final restriction state. No shared DEV mutation by these tests.
+- Actual authenticated DEV Chromium via existing ingress: 30 layouts across de/en/es, Classic/Modern, widths 320/390/768/1024/1440; 24 cancelled confirmation dialogs, 3 guest 404 checks, zero lifecycle mutations/downloads. Exit 0; native reserved synthetic fixture preview unchanged before and after; HTTPS /games 200. Browser container automatically removed; fixture retained for regression. No credentials disclosed, no production or proxy changes.
+- Next: assess #449/#452/#465 independently against their original acceptance criteria and STATUS, without bypassing #647/#736 operator evidence. #415 remains IN_PROGRESS. No new code package started in this acceptance round.
+- Rollback: targeted dev revert of implementation if needed, retain original archives and existing withdrawals; never activate destructive legacy conversion.
