@@ -1,5 +1,6 @@
 'use strict';
 const {chromium}=require('playwright');
+const {verifyPlayerCapacity}=require('./ci-player-capacity-browser.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {X509Certificate,createHash}=require('node:crypto');
@@ -240,6 +241,10 @@ const networkCode=s=>String(s??'').match(/(?:net::)?ERR_[A-Z_]+/)?.[0]??'unclass
    assert.equal(observed.reads[2].path,null,'Inert native extra must have no canonical runtime path');
    assert.equal(observed.foreign,404);
    console.log(role+': historical nested root, duplicate-key PNG selection, exact alternative ID bytes, native extra and actual rendered map PASS');
+   if(role==='member'){
+    stage='historical player capacity and client retry';
+    await verifyPlayerCapacity(page,base,chosen);
+   }
    stage=role+' explicit upload and manager resume';
    await page.goto(origin+'/savegames/manager/game/'+f.file);
    await page.locator('#file').setInputFiles({name:'Save01.lsd',mimeType:'application/octet-stream',buffer:downloaded});
