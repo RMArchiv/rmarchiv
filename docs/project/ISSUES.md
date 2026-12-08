@@ -674,3 +674,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 - #754 CLOSED: 01487017 / CI 48147876370 completed success 4/4 including verify and HTTPS browser. Step (0) DONE.
 - [#755](https://github.com/RMArchiv/rmarchiv/issues/755) — #752 step (a), versioned DEV client image/private persistent bind, isolated tests, operator-only live Portainer rollout blocked by inaccessible active Compose file. Code/CI pending acceptance.
+
+- #755: 6b31055e / CI 48156704500 success 4/4, backup-specific actual DEV checks PASS. Overall acceptance BLOCKED: DB and nginx recreated during operator stack deployment, DB image changed despite identical reported version. Owner review required before #752 step (b). No automatic rollback or further live changes.
