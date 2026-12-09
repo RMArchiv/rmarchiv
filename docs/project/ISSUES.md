@@ -688,3 +688,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 - #756 CLOSED: CI 48198247417 4/4, actual DEV conversion batch 105, 92/92 InnoDB, counts and internal hashes unchanged. #752 (c)/(d) DONE, normal backup and verify receipt in STATUS; (e) blocked on actual isolated restore proof.
 - #757 TODO: resources review/comment parity, P07-03, after #752/#751/#465, applicable P06-05 and P03-04/05 contracts. Roadmap/phase edit with next code commit.
+
+- #758: actual disposable restore 92/92 InnoDB, 90/92 exact counts vs DEV, only sessions/download log drift, cleanup proved, owner accepted method proof. Documented together with #751 audit retention implementation; close after green CI. #752/#751/#753 still pending migration/acceptance. #757 already in ROADMAP/phase.

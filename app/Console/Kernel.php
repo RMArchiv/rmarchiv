@@ -37,6 +37,7 @@ class Kernel extends ConsoleKernel
         Commands\AuditAccessDefaults::class,
         Commands\IssueRegistrationInvitation::class,
         Commands\AuditBackupReadiness::class,
+        Commands\PruneBackupPermissionAudit::class,
         Commands\AcknowledgeBackupRestore::class,
         Commands\CreateDatabaseBackup::class,
         Commands\AuditStagedUploads::class,
@@ -80,6 +81,7 @@ class Kernel extends ConsoleKernel
             && \App\Services\ArchiveFixity::workerEnvironmentReady()) {
             $schedule->command('archive:recurring-fixity')->everyFiveMinutes()->timezone('UTC');
         }
+        $schedule->command('security:prune-backup-audit')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);
         $schedule->command('ban:delete-expired')->everyMinute();
         $schedule->command('debug:missingfiles')->hourly()->withoutOverlapping(60);
         $schedule->command('debug:missingfiles --prune-only')->everyFiveMinutes()->withoutOverlapping(5);
