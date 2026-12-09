@@ -65,6 +65,12 @@ final class UploadContent
             }
         }
 
+        // A libmagic match alone can identify a truncated archive. Require
+        // bounded structural evidence before accepting historical containers.
+        if (in_array($extension, ['rar', '7z', 'lzh', 'gz'], true)
+            && !self::historicalHeader($path, $extension)) {
+            return false;
+        }
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($path);
         $formats = [
             'rar' => ['application/vnd.rar', 'application/x-rar', 'application/x-rar-compressed'],
@@ -100,5 +106,85 @@ final class UploadContent
             null, 'archive' => true,
             default => false,
         };
+    }
+
+    /**
+     * Read at most 257 bytes, never unpack members. This is a conservative
+     * envelope check, not complete archive integrity or malware validation.
+     */
+    private static function historicalHeader(string $path, string $extension): bool
+    {
+        $handle = @fopen($path, 'rb');
+        if ($handle === false) {
+            return false;
+        }
+        try {
+            $stat = fstat($handle);
+            if (!is_array($stat) || ($stat['mode'] & 0170000) !== 0100000
+                || $stat['size'] <= 0 || $stat['size'] > StagedUpload::MAX_GAME_BYTES) {
+                return false;
+            }
+            $size = $stat['size'];
+            $header = fread($handle, min(257, $size));
+            if (!is_string($header) || strlen($header) !== min(257, $size)) {
+                return false;
+            }
+            return match ($extension) {
+                'rar' => ($size >= 20 && str_starts_with($header, "Rar!\x1a\x07\x00"))
+                    || ($size >= 15 && str_starts_with($header, "Rar!\x1a\x07\x01\x00")),
+                '7z' => self::sevenZipHeader($header, $size),
+                'lzh' => self::lhaHeader($header, $size),
+                'gz' => $size >= 20 && str_starts_with($header, "\x1f\x8b\x08")
+                    && (ord($header[3]) & 0xe0) === 0,
+                default => false,
+            };
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    private static function sevenZipHeader(string $header, int $size): bool
+    {
+        if ($size < 32 || !str_starts_with($header, "\x37\x7a\xbc\xaf\x27\x1c")
+            || ord($header[6]) !== 0) {
+            return false;
+        }
+        // Start-header CRC covers the offset, size and next-header CRC.
+        $fields = unpack('Vcrc/Voffset/VoffsetHigh/Vlength/VlengthHigh', substr($header, 8, 20));
+        if ($fields['crc'] !== crc32(substr($header, 12, 20))
+            || $fields['offsetHigh'] !== 0 || $fields['lengthHigh'] !== 0) {
+            return false;
+        }
+        // Subtraction avoids overflow and does not read the next header.
+        $available = $size - 32;
+        return $fields['offset'] <= $available
+            && $fields['length'] <= $available - $fields['offset'];
+    }
+
+    private static function lhaHeader(string $header, int $size): bool
+    {
+        if ($size < 24 || !preg_match('/\A-[a-z]{2}[a-z0-9]-\z/D', substr($header, 2, 5))) {
+            return false;
+        }
+        $level = ord($header[20]);
+        if ($level === 0 || $level === 1) {
+            $length = ord($header[0]);
+            if ($length < 22 || $length + 2 > $size) {
+                return false;
+            }
+            $checksum = array_sum(unpack('C*', substr($header, 2, $length))) & 0xff;
+            return $checksum === ord($header[1]);
+        }
+        if ($level === 2) {
+            $length = unpack('v', substr($header, 0, 2))[1];
+            return $length >= 26 && $length <= $size;
+        }
+        if ($level === 3 && $size >= 32) {
+            // Level 3 uses a four-byte word size and a 32-bit header length.
+            $wordSize = unpack('v', substr($header, 0, 2))[1];
+            $length = unpack('V', substr($header, 24, 4))[1];
+            return $wordSize === 4 && $length >= 32 && $length <= $size;
+        }
+        return false;
     }
 }

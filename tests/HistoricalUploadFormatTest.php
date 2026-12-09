@@ -76,6 +76,93 @@ final class HistoricalUploadFormatTest extends TestCase
         $this->assertEquals($original,DB::table('games_files')->where('id',$game['file'])->first());
     }
 
+    public function test_truncated_and_damaged_historical_headers_are_rejected(): void
+    {
+        $user = $this->uploader();
+        $game = ArchiveFixtures::game($user);
+        $this->actingAs($user);
+        $archives = $this->archives();
+        $seven = $archives[2][2];
+        $lha = $archives[3][2];
+        $gzip = $archives[4][2];
+        $badCrc = substr_replace($seven, chr(ord($seven[8]) ^ 1), 8, 1);
+        $extent = pack('V4', strlen($seven), 0, 1, 0).substr($seven, 28, 4);
+        $badExtent = substr($seven, 0, 8).pack('V', crc32($extent)).$extent.substr($seven, 32);
+        $extent = pack('V4', 0, 1, 1, 0).substr($seven, 28, 4);
+        $badHighWord = substr($seven, 0, 8).pack('V', crc32($extent)).$extent.substr($seven, 32);
+        foreach ([
+            ['rar', substr($archives[0][2], 0, 19)],
+            ['rar', substr($archives[1][2], 0, 14)],
+            ['7z', substr($seven, 0, 31)],
+            ['7z', $badCrc],
+            ['7z', $badExtent],
+            ['7z', $badHighWord],
+            ['lzh', substr_replace($lha, chr(ord($lha[1]) ^ 1), 1, 1)],
+            ['lzh', substr($lha, 0, 30)],
+            ['gz', substr($gzip, 0, 18)],
+            ['gz', substr_replace($gzip, chr(ord($gzip[3]) | 0x20), 3, 1)],
+        ] as [$extension, $bytes]) {
+            $this->post('/games/'.$game['game'].'/gamefiles/upload', [
+                'qqfile'=>UploadedFile::fake()->createWithContent('fixture.'.$extension, $bytes),
+            ], ['Accept'=>'application/json'])->assertUnprocessable()->assertJsonPath('success', false);
+        }
+        $this->assertSame([], Storage::disk('staged_uploads')->allFiles());
+        $this->assertDatabaseCount('games_files', 1);
+    }
+
+    public function test_historical_format_is_revalidated_before_publication(): void
+    {
+        Event::fake([\App\Events\Obyx::class]);
+        $user = $this->uploader();
+        $game = ArchiveFixtures::game($user);
+        $original = DB::table('games_files')->where('id', $game['file'])->first();
+        $this->actingAs($user);
+        $seven = $this->archives()[2][2];
+        $uuid = $this->post('/games/'.$game['game'].'/gamefiles/upload', [
+            'qqfile'=>UploadedFile::fake()->createWithContent('fixture.7z', $seven),
+        ], ['Accept'=>'application/json'])->assertOk()->json('uuid');
+        $staged = $user->id.'/games/'.$game['game'].'/'.$uuid.'/file.7z';
+        $disk = Storage::disk('staged_uploads');
+        $damaged = substr_replace($seven, chr(ord($seven[8]) ^ 1), 8, 1);
+        $disk->put($staged, $damaged);
+        $this->postJson('/games/'.$game['game'].'/gamefiles', [
+            'uuid'=>$uuid, 'ext'=>'7z', 'version'=>'fixture-revalidation',
+            'filetype'=>$original->release_type, 'language'=>$original->language_id,
+            'releasedate_day'=>1, 'releasedate_month'=>1, 'releasedate_year'=>2000,
+        ])->assertUnprocessable();
+        $this->assertSame($damaged, $disk->get($staged));
+        Storage::disk('local')->assertMissing('games/'.$uuid.'.7z');
+        $this->assertDatabaseCount('games_files', 1);
+        $this->assertEquals($original, DB::table('games_files')->where('id', $game['file'])->first());
+    }
+
+    public function test_historical_upload_rejects_actual_sparse_files_above_scope_limits(): void
+    {
+        $user = $this->uploader();
+        $game = ArchiveFixtures::game($user);
+        $this->actingAs($user);
+        $disk = Storage::disk('local');
+        $seven = $this->archives()[2][2];
+        foreach ([
+            ['/resources/upload', \App\Services\StagedUpload::MAX_RESOURCE_BYTES],
+            ['/games/'.$game['game'].'/gamefiles/upload', \App\Services\StagedUpload::MAX_GAME_BYTES],
+        ] as [$url, $limit]) {
+            $disk->put('oversized-fixture.7z', $seven);
+            $path = $disk->path('oversized-fixture.7z');
+            $handle = fopen($path, 'r+');
+            $this->assertTrue(ftruncate($handle, $limit + 1));
+            fclose($handle);
+            clearstatcache(true, $path);
+            $this->assertSame($limit + 1, filesize($path));
+            $this->post($url, ['qqfile'=>new UploadedFile($path, 'fixture.7z', null, null, true)],
+                ['Accept'=>'application/json'])->assertUnprocessable()
+                ->assertJsonPath('error', 'Upload exceeds the allowed size.');
+            $disk->delete('oversized-fixture.7z');
+        }
+        $this->assertSame([], Storage::disk('staged_uploads')->allFiles());
+        $this->assertDatabaseCount('games_files', 1);
+    }
+
     public function test_renamed_and_invalid_historical_formats_do_not_stage(): void
     {
         $user = $this->uploader();
