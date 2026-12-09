@@ -188,7 +188,7 @@
                                                 <div class="card-body">
                                                     <div class="mb-3">
                                                         <small class="text-muted">
-                                                            <a href='{{ route('board.thread.show', [$post->thread->id]) }}#c{{ $post->id }}' class="text-muted">
+                                                            <a href="{{ \App\Models\BoardPost::permalink($post->thread_id, $post->id) }}" class="text-muted" data-forum-post-permalink="{{ $post->id }}">
                                                                 <time datetime='{{ $post->created_at }}' title='{{ $post->created_at }}'>{{ \Carbon\Carbon::parse($post->created_at)->format('d.m.Y H:i') }}</time>
                                                             </a>
                                                             @if($post->updated_at && \Carbon\Carbon::parse($post->updated_at)->gt(\Carbon\Carbon::parse($post->created_at)))

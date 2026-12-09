@@ -10,7 +10,6 @@ namespace App\Models;
 use GeneaLabs\LaravelModelCaching\Traits\Cachable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Class BoardPost.
@@ -45,6 +44,7 @@ class BoardPost extends Model
     use \Venturecraft\Revisionable\RevisionableTrait;
     public $timestamps = true;
     protected $table = 'board_posts';
+    public const THREAD_PAGE_SIZE = 25;
     protected $fillable = [
         'user_id',
         'cat_id',
@@ -70,15 +70,14 @@ class BoardPost extends Model
         return $this->hasOne('App\Models\User', 'id', 'user_id');
     }
 
+    public static function permalink(int $threadId, int $postId): string
+    {
+        return route('board.thread.show', [$threadId, 'post' => $postId]);
+    }
+
     public function reportUrl()
     {
-        $position = DB::table('board_posts')
-            ->where('thread_id', $this->thread_id)
-            ->where('id', '<=', $this->id)
-            ->count();
-        $page = max(1, (int) ceil($position / 25));
-
-        return route('board.thread.show', [$this->thread_id, 'page' => $page]).'#c'.$this->id;
+        return self::permalink($this->thread_id, $this->id);
     }
 
     public function reportExcerpt($limit = 160)

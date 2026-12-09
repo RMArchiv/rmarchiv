@@ -126,8 +126,22 @@ class BoardController extends Controller
 
     public function show_thread(Request $request, $threadid)
     {
-        BoardThread::findOrFail($threadid);
-        $posts = BoardPost::with('user.roles', 'thread', 'cat')->whereThreadId($threadid)->orderBy('id')->paginate(25);
+        $thread = BoardThread::findOrFail($threadid);
+        // Resolve an explicit post before pagination and before any read-marker update.
+        // A shared permalink remains valid when earlier posts are removed.
+        $query = $request->query();
+        if (array_key_exists('post', $query)) {
+            $id = $query['post'];
+            abort_unless(is_string($id) && preg_match('/\\A[1-9][0-9]{0,9}\\z/', $id)
+                && (int) $id <= 4294967295, 404);
+            $post = BoardPost::whereThreadId($thread->id)->findOrFail((int) $id);
+            $position = BoardPost::whereThreadId($thread->id)->where('id', '<=', $post->id)->count();
+            $page = max(1, (int) ceil($position / BoardPost::THREAD_PAGE_SIZE));
+
+            return redirect()->to(route('board.thread.show', [$thread->id, 'page' => $page]).'#c'.$post->id)
+                ->header('Cache-Control', 'private, no-store');
+        }
+        $posts = BoardPost::with('user.roles', 'thread', 'cat')->whereThreadId($threadid)->orderBy('id')->paginate(BoardPost::THREAD_PAGE_SIZE);
         $poll = BoardPoll::whereThreadId($threadid)->first();
         $moveCategories = collect();
 
@@ -280,7 +294,7 @@ class BoardController extends Controller
             return $pid;
         });
         event(new Obyx('post-add', \Auth::id()));
-        return redirect()->to(\URL::route('board.thread.show', [$threadid]).'#c'.$pid);
+        return redirect()->to(BoardPost::permalink((int) $threadid, $pid));
     }
 
 
@@ -376,7 +390,7 @@ class BoardController extends Controller
                 $thread->save();
             }
         });
-        return redirect()->action('BoardController@show_thread', $threadid);
+        return redirect()->to(BoardPost::permalink((int) $threadid, (int) $postid));
     }
 
 

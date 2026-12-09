@@ -114,6 +114,55 @@ final class ForumAccessPolicyTest extends TestCase
             ->assertDontSee('href="'.url('/board/cat/0').'"', false);
     }
 
+    public function test_post_permalink_resolves_current_page_and_never_crosses_threads(): void
+    {
+        $owner = ArchiveFixtures::account('permalink-owner', 'writer');
+        $reader = ArchiveFixtures::account('permalink-reader', 'writer');
+        $a = $this->thread($owner, 'Permalink topic');
+        $b = $this->thread($owner, 'Unrelated topic');
+        $ids = [$a['post']];
+        for ($i = 2; $i <= 51; $i++) {
+            $ids[] = DB::table('board_posts')->insertGetId([
+                'cat_id' => $a['cat'], 'thread_id' => $a['thread'], 'user_id' => $owner->id,
+                'content_md' => 'Fixture post '.$i, 'content_html' => '<p>Fixture post '.$i.'</p>',
+                'created_at' => now(),
+            ]);
+        }
+        $url = '/board/thread/'.$a['thread'];
+        $link = fn ($id) => $url.'?post='.$id;
+        $destination = fn ($page, $id) => url($url.'?page='.$page).'#c'.$id;
+        $this->get($url)->assertRedirect(url($url.'?page=3'));
+        $this->get($link($ids[0]))->assertRedirect($destination(1, $ids[0]));
+        $this->get($link($ids[24]))->assertRedirect($destination(1, $ids[24]));
+        $this->get($link($ids[25]))->assertRedirect($destination(2, $ids[25]));
+        $this->get($link($ids[50]))->assertRedirect($destination(3, $ids[50]));
+        $this->get($link($b['post']))->assertNotFound();
+        foreach (['0', '-1', '1.0', '4294967296', '999999999999999999999', 'missing', '99999999'] as $invalid) {
+            $this->get($link($invalid))->assertNotFound();
+        }
+        $this->get($url.'?post[]=1')->assertNotFound();
+        $this->get('/board/thread/999999999?post='.$ids[0])->assertNotFound();
+
+        $this->actingAs($reader)->head($link($ids[25]))->assertRedirect($destination(2, $ids[25]));
+        $this->get($link($ids[25]).'&page=99')->assertRedirect($destination(2, $ids[25]))
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertDatabaseMissing('board_threads_tracker', ['thread_id' => $a['thread'], 'user_id' => $reader->id]);
+        $this->get($url.'?page=2')->assertOk()
+            ->assertSee('id="c'.$ids[25].'"', false)
+            ->assertDontSee('id="c'.$ids[24].'"', false)
+            ->assertSee('href="'.url($link($ids[25])).'"', false);
+        $this->assertDatabaseHas('board_threads_tracker', ['thread_id' => $a['thread'], 'user_id' => $reader->id]);
+        $this->assertDatabaseMissing('board_threads_tracker', ['thread_id' => $a['thread'], 'user_id' => $owner->id]);
+        $this->assertSame(url($link($ids[25])), \App\Models\BoardPost::findOrFail($ids[25])->reportUrl());
+
+        // Only synthetic fixture rows are removed. A saved permalink now
+        // resolves the same post on its new page rather than a stale page number.
+        DB::table('board_posts')->where('id', $ids[0])->delete();
+        $this->get($link($ids[0]))->assertNotFound();
+        $this->get($link($ids[25]))->assertRedirect($destination(1, $ids[25]));
+        $this->get($url.'?page=1')->assertOk()->assertSee('id="c'.$ids[25].'"', false);
+    }
+
     public function test_post_ownership_and_thread_scope(): void
     {
         $owner = ArchiveFixtures::account('forum-owner', 'writer');
@@ -129,7 +178,7 @@ final class ForumAccessPolicyTest extends TestCase
         $this->actingAs($other)->postJson($url, $payload)->assertForbidden();
         $this->actingAs($owner)->postJson('/board/thread/'.$b['thread'].'/edit/'.$a['post'], $payload)->assertNotFound();
         $this->postJson($url, [...$payload, 'thread_id' => $b['thread']])->assertNotFound();
-        $this->post($url, $payload)->assertRedirect();
+        $this->post($url, $payload)->assertRedirect(\App\Models\BoardPost::permalink($a['thread'], $a['post']));
         $this->assertDatabaseHas('board_posts', ['id' => $a['post'], 'content_md' => 'Updated']);
         $this->actingAs($moderator)->post($url, [...$payload, 'title' => 'Moderated topic'])->assertRedirect();
         $this->assertDatabaseHas('board_threads', ['id' => $a['thread'], 'title' => 'Moderated topic']);
@@ -156,8 +205,9 @@ final class ForumAccessPolicyTest extends TestCase
             ->assertSee('data-rmarchiv-editor', false);
         $this->postJson($url, ['catid' => $b['cat'], 'msg' => 'Wrong category'])->assertNotFound();
         $quoted = "**Existing draft**\n\n> **Writer wrote:**\n>\n> Original\n>\n> > Historical quote\n\nReply";
-        $this->post($url, ['catid' => $a['cat'], 'msg' => $quoted])->assertRedirect();
+        $replyResponse = $this->post($url, ['catid' => $a['cat'], 'msg' => $quoted]);
         $reply = DB::table('board_posts')->where('user_id', $other->id)->first();
+        $replyResponse->assertRedirect(\App\Models\BoardPost::permalink($a['thread'], $reply->id));
         $this->assertSame($a['cat'], (int) $reply->cat_id);
         $this->assertSame($quoted,$reply->content_md);
         $rendered=$this->get($url.'?page=1')->assertOk()->assertSee('<strong>Existing draft</strong>',false)
