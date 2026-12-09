@@ -24,13 +24,13 @@ $api->version('v1', function ($api) {
     $api->get('games/{id}', ['uses' => 'App\Http\Controllers\Api\v1\GameController@show', 'controller' => 'App\Http\Controllers\Api\v1\GameController@show', 'conditionalRequest' => false]);
     $api->get('games_app', 'App\Http\Controllers\Api\v1\GameController@show_app');
 
-    $api->get('developer/{id}', 'App\Http\Controllers\Api\v1\DeveloperController@show');
+    $api->get('developer/{id}', ['uses' => 'App\Http\Controllers\Api\v1\DeveloperController@show', 'controller' => 'App\Http\Controllers\Api\v1\DeveloperController@show', 'conditionalRequest' => false]);
 
 
-    $api->get('tako/filelist', 'App\Http\Controllers\Api\v1\TakoController@filelist');
-    $api->get('tako/filelist2', 'App\Http\Controllers\Api\v1\TakoController@filelist2');
+    $api->get('tako/filelist', ['uses' => 'App\Http\Controllers\Api\v1\TakoController@filelist', 'controller' => 'App\Http\Controllers\Api\v1\TakoController@filelist', 'conditionalRequest' => false]);
+    $api->get('tako/filelist2', ['uses' => 'App\Http\Controllers\Api\v1\TakoController@filelist2', 'controller' => 'App\Http\Controllers\Api\v1\TakoController@filelist2', 'conditionalRequest' => false]);
     $api->get('tako/makers', 'App\Http\Controllers\Api\v1\TakoController@getMakers');
-    $api->get('tako/dev/{gameid}', 'App\Http\Controllers\Api\v1\TakoController@getdevelopers');
+    $api->get('tako/dev/{gameid}', ['uses' => 'App\Http\Controllers\Api\v1\TakoController@getdevelopers', 'controller' => 'App\Http\Controllers\Api\v1\TakoController@getdevelopers', 'conditionalRequest' => false]);
 
     //GameClient API
     $api->get('client/games/{datetime}', 'App\Http\Controllers\Api\Client\GamesController@index');
@@ -41,8 +41,8 @@ $api->version('v1', function ($api) {
 
 
     //EasyRPG Hash API
-    $api->get('easyrpg', 'App\Http\Controllers\Api\v1\EasyRPGController@index');
-    $api->get('easyrpg/{ldbhash}', 'App\Http\Controllers\Api\v1\EasyRPGController@show');
+    $api->get('easyrpg', ['uses' => 'App\Http\Controllers\Api\v1\EasyRPGController@index', 'controller' => 'App\Http\Controllers\Api\v1\EasyRPGController@index', 'conditionalRequest' => false]);
+    $api->get('easyrpg/{ldbhash}', ['uses' => 'App\Http\Controllers\Api\v1\EasyRPGController@show', 'controller' => 'App\Http\Controllers\Api\v1\EasyRPGController@show', 'conditionalRequest' => false]);
 
     $api->group(['prefix' => 'v2'], function ($api) { // Use this route group for v2
 

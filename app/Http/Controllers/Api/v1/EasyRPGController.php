@@ -46,7 +46,7 @@ class EasyRPGController extends Controller
             'data'  => $hashes->toArray(),
         ];
 
-        return $array;
+        return response()->json($array)->header('Cache-Control', 'private, no-store');
     }
 
     /**
@@ -59,12 +59,12 @@ class EasyRPGController extends Controller
         $hash = PlayerFileHash::whereFilehash($ldbhash)->first();
         $rel = $hash ? PlayerFileGamefileRel::whereFileHashId($hash->id)->whereIn('gamefile_id', GamesFile::where('forbidden', 0)->whereHas('game', fn ($query) => $query->catalogVisible())->select('id'))->first() : null;
         $gamefile = $rel ? GamesFile::where('forbidden', 0)->find($rel->gamefile_id) : null;
-        if (!$gamefile) { return response()->json(['message' => 'Hash not found.'], 404); }
+        if (!$gamefile) { return response()->json(['message' => 'Hash not found.'], 404)->header('Cache-Control', 'private, no-store'); }
         $gamefileid = $gamefile->id;
 
         //Lade Spielinformationen
         $game = Game::catalogVisible()->whereId($gamefile->game_id)->first();
-        if (!$game) { return response()->json(['message' => 'Game not found.'], 404); }
+        if (!$game) { return response()->json(['message' => 'Game not found.'], 404)->header('Cache-Control', 'private, no-store'); }
 
         //Fülle Array
         $array = [
@@ -95,6 +95,6 @@ class EasyRPGController extends Controller
         }
         $array['data']['files'] = $t;
 
-        return $array;
+        return response()->json($array)->header('Cache-Control', 'private, no-store');
     }
 }

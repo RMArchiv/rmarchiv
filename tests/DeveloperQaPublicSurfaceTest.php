@@ -93,6 +93,87 @@ final class DeveloperQaPublicSurfaceTest extends TestCase
         $this->assertDatabaseHas('developer', ['id' => $qa, 'internal_qa' => 1]);
     }
 
+    public function test_legacy_tako_and_developer_api_recheck_relations_and_never_serialize_private_account_fields(): void
+    {
+        [$game, $public, $qa] = $this->fixture();
+        $creator = DB::table('developer')->where('id',$public)->value('user_id');
+        $deleted = DB::table('developer')->insertGetId([
+            'name'=>'Deleted Surface Studio','short'=>'','website_url'=>'','user_id'=>$creator,'deleted_at'=>now(),
+        ]);
+        $withdrawn = DB::table('developer')->insertGetId([
+            'name'=>'Withdrawn Surface Studio','short'=>'','website_url'=>'','user_id'=>$creator,
+        ]);
+        foreach ([$deleted,$withdrawn] as $developer) {
+            DB::table('games_developer')->insert([
+                'game_id'=>$game,'developer_id'=>$developer,'user_id'=>$creator,
+                'deleted_at'=>$developer===$withdrawn ? now() : null,
+            ]);
+        }
+        // Put a hidden relation first to catch the scalar lookup selecting it.
+        $relation = DB::table('games_developer')->where('game_id',$game)->where('developer_id',$public)->first();
+        DB::table('games_developer')->where('id',$relation->id)->delete();
+        $row = (array)$relation;
+        unset($row['id']);
+        DB::table('games_developer')->insert($row);
+        $member = ArchiveFixtures::account('tako-surface-member');
+        $admin = ArchiveFixtures::account('tako-surface-admin','admin');
+        $owner = ArchiveFixtures::account('tako-surface-owner','owner');
+        $restricted = ArchiveFixtures::game($owner,true);
+        $banned = ArchiveFixtures::game($owner);
+        $internal = ArchiveFixtures::game($owner);
+        $deletedGame = ArchiveFixtures::game($owner);
+        DB::table('games')->where('id',$banned['game'])->update(['is_banned'=>1]);
+        DB::table('games')->where('id',$internal['game'])->update(['internal_qa'=>1]);
+        DB::table('games')->where('id',$deletedGame['game'])->update(['deleted_at'=>now()]);
+        $file = DB::table('games_files')->where('game_id',$game)->sole();
+        $row = (array)$file;
+        unset($row['id']);
+        $forbiddenFile = DB::table('games_files')->insertGetId(array_replace($row,[
+            'filename'=>'fixtures/forbidden.zip','forbidden'=>1,
+        ]));
+        $withdrawnFile = DB::table('games_files')->insertGetId(array_replace($row,[
+            'filename'=>'fixtures/withdrawn.zip','deleted_at'=>now(),
+        ]));
+        $hiddenGames = [$restricted['game'],$banned['game'],$internal['game'],$deletedGame['game']];
+        $hiddenFiles = [$restricted['file'],$banned['file'],$internal['file'],$deletedGame['file'],$forbiddenFile,$withdrawnFile];
+        DB::table('user_settings')->whereIn('user_id',[$admin->id,$owner->id])->update(['show_nsfw'=>1]);
+        foreach ([null,$member,$admin->fresh(),$owner->fresh()] as $actor) {
+            if ($actor) $this->actingAs($actor); else auth()->logout();
+            $response = $this->getJson('/api/tako/filelist2',['If-None-Match'=>'*'])->assertOk()
+                ->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('ETag');
+            $games = collect($response->json());
+            foreach ($hiddenGames as $hiddenGame) $this->assertNotContains($hiddenGame,$games->pluck('id')->all());
+            $item = $games->firstWhere('id',$game);
+            $this->assertSame([$file->id],array_column($item['gamefiles'],'id'));
+            $this->assertSame([$public],array_column($item['developers'],'developer_id'));
+            $developer = $item['developers'][0]['developer'];
+            $this->assertSame('Public Surface Studio',$developer['name']);
+            $this->assertSame(['id','name'],array_keys($developer['user']));
+            foreach (['Private Surface Studio','Deleted Surface Studio','Withdrawn Surface Studio'] as $name) {
+                $response->assertDontSee($name);
+            }
+            $this->get('/api/tako/dev/'.$game)->assertOk()->assertHeader('Cache-Control','no-store, private')
+                ->assertContent('Public Surface Studio');
+            $this->getJson('/api/developer/'.$withdrawn)->assertOk()->assertExactJson([])
+                ->assertHeader('Cache-Control','no-store, private');
+            $this->getJson('/api/developer/'.$public)->assertOk()->assertJsonPath('0.id',$game);
+            $files = $this->getJson('/api/tako/filelist',['If-None-Match'=>'*'])->assertOk()
+                ->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('ETag')->json();
+            $this->assertContains($file->id,array_column($files,'id'));
+            foreach ($hiddenFiles as $hiddenFile) $this->assertNotContains($hiddenFile,array_column($files,'id'));
+        }
+        DB::table('games_developer')->where('game_id',$game)->where('developer_id',$public)->update(['deleted_at'=>now()]);
+        $response = $this->getJson('/api/tako/filelist2')->assertOk();
+        $this->assertSame([],collect($response->json())->firstWhere('id',$game)['developers']);
+        // Laravel's existing response()->json(null) serializes as [].
+        $this->getJson('/api/tako/dev/'.$game)->assertOk()->assertExactJson([]);
+        $this->getJson('/api/developer/'.$public)->assertOk()->assertExactJson([]);
+        DB::table('games')->where('id',$game)->update(['internal_qa'=>1]);
+        $this->getJson('/api/tako/dev/'.$game)->assertNotFound()->assertHeader('Cache-Control','no-store, private');
+        $this->getJson('/api/tako/filelist2')->assertOk()->assertJsonMissing(['id'=>$game,'title'=>'Synthetic Public Game']);
+        $this->assertDatabaseHas('games_developer',['game_id'=>$game,'developer_id'=>$qa]);
+    }
+
     public function test_developer_alias_search_and_management_follow_visibility_and_owner_only_curation(): void
     {
         [$game, $public, $qa] = $this->fixture();

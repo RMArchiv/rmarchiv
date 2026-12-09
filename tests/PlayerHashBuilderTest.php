@@ -203,16 +203,32 @@ final class PlayerHashBuilderTest extends TestCase
         $this->assertSame('synthetic database',$disk->get($this->blob('synthetic database')));
         $disk->assertMissing($this->blob('inert executable fixture'));
         $hash = sha1('synthetic database');
-        $this->getJson('/api/easyrpg')->assertOk()->assertJsonPath('count',1)
+        $this->getJson('/api/easyrpg',['If-None-Match'=>'*'])->assertOk()->assertJsonPath('count',1)
+            ->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('ETag')
             ->assertJsonPath('data.0.filehash',$hash);
         $ownerId = DB::table('games')->where('id',$game['game'])->value('user_id');
         foreach (['Public hash developer'=>0,'Private hash developer'=>1] as $name=>$qa) {
             $developer = DB::table('developer')->insertGetId(['name'=>$name,'short'=>'','website_url'=>'','user_id'=>$ownerId,'internal_qa'=>$qa]);
             DB::table('games_developer')->insert(['game_id'=>$game['game'],'developer_id'=>$developer,'user_id'=>$ownerId]);
         }
-        $this->getJson('/api/easyrpg/'.$hash)->assertOk()->assertJsonPath('data.identifier',$hash)
+        $this->getJson('/api/easyrpg/'.$hash,['If-None-Match'=>'*'])->assertOk()->assertJsonPath('data.identifier',$hash)
+            ->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('ETag')
             ->assertJsonPath('data.developers',['Public hash developer'])
             ->assertJsonFragment(['picture\/fixture'=>sha1('same asset')]);
+        // Revoke each visibility condition after a successful metadata request.
+        foreach ([['games','id',$game['game'],'nsfw',1,0],
+            ['games','id',$game['game'],'is_banned',1,0],
+            ['games','id',$game['game'],'internal_qa',1,0],
+            ['games','id',$game['game'],'deleted_at',now(),null],
+            ['games_files','id',$id,'forbidden',1,0],
+            ['games_files','id',$id,'deleted_at',now(),null]] as [$table,$key,$record,$column,$value,$restore]) {
+            DB::table($table)->where($key,$record)->update([$column=>$value]);
+            $this->getJson('/api/easyrpg',['If-None-Match'=>'*'])->assertOk()->assertJsonPath('count',0)
+                ->assertHeader('Cache-Control','no-store, private');
+            $this->getJson('/api/easyrpg/'.$hash,['If-None-Match'=>'*'])->assertNotFound()
+                ->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('ETag');
+            DB::table($table)->where($key,$record)->update([$column=>$restore]);
+        }
         $response = $this->get('/easyrpg/download/'.$hash)->assertOk()->assertDownload($hash);
         $this->assertSame('synthetic database',file_get_contents($response->baseResponse->getFile()->getPathname()));
         $old = DB::table('player_file_gamefile_rel')->orderBy('id')->get();

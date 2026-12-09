@@ -12,11 +12,11 @@ class DeveloperController extends Controller
     {
         $developer = Developer::visibleTo(null)->whereKey($id)->first();
         if (!$developer) {
-            return response()->json(['message' => 'Developer not found.'], 404);
+            return response()->json(['message' => 'Developer not found.'], 404)->header('Cache-Control', 'private, no-store');
         }
 
         $games = [];
-        $ids = GamesDeveloper::whereDeveloperId($id)
+        $ids = GamesDeveloper::whereDeveloperId($id)->whereNull('games_developer.deleted_at')
             ->whereHas('game', fn ($query) => $query->catalogVisible())
             ->with('game')->get();
 
@@ -29,6 +29,6 @@ class DeveloperController extends Controller
             ];
         }
 
-        return $games;
+        return response()->json($games)->header('Cache-Control', 'private, no-store');
     }
 }
