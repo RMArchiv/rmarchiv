@@ -57,7 +57,7 @@ Status wird ausschließlich in [STATUS.md](STATUS.md) gepflegt. Die Phasendokume
 | P06-05 | [Gate: Administration](phases/06-administration.md) | P06-01,P06-02,P06-03,P06-04 |
 | P07-01 | [Entwicklerprofile, Aliase und Teams](phases/07-community-resources.md) | P06-05 |
 | P07-02 | [Entwickler-Netzwerk und historische Entdeckung](phases/07-community-resources.md) | P07-01 |
-| P07-03 | [Ressourcen als Asset-Bibliothek](phases/07-community-resources.md) | P06-05 |
+| P07-03 | [Ressourcen als Asset-Bibliothek inkl. Bewertungs-/Kommentarparität (#757)](phases/07-community-resources.md) | P06-05,P03-04,P03-05 |
 | P07-04 | [Benachrichtigungen, Abos und Erwähnungen](phases/07-community-resources.md) | P06-05 |
 | P07-05 | [Forum: Lesefluss, Entwürfe und Spielbezug](phases/07-community-resources.md) | P07-04,P03-03 |
 | P07-06 | [Obyx, Auszeichnungen und Community-Anerkennung](phases/07-community-resources.md) | P07-01,P07-05,P05-05 |
@@ -85,7 +85,7 @@ Status wird ausschließlich in [STATUS.md](STATUS.md) gepflegt. Die Phasendokume
 | Archivstatus, Hash, Duplikat, Originalname, Maker-Erkennung, Inhaltsverzeichnis, Provenienz, Webarchive, Virenscan, verlorene/wiedergefundene Spiele | P05-01 bis P05-07 |
 | Admin, Filament-Option, Reports, Einreichung, Bulk, Merge, Audit, Wiederherstellung | P06-01 bis P06-05 |
 | Entwicklerprofile, Alias, Teams, Chronologie, Claim, Netzwerk | P07-01/02 |
-| Ressourcen, Animation, Zoom, Audio, Skripte, Lizenzen, Tools | P07-03 |
+| Ressourcen, Animation, Zoom, Audio, Skripte, Lizenzen, Tools, getrennte Bewertungen und Kommentare (#757) | P07-03 |
 | Forum, Nachrichten, Erwähnung, Abos, Reaktionen, Entwürfe, Spielekarten, ungelesen, Discord | P07-04/05/07 |
 | Obyx und Qualitätsauszeichnungen | P07-06 |
 | Events, Organisation, Teilnahme, Kalender, Galerie, verknüpfte Spiele, Contests und Platzierungen | P07-09/10 |

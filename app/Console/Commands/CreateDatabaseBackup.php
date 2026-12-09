@@ -16,6 +16,7 @@ final class CreateDatabaseBackup extends Command
         {--expected-address= : Independently confirmed DEV database IPv4}
         {--expected-hostname= : Independently confirmed DEV database hostname}
         {--preconversion-myisam : Owner-approved DEV first backup only, MyISAM consistency not guaranteed}
+        {--row-counts : Read-only current InnoDB table counts and schema fingerprint}
         {--verify= : Verify an existing backup ID}
         {--restore-check : Import only into an empty isolated CI restore service}
         {--prune : Explicitly remove expired verified bundles from this dedicated directory}';
@@ -54,8 +55,28 @@ final class CreateDatabaseBackup extends Command
             $restore=$this->option('restore-check');
             $prune=$this->option('prune');
             $preconversion=(bool)$this->option('preconversion-myisam');
+            $counts=(bool)$this->option('row-counts');
             if (($restore && (!$ci || !is_string($verify))) || ($prune && ($restore || $verify!==null))
-                || ($preconversion && ($restore || $prune || $verify!==null))) throw new RuntimeException();
+                || ($preconversion && ($restore || $prune || $verify!==null))
+                || ($counts && ($preconversion || $restore || $prune || $verify!==null))) throw new RuntimeException();
+            if ($counts) {
+                $stage='read-only count inventory';
+                $inventory=$backup->inventory($db);
+                if (!DatabaseBackup::consistent($inventory)) throw new RuntimeException();
+                $pin=$backup->schemaPin($db,$inventory['tables']);
+                $db->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+                $db->statement('SET TRANSACTION READ ONLY');
+                $rows=$db->transaction(function () use ($db,$inventory) {
+                    $rows=[];
+                    foreach ($inventory['tables'] as $table) $rows[$table]=(int)$db->table($table)->count();
+                    return $rows;
+                });
+                if ($inventory!==$backup->inventory($db) || !hash_equals($pin,$backup->schemaPin($db,$inventory['tables']))) throw new RuntimeException();
+                $this->line(json_encode(['database'=>$db->getDatabaseName(),'version'=>$server->version,
+                    'observed_at'=>gmdate('Y-m-d\\TH:i:s\\Z'),'tables'=>count($rows),
+                    'schema_sha256'=>$pin,'rows'=>$rows,'total_rows'=>array_sum($rows)],JSON_THROW_ON_ERROR));
+                return self::SUCCESS;
+            }
             if ($prune) {
                 $stage='retention';
                 $this->line(json_encode(['pruned'=>$backup->prune($db->getDatabaseName())],JSON_THROW_ON_ERROR));

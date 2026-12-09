@@ -56,13 +56,21 @@ try {
     $source->statement('CREATE TABLE backup_nontransactional (id INT PRIMARY KEY) ENGINE=MyISAM');
     $bytes=random_bytes(1024);
     $source->table('backup_probe')->insert(['id'=>1,'payload'=>$bytes]);
+    backupCheck(Artisan::call('db:backup',['--row-counts'=>true])===1);
     backupCheck(Artisan::call('db:backup')===1);
     $refusal=json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR);
     backupCheck($refusal['backup_created']===false && $refusal['engines']===['InnoDB'=>3,'MyISAM'=>1]
         && count(scandir($dir))===2);
     backupCheck(Artisan::call('db:backup',['--preconversion-myisam'=>true])===1);
     $source->statement('DROP TABLE backup_nontransactional');
-    echo "Mixed-engine backup refused without artifact PASS.\n";
+    backupCheck(Artisan::call('db:backup',['--row-counts'=>true])===0);
+    $counts=json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR);
+    backupCheck($counts['rows']===['backup_probe'=>1,'backup_restore_epoch'=>1,'users'=>1]
+        && $counts['total_rows']===3 && $counts['tables']===3
+        && $counts['schema_sha256']===$service->schemaPin($source,array_keys($counts['rows']))
+        && $source->transactionLevel()===0);
+    backupCheck(Artisan::call('db:backup',['--row-counts'=>true,'--prune'=>true])===1);
+    echo "Mixed-engine backup refused without artifact; read-only exact row inventory and incompatible option refused PASS.\n";
     $stage='explicit first pre-conversion exception';
     backupCheck(Artisan::call('db:backup',['--preconversion-myisam'=>true])===1);
     foreach (['player_file_gamefile_rel','player_file_hashes'] as $table) {

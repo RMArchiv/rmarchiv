@@ -20,10 +20,11 @@ Alle Pakete starten TODO; Status ausschließlich in ../STATUS.md. Reihenfolge un
 
 ## P07-03 — Ressourcen als Asset-Bibliothek
 
-- Abhängigkeiten: P06-05.
+- Abhängigkeiten: P06-05, P03-04, P03-05. #757 nach Abschluss der laufenden #752/#751/#465 und den genannten Paketabhängigkeiten.
 - Einstiegspunkte: ResourceController, resources/views/resources/, components/resource/.
 - Umsetzung: Kachel-/Listenansicht, Filter Maker/Typ/Lizenz/Urheber, Favoriten/Sammlungen; Charsets animiert optional, Tilesets Zoom/Pixel-Art und heller/dunkler/karierter Hintergrund, Audio-Preview, Skripte mit escapetem Syntax-Highlight, Tools Version/Kompatibilität; sichere Previews via P05-Pipeline.
-- Abnahme / Tests: Alle Typen, Fallbacks, keine Autoplay-/Script-Ausführung, Lizenz unbekannt explizit; Rechte/Sichtbarkeit, mobile, Keyboard, alte URLs; Download bleibt verfügbar wenn erlaubt.
+- #757 (Marcel, 09.12.2026 01:44 CET): Ressourcen-Detailseiten auf das getrennte Bewertungs-/Kommentarsystem der Spiele übertragen. Ist: resources/show, ResourceController und kombinierte up/neut/down-Form; Soll: gemeinsame Review-/Diskussionsprojektionen, CommentController, GameReviews, CommentTarget/Policy, CheckRateableHelper, DatabaseHelper, Web-/API-Routen, Moderation, Obyx, Anhänge und Aggregate prüfen. Alt-IDs, Text/HTML, Stimmen und Moderation erhalten; Migration nur nach belegter Notwendigkeit und Backup. Keine Implementierung vor den genannten Voraussetzungen.
+- Abnahme / Tests: Alle Typen, Fallbacks, keine Autoplay-/Script-Ausführung, Lizenz unbekannt explizit; Rechte/Sichtbarkeit, mobile, Keyboard, alte URLs; Download bleibt verfügbar wenn erlaubt. #757: alte kombinierte Zeilen, reine Stimmen/Kommentare, Zwei-Konten-/Rollenmatrix, Sperren, Duplikate/Rennen, Melden/Moderation, Aggregate, keine doppelte Obyx-Buchung, API/URL-Kompatibilität, de/en/es und Classic/Modern Desktop/Mobile.
 - Übergabe: Diff, Testergebnisse, Schema-/Config-Änderungen, Restarbeiten und Rückrollpfad im Handoff dokumentieren.
 
 ## P07-04 — Benachrichtigungen, Abos und Erwähnungen
