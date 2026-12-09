@@ -20,6 +20,8 @@ final class CreateDatabaseBackup extends Command
         {--migration-check : Read-only aggregate check of the initial unarmed Backup deployment}
         {--verify= : Verify an existing backup ID}
         {--restore-check : Import only into an empty isolated CI restore service}
+        {--restore-media-registry : Recover a missing registry from a verified version 2 bundle}
+        {--registry-sha256= : Independently retained current registry SHA-256, never an old backup pin}
         {--prune : Explicitly remove expired verified bundles from this dedicated directory}';
     protected $description='Create or verify a private MariaDB logical backup (explicit DEV exception only for static MyISAM)';
 
@@ -54,11 +56,16 @@ final class CreateDatabaseBackup extends Command
                 || (!$ci && $server->hostname!==$hostname) || $db->transactionLevel()!==0) throw new RuntimeException();
             $verify=$this->option('verify');
             $restore=$this->option('restore-check');
+            $mediaRestore=(bool)$this->option('restore-media-registry');
+            $mediaPin=$this->option('registry-sha256');
             $prune=$this->option('prune');
             $preconversion=(bool)$this->option('preconversion-myisam');
             $counts=(bool)$this->option('row-counts');
             $migrationCheck=(bool)$this->option('migration-check');
-            if (($restore && (!$ci || !is_string($verify))) || ($prune && ($restore || $verify!==null))
+            if (($mediaRestore && (!is_string($verify) || $restore || $prune || $preconversion || $counts || $migrationCheck
+                    || !is_string($mediaPin) || !preg_match('/\A[0-9a-f]{64}\z/',$mediaPin)))
+                || (!$mediaRestore && $mediaPin!==null)
+                || ($restore && (!$ci || !is_string($verify))) || ($prune && ($restore || $verify!==null))
                 || ($preconversion && ($restore || $prune || $verify!==null))
                 || ($counts && ($preconversion || $restore || $prune || $verify!==null))
                 || ($migrationCheck && ($counts || $preconversion || $restore || $prune || $verify!==null))) throw new RuntimeException();
@@ -93,6 +100,12 @@ final class CreateDatabaseBackup extends Command
                 $this->line(json_encode(['pruned'=>$backup->prune($db->getDatabaseName())],JSON_THROW_ON_ERROR));
                 return self::SUCCESS;
             }
+            if ($mediaRestore) {
+                $stage='private registry recovery';
+                $created=$backup->restoreMediaRegistry($verify,$db->getDatabaseName(),$mediaPin);
+                $this->line(json_encode(['registry_verified'=>true,'registry_created'=>$created,'promotion_authorized'=>false],JSON_THROW_ON_ERROR));
+                return self::SUCCESS;
+            }
             if ($verify!==null) {
                 $stage='verification';
                 $m=$backup->verify((string)$verify);
@@ -121,7 +134,8 @@ final class CreateDatabaseBackup extends Command
                 $m=$backup->create($db,$inventory,$preconversion);
             }
             unset($m['table_names']);
-            $this->line(json_encode($m+['verified'=>true,'isolated_restore_verified'=>(bool)$restore],JSON_THROW_ON_ERROR));
+            $this->line(json_encode($m+['verified'=>true,'isolated_restore_verified'=>(bool)$restore,
+                'historical_media_policy_verified'=>$m['version']===2],JSON_THROW_ON_ERROR));
             return self::SUCCESS;
         } catch (Throwable) {
             // Fixed stage only: never print or report a subprocess, SQL exception,

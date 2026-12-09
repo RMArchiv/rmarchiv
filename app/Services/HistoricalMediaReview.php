@@ -109,18 +109,23 @@ final class HistoricalMediaReview
             $reason='ambiguous-reference';
             return null;
         }
-        // Never open media bytes. The exact canonical local entry must still be
-        // a readable regular file with no other hard links.
-        $root=rtrim(Storage::disk('local')->path('attachments'),DIRECTORY_SEPARATOR);
-        $path=$root.DIRECTORY_SEPARATOR.$name;
-        clearstatcache(true,$path);
-        $stat=@lstat($path);
-        if (!is_array($stat) || ($stat['mode']&0170000)!==0100000
-            || $stat['nlink']!==1 || realpath($root)!==$root
-            || realpath($path)!==$path || !is_readable($path)) {
+        if (!self::regularFile($name)) {
             $reason='unsafe-or-missing-file';
             return null;
         }
         return ['kind'=>$kind,'context_id'=>$id,'identity'=>self::identity($row,$kind)];
+    }
+
+    /** Never open bytes. Only a canonical, readable regular single-link entry. */
+    public static function regularFile(string $name): bool
+    {
+        if (!preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,250}\.(?:png|jpe?g|gif|webp)\z/i',$name)) return false;
+        $root=rtrim(Storage::disk('local')->path('attachments'),DIRECTORY_SEPARATOR);
+        $path=$root.DIRECTORY_SEPARATOR.$name;
+        clearstatcache(true,$path);
+        $stat=@lstat($path);
+        return is_array($stat) && ($stat['mode']&0170000)===0100000
+            && $stat['nlink']===1 && realpath($root)===$root
+            && realpath($path)===$path && is_readable($path);
     }
 }

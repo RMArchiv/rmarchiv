@@ -79,6 +79,73 @@ final class HistoricalMediaInventory
         return app(HistoricalMediaReview::class)->review($scan['report'],$scan['candidates'],$scan['deadline']);
     }
 
+    /** Separate read-only decision evidence for mixed references. */
+    public function mixedReview(int $limit = self::MAX_ROWS): array
+    {
+        $scan=$this->scan($limit,true,true);
+        $report=$scan['report'];
+        $summary=['complete'=>false,'mixed'=>$report['classes']['mixed'],'assessed'=>0,
+            'confirmed_public_and_restricted'=>0,'unclear'=>0,'context_pairs'=>[],
+            'revision_overlap'=>0,'regular_files'=>0,'decision_required'=>true];
+        if (!$report['scan_complete'] || !($report['files']['complete']??false)
+            || array_sum(array_column($report['contexts'],'unparsed'))!==0) return $summary;
+        $summary['regular_files']=$report['files']['by_class']['mixed']['regular'];
+        foreach ($scan['candidates'] as $name=>$candidate) {
+            if (!isset($candidate['public'],$candidate['restricted'])) continue;
+            if (hrtime(true)>$scan['deadline']) return $summary;
+            $summary['assessed']++;
+            if (isset($candidate['historical'])) $summary['revision_overlap']++;
+            if ($candidate['public']!==1 || $candidate['restricted']!==1
+                || ($candidate['non_revision_rows']??0)!==2) {
+                $summary['unclear']++;
+                continue;
+            }
+            $public=$candidate['source_by_class']['public']??null;
+            $restricted=$candidate['source_by_class']['restricted']??null;
+            if (!$public || !$restricted
+                || !$this->confirmMixedSource($name,$public,'public')
+                || !$this->confirmMixedSource($name,$restricted,'restricted')
+                || !HistoricalMediaReview::regularFile($name)) {
+                $summary['unclear']++;
+                continue;
+            }
+            $pair=$public[0].' / '.$restricted[0];
+            $summary['context_pairs'][$pair]=($summary['context_pairs'][$pair]??0)+1;
+            $summary['confirmed_public_and_restricted']++;
+        }
+        $summary['complete']=hrtime(true)<=$scan['deadline'] && $summary['assessed']===$summary['mixed'];
+        return $summary;
+    }
+
+    private function confirmMixedSource(string $name,array $source,string $expected): bool
+    {
+        [$label,$id]=$source;
+        [$table,$fields,$classification]=$this->contexts()[$label];
+        $query=DB::table($table)->where('id',$id)->select('id');
+        foreach ($fields as $field) {
+            $query->selectRaw('LEFT(CAST('.$field.' AS BINARY), '.(self::MAX_FIELD+1).') AS '.$field);
+        }
+        $row=$query->first();
+        if (!$row || $this->classification($classification,$id)!==$expected) return false;
+        $values=array_map(fn($field)=>(string)$row->{$field},$fields);
+        foreach ($values as $value) if (strlen($value)>self::MAX_FIELD) return false;
+        if (!HistoricalMediaReview::localReference($name,$values)) return false;
+        if ($label==='messages') {
+            $message=Message::find($id);
+            $thread=$message?->thread;
+            return $message!==null && $message->deleted_at===null
+                && $thread!==null && $thread->deleted_at===null && $thread->participants()->exists()
+                && DB::table('users')->where('id',$message->user_id)->exists();
+        }
+        if (in_array($label,['games','news','lists','comments'],true)) {
+            $model=$classification::find($id);
+            return $model!==null && $model->deleted_at===null
+                && ($expected==='public' || $label==='news' || $label==='games' || $label==='lists');
+        }
+        // Only the existing established public contract is confirmed for these.
+        return $expected==='public' && in_array($label,['forum','faq','resources'],true);
+    }
+
     private function scan(int $limit, bool $checkFiles, bool $review): array
     {
         if ($limit<1 || $limit>self::MAX_ROWS) throw new \InvalidArgumentException('Invalid scan limit.');
@@ -139,8 +206,11 @@ final class HistoricalMediaInventory
                     if ($label!=='revisions') {
                         $names[$name]['non_revision_contexts']=($names[$name]['non_revision_contexts']??0)|$bit;
                         $names[$name]['non_revision_rows']=($names[$name]['non_revision_rows']??0)+1;
-                        if ($review && $names[$name]['non_revision_rows']===1) {
-                            $names[$name]['source']=[$label,(int)$row->id];
+                        if ($review) {
+                            if ($names[$name]['non_revision_rows']===1) {
+                                $names[$name]['source']=[$label,(int)$row->id];
+                            }
+                            $names[$name]['source_by_class'][$class]??=[$label,(int)$row->id];
                         }
                     } elseif ($review) {
                         $parent=[(string)$row->revisionable_type,(int)$row->revisionable_id];

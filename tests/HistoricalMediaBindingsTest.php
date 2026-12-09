@@ -85,6 +85,15 @@ final class HistoricalMediaBindingsTest extends TestCase
             'revisionable_type'=>News::class,'revisionable_id'=>$news->id,'user_id'=>$sender->id,
             'key'=>'news_md','old_value'=>self::PREFIX.'conflicting.png','new_value'=>'Synthetic text',
         ]);
+        $this->assertSame(0,Artisan::call('security:audit-historical-media',['--mixed-review'=>true]));
+        $mixed=json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame(['complete'=>true,'mixed'=>1,'assessed'=>1,'confirmed_public_and_restricted'=>1,
+            'unclear'=>0,'context_pairs'=>['games / messages'=>1],'revision_overlap'=>0,
+            'regular_files'=>1,'decision_required'=>true],$mixed);
+        foreach ($names as $name) $this->assertStringNotContainsString($name,Artisan::output());
+        $this->assertSame(1,Artisan::call('security:audit-historical-media',['--mixed-review'=>true,'--limit'=>'1']));
+        $this->assertFalse(json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR)['complete']);
+        $this->assertFileDoesNotExist($this->path());
         $review=$this->review();
         $this->assertTrue($review['complete']);
         $this->assertSame(5,$review['restricted']);
@@ -183,6 +192,23 @@ final class HistoricalMediaBindingsTest extends TestCase
         $this->get($draft)->assertNotFound();
         $this->actingAs($other)->head($draft,$headers)->assertNotFound();
         $this->assertSame($registry,file_get_contents($this->path()));
+        // Actual recovery retains deleted-context tombstones. A fresh reference
+        // scan would lose the binding, so it must not be used for recovery.
+        $backupDir=Storage::disk('local')->path('backup-fixture');
+        $this->assertTrue(mkdir($backupDir,0700));
+        $backup=app(\App\Services\HistoricalMediaBackup::class);
+        $meta=$backup->capture($backupDir);
+        $this->assertSame(2,$meta['bindings']);
+        $this->assertSame(hash('sha256',$registry),$meta['sha256']);
+        $this->assertTrue(unlink($this->path()));
+        config(['historical_media.require_registry'=>true]);
+        $this->get($private)->assertStatus(503);
+        $this->assertTrue($backup->recover($backupDir,$meta,$meta['sha256']));
+        $this->assertSame($registry,file_get_contents($this->path()));
+        $this->get($private)->assertNotFound();
+        $this->get($draft)->assertNotFound();
+        $this->get(self::PREFIX.'mixed.png')->assertOk();
+        $this->assertFalse($backup->recover($backupDir,$meta,$meta['sha256']));
         foreach ($hashes as $name=>$hash) {
             $this->assertSame($hash,hash('sha256',Storage::disk('local')->get('attachments/'.$name)));
         }
@@ -215,6 +241,47 @@ final class HistoricalMediaBindingsTest extends TestCase
         $this->get($url)->assertStatus(503);
         unlink($this->path());
         $this->get($url)->assertStatus(503);
+    }
+
+    public function test_mixed_forum_and_message_reference_is_reviewed_but_not_changed(): void
+    {
+        $sender=ArchiveFixtures::account('mixed-forum-sender');
+        $recipient=ArchiveFixtures::account('mixed-forum-recipient');
+        $name='shared-forum-fixture.png';
+        $url=self::PREFIX.$name;
+        $hash=$this->image($name);
+        $cat=DB::table('board_cats')->insertGetId([
+            'order'=>1,'title'=>'Synthetic category','desc'=>'Fixture description',
+            'last_user_id'=>$sender->id,'last_created_at'=>now(),'created_at'=>now(),
+        ]);
+        $thread=DB::table('board_threads')->insertGetId([
+            'cat_id'=>$cat,'user_id'=>$sender->id,'title'=>'Synthetic topic',
+            'closed'=>0,'pinned'=>0,'last_user_id'=>$sender->id,'last_created_at'=>now(),'created_at'=>now(),
+        ]);
+        $post=DB::table('board_posts')->insertGetId([
+            'cat_id'=>$cat,'thread_id'=>$thread,'user_id'=>$sender->id,
+            'content_md'=>$url,'content_html'=>'<img src="'.$url.'">','created_at'=>now(),
+        ]);
+        $message=$this->message($sender,$recipient,$url);
+        $before=DB::table('board_posts')->where('id',$post)->first();
+        $this->assertSame(0,Artisan::call('security:audit-historical-media',['--mixed-review'=>true]));
+        $review=json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame(1,$review['confirmed_public_and_restricted']);
+        $this->assertSame(['forum / messages'=>1],$review['context_pairs']);
+        $this->assertTrue($review['decision_required']);
+        $this->assertStringNotContainsString($name,Artisan::output());
+        $this->get('/board/thread/'.$thread.'?page=1')->assertOk()->assertSee($url,false);
+        $this->get($url)->assertOk();
+        $this->assertSame(0,$this->review()['confirmed']);
+        $this->assertFileDoesNotExist($this->path());
+        $message->delete();
+        $this->assertSame(0,Artisan::call('security:audit-historical-media',['--mixed-review'=>true]));
+        $inactive=json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame(0,$inactive['confirmed_public_and_restricted']);
+        $this->assertSame(1,$inactive['unclear']);
+        $this->get($url)->assertOk();
+        $this->assertEquals($before,DB::table('board_posts')->where('id',$post)->first());
+        $this->assertSame($hash,hash('sha256',Storage::disk('local')->get('attachments/'.$name)));
     }
 
     public function test_exact_local_reference_rejects_foreign_or_nested_urls(): void

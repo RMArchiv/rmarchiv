@@ -313,6 +313,7 @@ final class DatabaseBackup
             $manifest=$dir.'/manifest.json';
             self::require(@mkdir($dir,0700));
             try {
+                $media=app(HistoricalMediaBackup::class)->capture($dir);
                 $pin=$this->schemaPin($db,$inventory['tables']);
                 self::withOptions($db->getConfig(),fn($path)=>$this->dump($path,$db->getDatabaseName(),$out,
                     (int)config('database_backup.timeout_seconds',600)));
@@ -323,11 +324,14 @@ final class DatabaseBackup
                 $size=self::privateFile($out)['size'];
                 $sha=hash_file('sha256',$out);
                 self::require(is_string($sha) && $size>0);
-                $receipt=['version'=>1,'id'=>$id,'created_at'=>gmdate('Y-m-d\TH:i:s\Z',$started),
+                // Fail rather than publish a database backup with a stale policy snapshot.
+                self::require(hash_equals($media['sha256'],hash('sha256',app(HistoricalMediaBindings::class)->snapshot())));
+                $receipt=['version'=>2,'id'=>$id,'created_at'=>gmdate('Y-m-d\TH:i:s\Z',$started),
                     'completed_at'=>gmdate('Y-m-d\TH:i:s\Z'),
                     'database'=>$db->getDatabaseName(),'tables'=>count($inventory['tables']),
                     'table_names'=>$inventory['tables'],'bytes'=>$size,'sha256'=>$sha,
-                    'consistency'=>$preconversion?self::PRECONVERSION:'single-transaction-innodb','schema_sha256'=>$pin];
+                    'consistency'=>$preconversion?self::PRECONVERSION:'single-transaction-innodb','schema_sha256'=>$pin,
+                    'historical_media_policy'=>$media];
                 if ($preconversion) {
                     $receipt+=['owner_decision'=>'2026-12-09T01:14:00+01:00',
                         'global_read_lock'=>false,'myisam_consistency_guaranteed'=>false,
@@ -350,7 +354,7 @@ final class DatabaseBackup
                 return $receipt;
             } finally {
                 // Only remove this invocation's uncommitted artifacts.
-                if (is_dir($dir)) {@unlink($manifest);@unlink($out);@rmdir($dir);}
+                if (is_dir($dir)) {@unlink($manifest);@unlink($out);@unlink($dir.'/'.HistoricalMediaBackup::FILE);@rmdir($dir);}
             }
         });
     }
@@ -362,7 +366,7 @@ final class DatabaseBackup
         $manifest=$dir.'/manifest.json';
         self::require(self::privateFile($manifest)['size']<=65536);
         $m=json_decode((string)file_get_contents($manifest),true,512,JSON_THROW_ON_ERROR);
-        self::require(is_array($m) && ($m['version']??null)===1 && ($m['id']??null)===$id
+        self::require(is_array($m) && in_array($m['version']??null,[1,2],true) && ($m['id']??null)===$id
             && in_array($m['consistency']??null,['single-transaction-innodb',self::PRECONVERSION],true)
             && is_string($m['database']??null) && preg_match(self::NAME,$m['database'])===1
             && is_string($m['created_at']??null) && preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z/',$m['created_at'])===1
@@ -383,12 +387,34 @@ final class DatabaseBackup
         $out=$dir.'/dump.sql.gz';
         self::require(self::privateFile($out)['size']===$m['bytes'] && hash_equals($m['sha256'],(string)hash_file('sha256',$out)));
         self::inspectDump($out,$m['table_names']);
+        $expected=['.','..','dump.sql.gz','manifest.json'];
+        if ($m['version']===2) {
+            self::require(is_array($m['historical_media_policy']??null));
+            app(HistoricalMediaBackup::class)->verify($dir,$m['historical_media_policy']);
+            $expected[]=HistoricalMediaBackup::FILE;
+        } else {
+            // Legacy SQL-only bundles are verifiable, never policy recovery sources.
+            self::require(!array_key_exists('historical_media_policy',$m));
+        }
+        sort($expected,SORT_STRING);
+        self::require(scandir($dir)===$expected);
         return $m;
     }
 
     public function verify(string $id): array
     {
         return $this->locked(fn($root)=>$this->verifyAt($root,$id));
+    }
+
+    /** Explicit recovery from a verified bundle and independently retained current policy pin. */
+    public function restoreMediaRegistry(string $id,string $database,string $expectedCurrentSha): bool
+    {
+        return $this->locked(function ($root) use ($id,$database,$expectedCurrentSha) {
+            $m=$this->verifyAt($root,$id);
+            self::require($m['version']===2 && $m['database']===$database
+                && $m['consistency']==='single-transaction-innodb');
+            return app(HistoricalMediaBackup::class)->recover($root.'/'.$id,$m['historical_media_policy'],$expectedCurrentSha);
+        });
     }
 
     /** Actual import only into the dedicated empty disposable CI service. */
@@ -406,7 +432,9 @@ final class DatabaseBackup
             && $this->inventory($target)===['tables'=>[],'engines'=>[],'objects'=>0]);
         $this->locked(function ($root) use ($id,$source,$target) {
             $m=$this->verifyAt($root,$id);
-            self::require($m['database']===$source->getDatabaseName() && $m['consistency']==='single-transaction-innodb');
+            self::require($m['version']===2 && $m['database']===$source->getDatabaseName()
+                && $m['consistency']==='single-transaction-innodb');
+            app(HistoricalMediaBackup::class)->rehearse($root.'/'.$id,$m['historical_media_policy']);
             self::withOptions($target->getConfig(),function ($optionFile) use ($root,$id,$target) {
                 $proc=@proc_open([self::binary('mariadb'),'--defaults-file='.$optionFile,
                     '--binary-mode','--default-character-set=utf8mb4',$target->getDatabaseName()],
@@ -468,12 +496,13 @@ final class DatabaseBackup
                 $id=$entry->getFilename();
                 if (!preg_match(self::ID,$id)) continue;
                 $m=$this->verifyAt($root,$id);
-                if ($m['database']===$database && strtotime($m['created_at'])<time()-86400*$days) $eligible[]=$id;
+                if ($m['database']===$database && strtotime($m['created_at'])<time()-86400*$days) $eligible[$id]=$m['version'];
             }
-            foreach ($eligible as $id) {
+            foreach ($eligible as $id=>$version) {
                 $dir=$root.'/'.$id;
-                self::require(count(scandir($dir))===4 && @unlink($dir.'/dump.sql.gz')
-                    && @unlink($dir.'/manifest.json') && @rmdir($dir));
+                self::require(count(scandir($dir))===($version===2?5:4));
+                if ($version===2) self::require(@unlink($dir.'/'.HistoricalMediaBackup::FILE));
+                self::require(@unlink($dir.'/dump.sql.gz') && @unlink($dir.'/manifest.json') && @rmdir($dir));
             }
             return count($eligible);
         });

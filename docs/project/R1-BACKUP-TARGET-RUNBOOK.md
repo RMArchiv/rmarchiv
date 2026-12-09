@@ -78,3 +78,7 @@ php artisan privacy:retention-assess /evidence/retention-inventory.json
 ```
 
 Ein `declared_inventory_pass` bestätigt nur den deklarierten Bestand nach R1, inklusive Zielabdeckung, Fristen, Prüfsummen, Löschquittungen und mindestens einer aktuell nachgewiesenen vorhandenen Kopie je Ziel. `actual_inventory_verified=false` und `cleanup_authorized=false` bleiben unverändert. Vollständigkeit, Schlüsselverwahrung, tatsächliche Löschung und das zweite Ziel bleiben separat durch Marcel nachzuweisen. Historisches v1 ist nur für alte synthetische Prüffälle vorgesehen und akzeptiert die echten Ziel-IDs nicht.
+
+## #766 — Current historical media policy artifact
+
+Native v2 backup bundles include a validated private policy sidecar in addition to SQL and manifest. Include all three files when retaining a bundle and attest the actual complete private copy. Separately retain the independently current policy and its current trusted digest on the authorized targets, outside historical DB restore points and ordinary expired bundle deletion. Never overwrite it from an older DB backup or use a content rescan to recreate deleted-context bindings. Use the recovery procedure in DATABASE-BACKUP-RUNBOOK.md. Apply the existing access/encryption and target attestations. No claim of second-root copying, R1 completion or promotion from the code/CI proof.

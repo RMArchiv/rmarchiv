@@ -12,10 +12,13 @@ $app=require dirname(__DIR__).'/bootstrap/app.php';
 $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 use App\Services\DatabaseBackup;
+use App\Services\HistoricalMediaBackup;
+use App\Services\HistoricalMediaBindings;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
 $stage='context';
+$policyRoot=null;$recoveryRoot=null;
 $dir=null;$target=null;$id=null;$oldId=null;$exceptionId=null;$source=null;$created=false;$exit=0;
 function backupCheck(bool $ok): void {
     if (!$ok) throw new RuntimeException('Isolated database backup check failed.');
@@ -42,7 +45,16 @@ try {
         && DatabaseBackup::privateDirectory($configured)===$configured
         && count(scandir($configured))===2);
     $dir=$configured;
-    config(['database_backup.retention_days'=>30]);
+    // Private synthetic policy only, entirely separate from application storage.
+    $policyRoot=getenv('RUNNER_TEMP').'/.historical-policy-'.bin2hex(random_bytes(16));
+    $recoveryRoot=$policyRoot.'-recovery';
+    config(['filesystems.disks.historical_media_policy.root'=>$policyRoot,
+        'database_backup.retention_days'=>30]);
+    $registry=app(HistoricalMediaBindings::class);
+    $fixture=[hash('sha256','synthetic-private.png')=>['kind'=>'message','context_id'=>123,
+        'identity'=>hash('sha256','synthetic-context')]];
+    backupCheck($registry->publish($fixture));
+    $policyPin=hash('sha256',$registry->snapshot());
     $stage='synthetic mixed-engine refusal';
     $source->statement('CREATE TABLE backup_probe (id INT PRIMARY KEY, payload VARBINARY(1024) NOT NULL) ENGINE=InnoDB');
     $created=true;
@@ -126,7 +138,43 @@ try {
     $m=json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR);
     $id=$m['id'];
     backupCheck($m['database']==='rmarchiv_test' && $m['tables']===3 && $m['verified']===true
-        && $m['isolated_restore_verified']===false && $m['bytes']>0);
+        && $m['isolated_restore_verified']===false && $m['bytes']>0 && $m['version']===2
+        && $m['historical_media_policy_verified']===true && $m['historical_media_policy']['bindings']===1
+        && hash_equals($policyPin,$m['historical_media_policy']['sha256']));
+    $sidecar=$dir.'/'.$id.'/'.HistoricalMediaBackup::FILE;
+    backupCheck(hash_equals($policyPin,hash_file('sha256',$sidecar)) && (fileperms($sidecar)&0777)===0600);
+    $stage='policy backup recovery and refusal';
+    $sidecarBytes=file_get_contents($sidecar);
+    backupCheck(file_put_contents($sidecar,$sidecarBytes.'x')===strlen($sidecarBytes)+1);
+    backupCheck(Artisan::call('db:backup',['--verify'=>$id])===1);
+    backupCheck(file_put_contents($sidecar,$sidecarBytes)===strlen($sidecarBytes));
+    $sameSizeTamper=str_replace('"context_id":123','"context_id":124',$sidecarBytes);
+    backupCheck($sameSizeTamper!==$sidecarBytes && strlen($sameSizeTamper)===strlen($sidecarBytes));
+    backupCheck(file_put_contents($sidecar,$sameSizeTamper)===strlen($sidecarBytes));
+    backupCheck(Artisan::call('db:backup',['--verify'=>$id])===1);
+    backupCheck(file_put_contents($sidecar,$sidecarBytes)===strlen($sidecarBytes));
+    config(['filesystems.disks.historical_media_policy.root'=>$recoveryRoot]);
+    try {
+        $recovery=['--verify'=>$id,'--restore-media-registry'=>true];
+        backupCheck(Artisan::call('db:backup',$recovery)===1);
+        backupCheck(Artisan::call('db:backup',$recovery+['--registry-sha256'=>str_repeat('0',64)])===1);
+        backupCheck(!file_exists($recoveryRoot));
+        backupCheck(Artisan::call('db:backup',$recovery+['--registry-sha256'=>$policyPin])===0);
+        backupCheck(json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR)
+            ===['registry_verified'=>true,'registry_created'=>true,'promotion_authorized'=>false]);
+        backupCheck(hash_equals($policyPin,hash('sha256',$registry->snapshot())));
+        backupCheck(Artisan::call('db:backup',$recovery+['--registry-sha256'=>$policyPin])===0);
+        backupCheck(json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR)['registry_created']===false);
+        // A distinct current register cannot be overwritten by a valid older bundle.
+        backupCheck(unlink($recoveryRoot.'/bindings.json'));
+        backupCheck($registry->publish($fixture+[hash('sha256','additional-private.png')=>[
+            'kind'=>'news','context_id'=>456,'identity'=>hash('sha256','additional-context')]]));
+        $newer=$registry->snapshot();
+        backupCheck(Artisan::call('db:backup',$recovery+['--registry-sha256'=>$policyPin])===1);
+        backupCheck(hash_equals($newer,$registry->snapshot()));
+    } finally {config(['filesystems.disks.historical_media_policy.root'=>$policyRoot]);}
+    backupCheck(hash_equals($policyPin,hash('sha256',$registry->snapshot())));
+    echo "Actual backup includes private registry, pinned isolated recovery, tamper and overwrite refusal PASS.\n";
     $path=$dir.'/'.$id.'/dump.sql.gz';
     backupCheck(hash_equals($m['sha256'],hash_file('sha256',$path))
         && (fileperms($path)&0777)===0600 && (fileperms($dir.'/'.$id.'/manifest.json')&0777)===0600);
@@ -166,12 +214,28 @@ try {
     $oldDir=$dir.'/'.$oldId;
     backupCheck(mkdir($oldDir,0700));
     backupCheck(copy($path,$oldDir.'/dump.sql.gz') && chmod($oldDir.'/dump.sql.gz',0600));
+    backupCheck(copy($sidecar,$oldDir.'/'.HistoricalMediaBackup::FILE)
+        && chmod($oldDir.'/'.HistoricalMediaBackup::FILE,0600));
     $oldManifest=json_decode(file_get_contents($dir.'/'.$id.'/manifest.json'),true,512,JSON_THROW_ON_ERROR);
     $oldManifest['id']=$oldId;
     $oldManifest['created_at']=gmdate('Y-m-d\TH:i:s\Z',$older);
     $oldManifest['completed_at']=$oldManifest['created_at'];
     backupCheck(file_put_contents($oldDir.'/manifest.json',json_encode($oldManifest,JSON_THROW_ON_ERROR))!==false
         && chmod($oldDir.'/manifest.json',0600));
+    // Old genuine SQL-only format is still verifiable, but cannot recover policy.
+    $legacy=$oldManifest;
+    $legacy['version']=1;
+    unset($legacy['historical_media_policy']);
+    backupCheck(file_put_contents($oldDir.'/manifest.json',json_encode($legacy,JSON_THROW_ON_ERROR))!==false);
+    backupCheck(Artisan::call('db:backup',['--verify'=>$oldId])===1);
+    backupCheck(unlink($oldDir.'/'.HistoricalMediaBackup::FILE));
+    backupCheck(Artisan::call('db:backup',['--verify'=>$oldId])===0);
+    backupCheck(json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR)['historical_media_policy_verified']===false);
+    backupCheck(Artisan::call('db:backup',['--verify'=>$oldId,'--restore-media-registry'=>true,
+        '--registry-sha256'=>$policyPin])===1);
+    backupCheck(copy($sidecar,$oldDir.'/'.HistoricalMediaBackup::FILE)
+        && chmod($oldDir.'/'.HistoricalMediaBackup::FILE,0600));
+    backupCheck(file_put_contents($oldDir.'/manifest.json',json_encode($oldManifest,JSON_THROW_ON_ERROR))!==false);
     backupCheck(Artisan::call('db:backup',['--prune'=>true])===0);
     $pruned=json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR);
     backupCheck($pruned['pruned']===1 && !file_exists($oldDir) && is_file($path));
@@ -224,10 +288,16 @@ try {
         // Only this invocation's private test directory, not any real backup.
         foreach ([$id,$oldId,$exceptionId] as $bundle) {
             if (is_string($bundle) && preg_match('/\Abackup-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{16}\z/',$bundle)) {
-                @unlink($dir.'/'.$bundle.'/dump.sql.gz');@unlink($dir.'/'.$bundle.'/manifest.json');@rmdir($dir.'/'.$bundle);
+                @unlink($dir.'/'.$bundle.'/dump.sql.gz');@unlink($dir.'/'.$bundle.'/manifest.json');
+                @unlink($dir.'/'.$bundle.'/'.HistoricalMediaBackup::FILE);@rmdir($dir.'/'.$bundle);
             }
         }
         @unlink($dir.'/.backup.lock');@rmdir($dir);
+    }
+    foreach ([$policyRoot,$recoveryRoot] as $private) {
+        if (is_string($private) && is_dir($private)) {
+            @unlink($private.'/bindings.json');@rmdir($private);
+        }
     }
 }
 exit($exit);

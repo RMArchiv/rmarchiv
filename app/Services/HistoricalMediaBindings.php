@@ -61,13 +61,13 @@ final class HistoricalMediaBindings
     }
 
     /** Never emit the registry or its keys to user-facing output. */
-    public function read(): array
+    public function read(bool $requireRegistry = false): array
     {
         $root=$this->root();
         $path=$root.DIRECTORY_SEPARATOR.self::FILE;
         clearstatcache(true,$path);
         $stat=@lstat($path);
-        if ($stat===false && self::isolatedTest() && !config('historical_media.require_registry',false)
+        if ($stat===false && !$requireRegistry && self::isolatedTest() && !config('historical_media.require_registry',false)
             && !is_link($root) && !is_link($path)) {
             return []; // Empty disposable CI baseline, not a DEV/PROD fallback.
         }
@@ -98,6 +98,28 @@ final class HistoricalMediaBindings
         } finally {
             fclose($handle);
         }
+    }
+
+    /** Canonical bytes of a real, validated registry, never the CI fallback. */
+    public function snapshot(): string
+    {
+        $bindings=$this->read(true);
+        ksort($bindings,SORT_STRING);
+        return json_encode(['version'=>1,'bindings'=>$bindings],JSON_THROW_ON_ERROR);
+    }
+
+    /** Validate a bounded canonical backup sidecar without touching the live registry. */
+    public function decodeSnapshot(#[\SensitiveParameter] string $bytes): array
+    {
+        if (strlen($bytes)<1 || strlen($bytes)>self::MAX_BYTES) {
+            throw new RuntimeException('Invalid historical media registry snapshot.');
+        }
+        $bindings=$this->validate(json_decode($bytes,true,16,JSON_THROW_ON_ERROR));
+        ksort($bindings,SORT_STRING);
+        if (!hash_equals(json_encode(['version'=>1,'bindings'=>$bindings],JSON_THROW_ON_ERROR),$bytes)) {
+            throw new RuntimeException('Noncanonical historical media registry snapshot.');
+        }
+        return $bindings;
     }
 
     /** One-shot publication. Never replace or remove an existing registry. */
