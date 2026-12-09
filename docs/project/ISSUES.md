@@ -702,3 +702,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #762: 7a477f6c CI 48282658571 4/4 SUCCESS. DEV profile enabled, sole direct grant ryg, audit 1, no credential metadata, 403 without/wrong token. Remains OPEN for Marcel's actual profile and transfer acceptance. #449 external operator proof pending. #450 IN_PROGRESS with bounded completed-retry fix and isolated HTTPS harness, new CI pending.
 
 - #450 IN_PROGRESS: CI 48287195662 3/4 failure (PHPUnit PASS, legacy browser phase). Upstream 0.4.5 pinned protocol source reviewed, safe client restrictions, S0002 and private JSON, direct isolated HTTP test without proxy changes. Remote CI pending. Original client evidence remains operator point.
+
+- #450 CLOSED technical scope, 37bddfd7 CI 48290404860 4/4, 499 tests/26391 assertions, actual isolated HTTP browser and cleanup PASS. #763 owner original-client and DEV acceptance open. #451 IN_PROGRESS with bounded canonical staging inventory and fail-closed partial cleanup, actual DEV report empty, new CI pending. #469 operator limits/retention remain open.

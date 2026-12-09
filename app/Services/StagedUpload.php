@@ -18,6 +18,9 @@ final class StagedUpload
     private const MAX_TOTAL_BYTES = 21474836480;
     private const MAX_OWNER_FILES = 16;
     private const MAX_TOTAL_FILES = 512;
+    // At most five entries per legitimate distinct file path (including
+    // directories), plus headroom for empty directories and the lock.
+    private const MAX_INVENTORY_ENTRIES = 4096;
 
     private function scope(?int $gameId): string
     {
@@ -60,43 +63,75 @@ final class StagedUpload
     {
         $files = [];
         $unknown = 0;
-        $walk = function (string $dir, string $prefix, int $depth) use (&$walk, &$files, &$unknown): void {
-            foreach (new FilesystemIterator($dir, FilesystemIterator::SKIP_DOTS) as $entry) {
-                $name = $entry->getFilename();
-                if ($depth === 0 && $name === '.staging.lock' && !$entry->isLink() && $entry->isFile()) {
-                    continue;
+        $entries = 0;
+        $walk = function (string $dir, string $prefix, int $depth) use (&$walk, &$files, &$unknown, &$entries): bool {
+            try {
+                foreach (new FilesystemIterator($dir, FilesystemIterator::SKIP_DOTS) as $entry) {
+                    if ($entries >= self::MAX_INVENTORY_ENTRIES) return false;
+                    $entries++;
+                    $name = $entry->getFilename();
+                    if ($depth === 0 && $name === '.staging.lock' && !$entry->isLink() && $entry->isFile()) {
+                        continue;
+                    }
+                    $relative = $prefix.$name;
+                    if ($entry->isLink()) {
+                        $unknown++;
+                        continue;
+                    }
+                    if ($entry->isDir()) {
+                        // Only descend into canonical server-generated layout.
+                        $directory = match ($depth) {
+                            0 => preg_match('~\A[1-9][0-9]*\z~D',$name)===1,
+                            1 => in_array($name,['games','resources'],true),
+                            2 => str_ends_with($prefix,'/games/')
+                                ? preg_match('~\A[1-9][0-9]*\z~D',$name)===1
+                                : str_ends_with($prefix,'/resources/') && Str::isUuid($name) && strtolower($name)===$name,
+                            3 => preg_match('~\A[1-9][0-9]*/games/[1-9][0-9]*/\z~D',$prefix)===1
+                                && Str::isUuid($name) && strtolower($name)===$name,
+                            default => false,
+                        };
+                        if (!$directory || realpath($entry->getPathname())!==$entry->getPathname()) {
+                            $unknown++;
+                            continue;
+                        }
+                        if (!$walk($entry->getPathname(), $relative.'/', $depth + 1)) return false;
+                        continue;
+                    }
+                    if (!$entry->isFile() || !preg_match('~\A([1-9][0-9]*)/(?:games/[1-9][0-9]*|resources)/([a-f0-9-]{36})/file\.([a-z0-9]{1,16})\z~D', $relative, $m)
+                        || !Str::isUuid($m[2])) {
+                        $unknown++;
+                        continue;
+                    }
+                    clearstatcache(true,$entry->getPathname());
+                    $stat = @lstat($entry->getPathname());
+                    if (!is_array($stat) || ($stat['mode'] & 0170000)!==0100000
+                        || realpath($entry->getPathname())!==$entry->getPathname()) {
+                        $unknown++;
+                        continue;
+                    }
+                    $files[] = ['owner'=>$m[1], 'relative'=>$relative, 'size'=>$stat['size'],
+                        'mtime'=>$stat['mtime'], 'links'=>$stat['nlink'], 'dev'=>$stat['dev'],
+                        'ino'=>$stat['ino'], 'ctime'=>$stat['ctime'], 'mode'=>$stat['mode']];
                 }
-                $relative = $prefix.$name;
-                if ($entry->isLink()) {
-                    $unknown++;
-                    continue;
-                }
-                if ($entry->isDir() && $depth < 4) {
-                    $walk($entry->getPathname(), $relative.'/', $depth + 1);
-                    continue;
-                }
-                if (!$entry->isFile() || !preg_match('~\A([1-9][0-9]*)/(?:games/[1-9][0-9]*|resources)/([a-f0-9-]{36})/file\.([a-z0-9]{1,16})\z~D', $relative, $m)
-                    || !Str::isUuid($m[2])) {
-                    $unknown++;
-                    continue;
-                }
-                $stat = lstat($entry->getPathname());
-                if ($stat === false) {
-                    $unknown++;
-                    continue;
-                }
-                $files[] = ['owner' => $m[1], 'relative' => $relative, 'size' => $stat['size'],
-                    'mtime' => $stat['mtime'], 'links' => $stat['nlink']];
+                return true;
+            } catch (\UnexpectedValueException) {
+                // Inaccessible or disappearing directories make the inventory
+                // incomplete. Do not expose paths or treat partial sums as quotas.
+                return false;
             }
         };
-        $walk($root, '', 0);
-        return [$files, $unknown];
+        $complete=$walk($root, '', 0);
+        return [$files, $unknown, $complete, $entries];
     }
 
     public function stage(Request $request, UploadedFile $file, ?int $gameId, string $extension): string
     {
         return $this->locked(function (string $root) use ($request, $file, $gameId, $extension) {
-            [$files, $unknown] = $this->inventory($root);
+            [$files, $unknown, $complete, $entries] = $this->inventory($root);
+            // Conservatively reserve the entire new path, even if some of
+            // its parents already exist. Never create an over-budget tree.
+            abort_unless($complete && $entries <= self::MAX_INVENTORY_ENTRIES-($gameId===null?4:5),
+                503,'Upload storage inventory requires review.');
             $owner = (string) $request->user()->id;
             $own = array_filter($files, fn ($item) => $item['owner'] === $owner);
             $size = $file->getSize();
@@ -210,10 +245,16 @@ final class StagedUpload
     public function cleanup(bool $apply, int $cutoff): array
     {
         return $this->locked(function (string $root) use ($apply, $cutoff) {
-            [$files, $unknown] = $this->inventory($root);
+            [$files, $unknown, $complete, $entries] = $this->inventory($root);
             $stats = ['files' => count($files), 'bytes' => array_sum(array_column($files, 'size')),
                 'unknown' => $unknown, 'linked' => 0, 'candidates' => 0, 'candidate_bytes' => 0,
-                'removed' => 0, 'errors' => 0];
+                'removed' => 0, 'errors' => 0, 'inventory_complete' => $complete, 'entries_scanned' => $entries];
+            // Counts are observations only if the traversal stopped early.
+            // Never apply partial cleanup, even to apparently old files.
+            if (!$complete) {
+                $stats['errors']=1;
+                return $stats;
+            }
             foreach ($files as $item) {
                 if ($item['links'] !== 1) {
                     $stats['linked']++;
@@ -226,7 +267,13 @@ final class StagedUpload
                 $stats['candidate_bytes'] += $item['size'];
                 if ($apply) {
                     $path = $root.'/'.$item['relative'];
-                    if (realpath($path) !== $path || is_link($path) || !@unlink($path)) {
+                    clearstatcache(true,$path);
+                    $current=@lstat($path);
+                    if (!is_array($current) || realpath($path) !== $path || is_link($path)
+                        || $current['nlink']!==1 || $current['dev']!==$item['dev'] || $current['ino']!==$item['ino']
+                        || $current['size']!==$item['size'] || $current['mtime']!==$item['mtime']
+                        || $current['ctime']!==$item['ctime'] || $current['mode']!==$item['mode']
+                        || !@unlink($path)) {
                         $stats['errors']++;
                         continue;
                     }

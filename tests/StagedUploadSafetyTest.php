@@ -120,6 +120,64 @@ final class StagedUploadSafetyTest extends TestCase
         $outside->assertExists('games/linked.zip');
     }
 
+    public function test_inventory_budget_includes_empty_directories_and_refuses_partial_cleanup(): void
+    {
+        $user=$this->uploader();
+        $disk=Storage::disk('staged_uploads');
+        $old=$user->id.'/resources/'.Str::uuid().'/file.zip';
+        $disk->put($old,'fixture');
+        touch($disk->path($old),now()->subDays(8)->timestamp);
+        // Four entries for this file, 4091 empty owners and one lock.
+        for ($i=100000;$i<104091;$i++) $disk->makeDirectory((string)$i);
+        $service=app(StagedUpload::class);
+        $cutoff=now()->subDays(7)->timestamp;
+        $atLimit=$service->cleanup(false,$cutoff);
+        $this->assertTrue($atLimit['inventory_complete']);
+        $this->assertSame(4096,$atLimit['entries_scanned']);
+        $this->assertSame(1,$atLimit['candidates']);
+        $this->actingAs($user)->submit('/resources/upload',
+            UploadedFile::fake()->createWithContent('fixture.zip',ArchiveFixtures::zipBytes('no remaining entries')))->assertStatus(503);
+        $disk->makeDirectory('104091');
+        $report=$service->cleanup(false,$cutoff);
+        $this->assertFalse($report['inventory_complete']);
+        $this->assertSame(4096,$report['entries_scanned']);
+        $this->assertSame(1,$report['errors']);
+        $this->assertSame(0,$report['removed']);
+        $this->assertSame(0,$report['candidates']);
+        $this->actingAs($user)->submit('/resources/upload',
+            UploadedFile::fake()->createWithContent('fixture.zip',ArchiveFixtures::zipBytes('inventory fixture')))->assertStatus(503);
+        $apply=$service->cleanup(true,$cutoff);
+        $this->assertFalse($apply['inventory_complete']);
+        $this->assertSame(0,$apply['removed']);
+        $this->assertSame(1,$apply['errors']);
+        $disk->assertExists($old);
+        $this->artisan('security:staged-uploads')->assertFailed();
+    }
+
+    public function test_unknown_directory_subtree_is_not_walked_or_removed(): void
+    {
+        $user=$this->uploader();
+        $disk=Storage::disk('staged_uploads');
+        $old=$user->id.'/resources/'.Str::uuid().'/file.zip';
+        $disk->put($old,'fixture');
+        touch($disk->path($old),now()->subDays(8)->timestamp);
+        for ($i=0;$i<12;$i++) $disk->put('unexpected/nested-'.$i.'/file.zip','unknown fixture');
+        $service=app(StagedUpload::class);
+        $cutoff=now()->subDays(7)->timestamp;
+        $report=$service->cleanup(false,$cutoff);
+        $this->assertTrue($report['inventory_complete']);
+        $this->assertSame(6,$report['entries_scanned']);
+        $this->assertSame(1,$report['unknown']);
+        $this->assertSame(1,$report['candidates']);
+        $this->actingAs($user)->submit('/resources/upload',
+            UploadedFile::fake()->createWithContent('fixture.zip',ArchiveFixtures::zipBytes('inventory fixture')))->assertStatus(503);
+        $result=$service->cleanup(true,$cutoff);
+        $this->assertSame(1,$result['removed']);
+        $disk->assertMissing($old);
+        $disk->assertExists('unexpected/nested-0/file.zip');
+        $disk->assertExists('unexpected/nested-11/file.zip');
+    }
+
     public function test_pending_file_count_and_request_rate_are_bounded(): void
     {
         $user = $this->uploader();

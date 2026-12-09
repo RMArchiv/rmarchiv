@@ -578,3 +578,5 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `privacy-delivery/operator/revoke` | `PrivacyDeliveryController@revoke` | web, auth, throttle | CSRF, Owner password confirmation, revoke exact account grant, no-store |
 
 2026-12-08 #751: three personal Backup profile routes registered in the matrix above. CI 48127439785 failed on their missing inventory entries, corrected without weakening the inventory assertion. Former server Env identity described in historical P01-02 notes is superseded by gated personal SHA256 Backup authentication, no legacy fallback. See BACKUP-DOWNLOAD.md.
+
+- 09.12.2026 #451: private staged upload inventory bounded to 4096 observed entries with exact canonical layout, new paths reserve budget, incomplete scan refuses staging and all cleanup, unknown subtrees not traversed. Report includes completeness and scanned count. Explicit approved cleanup revalidates single-link filesystem identity before unlink. No automatic cleanup or DEV apply, existing retention approval gate #469 unchanged.
