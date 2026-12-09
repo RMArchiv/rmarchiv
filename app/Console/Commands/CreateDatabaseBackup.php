@@ -17,6 +17,7 @@ final class CreateDatabaseBackup extends Command
         {--expected-hostname= : Independently confirmed DEV database hostname}
         {--preconversion-myisam : Owner-approved DEV first backup only, MyISAM consistency not guaranteed}
         {--row-counts : Read-only current InnoDB table counts and schema fingerprint}
+        {--migration-check : Read-only aggregate check of the initial unarmed Backup deployment}
         {--verify= : Verify an existing backup ID}
         {--restore-check : Import only into an empty isolated CI restore service}
         {--prune : Explicitly remove expired verified bundles from this dedicated directory}';
@@ -56,9 +57,19 @@ final class CreateDatabaseBackup extends Command
             $prune=$this->option('prune');
             $preconversion=(bool)$this->option('preconversion-myisam');
             $counts=(bool)$this->option('row-counts');
+            $migrationCheck=(bool)$this->option('migration-check');
             if (($restore && (!$ci || !is_string($verify))) || ($prune && ($restore || $verify!==null))
                 || ($preconversion && ($restore || $prune || $verify!==null))
-                || ($counts && ($preconversion || $restore || $prune || $verify!==null))) throw new RuntimeException();
+                || ($counts && ($preconversion || $restore || $prune || $verify!==null))
+                || ($migrationCheck && ($counts || $preconversion || $restore || $prune || $verify!==null))) throw new RuntimeException();
+            if ($migrationCheck) {
+                $stage='read-only initial deployment check';
+                $inventory=$backup->inventory($db);
+                if (!DatabaseBackup::consistent($inventory)) throw new RuntimeException();
+                $receipt=app(\App\Services\BackupDeploymentCheck::class)->inspect($db);
+                $this->line(json_encode($receipt,JSON_THROW_ON_ERROR));
+                return $receipt['unarmed']?self::SUCCESS:self::FAILURE;
+            }
             if ($counts) {
                 $stage='read-only count inventory';
                 $inventory=$backup->inventory($db);

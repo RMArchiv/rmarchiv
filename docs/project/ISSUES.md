@@ -690,3 +690,5 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 - #757 TODO: resources review/comment parity, P07-03, after #752/#751/#465, applicable P06-05 and P03-04/05 contracts. Roadmap/phase edit with next code commit.
 
 - #758: actual disposable restore 92/92 InnoDB, 90/92 exact counts vs DEV, only sessions/download log drift, cleanup proved, owner accepted method proof. Documented together with #751 audit retention implementation; close after green CI. #752/#751/#753 still pending migration/acceptance. #757 already in ROADMAP/phase.
+
+- #758 CLOSED: 843f85bf and CI 48249929858 green 4/4, owner-accepted isolated method proof. #751/#753 actual DEV additive batches 106/107 passed after fresh verified normal backup, aggregate postcheck and negative HTTP passed. #752/#751/#753 close only after new acceptance-check CI green. Separate external epoch/writer-fence/activation and second-server operator proof remain #449 prerequisites. #465 pending.
