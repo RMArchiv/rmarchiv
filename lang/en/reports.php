@@ -28,5 +28,6 @@ return [
     'closed' => 'Closed',
     'empty' => 'No reported content.',
     'note' => 'Moderation note',
+    'internal_note' => 'Internal moderation note (authorized game moderators only)',
     'save_note' => 'Save note',
 ];

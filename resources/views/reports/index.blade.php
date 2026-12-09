@@ -14,7 +14,11 @@
                     @include('reports._meta')
                     <h3 class="h6">{{ __('reports.reason') }}</h3>
                     @include('reports._reason')
-                    @if($report->closed_remarks)
+                    @if($report->content_type === 'game')
+                        @can('moderate', $report)
+                            @include('reports._note-form', ['noteAction' => action('ReportController@remark_ticket', $report->id), 'noteLabel' => __('reports.internal_note')])
+                        @endcan
+                    @elseif($report->closed_remarks)
                         <h3 class="h6 mt-3">{{ __('app.reports.note') }}</h3>
                         <p class="rm-report-reason mb-0">{{ $report->closed_remarks }}</p>
                     @endif

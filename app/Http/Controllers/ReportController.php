@@ -103,10 +103,25 @@ class ReportController extends Controller
         return redirect()->action('ReportController@index_user');
     }
 
-    public function remark_ticket($id)
+    public function remark_ticket(Request $request, $id)
     {
-        $report = UserReport::where('content_type', 'game')->findOrFail($id);
-        $this->authorize('moderate', $report);
+        \DB::transaction(function () use ($request, $id) {
+            $report = UserReport::where('content_type', 'game')->lockForUpdate()->findOrFail($id);
+            $this->authorize('moderate', $report);
+            $data = $request->validateWithBag('reportNote'.$report->id, [
+                'closed_remarks' => ['present', 'nullable', 'string', 'max:5000'],
+            ]);
+            $note = $data['closed_remarks'] === '' ? null : $data['closed_remarks'];
+            // An empty textarea explicitly clears the note. An omitted field
+            // is invalid. No status transition or unrelated field mutation.
+            if ($note !== $report->closed_remarks) {
+                $report->closed_remarks = $note;
+                $report->closed_at = Carbon::now();
+                $report->closed_user_id = \Auth::id();
+                $report->save();
+            }
+        });
+
         return redirect()->action('ReportController@index_user');
     }
 

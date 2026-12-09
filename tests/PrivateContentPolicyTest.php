@@ -69,6 +69,80 @@ final class PrivateContentPolicyTest extends TestCase
         $this->assertDatabaseHas('user_reports', ['user_id' => $reporter->id, 'reason' => 'Valid report']);
     }
 
+    public function test_game_moderation_note_is_validated_private_and_independent_of_report_status(): void
+    {
+        $reporter = ArchiveFixtures::account('game-note-reporter');
+        $other = ArchiveFixtures::account('game-note-other');
+        $mod = ArchiveFixtures::account('game-note-mod','moderator');
+        $limited = ArchiveFixtures::account('game-note-limited','limited');
+        $banned = ArchiveFixtures::account('game-note-banned','moderator',true);
+        $this->permission('moderator','admin-games');
+        $this->permission('limited','admin-comments');
+        $game = ArchiveFixtures::game($reporter);
+        $id = ArchiveFixtures::report($reporter,$game['game']);
+        $second = ArchiveFixtures::report($reporter,$game['game']);
+        $nonGame = DB::table('user_reports')->insertGetId([
+            'user_id'=>$reporter->id,'content_type'=>'comment','content_id'=>999999999,
+            'reason'=>'Synthetic unrelated report','closed'=>0,'closed_at'=>now(),'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $path='/reports/remark/'.$id;
+        $note='Synthetic internal <script>privateNote()</script>';
+        $before=(array)DB::table('user_reports')->where('id',$id)->sole();
+        $this->postJson($path,['closed_remarks'=>$note])->assertUnauthorized();
+        foreach ([$reporter,$other,$limited,$banned] as $actor) {
+            $this->actingAs($actor)->postJson($path,['closed_remarks'=>$note])->assertForbidden()
+                ->assertHeader('Cache-Control','no-store, private');
+        }
+        $this->assertEquals($before,(array)DB::table('user_reports')->where('id',$id)->sole());
+        $this->actingAs($mod)->postJson('/reports/remark/'.$nonGame,['closed_remarks'=>$note])->assertNotFound();
+        $this->postJson('/reports/remark/999999999',['closed_remarks'=>$note])->assertNotFound();
+        foreach (['de','en','es'] as $locale) {
+            DB::table('user_settings')->where('user_id',$mod->id)->update(['language'=>$locale]);
+            $this->actingAs($mod->fresh())->get('/reports')->assertOk()
+                ->assertHeader('Cache-Control','no-store, private')
+                ->assertSee(__('reports.internal_note',[],$locale))
+                ->assertSee('for="report-note-'.$id.'"',false)->assertSee('action="'.url($path).'"',false);
+        }
+        foreach ([[],['closed_remarks'=>['invalid']],['closed_remarks'=>str_repeat('x',5001)]] as $input) {
+            $this->postJson($path,$input)->assertUnprocessable();
+        }
+        $this->from('/reports')->post($path,['closed_remarks'=>str_repeat('x',5001)])
+            ->assertRedirect('/reports')->assertSessionHasErrorsIn('reportNote'.$id,'closed_remarks');
+        $this->get('/reports')->assertOk()
+            ->assertSee('id="report-note-'.$id.'-error"',false)
+            ->assertDontSee('id="report-note-'.$second.'-error"',false);
+        $this->assertEquals($before,(array)DB::table('user_reports')->where('id',$id)->sole());
+
+        $maxNote=str_repeat('ä',5000);
+        $this->post($path,['closed_remarks'=>$maxNote])->assertRedirect('/reports');
+        $this->assertDatabaseHas('user_reports',['id'=>$id,'closed_remarks'=>$maxNote]);
+        $this->post($path,['closed_remarks'=>$note,'closed'=>1,'user_id'=>$other->id])
+            ->assertRedirect('/reports');
+        $this->assertDatabaseHas('user_reports',['id'=>$id,'closed'=>0,'closed_remarks'=>$note,
+            'closed_user_id'=>$mod->id,'user_id'=>$reporter->id,'reason'=>'Synthetic report']);
+        $this->assertDatabaseHas('user_reports',['id'=>$second,'closed_remarks'=>null]);
+        $this->get('/reports')->assertOk()->assertSee($note)->assertDontSee('<script>privateNote()',false);
+        $this->post('/reports/close/'.$id)->assertRedirect();
+        $this->post($path,['closed_remarks'=>'Updated synthetic internal note'])->assertRedirect();
+        $this->assertDatabaseHas('user_reports',['id'=>$id,'closed'=>1,'closed_remarks'=>'Updated synthetic internal note']);
+        $this->post('/reports/open/'.$id)->assertRedirect();
+        $this->assertDatabaseHas('user_reports',['id'=>$id,'closed'=>0,'closed_remarks'=>'Updated synthetic internal note']);
+        $this->actingAs($reporter)->get('/reports')->assertOk()
+            ->assertSee('Synthetic report')->assertDontSee('Updated synthetic internal note')
+            ->assertDontSee('action="'.url($path).'"',false);
+        $headers=$this->token($reporter);
+        $result=$this->getJson('/api/v3/reports',$headers)->assertOk()
+            ->assertHeader('Cache-Control','no-store, private')->assertDontSee('Updated synthetic internal note')->json('data');
+        $own=collect($result)->firstWhere('id',$id);
+        $this->assertArrayHasKey('closed_remarks',$own);
+        $this->assertNull($own['closed_remarks']);
+        $this->assertSame(0,(int)$own['closed']);
+        $this->actingAs($other)->get('/reports')->assertOk()->assertDontSee('Updated synthetic internal note');
+        $this->actingAs($mod)->get('/reports')->assertOk()->assertSee('Updated synthetic internal note');
+        $this->post($path,['closed_remarks'=>''])->assertRedirect();
+        $this->assertDatabaseHas('user_reports',['id'=>$id,'closed'=>0,'closed_remarks'=>null]);
+    }
+
     public function test_report_overview_paginates_without_disclosing_other_members_reports(): void
     {
         $owner = ArchiveFixtures::account('reports-list-owner');

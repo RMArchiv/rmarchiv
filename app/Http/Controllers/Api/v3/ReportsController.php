@@ -39,14 +39,22 @@ class ReportsController extends Controller
         return response()->json([
             'status_code' => 200,
             'message' => 'Reports',
-            'data' => $reports->items(),
+            'data' => $reports->getCollection()->map(function (UserReport $report) {
+                $data = $report->toArray();
+                // Preserve the legacy field shape, but game moderation notes
+                // must not be disclosed to a reporter without moderation rights.
+                if ($report->content_type === 'game' && !\Gate::allows('moderate', $report)) {
+                    $data['closed_remarks'] = null;
+                }
+                return $data;
+            })->all(),
             'meta' => [
                 'page' => $reports->currentPage(),
                 'per_page' => $reports->perPage(),
                 'total' => $reports->total(),
                 'last_page' => $reports->lastPage(),
             ],
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request)

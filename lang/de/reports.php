@@ -28,5 +28,6 @@ return [
     'closed' => 'Geschlossen',
     'empty' => 'Keine gemeldeten Inhalte vorhanden.',
     'note' => 'Bearbeitungsnotiz',
+    'internal_note' => 'Interne Moderationsnotiz (nur für berechtigte Spielemoderatoren)',
     'save_note' => 'Notiz speichern',
 ];

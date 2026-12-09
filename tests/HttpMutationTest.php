@@ -177,8 +177,10 @@ final class HttpMutationTest extends TestCase
         $this->assertDatabaseHas('user_reports', ['id' => $report, 'closed' => 1, 'closed_user_id' => $owner->id]);
         $this->post($open, ['_token' => 'fixture-csrf-token'])->assertRedirect();
         $this->assertDatabaseHas('user_reports', ['id' => $report, 'closed' => 0]);
-        // Existing remark endpoint only redirects. Actual note editing is a separate workflow.
-        $this->post($remark, ['_token' => 'fixture-csrf-token'])->assertRedirect();
+        // The formerly empty POST now validates and persists an internal note.
+        $this->postJson($remark, ['_token' => 'fixture-csrf-token'])->assertUnprocessable();
+        $this->post($remark, ['_token' => 'fixture-csrf-token', 'closed_remarks' => 'Synthetic moderation note'])->assertRedirect();
+        $this->assertDatabaseHas('user_reports', ['id'=>$report,'closed'=>0,'closed_remarks'=>'Synthetic moderation note']);
     }
 
     public function test_archive_and_catalog_actions_require_post_csrf_and_authorization(): void

@@ -124,6 +124,14 @@ class Handler extends ExceptionHandler
             \App\Support\MediaResponseHeaders::apply($response);
         }
 
+        if ($request->is('reports','reports/*','reported/comments','reported/comments/*','api/v3/reports','api/v3/reports/*')) {
+            $response->headers->set('Cache-Control', 'private, no-store');
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+            $response->headers->set('Referrer-Policy', 'no-referrer');
+            $response->headers->remove('ETag');
+            $response->headers->remove('Last-Modified');
+        }
+
         if ($request->is('tags','tags/*','ac_tag/*','api/v3/meta/tags')) {
             $response->headers->set('Cache-Control', 'private, no-store');
             $response->headers->remove('ETag');

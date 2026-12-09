@@ -28,5 +28,6 @@ return [
     'closed' => 'Cerrada',
     'empty' => 'No hay contenido denunciado.',
     'note' => 'Nota de moderación',
+    'internal_note' => 'Nota interna de moderación (solo moderadores de juegos autorizados)',
     'save_note' => 'Guardar nota',
 ];

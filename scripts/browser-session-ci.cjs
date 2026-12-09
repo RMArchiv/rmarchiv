@@ -396,6 +396,45 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.deepEqual(await aliasSearch(),[]);
         assert.equal(await logoAdmin.locator('[data-alias-audit]').count(),3);
         console.log('Isolated authorized alias curation and public search publication boundary passed.');
+        // The existing game-moderation permission is sufficient to manage
+        // internal notes, but the original reporter must not see the note.
+        assert.equal((await logoAdmin.goto(origin+'/reports',{waitUntil:'domcontentloaded'})).status(),200);
+        const gameNoteCard=logoAdmin.locator('.rm-report-card').filter({hasText:'CI game moderation note fixture'});
+        assert.equal(await gameNoteCard.count(),1);
+        const gameNoteForm=gameNoteCard.locator('form[action*="/reports/remark/"]');
+        const gameNote=gameNoteForm.locator('textarea[name=closed_remarks]');
+        for(const width of [320,390,768,1024,1440]){
+            await logoAdmin.setViewportSize({width,height:900});
+            for(const theme of ['classic','modern']){
+                await logoAdmin.locator('#rm-theme-footer').selectOption(theme);
+                await logoAdmin.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                assert.ok(await gameNote.isVisible());
+                assert.ok(await logoAdmin.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),'Game report note overflow '+width+' '+theme);
+            }
+        }
+        assert.equal(await gameNoteCard.locator('.rm-report-status').getAttribute('data-status'),'open');
+        await gameNote.fill('CI private game moderation note');
+        await Promise.all([
+            logoAdmin.waitForNavigation({waitUntil:'domcontentloaded'}),
+            gameNoteForm.locator('button[type=submit]').click(),
+        ]);
+        assert.equal(await gameNote.inputValue(),'CI private game moderation note');
+        assert.equal(await gameNoteCard.locator('.rm-report-status').getAttribute('data-status'),'open');
+        const reporterResponse=await page.goto(origin+'/reports',{waitUntil:'domcontentloaded'});
+        assert.equal(reporterResponse.status(),200);
+        assert.ok(reporterResponse.headers()['cache-control'].includes('no-store'));
+        const ownGameReport=page.locator('.rm-report-card').filter({hasText:'CI game moderation note fixture'});
+        assert.equal(await ownGameReport.count(),1);
+        assert.equal(await ownGameReport.locator('textarea[name=closed_remarks]').count(),0);
+        assert.ok(!(await page.content()).includes('CI private game moderation note'));
+        await gameNote.fill('');
+        await Promise.all([
+            logoAdmin.waitForNavigation({waitUntil:'domcontentloaded'}),
+            gameNoteForm.locator('button[type=submit]').click(),
+        ]);
+        assert.equal(await gameNote.inputValue(),'');
+        assert.equal(await gameNoteCard.locator('.rm-report-status').getAttribute('data-status'),'open');
+        console.log('Isolated game moderation note save, reporter privacy, clear and responsive views passed.');
         await logoAdminContext.close();
         await page.setViewportSize({width:1440,height:900});
         console.log('Isolated logo vote, counts, role boundary and confirmed removal passed.');
