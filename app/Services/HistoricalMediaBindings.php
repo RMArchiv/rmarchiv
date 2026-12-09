@@ -48,13 +48,22 @@ final class HistoricalMediaBindings
             || !is_array($document['bindings']) || count($document['bindings'])>self::MAX_BINDINGS) {
             throw new RuntimeException('Invalid historical media registry.');
         }
+        $copies=0;
         foreach ($document['bindings'] as $key=>$binding) {
             if (!is_string($key) || !preg_match('/\A[0-9a-f]{64}\z/',$key)
-                || !is_array($binding) || array_keys($binding)!==['kind','context_id','identity']
-                || !in_array($binding['kind'],['message','news'],true)
+                || !is_array($binding)
+                || !in_array($binding['kind']??null,['message','news','message_copy'],true)
+                || array_keys($binding)!==(($binding['kind']==='message_copy')
+                    ? ['kind','context_id','identity','source_key','mime','bytes'] : ['kind','context_id','identity'])
                 || !is_int($binding['context_id']) || $binding['context_id']<1
                 || !is_string($binding['identity']) || !preg_match('/\A[0-9a-f]{64}\z/',$binding['identity'])) {
                 throw new RuntimeException('Invalid historical media registry.');
+            }
+            if ($binding['kind']==='message_copy') {
+                HistoricalMessageCopy::validate($key,$binding);
+                if (++$copies>1 || isset($document['bindings'][$binding['source_key']])) {
+                    throw new RuntimeException('Invalid historical media copy registry.');
+                }
             }
         }
         return $document['bindings'];
@@ -164,11 +173,65 @@ final class HistoricalMediaBindings
         return true;
     }
 
+    /**
+     * Explicit single-case owner-approved extension. Existing bindings remain
+     * byte-for-byte identical. The initial publication/recovery API still
+     * never replaces an existing register. Only the private manifest changes.
+     */
+    public function addMessageCopy(string $key, #[\SensitiveParameter] array $binding): bool
+    {
+        if (($binding['kind']??null)!=='message_copy') throw new RuntimeException('Invalid message copy.');
+        HistoricalMessageCopy::validate($key,$binding);
+        $root=$this->root();
+        if (!$this->validRoot($root)) throw new RuntimeException('Historical media registry unavailable.');
+        $lock=$root.'/.extension-lock';
+        if (!@mkdir($lock,0700)) throw new RuntimeException('Historical media registry extension busy.');
+        $scratch=null;
+        $handle=false;
+        $previous=umask(0077);
+        try {
+            $before=$this->read(true);
+            if (isset($before[$binding['source_key']])) throw new RuntimeException('Public source is already bound.');
+            if (isset($before[$key])) {
+                if ($before[$key]!==$binding) throw new RuntimeException('Existing message copy must be retained.');
+                return false;
+            }
+            // This authorization covers precisely one mixed case, not a bulk copy facility.
+            foreach ($before as $existing) {
+                if ($existing['kind']==='message_copy') throw new RuntimeException('Additional message copy refused.');
+            }
+            $after=$before+[$key=>$binding];
+            ksort($after,SORT_STRING);
+            $document=['version'=>1,'bindings'=>$after];
+            $this->validate($document);
+            $data=json_encode($document,JSON_THROW_ON_ERROR);
+            if (strlen($data)>self::MAX_BYTES) throw new RuntimeException('Historical media registry exceeds budget.');
+            $scratch=$root.'/.new-'.bin2hex(random_bytes(16));
+            $handle=@fopen($scratch,'x+b');
+            if ($handle===false || fwrite($handle,$data)!==strlen($data) || !fflush($handle) || !fsync($handle)) {
+                throw new RuntimeException('Historical media registry write failed.');
+            }
+            fclose($handle);
+            $handle=false;
+            if ($this->read(true)!==$before || !@rename($scratch,$root.'/'.self::FILE)) {
+                throw new RuntimeException('Historical media registry extension refused.');
+            }
+            $scratch=null;
+            if ($this->read(true)!==$after) throw new RuntimeException('Historical media registry verification failed.');
+            return true;
+        } finally {
+            if (is_resource($handle)) fclose($handle);
+            if ($scratch!==null && is_file($scratch)) @unlink($scratch);
+            umask($previous);
+            @rmdir($lock);
+        }
+    }
+
     public function readable(string $filename,?User $viewer): bool
     {
         $binding=$this->read()[hash('sha256',$filename)]??null;
         if ($binding===null) return true;
-        if ($viewer?->isBanned()) return false;
+        if ($binding['kind']==='message_copy' || $viewer?->isBanned()) return false;
         if ($binding['kind']==='message') {
             if (!$viewer) return false;
             $message=Message::find($binding['context_id']);

@@ -57,6 +57,18 @@ final class StoredContentController extends Controller
         return $this->image($path);
     }
 
+    public function historicalMessageAttachment(string $key)
+    {
+        try {
+            $copy=app(\App\Services\HistoricalMessageCopy::class)->forViewer(
+                $key,\Auth::user(),app(\App\Services\HistoricalMediaBindings::class));
+        } catch (\Throwable) {
+            return response('',503,self::HEADERS);
+        }
+        if ($copy===null) return response('',404,self::HEADERS);
+        return response($copy['bytes'],200,self::HEADERS+['Content-Type'=>$copy['mime']]);
+    }
+
     public function resource(string $filename)
     {
         $relative = 'resources/'.$filename;

@@ -25,7 +25,7 @@
                                                 <img width="32px" class="media-object img-rounded" src="//{{ config('app.avatar_path') }}?size=160&gender=male&id={{ $post->user_id }}" alt="{{ $post->user?->name ?? '#'.$post->user_id }}">
                                             </a>
                                             <div class="media-body rm-editorial-prose">
-                                                {!! \App\Helpers\InlineBoxHelper::renderMarkdown($post->body) !!}
+                                                {!! \App\Helpers\InlineBoxHelper::renderMarkdown($messageBodies[$post->id]) !!}
                                                 <br>
                                                 <small class="text-muted">
                                                     <a href='{{ url('users', $post->user_id) }}' class='user'>{{ ($post->user?->name ?? '#'.$post->user_id) }}</a>

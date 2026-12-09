@@ -203,7 +203,8 @@ class ForumController extends Controller
 
         $date = Carbon::now();
 
-        [$thread, $post] = \DB::transaction(function () use ($catId, $title, $message, $date, $html) {
+        $created = \DB::transaction(function () use ($catId, $title, $message, $date, $html) {
+        if (!BoardCat::lockForUpdate()->find($catId)) return null;
         $thread = new BoardThread();
         $thread->cat_id = $catId;
         $thread->user_id = Auth::id();
@@ -231,6 +232,10 @@ class ForumController extends Controller
 
         return [$thread, $post];
         });
+        if ($created === null) {
+            return response()->json(['status_code' => 404, 'message' => 'Category not found'], 404);
+        }
+        [$thread, $post] = $created;
         event(new Obyx('thread-add', Auth::id()));
         event(new Obyx('post-add', Auth::id()));
         DatabaseHelper::setThreadViewDate($thread->id);

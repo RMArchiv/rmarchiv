@@ -56,7 +56,7 @@ final class BindHistoricalMedia extends Command
             if ($status) {
                 $bindings=$registry->read();
                 $counts=['message'=>0,'news'=>0];
-                foreach ($bindings as $binding) $counts[$binding['kind']]++;
+                foreach ($bindings as $binding) $counts[$binding['kind']]=($counts[$binding['kind']]??0)+1;
                 $this->line(json_encode(['registered'=>count($bindings),'by_kind'=>$counts],JSON_THROW_ON_ERROR));
                 return self::SUCCESS;
             }

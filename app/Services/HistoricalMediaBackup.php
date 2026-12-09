@@ -6,7 +6,7 @@ namespace App\Services;
 
 use RuntimeException;
 
-/** Private registry sidecar, independently pinned recovery, no media bytes. */
+/** Private registry sidecar and pinned recovery, including the bounded approved message copy. */
 final class HistoricalMediaBackup
 {
     public const FILE='historical-media-policy.json';

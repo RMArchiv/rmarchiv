@@ -54,6 +54,19 @@ try {
     $fixture=[hash('sha256','synthetic-private.png')=>['kind'=>'message','context_id'=>123,
         'identity'=>hash('sha256','synthetic-context')]];
     backupCheck($registry->publish($fixture));
+    $image=imagecreatetruecolor(2,2);
+    backupCheck($image!==false);
+    ob_start();
+    imagepng($image);
+    $copyBytes=ob_get_clean();
+    $identity=hash('sha256','synthetic-mixed-message-context');
+    $sourceKey=hash('sha256','synthetic-public.png');
+    $copyKey=hash('sha256','historical-message-copy-v1:'.$identity.':'.$sourceKey);
+    $copyBinding=['kind'=>'message_copy','context_id'=>321,'identity'=>$identity,
+        'source_key'=>$sourceKey,'mime'=>'image/png','bytes'=>base64_encode($copyBytes)];
+    backupCheck($registry->addMessageCopy($copyKey,$copyBinding));
+    backupCheck(!$registry->addMessageCopy($copyKey,$copyBinding));
+    $fixture+=[$copyKey=>$copyBinding];
     $policyPin=hash('sha256',$registry->snapshot());
     $stage='synthetic mixed-engine refusal';
     $source->statement('CREATE TABLE backup_probe (id INT PRIMARY KEY, payload VARBINARY(1024) NOT NULL) ENGINE=InnoDB');
@@ -139,7 +152,7 @@ try {
     $id=$m['id'];
     backupCheck($m['database']==='rmarchiv_test' && $m['tables']===3 && $m['verified']===true
         && $m['isolated_restore_verified']===false && $m['bytes']>0 && $m['version']===2
-        && $m['historical_media_policy_verified']===true && $m['historical_media_policy']['bindings']===1
+        && $m['historical_media_policy_verified']===true && $m['historical_media_policy']['bindings']===2
         && hash_equals($policyPin,$m['historical_media_policy']['sha256']));
     $sidecar=$dir.'/'.$id.'/'.HistoricalMediaBackup::FILE;
     backupCheck(hash_equals($policyPin,hash_file('sha256',$sidecar)) && (fileperms($sidecar)&0777)===0600);
@@ -163,6 +176,7 @@ try {
         backupCheck(json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR)
             ===['registry_verified'=>true,'registry_created'=>true,'promotion_authorized'=>false]);
         backupCheck(hash_equals($policyPin,hash('sha256',$registry->snapshot())));
+        backupCheck(base64_decode($registry->read(true)[$copyKey]['bytes'],true)===$copyBytes);
         backupCheck(Artisan::call('db:backup',$recovery+['--registry-sha256'=>$policyPin])===0);
         backupCheck(json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR)['registry_created']===false);
         // A distinct current register cannot be overwritten by a valid older bundle.
@@ -174,7 +188,7 @@ try {
         backupCheck(hash_equals($newer,$registry->snapshot()));
     } finally {config(['filesystems.disks.historical_media_policy.root'=>$policyRoot]);}
     backupCheck(hash_equals($policyPin,hash('sha256',$registry->snapshot())));
-    echo "Actual backup includes private registry, pinned isolated recovery, tamper and overwrite refusal PASS.\n";
+    echo "Actual backup includes private registry and protected message copy bytes, pinned isolated recovery, tamper and overwrite refusal PASS.\n";
     $path=$dir.'/'.$id.'/dump.sql.gz';
     backupCheck(hash_equals($m['sha256'],hash_file('sha256',$path))
         && (fileperms($path)&0777)===0600 && (fileperms($dir.'/'.$id.'/manifest.json')&0777)===0600);

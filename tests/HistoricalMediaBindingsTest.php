@@ -284,6 +284,93 @@ final class HistoricalMediaBindingsTest extends TestCase
         $this->assertSame($hash,hash('sha256',Storage::disk('local')->get('attachments/'.$name)));
     }
 
+    public function test_approved_mixed_copy_is_context_bound_and_recovered_with_bytes(): void
+    {
+        $sender=ArchiveFixtures::account('mixed-copy-sender');
+        $recipient=ArchiveFixtures::account('mixed-copy-recipient');
+        $outsider=ArchiveFixtures::account('mixed-copy-outsider','admin');
+        $name='synthetic-shared-copy.png';
+        $original=self::PREFIX.$name;
+        $hash=$this->image($name);
+        $body='![fixture](https://rmarchiv.de'.$original.')';
+        $cat=DB::table('board_cats')->insertGetId([
+            'order'=>1,'title'=>'Synthetic category','desc'=>'Fixture',
+            'last_user_id'=>$sender->id,'last_created_at'=>now(),'created_at'=>now(),
+        ]);
+        $thread=DB::table('board_threads')->insertGetId([
+            'cat_id'=>$cat,'user_id'=>$sender->id,'title'=>'Synthetic topic',
+            'closed'=>0,'pinned'=>0,'last_user_id'=>$sender->id,'last_created_at'=>now(),'created_at'=>now(),
+        ]);
+        $post=DB::table('board_posts')->insertGetId([
+            'cat_id'=>$cat,'thread_id'=>$thread,'user_id'=>$sender->id,
+            'content_md'=>$body,'content_html'=>'<img src="'.$original.'">','created_at'=>now(),
+        ]);
+        $message=$this->message($sender,$recipient,$body);
+        $registry=app(HistoricalMediaBindings::class);
+        $old=[hash('sha256','prior-fixture.png')=>['kind'=>'message','context_id'=>999,'identity'=>str_repeat('a',64)]];
+        $this->assertTrue($registry->publish($old));
+        $this->assertSame(0,Artisan::call('security:copy-historical-message-media'));
+        $review=json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame(1,$review['confirmed']);
+        $this->assertStringNotContainsString($name,Artisan::output());
+        $this->assertSame($old,$registry->read(true));
+        $this->assertSame(1,Artisan::call('security:copy-historical-message-media',['--apply'=>true,'--review-sha256'=>str_repeat('0',64)]));
+        $this->assertSame($old,$registry->read(true));
+        $options=['--apply'=>true,'--review-sha256'=>$review['review_sha256']];
+        $this->assertSame(0,Artisan::call('security:copy-historical-message-media',$options));
+        $this->assertTrue(json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR)['created']);
+        $all=$registry->read(true);
+        $this->assertCount(2,$all);
+        $this->assertSame($old,array_intersect_key($all,$old));
+        $key=array_key_first(array_diff_key($all,$old));
+        $copy=\App\Services\HistoricalMessageCopy::PREFIX.$key;
+        $this->assertSame($hash,hash('sha256',base64_decode($all[$key]['bytes'],true)));
+        $this->assertSame(0,Artisan::call('security:copy-historical-message-media',$options));
+        $this->assertFalse(json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR)['created']);
+        $this->assertSame($body,$message->fresh()->body);
+        $this->assertSame($body,DB::table('board_posts')->where('id',$post)->value('content_md'));
+        $headers=['If-None-Match'=>'*','Range'=>'bytes=0-9'];
+        $this->get($original)->assertOk();
+        $this->get($copy)->assertNotFound()->assertHeader('Cache-Control','no-store, private');
+        $this->head($copy,$headers)->assertNotFound()->assertHeaderMissing('ETag');
+        $this->actingAs($outsider)->get($copy)->assertNotFound();
+        $this->actingAs($recipient)->get('/messages/'.$message->thread_id.'?page=1')->assertOk()
+            ->assertSee($copy,false)->assertDontSee($original,false);
+        $response=$this->get($copy)->assertOk()->assertHeader('Content-Type','image/png')
+            ->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('ETag');
+        $this->assertSame($hash,hash('sha256',$response->getContent()));
+        $this->actingAs($sender)->get($copy)->assertOk();
+        Auth::logout();
+        $token='synthetic-api-copy-token';
+        DB::table('users')->where('id',$recipient->id)->update(['api_token'=>hash('sha256',$token)]);
+        $this->getJson('/api/v3/messages/threads/'.$message->thread_id.'/messages',['Authorization'=>'Bearer '.$token])
+            ->assertOk()->assertJsonPath('data.0.body','![fixture]('.$copy.')');
+        Auth::logout();
+        $this->get('/board/thread/'.$thread.'?page=1')->assertOk()->assertSee($original,false)->assertDontSee($copy,false);
+        $this->assertSame($hash,hash('sha256',Storage::disk('local')->get('attachments/'.$name)));
+
+        $bundle=Storage::disk('local')->path('mixed-copy-backup');
+        $this->assertTrue(mkdir($bundle,0700));
+        $backup=app(\App\Services\HistoricalMediaBackup::class);
+        $meta=$backup->capture($bundle);
+        $snapshot=$registry->snapshot();
+        $this->assertSame(2,$meta['bindings']);
+        $this->assertTrue(unlink($this->path())); // Disposable registry only.
+        config(['historical_media.require_registry'=>true]);
+        $this->actingAs($recipient)->get($copy)->assertStatus(503);
+        $this->assertTrue($backup->recover($bundle,$meta,$meta['sha256']));
+        $this->assertSame($snapshot,$registry->snapshot());
+        $this->assertSame($hash,hash('sha256',$this->get($copy)->assertOk()->getContent()));
+        // Live authorization still applies after recovery and participant revocation.
+        Participant::where('thread_id',$message->thread_id)->where('user_id',$recipient->id)->delete();
+        $this->get($copy)->assertNotFound();
+        $this->actingAs($sender)->get($copy)->assertOk();
+        DB::table($message->getTable())->where('id',$message->id)->update(['body'=>'Removed']);
+        $this->get($copy)->assertNotFound();
+        Auth::logout();
+        $this->get($original)->assertOk();
+    }
+
     public function test_exact_local_reference_rejects_foreign_or_nested_urls(): void
     {
         $this->assertTrue(HistoricalMediaReview::localReference('a.png',['![a](/storage/attachments/a.png)']));

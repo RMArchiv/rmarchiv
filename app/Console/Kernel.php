@@ -44,6 +44,7 @@ class Kernel extends ConsoleKernel
         Commands\AuditStagedUploads::class,
         Commands\AuditHistoricalMedia::class,
         Commands\BindHistoricalMedia::class,
+        Commands\CopyHistoricalMessageMedia::class,
         Commands\DevStagedUploadProbe::class,
         Commands\ExpirePlaySessions::class,
         Commands\CheckArchiveFixity::class,

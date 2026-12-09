@@ -117,6 +117,33 @@ final class HistoricalMediaInventory
         return $summary;
     }
 
+    /** Internal, single-case plan for the specifically approved forum/message split. */
+    public function mixedMessagePlan(): array
+    {
+        $scan=$this->scan(self::MAX_ROWS,true,true);
+        $report=$scan['report'];
+        if (!$report['scan_complete'] || !($report['files']['complete']??false)
+            || array_sum(array_column($report['contexts'],'unparsed'))!==0
+            || $report['classes']['mixed']!==1) {
+            throw new \RuntimeException('Mixed media review refused.');
+        }
+        foreach ($scan['candidates'] as $name=>$candidate) {
+            if (!isset($candidate['public'],$candidate['restricted'])) continue;
+            $public=$candidate['source_by_class']['public']??null;
+            $restricted=$candidate['source_by_class']['restricted']??null;
+            if ($candidate['public']!==1 || $candidate['restricted']!==1
+                || ($candidate['non_revision_rows']??0)!==2
+                || ($public[0]??null)!=='forum' || ($restricted[0]??null)!=='messages'
+                || !$this->confirmMixedSource($name,$public,'public')
+                || !$this->confirmMixedSource($name,$restricted,'restricted')
+                || !HistoricalMediaReview::regularFile($name) || hrtime(true)>$scan['deadline']) {
+                throw new \RuntimeException('Mixed media review refused.');
+            }
+            return ['name'=>$name,'message_id'=>$restricted[1]];
+        }
+        throw new \RuntimeException('Mixed media review refused.');
+    }
+
     private function confirmMixedSource(string $name,array $source,string $expected): bool
     {
         [$label,$id]=$source;

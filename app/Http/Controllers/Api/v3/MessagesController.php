@@ -81,10 +81,20 @@ class MessagesController extends Controller
             ->orderBy('created_at', 'asc')
             ->paginate($perPage);
 
+        try {
+            $bindings=app(\App\Services\HistoricalMediaBindings::class)->read();
+            $items=array_map(static function ($message) use ($bindings) {
+                $item=$message->toArray();
+                $item['body']=\App\Services\HistoricalMessageCopy::project($message,$bindings);
+                return $item;
+            },$messages->items());
+        } catch (\Throwable) {
+            abort(503);
+        }
         return response()->json([
             'status_code' => 200,
             'message' => 'Messages',
-            'data' => $messages->items(),
+            'data' => $items,
             'meta' => [
                 'page' => $messages->currentPage(),
                 'per_page' => $messages->perPage(),

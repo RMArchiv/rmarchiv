@@ -361,6 +361,7 @@ Route::post('attachment/content/{context}', 'SubmitController@content_attachment
 Route::get('storage/content-attachments/{filename}', 'StoredContentController@contentAttachment')->name('storage.content-attachment');
 Route::post('attachment/message', 'SubmitController@message_attachment_submit')->middleware('auth')->middleware('throttle:30,1,image-upload')->name('attachment.message');
 Route::get('storage/message-attachments/{filename}', 'StoredContentController@messageAttachment')->name('storage.message-attachment');
+Route::get('storage/message-attachments/historical/{key}', 'StoredContentController@historicalMessageAttachment')->name('storage.historical-message-attachment');
 Route::get('storage/attachments/{filename}', 'StoredContentController@attachment')->name('storage.attachment');
 Route::get('storage/resources/{filename}', 'StoredContentController@resource')->name('storage.resource');
 

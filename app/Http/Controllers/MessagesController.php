@@ -79,7 +79,16 @@ class MessagesController extends Controller
             $thread->markAsRead($userId);
         }
         $preselect = [];
-        return response()->view('messenger.show', compact('thread', 'users', 'messages', 'preselect'))
+        try {
+            $bindings=app(\App\Services\HistoricalMediaBindings::class)->read();
+            $messageBodies=[];
+            foreach ($messages as $message) {
+                $messageBodies[$message->id]=\App\Services\HistoricalMessageCopy::project($message,$bindings);
+            }
+        } catch (\Throwable) {
+            abort(503);
+        }
+        return response()->view('messenger.show', compact('thread', 'users', 'messages', 'preselect', 'messageBodies'))
             ->header('Cache-Control', 'private, no-store');
     }
 

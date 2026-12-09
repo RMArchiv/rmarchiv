@@ -136,6 +136,32 @@ final class IntegrationAccessPolicyTest extends TestCase
         $this->postJson($url, ['rating' => 'down'], $a)->assertConflict();
     }
 
+    public function test_api_thread_creation_refuses_category_removed_after_initial_lookup(): void
+    {
+        \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);
+        $writer=ArchiveFixtures::account('api-category-race','writer');
+        $this->grant('writer','create-threads');
+        $cat=DB::table('board_cats')->insertGetId(['order'=>1,'title'=>'Synthetic category','desc'=>'Fixture',
+            'last_user_id'=>$writer->id,'last_created_at'=>now(),'created_at'=>now()]);
+        $headers=$this->token($writer);
+        $removed=false;
+        // Deterministically simulate deletion after the old unlocked precheck,
+        // before any thread/post insert. No production or DEV rows involved.
+        DB::listen(static function ($query) use ($cat,&$removed) {
+            if (!$removed && str_contains(strtolower($query->sql),'select')
+                && str_contains($query->sql,'`board_cats`') && in_array($cat,$query->bindings)) {
+                $removed=true;
+                DB::table('board_cats')->where('id',$cat)->delete();
+            }
+        });
+        $this->postJson('/api/v3/forum/threads',[
+            'cat_id'=>$cat,'title'=>'Synthetic stale thread','message'=>'Fixture body',
+        ],$headers)->assertNotFound();
+        $this->assertTrue($removed);
+        $this->assertDatabaseMissing('board_threads',['cat_id'=>$cat]);
+        $this->assertDatabaseMissing('board_posts',['cat_id'=>$cat]);
+    }
+
     public function test_api_messages_hide_inactive_participants_and_deleted_messages(): void
     {
         $owner = ArchiveFixtures::account('api-message-owner');
