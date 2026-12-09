@@ -1,5 +1,6 @@
 // Consolidated historical fixture matrix; never run against DEV or production.
 const {chromium}=require('playwright');
+const {launchReadyChromium}=require('./browser-network-ready.cjs');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const crypto=require('node:crypto');
@@ -13,7 +14,7 @@ const matrix={};
 const pass=(name)=>{matrix[name]=(matrix[name]||0)+1;};
 let stage='setup';
 (async()=>{let browser;try{
- browser=await chromium.launch({args:['--host-resolver-rules=MAP dev.rmarchiv.de 127.0.0.1, EXCLUDE localhost','--no-proxy-server']});
+ browser=await launchReadyChromium(chromium,{args:['--host-resolver-rules=MAP dev.rmarchiv.de 127.0.0.1, EXCLUDE localhost','--no-proxy-server']});
  for(const locale of (mode==='before'?['de']:Object.keys(locales)))for(const role of (mode==='before'?['guest']:['guest','member','owner','admin'])){
   const owner=role==='owner', guest=role==='guest', admin=role==='admin';
   const ctx=await browser.newContext({locale:locales[locale],viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:owner,permissions:['clipboard-read','clipboard-write'],reducedMotion:'reduce'});
@@ -387,7 +388,23 @@ let stage='setup';
    }
    await go('/shoutbox');await contains('Ordinary historical public shout');await excludes('Historical synthetic shout');pass('dev-home-discovery-browser.cjs');await layout();
    // Local search history: opt-in, actual form submission, persisted term.
-   await go('/search');await count('[data-rm-search-history]',1);
+   // The panel is revealed by the application module. DOMContentLoaded alone
+   // is not a proof that a subsequent renderer event has finished rendering.
+   const historyReady=async(p)=>{
+    await p.locator('[data-rm-search-history]').waitFor({state:'visible',timeout:5000});
+   };
+   const historyCount=async(p,n,phase)=>{
+    stage=label+'/search history '+phase;
+    await historyReady(p);
+    try{
+     await p.waitForFunction(expected=>document.querySelectorAll('[data-history-replay]').length===expected,n,{timeout:5000});
+    }catch(error){
+     const actual=await p.locator('[data-history-replay]').count();
+     throw Error('Expected '+n+' history entries, got '+actual+' after readiness ('+error.name+')');
+    }
+    assert.equal(await p.locator('[data-history-replay]').count(),n,stage);
+   };
+   await go('/search');await count('[data-rm-search-history]',1);await historyReady(page);
    const history=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('rmarchiv.search-history.v1')));
    assert.equal(await page.locator('#rm-history-enable').isChecked(),false);assert.equal(await history(),null);
    await page.locator('#rm-history-enable').check();
@@ -395,6 +412,7 @@ let stage='setup';
    await page.locator('#rm-page-term').fill('UnsubmittedSyntheticHistory');assert.deepEqual((await history()).items,[]);
    await page.locator('#rm-page-term').fill('FrowFixture');
    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('[data-rm-page-search] button[type=submit]').click()]);
+   await historyCount(page,1,'first submission');
    assert.ok((await page.locator('[data-rm-search-history]').innerText()).includes('FrowFixture'));
    assert.equal((await history()).enabled,true);assert.ok((await history()).items.some(x=>x.term==='FrowFixture'));
    if(locale==='de'){
@@ -402,16 +420,27 @@ let stage='setup';
     await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('[data-rm-page-search] button[type=submit]').click()]);
     assert.equal((await history()).items.length,1);
     await page.evaluate(()=>localStorage.setItem('rmarchiv.search-history.v1',JSON.stringify({enabled:true,items:[{term:'<img src=x onerror=alert(1)>',category:'games'},{term:'ignored',category:'messages'},...Array.from({length:12},(_,i)=>({term:'Synthetic history '+i,category:'developers'}))]})));
-    await page.reload({waitUntil:'domcontentloaded'});await count('[data-history-replay]',10);await count('[data-rm-search-history] img',0);
+    stage=label+'/search history reload';
+    const reloaded=await page.reload({waitUntil:'domcontentloaded'});
+    assert.equal(reloaded.status(),200,stage);
+    assert.equal(reloaded.headers()['x-rmarchiv-test-proxy'],'loopback-only');
+    await historyCount(page,10,'bounded reload');await count('[data-rm-search-history] img',0);
     assert.ok((await page.locator('[data-history-replay]').first().textContent()).includes('<img src=x onerror=alert(1)>'));
-    await page.locator('[data-history-remove]').first().focus();await page.keyboard.press('Enter');await count('[data-history-replay]',9);
+    stage=label+'/search history keyboard removal';
+    await page.locator('[data-history-remove]').first().focus();await page.keyboard.press('Enter');
+    await historyCount(page,9,'keyboard removal');
+    assert.equal((await history()).items.length,9,stage+' persisted count');
+    assert.ok(!(await history()).items.some(x=>x.term.startsWith('<img')),stage+' persisted removal');
    }
    await layout();
    if(locale==='de'){
     const other=await ctx.newPage();
     try{
-     assert.equal((await other.goto(origin+'/search',{waitUntil:'domcontentloaded'})).status(),200);
-     assert.equal(await other.locator('[data-history-replay]').count(),9);
+     stage=label+'/search history second tab navigation';
+     const response=await other.goto(origin+'/search',{waitUntil:'domcontentloaded'});
+     assert.equal(response.status(),200);
+     assert.equal(response.headers()['x-rmarchiv-test-proxy'],'loopback-only');
+     await historyCount(other,9,'second tab');
      await page.locator('[data-rm-history-clear]').click();assert.deepEqual((await history()).items,[]);
      await other.waitForFunction(()=>document.querySelectorAll('[data-history-replay]').length===0);
     }finally{await other.close();}

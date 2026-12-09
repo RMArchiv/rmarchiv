@@ -770,7 +770,7 @@ jobs:
           python3 -B scripts/test_historical_qa_backup.py -v
           npm install --prefix "$RUNNER_TEMP/rm-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1 axe-core@4.10.3
           "$RUNNER_TEMP/rm-browser/node_modules/.bin/playwright" install chromium --with-deps
-          cp scripts/ci-historical-qa-browser.cjs scripts/historical-qa-script-matrix.json "$RUNNER_TEMP/rm-browser/"
+          cp scripts/ci-historical-qa-browser.cjs scripts/browser-network-ready.cjs scripts/historical-qa-script-matrix.json "$RUNNER_TEMP/rm-browser/"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=dev.rmarchiv.de' -keyout "$RUNNER_TEMP/test-tls.key" -out "$RUNNER_TEMP/test-tls.crt" >/dev/null 2>&1
           python3 scripts/ci-https-proxy.py "$RUNNER_TEMP/test-tls.crt" "$RUNNER_TEMP/test-tls.key" &
           proxy_pid=$!
@@ -780,10 +780,18 @@ jobs:
           for phase in before after; do
             php -S 127.0.0.1:8000 -t public server.php >"$RUNNER_TEMP/historical-qa-web.log" 2>&1 &
             web_pid=$!
+            ready=0
             for i in {1..20}; do
-              if curl -fsSk --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null; then break; fi
+              # Only the read-only startup probe may retry. Never retry
+              # the browser journey or its application assertions.
+              if status=$(curl -fsSk --connect-timeout 2 --max-time 5 --noproxy '*' --resolve dev.rmarchiv.de:8443:127.0.0.1 https://dev.rmarchiv.de:8443/login -o /dev/null -w '%{http_code}') && [ "$status" = 200 ]; then
+                ready=1
+                break
+              fi
               sleep 1
             done
+            test "$ready" = 1
+            kill -0 "$web_pid" "$proxy_pid"
             node "$RUNNER_TEMP/rm-browser/ci-historical-qa-browser.cjs" "$RUNNER_TEMP/rm-historical-qa.json" "$phase"
             kill "$web_pid"
             wait "$web_pid" || true
