@@ -15,6 +15,38 @@ final class UploadContent
         'png' => IMAGETYPE_PNG, 'gif' => IMAGETYPE_GIF, 'webp' => IMAGETYPE_WEBP,
     ];
 
+    private const FORMATS = [
+        'rar' => ['application/vnd.rar', 'application/x-rar', 'application/x-rar-compressed'],
+        '7z' => ['application/x-7z-compressed'],
+        'lzh' => ['application/x-lha', 'application/x-lzh-compressed'],
+        'gz' => ['application/gzip', 'application/x-gzip'],
+        'exe' => ['application/vnd.microsoft.portable-executable', 'application/x-dosexec', 'application/x-msdownload'],
+        'msi' => ['application/x-msi', 'application/x-ole-storage', 'application/CDFV2'],
+        'dmg' => ['application/x-apple-diskimage'],
+        'ace' => ['application/x-ace-compressed', 'application/x-ace'],
+        'txt' => ['text/plain'],
+        'pnd' => ['application/x-iso9660-image', 'application/x-squashfs'],
+        'pacman' => ['application/zstd', 'application/x-xz', 'application/gzip', 'application/x-gzip'],
+        'mp3' => ['audio/mpeg'],
+        'wav' => ['audio/x-wav', 'audio/wav', 'audio/vnd.wave'],
+        'ogg' => ['audio/ogg', 'application/ogg'],
+        'mid' => ['audio/midi', 'audio/x-midi'],
+        'midi' => ['audio/midi', 'audio/x-midi'],
+        'flac' => ['audio/flac', 'audio/x-flac'],
+        'm4a' => ['audio/mp4', 'audio/x-m4a'],
+        'mp4' => ['video/mp4'],
+        'webm' => ['video/webm'],
+        'avi' => ['video/x-msvideo'],
+        'mov' => ['video/quicktime'],
+        'pdf' => ['application/pdf'],
+    ];
+
+    public static function supportsExtension(string $extension): bool
+    {
+        return isset(self::IMAGE_TYPES[$extension]) || isset(self::FORMATS[$extension])
+            || in_array($extension, ['zip', 'apk'], true);
+    }
+
     public static function image(string $path, string $extension): bool
     {
         if (!isset(self::IMAGE_TYPES[$extension])) {
@@ -72,31 +104,7 @@ final class UploadContent
             return false;
         }
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($path);
-        $formats = [
-            'rar' => ['application/vnd.rar', 'application/x-rar', 'application/x-rar-compressed'],
-            '7z' => ['application/x-7z-compressed'],
-            'lzh' => ['application/x-lha', 'application/x-lzh-compressed'],
-            'gz' => ['application/gzip', 'application/x-gzip'],
-            'exe' => ['application/vnd.microsoft.portable-executable', 'application/x-dosexec', 'application/x-msdownload'],
-            'msi' => ['application/x-msi', 'application/x-ole-storage', 'application/CDFV2'],
-            'dmg' => ['application/x-apple-diskimage'],
-            'ace' => ['application/x-ace-compressed', 'application/x-ace'],
-            'txt' => ['text/plain'],
-            'pnd' => ['application/x-iso9660-image', 'application/x-squashfs'],
-            'pacman' => ['application/zstd', 'application/x-xz', 'application/gzip', 'application/x-gzip'],
-            'mp3' => ['audio/mpeg'],
-            'wav' => ['audio/x-wav', 'audio/wav', 'audio/vnd.wave'],
-            'ogg' => ['audio/ogg', 'application/ogg'],
-            'mid' => ['audio/midi', 'audio/x-midi'],
-            'midi' => ['audio/midi', 'audio/x-midi'],
-            'flac' => ['audio/flac', 'audio/x-flac'],
-            'm4a' => ['audio/mp4', 'audio/x-m4a'],
-            'mp4' => ['video/mp4'],
-            'webm' => ['video/webm'],
-            'avi' => ['video/x-msvideo'],
-            'mov' => ['video/quicktime'],
-            'pdf' => ['application/pdf'],
-        ];
+        $formats = self::FORMATS;
         if (!in_array($mime, $formats[$extension] ?? [], true)) {
             return false;
         }

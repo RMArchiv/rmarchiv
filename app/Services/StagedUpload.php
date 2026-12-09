@@ -129,7 +129,7 @@ final class StagedUpload
                         continue;
                     }
                     if (!$entry->isFile() || !preg_match('~\A([1-9][0-9]*)/(?:games/[1-9][0-9]*|resources)/([a-f0-9-]{36})/file\.([a-z0-9]{1,16})\z~D', $relative, $m)
-                        || !Str::isUuid($m[2])) {
+                        || !Str::isUuid($m[2]) || !UploadContent::supportsExtension($m[3])) {
                         $unknown++;
                         continue;
                     }
@@ -278,7 +278,7 @@ final class StagedUpload
         return $this->locked(function (string $root) use ($apply, $cutoff) {
             [$files, $unknown, $complete, $entries] = $this->inventory($root);
             $stats = ['files' => count($files), 'bytes' => array_sum(array_column($files, 'size')),
-                'unknown' => $unknown, 'linked' => 0, 'candidates' => 0, 'candidate_bytes' => 0,
+                'unknown' => $unknown, 'linked' => 0, 'protected' => 0, 'candidates' => 0, 'candidate_bytes' => 0,
                 'removed' => 0, 'errors' => 0, 'inventory_complete' => $complete, 'entries_scanned' => $entries];
             // Counts are observations only if the traversal stopped early.
             // Never apply partial cleanup, even to apparently old files.
@@ -286,6 +286,32 @@ final class StagedUpload
                 $stats['errors']=1;
                 return $stats;
             }
+            // Resolve publication references before deleting anything. Include
+            // withdrawn rows and existing destination files, even if they are
+            // no longer hardlinked (e.g. following a restore).
+            $destinations = [];
+            foreach ($files as $item) {
+                if ($item['links'] === 1 && $item['mtime'] < $cutoff) {
+                    $name = basename(dirname($item['relative'])).'.'.pathinfo($item['relative'], PATHINFO_EXTENSION);
+                    $destinations[$item['relative']] = ['games/'.$name, 'resources/'.$name, $item['relative']];
+                }
+            }
+            $references = [];
+            try {
+                if ($destinations !== []) {
+                    $paths = array_values(array_unique(array_merge(...array_values($destinations))));
+                    foreach ([['games_files','filename'], ['resources','content_path']] as [$table,$column]) {
+                        foreach (DB::table($table)->whereIn($column,$paths)->pluck($column) as $reference) {
+                            $references[strtolower($reference)] = true;
+                        }
+                    }
+                }
+            } catch (\Throwable) {
+                // A failed reference check must not become permission to delete.
+                $stats['errors'] = 1;
+                return $stats;
+            }
+            $published = Storage::disk('local');
             foreach ($files as $item) {
                 if ($item['links'] !== 1) {
                     $stats['linked']++;
@@ -293,6 +319,14 @@ final class StagedUpload
                 }
                 if ($item['mtime'] >= $cutoff) {
                     continue;
+                }
+                foreach ($destinations[$item['relative']] as $destination) {
+                    $target = $published->path($destination);
+                    clearstatcache(true, $target);
+                    if (isset($references[strtolower($destination)]) || file_exists($target) || is_link($target)) {
+                        $stats['protected']++;
+                        continue 2;
+                    }
                 }
                 $stats['candidates']++;
                 $stats['candidate_bytes'] += $item['size'];

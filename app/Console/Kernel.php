@@ -83,6 +83,8 @@ class Kernel extends ConsoleKernel
             $schedule->command('archive:recurring-fixity')->everyFiveMinutes()->timezone('UTC');
         }
         $schedule->command('security:prune-backup-audit')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);
+        // Owner-approved retention, shared staging mutex also covers uploads and publish.
+        $schedule->command('security:staged-uploads --apply')->dailyAt('03:30')->timezone('UTC')->withoutOverlapping(60);
         $schedule->command('ban:delete-expired')->everyMinute();
         $schedule->command('debug:missingfiles')->hourly()->withoutOverlapping(60);
         $schedule->command('debug:missingfiles --prune-only')->everyFiveMinutes()->withoutOverlapping(5);
