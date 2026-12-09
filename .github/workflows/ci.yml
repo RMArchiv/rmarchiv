@@ -425,6 +425,26 @@ jobs:
             node "$RUNNER_TEMP/rm-browser/ci-legacy-upload-browser.cjs"
             php scripts/ci-legacy-upload-fixture.php cleanup
           )
+          # Separate direct loopback HTTP upload acceptance. The increased
+          # multipart limits apply only to this disposable PHP process.
+          (
+            export APP_URL=http://127.0.0.1:8001 SESSION_SECURE_COOKIE=false SESSION_DOMAIN=null
+            php -l scripts/ci-historical-upload-fixture.php
+            node --check scripts/ci-historical-upload-browser.cjs
+            cp scripts/ci-historical-upload-browser.cjs "$RUNNER_TEMP/rm-browser/"
+            php scripts/ci-historical-upload-fixture.php setup
+            php -d upload_max_filesize=300M -d post_max_size=300M -S 127.0.0.1:8001 -t public server.php >"$RUNNER_TEMP/historical-upload-web.log" 2>&1 &
+            upload_pid=$!
+            trap 'kill "$upload_pid" 2>/dev/null || true' EXIT
+            for i in {1..20}; do
+              if curl -fsS --noproxy '*' http://127.0.0.1:8001/login -o /dev/null; then break; fi
+              sleep 1
+            done
+            node "$RUNNER_TEMP/rm-browser/ci-historical-upload-browser.cjs"
+            kill "$upload_pid"
+            wait "$upload_pid" || true
+            php scripts/ci-historical-upload-fixture.php verify
+          )
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=dev.rmarchiv.de' -keyout "$RUNNER_TEMP/test-tls.key" -out "$RUNNER_TEMP/test-tls.crt" >/dev/null 2>&1
           # Both personal profile and machine authentication are gated together.
           # The isolated fixture creates its own account and private random token.
