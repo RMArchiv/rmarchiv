@@ -17,6 +17,15 @@ final class BackupPermission
         return $id === null ? null : (int)$id;
     }
 
+    /** Shared serialization for administrative changes to the reserved permission. */
+    public function lockReservedId(): ?int
+    {
+        abort_unless(DB::transactionLevel()>0,403);
+        $ids=DB::table('user_permissions')->where('name',self::NAME)->lockForUpdate()->pluck('id');
+        abort_if($ids->count()>1,409);
+        return $ids->isEmpty()?null:(int)$ids->first();
+    }
+
     /** Fresh exact direct Laratrust assignment, never role/wildcard/cache. */
     public function assigned(User $user): bool
     {
@@ -40,11 +49,22 @@ final class BackupPermission
     {
         if ($before === $after) return;
         abort_unless(DB::transactionLevel()>0 && $this->canManage($actor),403);
-        // Clear all credential metadata on both edges. A later grant never
-        // revives a revoked credential. No actual token issuance in this slice.
+        $this->persistChange($actor->id,$target,$after);
+    }
+
+    /** Operator CLI has no web actor. Use the existing nullable actor field honestly. */
+    public function recordOperatorChange(User $target,bool $before,bool $after): void
+    {
+        abort_unless(app()->runningInConsole() && DB::transactionLevel()>0,403);
+        if ($before!==$after) $this->persistChange(null,$target,$after);
+    }
+
+    private function persistChange(?int $actorId,User $target,bool $after): void
+    {
+        // Both grant edges invalidate old credentials.
         DB::table('users')->where('id',$target->id)->update(BackupTokens::emptyMetadata());
         DB::table('backup_permission_audit')->insert([
-            'actor_id'=>$actor->id,'target_user_id'=>$target->id,'granted'=>$after,'created_at'=>now(),
+            'actor_id'=>$actorId,'target_user_id'=>$target->id,'granted'=>$after,'created_at'=>now(),
         ]);
     }
 }

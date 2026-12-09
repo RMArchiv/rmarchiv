@@ -15,6 +15,23 @@ final class BackupDeploymentCheckTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_activation_requires_every_initial_condition(): void
+    {
+        $receipt=['schema_complete'=>true,'reserved_permissions'=>1,'direct_grants'=>0,
+            'role_grants'=>0,'credential_metadata_rows'=>0,'audit_rows'=>0,
+            'epoch_rows'=>1,'external_epoch_configured'=>true];
+        $this->assertTrue(BackupDeploymentCheck::allowsInitialActivation($receipt,true,true));
+        $this->assertFalse(BackupDeploymentCheck::allowsInitialActivation($receipt,false,true));
+        $this->assertFalse(BackupDeploymentCheck::allowsInitialActivation($receipt,true,false));
+        foreach ($receipt as $key=>$value) {
+            $modified=$receipt;
+            unset($modified[$key]);
+            $this->assertFalse(BackupDeploymentCheck::allowsInitialActivation($modified,true,true));
+            $modified[$key]=is_bool($value)?!$value:$value+1;
+            $this->assertFalse(BackupDeploymentCheck::allowsInitialActivation($modified,true,true));
+        }
+    }
+
     public function test_initial_unarmed_state_and_later_state_are_distinguished_without_values(): void
     {
         config(['backup.profile_enabled'=>false,'backup.restore_epoch'=>null]);

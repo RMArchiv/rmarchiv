@@ -39,6 +39,7 @@ class Kernel extends ConsoleKernel
         Commands\AuditBackupReadiness::class,
         Commands\PruneBackupPermissionAudit::class,
         Commands\AcknowledgeBackupRestore::class,
+        Commands\ActivateDevBackupProfile::class,
         Commands\CreateDatabaseBackup::class,
         Commands\AuditStagedUploads::class,
         Commands\ExpirePlaySessions::class,

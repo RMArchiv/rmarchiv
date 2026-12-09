@@ -9,6 +9,16 @@ use Illuminate\Database\Connection;
 /** Aggregate-only post-migration check of the intentionally unarmed deployment. */
 final class BackupDeploymentCheck
 {
+    /** Initial activation is intentionally distinct from the ordinary status check. */
+    public static function allowsInitialActivation(array $receipt,bool $flagDisabled,bool $epochMatches): bool
+    {
+        return $flagDisabled && $epochMatches && ($receipt['schema_complete']??false)===true
+            && ($receipt['reserved_permissions']??null)===1 && ($receipt['direct_grants']??null)===0
+            && ($receipt['role_grants']??null)===0 && ($receipt['credential_metadata_rows']??null)===0
+            && ($receipt['audit_rows']??null)===0 && ($receipt['epoch_rows']??null)===1
+            && ($receipt['external_epoch_configured']??false)===true;
+    }
+
     public function inspect(Connection $db): array
     {
         $columns=array_keys(BackupTokens::emptyMetadata());

@@ -203,14 +203,15 @@ class UserPermissionController extends Controller
             }
         }
         \DB::transaction(function () use ($user, $data) {
+            // Serialize against operator grants before locking account rows.
+            $backup=app(BackupPermission::class);
+            $id=$backup->lockReservedId();
             // Serialize all direct grant changes with future token operations.
             $actorId=(int)\Auth::id();
             $locked=User::whereIn('id',[$actorId,$user->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $actor=$locked->get($actorId);
             $target=$locked->get($user->id);
             abort_unless($actor && $target && \Gate::forUser($actor)->allows('assign',$target),403);
-            $backup=app(BackupPermission::class);
-            $id=$backup->id();
             $permissions=array_map('intval',$data['permissions'] ?? []);
             $before=$id!==null && $backup->assigned($target);
             if ($id!==null && !$backup->canManage($actor)) {
