@@ -28,6 +28,10 @@ final class PreventNonPublicIndexing
             $response->headers->set('Referrer-Policy','no-referrer');
         }
 
+        if (\App\Support\MediaResponseHeaders::matches($request)) {
+            \App\Support\MediaResponseHeaders::apply($response);
+        }
+
         // Tag discovery is viewer-dependent and must not cache either
         // a positive result or a denied direct link across visibility changes.
         if ($request->is('tags','tags/*','ac_tag/*','api/v3/meta/tags')) {

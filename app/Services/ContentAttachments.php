@@ -137,18 +137,7 @@ final class ContentAttachments
         if (!$content || !in_array($filename, self::names($content->{$field}), true)) {
             return false;
         }
-        if ($content instanceof Game) {
-            if ($content->deleted_at !== null || ($content->internal_qa && !\App\Support\GameVisibility::allowsInternalQa($viewer))) {
-                return false;
-            }
-            return Game::visibleTo($viewer)->whereKey($content->id)->exists()
-                || ($viewer && Gate::forUser($viewer)->allows('update', $content));
-        }
-        if ($content instanceof Comment) {
-            return (int) $content->deleted === 0
-                && CommentTarget::findForViewer($content->content_type, $content->content_id, $viewer) !== null;
-        }
-        return Gate::forUser($viewer)->allows('view', $content);
+        return \App\Support\MediaVisibility::content($content, $viewer);
     }
 
     private function validBinding(object $attachment, string $column): bool

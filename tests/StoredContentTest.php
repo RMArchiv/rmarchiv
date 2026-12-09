@@ -37,12 +37,15 @@ final class StoredContentTest extends TestCase
         \Auth::logout();
         $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png')
             ->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Cache-Control', 'no-store, private');
-        $this->head($url)->assertOk();
+        $this->head($url)->assertOk()->assertHeader('Cache-Control','no-store, private')
+            ->assertHeaderMissing('Last-Modified')->assertHeaderMissing('ETag');
         $disk = Storage::disk('local');
         $disk->put('attachments/fake.png', '<html>Not an image</html>');
         $disk->put('attachments/vector.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
         foreach (['fake.png', 'vector.svg', 'missing.png'] as $name) {
-            $this->getJson('/storage/attachments/'.$name)->assertNotFound();
+            $this->getJson('/storage/attachments/'.$name)->assertNotFound()
+                ->assertHeader('Cache-Control','no-store, private')->assertHeader('X-Content-Type-Options','nosniff')
+                ->assertHeaderMissing('Last-Modified');
         }
         $relative = substr($url, strlen('/storage/'));
         symlink($disk->path($relative), $disk->path('attachments/link.png'));
@@ -85,7 +88,8 @@ final class StoredContentTest extends TestCase
         $this->resource($user->id, 'resources/link.zip', 'archive');
         $this->getJson('/storage/resources/link.zip')->assertNotFound();
         DB::table('resources')->where('id', $archive)->delete();
-        $this->getJson('/storage/resources/fixture.zip')->assertNotFound();
+        $this->getJson('/storage/resources/fixture.zip',['If-None-Match'=>'*','Range'=>'bytes=0-1'])
+            ->assertNotFound()->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('ETag');
         $this->assertSame('Protected original', $disk->get('games/fixture.zip'));
     }
 }

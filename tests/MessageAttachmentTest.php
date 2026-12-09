@@ -69,6 +69,18 @@ final class MessageAttachmentTest extends TestCase
             ->assertHeader('Cache-Control', 'no-store, private')->assertSee('rm-pm-own', false)
             ->assertSee('data-upload-url="/attachment/message"', false);
         $this->get($url)->assertOk();
+        $this->actingAs($recipient)->get($url)->assertOk()
+            ->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('ETag')
+            ->assertHeaderMissing('Last-Modified');
+        // A retained registry row is not a grant once the original reference
+        // has been removed. Conditional and partial requests must reauthorize.
+        DB::table($message->getTable())->where('id',$message->id)->update(['body'=>'Reference removed']);
+        $headers=['If-None-Match'=>'*','If-Modified-Since'=>'Wed, 09 Dec 2026 23:59:59 GMT','Range'=>'bytes=0-9'];
+        $this->get($url,$headers)->assertNotFound()->assertHeader('Cache-Control','no-store, private');
+        $this->head($url,$headers)->assertNotFound()->assertHeaderMissing('Last-Modified');
+        $this->actingAs($sender)->get($url)->assertNotFound();
+        $this->putJson('/messages/'.$message->thread_id,['msg'=>'Reuse '.$body])->assertNotFound();
+        DB::table($message->getTable())->where('id',$message->id)->update(['body'=>$body]);
         $this->actingAs($recipient)->get($url)->assertOk();
         $this->actingAs($outsider)->get($url)->assertNotFound();
         $this->get('/storage/attachments/'.$name)->assertNotFound();

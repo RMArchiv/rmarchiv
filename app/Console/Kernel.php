@@ -42,6 +42,7 @@ class Kernel extends ConsoleKernel
         Commands\ActivateDevBackupProfile::class,
         Commands\CreateDatabaseBackup::class,
         Commands\AuditStagedUploads::class,
+        Commands\AuditHistoricalMedia::class,
         Commands\DevStagedUploadProbe::class,
         Commands\ExpirePlaySessions::class,
         Commands\CheckArchiveFixity::class,

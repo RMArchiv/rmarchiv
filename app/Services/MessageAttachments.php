@@ -58,11 +58,16 @@ final class MessageAttachments
         return self::URL_PREFIX.$filename;
     }
 
+    public static function names(?string $body): array
+    {
+        preg_match_all('~'.preg_quote(self::URL_PREFIX, '~').'('.self::NAME.')(?![a-zA-Z0-9._-])~', $body ?? '', $matches);
+        return array_values(array_unique($matches[1]));
+    }
+
     /** Called inside the same transaction that persists the message. */
     public function bind(Message $message, User $sender): void
     {
-        preg_match_all('~'.preg_quote(self::URL_PREFIX, '~').'('.self::NAME.')(?![a-zA-Z0-9._-])~', $message->body, $matches);
-        $names = array_values(array_unique($matches[1]));
+        $names = self::names($message->body);
         abort_if(count($names) > self::MAX_DRAFTS, 422);
         sort($names);
         foreach ($names as $name) {
@@ -70,7 +75,8 @@ final class MessageAttachments
             abort_unless($attachment, 404);
             if ($attachment->message_id !== null) {
                 $existing = Message::find($attachment->message_id);
-                abort_unless($existing && (int) $existing->thread_id === (int) $message->thread_id, 404);
+                abort_unless($existing && (int) $existing->thread_id === (int) $message->thread_id
+                    && in_array($name, self::names($existing->body), true), 404);
                 continue;
             }
             abort_unless((int) $attachment->user_id === (int) $sender->id
@@ -96,7 +102,8 @@ final class MessageAttachments
 
         $message = Message::find($attachment->message_id);
         $thread = $message?->thread;
-        return $thread !== null && Gate::forUser($viewer)->allows('view', $thread);
+        return $thread !== null && in_array($filename, self::names($message->body), true)
+            && Gate::forUser($viewer)->allows('view', $thread);
     }
 
     private function draftValid(object $attachment): bool

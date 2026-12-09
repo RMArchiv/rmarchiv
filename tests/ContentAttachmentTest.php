@@ -277,7 +277,9 @@ final class ContentAttachmentTest extends TestCase
         $this->getJson('/api/v3/lists/'.$id)->assertOk()->assertJsonPath('data.desc_md', $data['desc']);
         $this->actingAs($author)->post('/lists/'.$id.'/visibility',['visibility'=>'private'])->assertRedirect();
         $this->get($url)->assertOk();
-        $this->actingAs($other)->get($url)->assertNotFound();
+        $this->actingAs($other)->get($url,['If-None-Match'=>'*','Range'=>'bytes=0-9'])->assertNotFound()
+            ->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('ETag');
+        $this->head($url)->assertNotFound()->assertHeader('Cache-Control','no-store, private');
         $this->actingAs($author)->post('/lists/'.$id.'/visibility',['visibility'=>'public','confirm'=>'1'])->assertRedirect();
         $this->actingAs($other)->get($url)->assertOk();
         $this->actingAs($author);
