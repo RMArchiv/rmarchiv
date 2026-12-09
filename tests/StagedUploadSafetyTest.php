@@ -86,6 +86,94 @@ final class StagedUploadSafetyTest extends TestCase
         $this->assertDatabaseHas('resources', ['content_path'=>$destination]);
     }
 
+    public function test_busy_lock_refuses_stage_publish_and_cleanup_then_allows_retry(): void
+    {
+        \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);
+        $user = $this->uploader();
+        $this->actingAs($user);
+        $bytes = ArchiveFixtures::zipBytes('lock fixture');
+        $uuid = $this->submit('/resources/upload', UploadedFile::fake()->createWithContent('fixture.zip', $bytes))
+            ->assertOk()->json('uuid');
+        $disk = Storage::disk('staged_uploads');
+        $relative = $user->id.'/resources/'.$uuid.'/file.zip';
+        touch($disk->path($relative), now()->subDays(8)->timestamp);
+        $lockPath = $disk->path('.staging.lock');
+        $handle = fopen($lockPath, 'c');
+        $this->assertIsResource($handle);
+        $this->assertTrue(flock($handle, LOCK_EX | LOCK_NB));
+        $identity = fstat($handle);
+        $payload = ['step'=>5,'type'=>'gfx','cat'=>'fixture','title'=>'Fixture','desc'=>'Fixture',
+            'content_type'=>'archive','uuid'=>$uuid,'ext'=>'zip'];
+        try {
+            // Independent open handles contend even within one PHP process.
+            $this->submit('/resources/upload', UploadedFile::fake()->createWithContent('fixture.zip', $bytes))
+                ->assertStatus(503)->assertHeader('Retry-After','2');
+            $this->postJson('/resources/create/store', $payload)
+                ->assertStatus(503)->assertHeader('Retry-After','2');
+            $this->artisan('security:staged-uploads')->expectsOutput(
+                '{"mode":"report","inventory_complete":false,"removed":0,"errors":1,"staging_unavailable":true}'
+            )->assertFailed();
+            $this->artisan('security:staged-uploads', ['--apply'=>true])->expectsOutput(
+                '{"mode":"apply","inventory_complete":false,"removed":0,"errors":1,"staging_unavailable":true}'
+            )->assertFailed();
+            $this->assertSame($bytes, $disk->get($relative));
+            $this->assertCount(1, array_filter($disk->allFiles(), fn ($name) => str_ends_with($name,'/file.zip')));
+            Storage::disk('local')->assertMissing('resources/'.$uuid.'.zip');
+            $this->assertDatabaseMissing('resources', ['content_path'=>'resources/'.$uuid.'.zip']);
+        } finally {
+            fclose($handle);
+        }
+        $this->post('/resources/create/store', $payload)->assertRedirect();
+        $this->assertSame($bytes, Storage::disk('local')->get('resources/'.$uuid.'.zip'));
+        $disk->assertMissing($relative);
+        $this->assertDatabaseHas('resources', ['content_path'=>'resources/'.$uuid.'.zip']);
+        clearstatcache(true, $lockPath);
+        $this->assertSame($identity['ino'], fileinode($lockPath));
+        $this->assertSame($identity['dev'], stat($lockPath)['dev']);
+        $this->artisan('security:staged-uploads')->assertSuccessful();
+        $this->submit('/resources/upload', UploadedFile::fake()->createWithContent('retry.zip', $bytes))->assertOk();
+    }
+
+    public function test_unsafe_lock_types_refuse_work_without_touching_targets(): void
+    {
+        $user = $this->uploader();
+        $this->actingAs($user);
+        $disk = Storage::disk('staged_uploads');
+        $disk->put('sentinel.txt', 'untouched');
+        $target = $disk->path('sentinel.txt');
+        $lock = $disk->path('.staging.lock');
+        $bytes = ArchiveFixtures::zipBytes('invalid lock fixture');
+        $reject = function () use ($bytes, $disk, $user) {
+            $this->submit('/resources/upload', UploadedFile::fake()->createWithContent('fixture.zip', $bytes))
+                ->assertStatus(503)->assertHeaderMissing('Retry-After');
+            $this->artisan('security:staged-uploads', ['--apply'=>true])->expectsOutput(
+                '{"mode":"apply","inventory_complete":false,"removed":0,"errors":1,"staging_unavailable":true}'
+            )->assertFailed();
+            $this->assertSame('untouched', $disk->get('sentinel.txt'));
+            $this->assertDirectoryDoesNotExist($disk->path((string) $user->id));
+        };
+        $this->assertTrue(symlink($target, $lock));
+        $reject();
+        $this->assertTrue(is_link($lock));
+        $this->assertTrue(unlink($lock));
+        $this->assertTrue(link($target, $lock));
+        $reject();
+        clearstatcache(true, $lock);
+        $this->assertSame(2, stat($lock)['nlink']);
+        $this->assertTrue(unlink($lock));
+        $this->assertTrue(mkdir($lock));
+        $reject();
+        $this->assertTrue(is_dir($lock));
+        $this->assertTrue(rmdir($lock));
+        $this->assertTrue(symlink($disk->path('missing-target'), $lock));
+        $reject();
+        $this->assertTrue(is_link($lock));
+        $this->assertFileDoesNotExist($disk->path('missing-target'));
+        $this->assertTrue(unlink($lock));
+        $disk->delete('sentinel.txt');
+        $this->submit('/resources/upload', UploadedFile::fake()->createWithContent('retry.zip', $bytes))->assertOk();
+    }
+
     public function test_private_cleanup_report_and_apply_never_remove_linked_or_unexpected_files(): void
     {
         $disk = Storage::disk('staged_uploads');

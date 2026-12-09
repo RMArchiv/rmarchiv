@@ -35,24 +35,55 @@ final class StagedUpload
     private function locked(callable $callback): mixed
     {
         $disk = Storage::disk('staged_uploads');
-        $root = $disk->path('');
-        if (!is_dir($root) && !@mkdir($root, 0700, true) && !is_dir($root)) {
-            throw new RuntimeException('Cannot initialize upload staging.');
-        }
-        $root = rtrim($root, DIRECTORY_SEPARATOR);
-        abort_unless(realpath($root) === $root, 500);
+        $root = rtrim($disk->path(''), DIRECTORY_SEPARATOR);
+        $unavailable = 'Upload staging unavailable.';
+        $headers = ['Cache-Control'=>'private, no-store'];
+        clearstatcache(true, $root);
+        abort_unless(is_dir($root) || @mkdir($root, 0700, true) || is_dir($root), 503, $unavailable, $headers);
+        abort_unless(realpath($root) === $root && !is_link($root), 503, $unavailable, $headers);
         $lockPath = $root.'/.staging.lock';
-        abort_if(is_link($lockPath) || (file_exists($lockPath) && !is_file($lockPath)), 500);
-        $lock = fopen($lockPath, 'c');
-        if ($lock === false) {
-            throw new RuntimeException('Cannot lock upload staging.');
-        }
+        clearstatcache(true, $lockPath);
+        $before = @lstat($lockPath);
+        abort_if($before !== false && !$this->regularLock($before), 503, $unavailable, $headers);
+        // Never truncate or unlink the shared lock. All staging operations
+        // use the same persistent inode on the trusted local filesystem.
+        $lock = @fopen($lockPath, 'c');
+        abort_unless(is_resource($lock), 503, $unavailable, $headers);
         try {
-            abort_unless(flock($lock, LOCK_EX), 503);
+            $opened = fstat($lock);
+            abort_unless(is_array($opened) && $this->regularLock($opened)
+                && ($before === false || $this->sameLock($before, $opened))
+                && $this->namedLockMatches($lockPath, $opened), 503, $unavailable, $headers);
+            if (!flock($lock, LOCK_EX | LOCK_NB, $wouldBlock)) {
+                if ($wouldBlock === 1) {
+                    abort(503, 'Upload staging busy.', ['Retry-After'=>'2', ...$headers]);
+                }
+                abort(503, $unavailable, $headers);
+            }
+            // Recheck the named inode after acquiring the mutex.
+            abort_unless($this->namedLockMatches($lockPath, $opened), 503, $unavailable, $headers);
             return $callback($root);
         } finally {
             fclose($lock);
         }
+    }
+
+    private function regularLock(array $stat): bool
+    {
+        return ($stat['mode'] & 0170000) === 0100000 && $stat['nlink'] === 1;
+    }
+
+    private function sameLock(array $a, array $b): bool
+    {
+        return $a['dev'] === $b['dev'] && $a['ino'] === $b['ino'];
+    }
+
+    private function namedLockMatches(string $path, array $opened): bool
+    {
+        clearstatcache(true, $path);
+        $named = @lstat($path);
+        return is_array($named) && $this->regularLock($named)
+            && $this->sameLock($opened, $named) && realpath($path) === $path;
     }
 
     /**
