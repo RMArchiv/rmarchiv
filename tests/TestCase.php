@@ -60,6 +60,7 @@ abstract class TestCase extends BaseTestCase
         Storage::fake('content_attachments');
         Storage::fake('legacy_uploads');
         Storage::fake('staged_uploads');
+        Storage::fake('staged_retention_receipts');
         Storage::fake('player_read_locks');
         Storage::fake('rar_candidates');
     }

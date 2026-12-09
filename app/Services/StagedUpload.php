@@ -261,6 +261,63 @@ final class StagedUpload
         });
     }
 
+    /**
+     * Reserved QA widget probe: exact synthetic ZIP bytes, one QA owner and
+     * game, no age-based or broad deletion. Only called by the DEV-only CLI.
+     */
+    public function qaWidgetProbe(int $owner, int $game, string $marker, bool $discard): array
+    {
+        $bytes = \App\Support\StagedUploadQaFixture::bytes($marker);
+        return $this->locked(function (string $root) use ($owner,$game,$bytes,$discard) {
+            [$files,$unknown,$complete] = $this->inventory($root);
+            abort_unless($complete, 503);
+            $matches = [];
+            $prefix = $owner.'/games/'.$game.'/';
+            foreach ($files as $item) {
+                if (!str_starts_with($item['relative'], $prefix)
+                    || !str_ends_with($item['relative'], '/file.zip') || $item['size'] !== strlen($bytes)) {
+                    continue;
+                }
+                $path = $root.'/'.$item['relative'];
+                abort_unless(realpath($path)===$path && !is_link($path), 503);
+                $data = @file_get_contents($path, false, null, 0, strlen($bytes)+1);
+                abort_unless(is_string($data), 503);
+                if (hash_equals($bytes, $data)) $matches[] = $item;
+            }
+            abort_unless(count($matches)<=1, 409);
+            $removed = 0;
+            if ($discard && $matches !== []) {
+                $item = $matches[0];
+                $path = $root.'/'.$item['relative'];
+                $name = basename(dirname($path)).'.zip';
+                $destinations = ['games/'.$name,'resources/'.$name,$item['relative']];
+                // No published, withdrawn, linked or ambiguous staged copy.
+                foreach ([['games_files','filename'],['resources','content_path']] as [$table,$column]) {
+                    abort_if(DB::table($table)->whereIn($column,$destinations)->exists(),409);
+                }
+                foreach ($destinations as $destination) {
+                    $target = Storage::disk('local')->path($destination);
+                    clearstatcache(true,$target);
+                    abort_if(file_exists($target)||is_link($target),409);
+                }
+                clearstatcache(true,$path);
+                $current = @lstat($path);
+                abort_unless(is_array($current) && realpath($path)===$path && !is_link($path)
+                    && $current['nlink']===1 && $item['links']===1
+                    && $current['dev']===$item['dev'] && $current['ino']===$item['ino']
+                    && $current['mtime']===$item['mtime'] && $current['ctime']===$item['ctime']
+                    && $current['size']===$item['size'] && $current['mode']===$item['mode']
+                    && hash_equals($bytes,(string)@file_get_contents($path,false,null,0,strlen($bytes)+1)),409);
+                abort_unless(@unlink($path),503);
+                $this->pruneEmptyParents($root,dirname($path));
+                $removed=1;
+            }
+            return ['files'=>count($files)-$removed,'unknown'=>$unknown,
+                'matched'=>count($matches)-$removed,'removed'=>$removed,'sha256'=>hash('sha256',$bytes),
+                'bytes'=>strlen($bytes)];
+        });
+    }
+
     private function pruneEmptyParents(string $root, string $directory): void
     {
         while ($directory !== $root && str_starts_with($directory, $root.'/')

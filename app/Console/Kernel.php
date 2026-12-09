@@ -42,6 +42,7 @@ class Kernel extends ConsoleKernel
         Commands\ActivateDevBackupProfile::class,
         Commands\CreateDatabaseBackup::class,
         Commands\AuditStagedUploads::class,
+        Commands\DevStagedUploadProbe::class,
         Commands\ExpirePlaySessions::class,
         Commands\CheckArchiveFixity::class,
         Commands\BackfillArchiveFixity::class,
@@ -84,7 +85,7 @@ class Kernel extends ConsoleKernel
         }
         $schedule->command('security:prune-backup-audit')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);
         // Owner-approved retention, shared staging mutex also covers uploads and publish.
-        $schedule->command('security:staged-uploads --apply')->dailyAt('03:30')->timezone('UTC')->withoutOverlapping(60);
+        $schedule->command('security:staged-uploads --apply --scheduled')->dailyAt('03:30')->timezone('UTC')->withoutOverlapping(60);
         $schedule->command('ban:delete-expired')->everyMinute();
         $schedule->command('debug:missingfiles')->hourly()->withoutOverlapping(60);
         $schedule->command('debug:missingfiles --prune-only')->everyFiveMinutes()->withoutOverlapping(5);

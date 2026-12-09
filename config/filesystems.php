@@ -90,6 +90,13 @@ return [
             'throw' => true,
         ],
 
+        'staged_retention_receipts' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/staged-retention-receipts'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         'legacy_uploads' => [
             'driver' => 'local',
             'root' => storage_path('app/private/legacy-uploads'),

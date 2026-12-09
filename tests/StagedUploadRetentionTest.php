@@ -23,7 +23,7 @@ final class StagedUploadRetentionTest extends TestCase
         $events = array_values(array_filter(app(Schedule::class)->events(),
             fn ($event) => str_contains((string)$event->command, 'security:staged-uploads')));
         $this->assertCount(1, $events);
-        $this->assertStringContainsString('security:staged-uploads --apply', $events[0]->command);
+        $this->assertStringContainsString('security:staged-uploads --apply --scheduled', $events[0]->command);
         $this->assertSame('30 3 * * *', $events[0]->expression);
         $this->assertSame('UTC', $events[0]->timezone);
         $this->assertTrue($events[0]->withoutOverlapping);
@@ -108,6 +108,48 @@ final class StagedUploadRetentionTest extends TestCase
 
         $this->assertSame(0,Artisan::call('security:staged-uploads',['--apply'=>true]));
         $this->assertSame(0,json_decode(Artisan::output(),true,512,JSON_THROW_ON_ERROR)['removed']);
+    }
+
+    public function test_scheduled_receipt_is_private_and_last_run_is_read_only(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-10 03:30:00','UTC'));
+        $receipts = Storage::disk('staged_retention_receipts');
+        $this->artisan('security:staged-uploads',['--last-run'=>true])
+            ->expectsOutput('{"scheduled":false,"reason":"no-receipt"}')->assertFailed();
+        $receipts->assertMissing('last-run.json');
+        $this->artisan('security:staged-uploads')->assertSuccessful();
+        $this->artisan('security:staged-uploads',['--apply'=>true])->assertSuccessful();
+        $receipts->assertMissing('last-run.json');
+        $this->artisan('security:staged-uploads',['--scheduled'=>true])->assertFailed();
+        $this->artisan('security:staged-uploads',['--last-run'=>true,'--apply'=>true])->assertFailed();
+        $this->artisan('security:staged-uploads',['--apply'=>true,'--scheduled'=>true])->assertSuccessful();
+        $before = $receipts->get('last-run.json');
+        $result = json_decode($before,true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame('2026-12-10T03:30:00Z',$result['finished_at_utc']);
+        $this->assertTrue($result['success']);
+        $this->assertSame(30,$result['retention_days']);
+        $this->assertSame(0,$result['removed']);
+        $this->assertSame(0600,fileperms($receipts->path('last-run.json')) & 0777);
+        $disk = Storage::disk('staged_uploads');
+        $old = '1/resources/'.Str::uuid().'/file.zip';
+        $disk->put($old,'fixture');
+        touch($disk->path($old),now('UTC')->subDays(31)->timestamp);
+        $this->artisan('security:staged-uploads',['--last-run'=>true])->expectsOutput($before)->assertSuccessful();
+        $disk->assertExists($old);
+        $this->assertSame($before,$receipts->get('last-run.json'));
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-11 03:30:00','UTC'));
+        $lock = fopen($disk->path('.staging.lock'),'c');
+        $this->assertTrue(flock($lock,LOCK_EX|LOCK_NB));
+        try {
+            $this->artisan('security:staged-uploads',['--apply'=>true,'--scheduled'=>true])->assertFailed();
+        } finally { fclose($lock); }
+        $failed = json_decode($receipts->get('last-run.json'),true,512,JSON_THROW_ON_ERROR);
+        $this->assertSame('2026-12-11T03:30:00Z',$failed['finished_at_utc']);
+        $this->assertFalse($failed['success']);
+        $this->assertSame(1,$failed['errors']);
+        $this->assertSame(0,$failed['removed']);
+        $this->artisan('security:staged-uploads',['--last-run'=>true])->assertFailed();
+        $disk->assertExists($old);
     }
 
     public function test_reference_lookup_failure_refuses_all_deletions(): void
