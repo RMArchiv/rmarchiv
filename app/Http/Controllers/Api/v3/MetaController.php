@@ -11,7 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Language;
 use App\Models\License;
 use App\Models\Maker;
-use App\Models\Tag;
+use App\Support\TagVisibility;
 
 class MetaController extends Controller
 {
@@ -19,13 +19,14 @@ class MetaController extends Controller
     {
         \Debugbar::disable();
 
-        $tags = Tag::orderBy('title')->get(['id', 'title']);
+        // Public API must never inherit a web-session NSFW or staff preference.
+        $tags = TagVisibility::metadata()->orderBy('title')->orderBy('id')->get(['id', 'title']);
 
         return response()->json([
             'status_code' => 200,
             'message' => 'Tags',
             'data' => $tags,
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function makers()

@@ -9,7 +9,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Developer;
 use App\Models\Game;
-use App\Models\Tag;
+use App\Support\TagVisibility;
 use App\Models\User;
 
 class AutocompleteController extends Controller
@@ -193,7 +193,8 @@ class AutocompleteController extends Controller
     public function tag($term)
     {
         $result = [];
-        $tags = Tag::where('title', 'like', '%'.$term.'%')->get();
+        $tags = TagVisibility::metadata(\Auth::user())
+            ->where('title', 'like', '%'.$term.'%')->orderBy('title')->orderBy('id')->get();
 
         foreach ($tags as $tag) {
             $result[] = [
@@ -202,6 +203,6 @@ class AutocompleteController extends Controller
             ];
         }
 
-        return \Response::json($result);
+        return response()->json($result)->header('Cache-Control', 'private, no-store');
     }
 }

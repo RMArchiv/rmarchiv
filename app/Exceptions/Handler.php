@@ -120,6 +120,12 @@ class Handler extends ExceptionHandler
             $response->headers->set('Referrer-Policy','no-referrer');
         }
 
+        if ($request->is('tags','tags/*','ac_tag/*','api/v3/meta/tags')) {
+            $response->headers->set('Cache-Control', 'private, no-store');
+            $response->headers->remove('ETag');
+            $response->headers->remove('Last-Modified');
+        }
+
         return $response;
     }
 

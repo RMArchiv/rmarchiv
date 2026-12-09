@@ -28,6 +28,14 @@ final class PreventNonPublicIndexing
             $response->headers->set('Referrer-Policy','no-referrer');
         }
 
+        // Tag discovery is viewer-dependent and must not cache either
+        // a positive result or a denied direct link across visibility changes.
+        if ($request->is('tags','tags/*','ac_tag/*','api/v3/meta/tags')) {
+            $response->headers->set('Cache-Control', 'private, no-store');
+            $response->headers->remove('ETag');
+            $response->headers->remove('Last-Modified');
+        }
+
         return $response;
     }
 }

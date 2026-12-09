@@ -30,19 +30,19 @@ class TaggingController extends Controller
 
     public function showGames($id, $orderby = 'title', $direction = 'asc')
     {
-        $tag = Tag::findOrFail($id);
+        $tag = \App\Support\TagVisibility::metadata(\Auth::user())->findOrFail($id);
         [$orderby, $direction] = \App\Support\GameListOrder::normalize($orderby, $direction);
         $games = Game::withCatalogRows()
             ->catalogVisible(\App\Support\GameVisibility::allowsNsfw(\Auth::user()))
             ->whereHas('tags', fn ($query) => $query->where('tag_id', $id));
         $games = \App\Support\GameListOrder::apply($games, $orderby, $direction)->paginate(25);
 
-        return view('tags.show', [
+        return response()->view('tags.show', [
             'games'     => $games,
             'tag'       => $tag,
             'orderby'   => $orderby,
             'direction' => $direction,
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request)
@@ -60,7 +60,12 @@ class TaggingController extends Controller
             'resource' => \App\Models\Resource::class,
         };
         $content = $model::findOrFail($data['content_id']);
-        // Tags are public metadata. Never allow tags to be attached to a draft.
+        if ($content instanceof Game) {
+            // Same collaborative editing boundary as removing a game tag.
+            abort_if($content->internal_qa && !\App\Support\GameVisibility::allowsInternalQa($request->user()), 404);
+            $this->authorize('update', $content);
+        }
+        // Never allow tags to be attached to a draft.
         abort_if($content instanceof \App\Models\News && (int) $content->approved !== 1, 404);
         $title = trim($data['title']);
         abort_if($title === '', 422);

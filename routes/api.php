@@ -108,7 +108,7 @@ $api->version('v1', function ($api) {
         $api->get('developers', 'App\Http\Controllers\Api\v3\DevelopersController@index');
         $api->get('developers/{id}', 'App\Http\Controllers\Api\v3\DevelopersController@show');
 
-        $api->get('meta/tags', 'App\Http\Controllers\Api\v3\MetaController@tags');
+        $api->get('meta/tags', ['uses' => 'App\Http\Controllers\Api\v3\MetaController@tags', 'controller' => 'App\Http\Controllers\Api\v3\MetaController@tags', 'conditionalRequest' => false]);
         $api->get('meta/makers', 'App\Http\Controllers\Api\v3\MetaController@makers');
         $api->get('meta/languages', 'App\Http\Controllers\Api\v3\MetaController@languages');
         $api->get('meta/licenses', 'App\Http\Controllers\Api\v3\MetaController@licenses');
