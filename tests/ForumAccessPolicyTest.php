@@ -147,6 +147,81 @@ final class ForumAccessPolicyTest extends TestCase
         $this->assertDatabaseHas('board_cats', ['title' => 'New category', 'last_user_id' => $moderator->id]);
     }
 
+    public function test_only_confirmed_empty_categories_can_be_deleted(): void
+    {
+        $owner = ArchiveFixtures::account('category-delete-owner', 'writer');
+        $moderator = ArchiveFixtures::account('category-delete-mod', 'moderator');
+        $banned = ArchiveFixtures::account('category-delete-banned', 'moderator', true);
+        $limited = ArchiveFixtures::account('category-delete-limited', 'admin');
+        $this->grant('writer', 'admin-board', 'create-threads');
+        $this->grant('moderator', 'admin-board', 'mod-threads');
+        $occupied = $this->thread($owner, 'Preserved topic');
+        $empty = DB::table('board_cats')->insertGetId([
+            'order' => 1, 'title' => 'Fixture empty <category>', 'desc' => 'Synthetic',
+            'last_user_id' => $owner->id, 'last_created_at' => now(), 'created_at' => now(),
+        ]);
+        $postOnly = DB::table('board_cats')->insertGetId([
+            'order' => 2, 'title' => 'Fixture inconsistent category', 'desc' => 'Synthetic',
+            'last_user_id' => $owner->id, 'last_created_at' => now(), 'created_at' => now(),
+        ]);
+        // A historical inconsistent category reference must also prevent deletion.
+        DB::table('board_posts')->where('id', $occupied['post'])->update(['cat_id' => $postOnly]);
+        $url = '/board/cat/'.$empty;
+        $payload = ['confirm' => '1'];
+
+        $this->deleteJson($url, $payload)->assertForbidden();
+        $this->actingAs($owner)->deleteJson($url, $payload)->assertForbidden();
+        $this->actingAs($banned)->deleteJson($url, $payload)->assertForbidden();
+        // Admin role alone does not grant admin-board.
+        $this->actingAs($limited)->deleteJson($url, $payload)->assertForbidden();
+        $this->actingAs($moderator);
+        $this->get('/board/create')->assertOk()
+            ->assertSee('action="'.url($url).'"', false)
+            ->assertSee('name="_method" value="DELETE"', false)
+            ->assertSee('Fixture empty &lt;category&gt;', false)
+            ->assertDontSee('action="'.url('/board/cat/'.$occupied['cat']).'"', false)
+            ->assertDontSee('action="'.url('/board/cat/'.$postOnly).'"', false);
+        $this->get($url)->assertOk();
+        $this->head($url)->assertOk();
+        $this->postJson($url, $payload)->assertStatus(405);
+        $this->deleteJson($url)->assertUnprocessable();
+        $this->deleteJson($url, ['confirm' => '0'])->assertUnprocessable();
+        $this->deleteJson('/board/cat/'.$occupied['cat'], $payload)->assertUnprocessable();
+        $this->deleteJson('/board/cat/'.$postOnly, $payload)->assertUnprocessable();
+        $this->assertDatabaseHas('board_cats', ['id' => $empty]);
+        $this->assertDatabaseHas('board_cats', ['id' => $occupied['cat']]);
+        $this->assertDatabaseHas('board_cats', ['id' => $postOnly]);
+        $this->assertDatabaseHas('board_threads', ['id' => $occupied['thread'], 'cat_id' => $occupied['cat']]);
+        $this->assertDatabaseHas('board_posts', ['id' => $occupied['post'], 'cat_id' => $postOnly, 'content_md' => 'Original']);
+
+        $this->app->instance(\App\Http\Middleware\VerifyCsrfToken::class, new class($this->app, $this->app['encrypter']) extends \App\Http\Middleware\VerifyCsrfToken {
+            protected function runningUnitTests()
+            {
+                return false;
+            }
+        });
+        $this->withSession(['_token' => 'fixture-csrf-token']);
+        $this->deleteJson($url, $payload)->assertStatus(419);
+        $this->deleteJson($url, $payload + ['_token' => 'wrong'])->assertStatus(419);
+        $this->post($url, $payload + ['_token' => 'fixture-csrf-token', '_method' => 'DELETE'])
+            ->assertRedirect(route('board.cat.create'));
+        $this->assertDatabaseMissing('board_cats', ['id' => $empty]);
+        $this->get($url)->assertNotFound();
+        $this->deleteJson($url, $payload + ['_token' => 'fixture-csrf-token'])->assertNotFound();
+        // Stale forms cannot introduce references to the deleted category.
+        $this->actingAs($owner)->postJson('/board/thread/create', [
+            'category' => $empty, 'topic' => 'Stale topic', 'msg' => 'Stale body', '_token' => 'fixture-csrf-token',
+        ])->assertUnprocessable();
+        $this->actingAs($moderator)->from('/board/thread/'.$occupied['thread'])
+            ->post('/board/thread/'.$occupied['thread'].'/move', [
+                'new_cat_id' => $empty, '_token' => 'fixture-csrf-token',
+            ])->assertRedirect('/board/thread/'.$occupied['thread'])->assertSessionHasErrors('new_cat_id', null, 'moveThread');
+        $this->assertDatabaseMissing('board_threads', ['cat_id' => $empty]);
+        $this->assertDatabaseMissing('board_posts', ['cat_id' => $empty]);
+        $this->assertDatabaseHas('board_threads', ['id' => $occupied['thread'], 'cat_id' => $occupied['cat']]);
+        $this->assertDatabaseHas('board_posts', ['id' => $occupied['post']]);
+    }
+
     public function test_tag_and_credit_targets_are_validated_and_scoped(): void
     {
         $editor = ArchiveFixtures::account('tag-editor', 'editor');

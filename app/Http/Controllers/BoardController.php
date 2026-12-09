@@ -91,6 +91,26 @@ class BoardController extends Controller
     }
 
 
+    public function delete_cat(Request $request, $catid)
+    {
+        $this->authorize('manage', BoardCat::class);
+        $request->validate(['confirm' => 'required|accepted']);
+
+        DB::transaction(function () use ($catid) {
+            // Every operation that introduces a category reference locks this same row first.
+            $cat = BoardCat::lockForUpdate()->findOrFail($catid);
+            if (DB::table('board_threads')->where('cat_id', $cat->id)->exists()
+                || DB::table('board_posts')->where('cat_id', $cat->id)->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'confirm' => __('forum_admin.category_not_empty'),
+                ]);
+            }
+            $cat->delete();
+        });
+
+        return redirect()->route('board.cat.create');
+    }
+
     public function show_thread(Request $request, $threadid)
     {
         BoardThread::findOrFail($threadid);
@@ -205,6 +225,7 @@ class BoardController extends Controller
         abort_if(mb_strlen($html) > 9000, 422);
         $date = now();
         $threadid = DB::transaction(function () use ($data, $html, $date) {
+            BoardCat::lockForUpdate()->findOrFail($data['category']);
             $threadid = DB::table('board_threads')->insertGetId([
                 'cat_id' => $data['category'], 'user_id' => \Auth::id(),
                 'title' => $data['topic'], 'closed' => 0, 'pinned' => 0,
@@ -282,11 +303,15 @@ class BoardController extends Controller
                 ->withInput();
         }
 
-        $oldCatId = (int) $thread->cat_id;
         $newCatId = (int) $request->get('new_cat_id');
 
-        \DB::transaction(function () use ($thread, $newCatId) {
-            \DB::table('board_threads')
+        $oldCatId = DB::transaction(function () use ($id, $newCatId) {
+            $thread = BoardThread::lockForUpdate()->findOrFail($id);
+            $this->authorize('moderate', $thread);
+            $oldCatId = (int) $thread->cat_id;
+            abort_if($oldCatId === $newCatId, 409);
+            BoardCat::lockForUpdate()->findOrFail($newCatId);
+            DB::table('board_threads')
                 ->where('id', '=', $thread->id)
                 ->update([
                     'cat_id' => $newCatId,
@@ -297,6 +322,7 @@ class BoardController extends Controller
                 ->update([
                     'cat_id' => $newCatId,
                 ]);
+            return $oldCatId;
         });
 
         $this->syncBoardCategoryActivity($oldCatId);

@@ -66,6 +66,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `board/cat/{catid}` | `BoardController@show_cat` | web | public; category must exist |
 | GET\|HEAD | `board/cat/{catid}/thread/create` | `BoardController@create_thread` | web, permission:create-threads | create-threads; category exists; redirect to existing form |
 | POST | `board/cat/{catid}/{direction}` | `BoardController@order_cat` | web, permission:admin-board | admin-board + admin/owner/moderator; exact direction; POST + CSRF; GET/HEAD 405 |
+| DELETE | `board/cat/{catid}` | `BoardController@delete_cat` | web, permission:admin-board | admin-board + non-banned admin/owner/moderator; explicit confirmation, transaction and empty category only; CSRF; GET/HEAD retain read contract |
 | GET\|HEAD | `board/create` | `BoardController@create_cat` | web, permission:admin-board | admin-board + admin/owner/moderator |
 | POST | `board/create` | `BoardController@store_cat` | web, permission:admin-board | admin-board + admin/owner/moderator; valid inputs |
 | POST | `board/thread/create` | `BoardController@store_thread` | web, permission:create-threads | create-threads; valid category/title/body; transaction |

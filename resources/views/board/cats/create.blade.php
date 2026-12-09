@@ -25,6 +25,21 @@
                                     </form>
                                 @endforeach
                             </div>
+                            @if((int) $cat->catthreads === 0 && (int) $cat->catposts === 0)
+                                <details class="mt-3" data-forum-category-delete>
+                                    <summary class="text-break">{{ __('forum_admin.delete_category') }}</summary>
+                                    <form method="POST" action="{{ route('board.cat.delete', $cat->catid) }}" class="mt-2 d-grid gap-2">
+                                        @csrf
+                                        @method('DELETE')
+                                        <p class="mb-0">{{ __('forum_admin.delete_warning', ['name' => $cat->cattitle]) }}</p>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="confirm" value="1" id="delete-category-{{ $cat->catid }}" required>
+                                            <label class="form-check-label" for="delete-category-{{ $cat->catid }}">{{ __('forum_admin.confirm_delete') }}</label>
+                                        </div>
+                                        <div><button class="btn btn-danger btn-sm" type="submit">{{ __('forum_admin.delete_category') }}</button></div>
+                                    </form>
+                                </details>
+                            @endif
                         </article>
                     @empty
                         <x-common.state state="empty" :title="__('forum_admin.no_categories')" />
