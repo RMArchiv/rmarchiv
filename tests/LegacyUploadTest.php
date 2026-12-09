@@ -218,6 +218,89 @@ final class LegacyUploadTest extends TestCase
         $this->assertSame([],Storage::disk('legacy_uploads')->allFiles('users'));
     }
 
+    public function test_historical_client_overrides_only_narrow_limits_and_keep_json_private(): void
+    {
+        $owner=$this->uploader('legacy-client-overrides');
+        $this->actingAs($owner);
+        $disk=Storage::disk('legacy_uploads');
+        $send=fn(array $fields=[],string $name='example.ZIP',string $bytes='abc')=>$this->post('/gameupload',[
+            ...$fields,'qqfile'=>UploadedFile::fake()->createWithContent($name,$bytes),
+        ],['Accept'=>'*/*','X-Requested-With'=>'XMLHttpRequest']);
+        foreach ([
+            ['optimus_uploader_allowed_extensions'=>'png'],
+            ['optimus_uploader_allowed_extensions'=>['zip']],
+            ['optimus_uploader_allowed_extensions'=>'zip,../png'],
+            ['optimus_uploader_size_limit'=>'2'],
+            ['optimus_uploader_size_limit'=>'-1'],
+            ['optimus_uploader_size_limit'=>['3']],
+        ] as $fields) {
+            $response=$send($fields)->assertUnprocessable()->assertJsonPath('success',false)
+                ->assertHeader('Content-Type','application/json')->assertHeader('X-Content-Type-Options','nosniff');
+            $this->assertStringContainsString('no-store',$response->headers->get('Cache-Control'));
+        }
+        $this->assertSame([],$disk->allFiles('users'));
+        $this->post('/gameupload',[
+            'optimus_uploader_size_limit'=>'9999999999',
+            'qqfile'=>UploadedFile::fake()->create('too-big.zip',20481),
+        ],['Accept'=>'application/json'])->assertUnprocessable();
+        $result=$send(['optimus_uploader_allowed_extensions'=>'PNG, ZIP,zip','optimus_uploader_size_limit'=>'3'])
+            ->assertOk()->assertJsonPath('original_name','example.ZIP')->assertJsonPath('success',true)
+            ->assertHeader('Content-Type','application/json')->assertHeader('X-Content-Type-Options','nosniff');
+        $this->assertStringContainsString('private',$result->headers->get('Cache-Control'));
+        $this->assertStringContainsString('no-store',$result->headers->get('Cache-Control'));
+        $id=$result->json('uuid');
+        $path=$result->json('upload_path').'.zip';
+        $list=$this->get('/gameupload/session?'.http_build_query(['optimus_uploader_files'=>[$path]]),['Accept'=>'*/*'])
+            ->assertOk()->assertJsonPath('0.upload_path',$path)->assertHeader('Content-Type','application/json');
+        $this->assertStringContainsString('no-store',$list->headers->get('Cache-Control'));
+        $this->deleteJson('/gameupload/delete/'.$id,['upload_path'=>$path])->assertOk()->assertJsonPath('deleted.0',$path);
+        $this->assertSame([],$disk->allFiles('users'));
+    }
+
+    public function test_narrowed_multipart_contract_is_stable_across_retries(): void
+    {
+        $owner=$this->uploader('legacy-client-multipart');
+        $this->actingAs($owner);
+        $params=['qquuid'=>(string)\Illuminate\Support\Str::uuid(),'qqtotalparts'=>2,
+            'qqtotalfilesize'=>6,'qqfilename'=>'example.zip',
+            'optimus_uploader_allowed_extensions'=>'zip,png','optimus_uploader_size_limit'=>'6'];
+        $send=fn($index,$bytes,$overrides=[])=>$this->post('/gameupload',[
+            ...$params,'qqpartindex'=>$index,...$overrides,
+            'qqfile'=>UploadedFile::fake()->createWithContent('blob',$bytes),
+        ],['Accept'=>'application/json']);
+        $send(0,'abc',['optimus_uploader_size_limit'=>'5'])->assertUnprocessable();
+        $id=$send(0,'abc')->assertOk()->assertJsonPath('chunk',true)->json('uuid');
+        $send(1,'def',['optimus_uploader_size_limit'=>'0'])->assertUnprocessable();
+        $send(1,'def',['optimus_uploader_allowed_extensions'=>'zip'])->assertUnprocessable();
+        $send(1,'def',['optimus_uploader_allowed_extensions'=>'PNG,ZIP,zip'])->assertOk()
+            ->assertJsonPath('type','upload')->assertJsonPath('uuid',$id);
+        $this->assertSame('abcdef',Storage::disk('legacy_uploads')->get('users/'.$owner->id.'/'.$id.'/payload'));
+        $this->deleteJson('/gameupload/delete/'.$id)->assertOk();
+    }
+
+    public function test_missing_thumbnail_session_code_is_only_visible_to_owner(): void
+    {
+        $owner=$this->uploader('legacy-preview-owner');
+        $other=$this->uploader('legacy-preview-other');
+        $response=$this->actingAs($owner)->post('/gameupload',[
+            'qqfile'=>UploadedFile::fake()->image('fixture.png',640,480),
+        ],['Accept'=>'application/json'])->assertOk()->assertJsonPath('file_type','image');
+        $id=$response->json('uuid');
+        $path=$response->json('upload_path').'.png';
+        $url='/gameupload/session?'.http_build_query(['optimus_uploader_files'=>[$path]]);
+        $disk=Storage::disk('legacy_uploads');
+        $root='users/'.$owner->id.'/'.$id;
+        $disk->delete($root.'/thumbnail.png');
+        $this->getJson($url)->assertOk()->assertJsonPath('0.type','error')
+            ->assertJsonPath('0.error_code','S0002')->assertJsonPath('0.error','S0002')
+            ->assertJsonPath('0.uuid',$id)->assertJsonMissingPath('0.thumbnailUrl');
+        $this->get($response->json('thumbnailUrl'))->assertNotFound();
+        $this->actingAs($other)->getJson($url)->assertOk()->assertJsonPath('0.error_code','S0001')
+            ->assertJsonMissingPath('0.uuid')->assertJsonMissingPath('0.upload_path');
+        $disk->assertExists($root.'/payload');
+        $this->actingAs($owner)->deleteJson('/gameupload/delete/'.$id,['upload_path'=>$path])->assertOk();
+    }
+
     public function test_image_thumbnail_is_private_and_resized(): void
     {
         $owner = $this->uploader('legacy-image-owner');

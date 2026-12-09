@@ -52,8 +52,14 @@ class LegacyUploadController extends Controller
             return $this->invalid('Invalid filename extension.');
         }
 
+        $limits = $this->clientLimits($request);
+        if ($limits === null || $file->getSize() > $limits['bytes']
+            || ($limits['extensions'] !== [] && !in_array($ext, $limits['extensions'], true))) {
+            return $this->invalid('Upload violates client restrictions.');
+        }
+
         if ((int) $parts > 1) {
-            return $this->chunk($request, $file, $directories, $original, $ext, (int) $parts);
+            return $this->chunk($request, $file, $directories, $original, $ext, (int) $parts, $limits);
         }
         $id = (string) Str::uuid();
         $name = $id.'.'.$ext;
@@ -77,7 +83,7 @@ class LegacyUploadController extends Controller
                 report($e);
                 $disk->deleteDirectory($root);
                 app(LegacyUploadCapacity::class)->pruneOwner((int) $request->user()->id);
-                return response()->json(['success' => false, 'error' => 'Could not save uploaded file.'], 500);
+                return $this->json(['success' => false, 'error' => 'Could not save uploaded file.'], 500);
             }
             return $this->uploadResponse($meta);
         });
@@ -93,14 +99,21 @@ class LegacyUploadController extends Controller
         foreach ($paths as $path) {
             $meta = $this->lookup($request, $path);
             if ($meta === null) {
-                $items[] = ['type' => 'error', 'error_code' => 'S0001'];
+                $items[] = ['type' => 'error', 'error_code' => 'S0001', 'error' => 'S0001'];
+                continue;
+            }
+            // Only report a missing preview after the original is owner-authorized.
+            if ($meta['file_type'] === 'image' && !$this->hasThumbnail($request, $meta['uuid'])) {
+                $items[] = ['type' => 'error', 'error_code' => 'S0002', 'error' => 'S0002',
+                    'uuid' => $meta['uuid'], 'name' => $meta['name'],
+                    'upload_path' => $meta['upload_path'].'.'.pathinfo($meta['name'], PATHINFO_EXTENSION)];
                 continue;
             }
             $items[] = [...$this->publicMeta($meta), 'type' => 'session',
                 'upload_path' => $meta['upload_path'].'.'.pathinfo($meta['name'], PATHINFO_EXTENSION)];
         }
 
-        return response()->json($items);
+        return $this->json($items);
     }
 
     public function delete(Request $request, string $uuid): JsonResponse
@@ -111,7 +124,7 @@ class LegacyUploadController extends Controller
         $meta = $this->lookup($request, $path);
         $id = $meta['uuid'] ?? (is_string($path) && Str::isUuid($path) ? $path : null);
         if ($id === null || $id !== $uuid || !Str::isUuid($uuid)) {
-            return response()->json(['success' => false, 'error' => 'Upload not found.'], 404);
+            return $this->json(['success' => false, 'error' => 'Upload not found.'], 404);
         }
 
         return $this->locked(function () use ($request, $path, $id) {
@@ -119,17 +132,45 @@ class LegacyUploadController extends Controller
             $root = $this->root($request, $id);
             if (!$this->lookup($request, $path) &&
                 !($path === $id && $disk->exists($root.'/chunks.json') && !$disk->exists($root.'/metadata.json'))) {
-                return response()->json(['success' => false, 'error' => 'Upload not found.'], 404);
+                return $this->json(['success' => false, 'error' => 'Upload not found.'], 404);
             }
             app(LegacyUploadCapacity::class)->inspectJob($disk->path($root));
-            $disk->deleteDirectory($root);
+            abort_unless($disk->deleteDirectory($root),503,'Legacy upload storage requires review.');
+            clearstatcache(true,$disk->path($root));
+            abort_if(file_exists($disk->path($root)) || is_link($disk->path($root)),503,'Legacy upload storage requires review.');
             app(LegacyUploadCapacity::class)->pruneOwner((int) $request->user()->id);
-            return response()->json(['deleted' => [$path]]);
+            return $this->json(['deleted' => [$path]]);
         });
     }
 
 
-    private function chunk(Request $request, UploadedFile $file, array $directories, string $original, string $ext, int $parts): JsonResponse
+    /** Historical Optimus overrides may narrow the server limits, never raise them. */
+    private function clientLimits(Request $request): ?array
+    {
+        $raw = $request->input('optimus_uploader_size_limit');
+        $bytes = self::MAX_BYTES;
+        if ($raw !== null && $raw !== '') {
+            if ((!is_string($raw) && !is_int($raw)) || !preg_match('/\A[0-9]{1,10}\z/', (string)$raw)) return null;
+            if ((int)$raw !== 0) $bytes = min($bytes, (int)$raw);
+        }
+        $raw = $request->input('optimus_uploader_allowed_extensions');
+        $extensions = [];
+        if ($raw !== null && $raw !== '') {
+            if (!is_string($raw) || strlen($raw)>512) return null;
+            $values = explode(',', $raw);
+            if (count($values)>32) return null;
+            foreach ($values as $value) {
+                $value = strtolower(trim($value));
+                if (!preg_match('/\A[a-z0-9]{1,16}\z/', $value)) return null;
+                $extensions[] = $value;
+            }
+            $extensions = array_values(array_unique($extensions));
+            sort($extensions, SORT_STRING);
+        }
+        return ['bytes'=>$bytes,'extensions'=>$extensions];
+    }
+
+    private function chunk(Request $request, UploadedFile $file, array $directories, string $original, string $ext, int $parts, array $limits): JsonResponse
     {
         $client = $request->input('qquuid');
         $index = $request->input('qqpartindex');
@@ -137,7 +178,7 @@ class LegacyUploadController extends Controller
         if (!is_string($client) || !Str::isUuid($client) ||
             !is_scalar($index) || !ctype_digit((string) $index) || (int) $index >= $parts ||
             !is_scalar($total) || !ctype_digit((string) $total) ||
-            (int) $total < 1 || (int) $total > self::MAX_BYTES) {
+            (int) $total < 1 || (int) $total > $limits['bytes']) {
             return $this->invalid('Invalid multipart upload metadata.');
         }
         $index = (int) $index;
@@ -148,6 +189,8 @@ class LegacyUploadController extends Controller
         $root = $this->root($request, $id);
         $disk = Storage::disk('legacy_uploads');
         $contract = ['parts' => $parts, 'total' => $total, 'original' => $original, 'directories' => $directories];
+        // Preserve the existing default manifest contract for in-flight jobs.
+        if ($limits['bytes'] !== self::MAX_BYTES || $limits['extensions'] !== []) $contract['client_limits'] = $limits;
         return $this->locked(function () use ($request, $disk, $root, $contract, $id, $index, $total, $parts, $file, $ext, $original, $directories) {
             app(LegacyUploadCapacity::class)->reserve((int) $request->user()->id, $id);
             $manifestPath = $root.'/chunks.json';
@@ -194,7 +237,7 @@ class LegacyUploadController extends Controller
             $size = 0;
             for ($i = 0; $i < $parts; $i++) {
                 if (!$disk->exists($root.'/parts/'.$i)) {
-                    return response()->json(['success' => true, 'chunk' => true, 'uuid' => $id]);
+                    return $this->json(['success' => true, 'chunk' => true, 'uuid' => $id]);
                 }
                 $size += $disk->size($root.'/parts/'.$i);
             }
@@ -270,18 +313,23 @@ class LegacyUploadController extends Controller
 
     private function uploadResponse(array $meta): JsonResponse
     {
-        return response()->json([...$this->publicMeta($meta), 'type' => 'upload', 'success' => true]);
+        return $this->json([...$this->publicMeta($meta), 'type' => 'upload', 'success' => true]);
     }
 
     public function thumbnail(Request $request, string $uuid): StreamedResponse
     {
         $meta = $this->lookup($request, $uuid);
         $disk = Storage::disk('legacy_uploads');
-        abort_unless($meta && $meta['file_type'] === 'image'
-            && app(LegacyUploadCapacity::class)->readableFile($disk->path($this->root($request, $uuid).'/thumbnail.png'), 1024 * 1024), 404);
+        abort_unless($meta && $meta['file_type'] === 'image' && $this->hasThumbnail($request, $uuid), 404);
         return $disk->response($this->root($request, $uuid).'/thumbnail.png', 'thumbnail.png', [
             'Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    private function hasThumbnail(Request $request, string $uuid): bool
+    {
+        return app(LegacyUploadCapacity::class)->readableFile(
+            Storage::disk('legacy_uploads')->path($this->root($request,$uuid).'/thumbnail.png'),1024*1024);
     }
 
     private function root(Request $request, string $id): string
@@ -314,8 +362,16 @@ class LegacyUploadController extends Controller
         return in_array($path, [$meta['uuid'], $meta['upload_path'], $fullPath], true) ? $meta : null;
     }
 
+    private function json(array $data,int $status=200): JsonResponse
+    {
+        return response()->json($data,$status,[
+            'Cache-Control'=>'private, no-store',
+            'X-Content-Type-Options'=>'nosniff',
+        ]);
+    }
+
     private function invalid(string $message): JsonResponse
     {
-        return response()->json(['success' => false, 'error' => $message], 422);
+        return $this->json(['success' => false, 'error' => $message], 422);
     }
 }

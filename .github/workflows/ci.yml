@@ -407,6 +407,24 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/rm-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/rm-browser/node_modules/.bin/playwright" install chromium --with-deps
           cp scripts/browser-session-ci.cjs "$RUNNER_TEMP/rm-browser/"
+          # Legacy needs native DELETE, intentionally not allowed by the separate TLS proxy.
+          # Standalone disposable loopback HTTP app, synthetic host-only session only.
+          (
+            export APP_URL=http://127.0.0.1:8001 SESSION_SECURE_COOKIE=false SESSION_DOMAIN=null
+            php -l scripts/ci-legacy-upload-fixture.php
+            node --check scripts/ci-legacy-upload-browser.cjs
+            cp scripts/ci-legacy-upload-browser.cjs "$RUNNER_TEMP/rm-browser/"
+            php scripts/ci-legacy-upload-fixture.php setup
+            php -S 127.0.0.1:8001 -t public server.php >"$RUNNER_TEMP/legacy-upload-web.log" 2>&1 &
+            legacy_pid=$!
+            trap 'kill "$legacy_pid" 2>/dev/null || true' EXIT
+            for i in {1..20}; do
+              if curl -fsS --noproxy '*' http://127.0.0.1:8001/login -o /dev/null; then break; fi
+              sleep 1
+            done
+            node "$RUNNER_TEMP/rm-browser/ci-legacy-upload-browser.cjs"
+            php scripts/ci-legacy-upload-fixture.php cleanup
+          )
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=dev.rmarchiv.de' -keyout "$RUNNER_TEMP/test-tls.key" -out "$RUNNER_TEMP/test-tls.crt" >/dev/null 2>&1
           # Both personal profile and machine authentication are gated together.
           # The isolated fixture creates its own account and private random token.
@@ -453,12 +471,6 @@ jobs:
             node "$RUNNER_TEMP/rm-browser/dev-theme-persistence-browser.cjs" --ci-isolated "$locale"
           done
           node "$RUNNER_TEMP/rm-browser/browser-session-ci.cjs"
-          php -l scripts/ci-legacy-upload-fixture.php
-          node --check scripts/ci-legacy-upload-browser.cjs
-          cp scripts/ci-legacy-upload-browser.cjs "$RUNNER_TEMP/rm-browser/"
-          php scripts/ci-legacy-upload-fixture.php setup
-          node "$RUNNER_TEMP/rm-browser/ci-legacy-upload-browser.cjs"
-          php scripts/ci-legacy-upload-fixture.php cleanup
           cp scripts/ci-duplicate-review-browser.cjs scripts/dev-duplicate-review-browser.cjs "$RUNNER_TEMP/rm-browser/"
           php scripts/ci-duplicate-fixture.php setup
           node "$RUNNER_TEMP/rm-browser/ci-duplicate-review-browser.cjs" "$RUNNER_TEMP/rm-duplicate-fixture.json"

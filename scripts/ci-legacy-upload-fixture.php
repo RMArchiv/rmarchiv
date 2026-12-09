@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 require dirname(__DIR__).'/tests/bootstrap.php';
-if (getenv('GITHUB_ACTIONS')!=='true' || getenv('APP_URL')!=='https://dev.rmarchiv.de:8443'
+if (getenv('GITHUB_ACTIONS')!=='true' || getenv('APP_URL')!=='http://127.0.0.1:8001'
     || getenv('DB_HOST')!=='127.0.0.1' || getenv('DB_TEST_HOST')!=='127.0.0.1') {
-    throw new RuntimeException('Disposable HTTPS CI only.');
+    throw new RuntimeException('Disposable direct loopback CI only.');
 }
 $app=require dirname(__DIR__).'/bootstrap/app.php';
 $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
@@ -18,7 +18,8 @@ use Tests\Support\ArchiveFixtures;
 function legacyFixtureCheck(bool $ok): void {
     if (!$ok) throw new RuntimeException('Legacy upload fixture state mismatch.');
 }
-legacyFixtureCheck($app->environment('testing') && config('session.isolated')===true
+legacyFixtureCheck($app->environment('testing') && config('session.isolated')===false
+    && config('session.secure')===false && config('session.domain')===null
     && config('database.default')==='mysql' && !config('oidc.enabled'));
 foreach (['mysql','tracker','testing'] as $name) {
     $c=config('database.connections.'.$name);
