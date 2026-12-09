@@ -10,7 +10,8 @@ use Illuminate\Console\Command;
 
 final class AuditHistoricalMedia extends Command
 {
-    protected $signature = 'security:audit-historical-media {--limit=1000000 : Maximum total rows to scan}';
+    protected $signature = 'security:audit-historical-media {--limit=1000000 : Maximum total rows to scan}
+        {--check-files : Reconcile flat attachment directory metadata without opening files}';
     protected $description = 'Read-only aggregate inventory of historical attachment reference candidates (DEV or isolated tests)';
 
     public function handle(HistoricalMediaInventory $inventory): int
@@ -25,9 +26,9 @@ final class AuditHistoricalMedia extends Command
             return self::FAILURE;
         }
         try {
-            $report=$inventory->report($limit);
+            $report=$inventory->report($limit,(bool)$this->option('check-files'));
             $this->line(json_encode($report,JSON_THROW_ON_ERROR));
-            return $report['scan_complete'] ? self::SUCCESS : self::FAILURE;
+            return $report['scan_complete'] && ($report['files']['complete']??true) ? self::SUCCESS : self::FAILURE;
         } catch (\Throwable) {
             // Never disclose actual text, candidate names, IDs, queries or paths.
             $this->error('Historical media inventory incomplete.');

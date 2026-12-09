@@ -13,8 +13,8 @@ use Cmgmyr\Messenger\Models\Message;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Read-only textual candidate inventory. It is not an ACL, ownership proof,
- * filesystem inventory, or an instruction to delete/move historical files.
+ * Read-only candidate inventory with optional flat storage metadata reconciliation.
+ * It is not an ACL, ownership proof, or instruction to delete/move files.
  */
 final class HistoricalMediaInventory
 {
@@ -67,14 +67,17 @@ final class HistoricalMediaInventory
         return $model && MediaVisibility::content($model,null,false) ? 'public' : 'restricted';
     }
 
-    public function report(int $limit = self::MAX_ROWS): array
+    public function report(int $limit = self::MAX_ROWS, bool $checkFiles = false): array
     {
         if ($limit<1 || $limit>self::MAX_ROWS) throw new \InvalidArgumentException('Invalid scan limit.');
         $contexts=[]; $names=[]; $rows=0; $bytes=0; $complete=true;
         // Bound memory, transferred text and runtime. A partial scan is never
         // interpreted as proof that an attachment has no other references.
         $deadline=hrtime(true)+45_000_000_000;
+        $contextBit=0; $contextLabels=[];
         foreach ($this->contexts() as $label=>[$table,$fields,$classification]) {
+            $bit=1 << $contextBit++;
+            if ($label!=='revisions') $contextLabels[$bit]=$label;
             $stats=['rows'=>0,'matched_rows'=>0,'public_refs'=>0,'restricted_refs'=>0,'historical_refs'=>0,'unparsed'=>0];
             $contexts[$label]=$stats;
             if (!$complete) continue;
@@ -119,7 +122,11 @@ final class HistoricalMediaInventory
                         $complete=false;
                         break 2;
                     }
-                    $names[$name][$class]=true;
+                    $names[$name][$class]=($names[$name][$class]??0)+1;
+                    if ($label!=='revisions') {
+                        $names[$name]['non_revision_contexts']=($names[$name]['non_revision_contexts']??0)|$bit;
+                        $names[$name]['non_revision_rows']=($names[$name]['non_revision_rows']??0)+1;
+                    }
                     $stats[$class.'_refs']++;
                 }
             }
@@ -127,13 +134,45 @@ final class HistoricalMediaInventory
         }
         $classes=['public_only'=>0,'restricted_only'=>0,'mixed'=>0,'historical_only'=>0];
         $historicalOverlap=0;
-        foreach ($names as $classesForName) {
+        $referenceCounts=['no_non_revision_row'=>0,'single_non_revision_row'=>0,'multiple_non_revision_rows'=>0,
+            'single_non_revision_context'=>0,'multiple_non_revision_contexts'=>0,'multiple_any_rows'=>0];
+        $byClass=array_fill_keys(array_keys($classes),$referenceCounts);
+        $fileClasses=[];
+        $singleContextByClass=array_fill_keys(array_keys($classes),array_fill_keys(array_values($contextLabels),0));
+        foreach ($names as $name=>$classesForName) {
             $public=isset($classesForName['public']);
             $restricted=isset($classesForName['restricted']);
             if (isset($classesForName['historical']) && ($public||$restricted)) $historicalOverlap++;
-            $classes[$public && $restricted ? 'mixed' : ($public ? 'public_only' : ($restricted ? 'restricted_only' : 'historical_only'))]++;
+            $class=$public && $restricted ? 'mixed' : ($public ? 'public_only' : ($restricted ? 'restricted_only' : 'historical_only'));
+            $classes[$class]++;
+            $rowCount=$classesForName['non_revision_rows']??0;
+            $mask=$classesForName['non_revision_contexts']??0;
+            $keys=[$rowCount===0 ? 'no_non_revision_row' : ($rowCount===1 ? 'single_non_revision_row' : 'multiple_non_revision_rows')];
+            $singleContext=$mask!==0 && ($mask & ($mask-1))===0;
+            if ($mask!==0) $keys[]=$singleContext ? 'single_non_revision_context' : 'multiple_non_revision_contexts';
+            if ($singleContext) $singleContextByClass[$class][$contextLabels[$mask]]++;
+            if (($classesForName['public']??0)+($classesForName['restricted']??0)+($classesForName['historical']??0)>1) {
+                $keys[]='multiple_any_rows';
+            }
+            foreach ($keys as $key) {
+                $referenceCounts[$key]++;
+                $byClass[$class][$key]++;
+            }
+            if ($checkFiles && $complete) {
+                $shape=$rowCount===0 ? 'revision_only' : ($rowCount===1 ? 'single_row'
+                    : ($singleContext ? 'multiple_rows_single_context' : 'multiple_contexts'));
+                $fileClasses[$name]=['class'=>$class,'shape'=>$shape];
+            }
         }
-        return ['scan_complete'=>$complete,'rows'=>$rows,'unique_candidates'=>count($names),
-            'classes'=>$classes,'historical_overlap'=>$historicalOverlap,'contexts'=>$contexts];
+        $report=['scan_complete'=>$complete,'rows'=>$rows,'unique_candidates'=>count($names),
+            'classes'=>$classes,'historical_overlap'=>$historicalOverlap,'contexts'=>$contexts,
+            'reference_counts'=>$referenceCounts,'reference_counts_by_class'=>$byClass,
+            'single_context_by_class'=>$singleContextByClass];
+        if ($checkFiles) {
+            $report['files']=$complete
+                ? app(HistoricalMediaFiles::class)->reconcile($fileClasses,$deadline)
+                : ['complete'=>false,'reason'=>'reference-scan-incomplete'];
+        }
+        return $report;
     }
 }
