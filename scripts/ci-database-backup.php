@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
 $stage='context';
-$dir=null;$target=null;$id=null;$oldId=null;$source=null;$created=false;$exit=0;
+$dir=null;$target=null;$id=null;$oldId=null;$exceptionId=null;$source=null;$created=false;$exit=0;
 function backupCheck(bool $ok): void {
     if (!$ok) throw new RuntimeException('Isolated database backup check failed.');
 }
@@ -60,8 +60,39 @@ try {
     $refusal=json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR);
     backupCheck($refusal['backup_created']===false && $refusal['engines']===['InnoDB'=>3,'MyISAM'=>1]
         && count(scandir($dir))===2);
+    backupCheck(Artisan::call('db:backup',['--preconversion-myisam'=>true])===1);
     $source->statement('DROP TABLE backup_nontransactional');
     echo "Mixed-engine backup refused without artifact PASS.\n";
+    $stage='explicit first pre-conversion exception';
+    backupCheck(Artisan::call('db:backup',['--preconversion-myisam'=>true])===1);
+    foreach (['player_file_gamefile_rel','player_file_hashes'] as $table) {
+        $source->statement('CREATE TABLE '.$table.' (id INT PRIMARY KEY) ENGINE=MyISAM');
+        $source->table($table)->insert(['id'=>1]);
+    }
+    backupCheck(Artisan::call('db:backup')===1);
+    backupCheck(Artisan::call('db:backup',['--preconversion-myisam'=>true])===0);
+    $exception=json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR);
+    $exceptionId=$exception['id'];
+    backupCheck($exception['consistency']==='single-transaction-innodb-myisam-assumed-static'
+        && $exception['myisam_consistency_guaranteed']===false && $exception['global_read_lock']===false
+        && $exception['tables']===5 && $exception['verified']===true
+        && array_column($exception['nontransactional_tables'],'table')===['player_file_gamefile_rel','player_file_hashes']
+        && array_column($exception['nontransactional_tables'],'rows')===[1,1]);
+    backupCheck(Artisan::call('db:backup',['--verify'=>$exceptionId])===0);
+    backupCheck(json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR)===$exception);
+    backupCheck(Artisan::call('db:backup',['--preconversion-myisam'=>true])===1
+        && Artisan::call('db:backup',['--preconversion-myisam'=>true,'--verify'=>$exceptionId])===1);
+    $exceptionManifest=$dir.'/'.$exceptionId.'/manifest.json';
+    $originalManifest=file_get_contents($exceptionManifest);
+    $modified=json_decode($originalManifest,true,512,JSON_THROW_ON_ERROR);
+    $modified['myisam_consistency_guaranteed']=true;
+    backupCheck(file_put_contents($exceptionManifest,json_encode($modified,JSON_THROW_ON_ERROR))!==false);
+    backupCheck(Artisan::call('db:backup',['--verify'=>$exceptionId])===1);
+    backupCheck(file_put_contents($exceptionManifest,$originalManifest)!==false);
+    backupCheck(Artisan::call('db:backup',['--verify'=>$exceptionId,'--restore-check'=>true])===1);
+    backupCheck(Artisan::call('db:backup',['--verify'=>$exceptionId])===0);
+    foreach (['player_file_gamefile_rel','player_file_hashes'] as $table) $source->statement('DROP TABLE '.$table);
+    echo "Explicit first pre-conversion backup, warning preserved on verify, repeat and false consistency claim refused PASS.\n";
     $stage='actual dump and manifest';
     backupCheck(Artisan::call('db:backup')===0);
     $m=json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR);
@@ -159,11 +190,11 @@ try {
     $exit=1;
 } finally {
     if ($created && $source!==null) {
-        try {$source->statement('DROP TABLE IF EXISTS backup_nontransactional');$source->statement('DROP TABLE IF EXISTS backup_probe');$source->statement('DROP TABLE IF EXISTS backup_restore_epoch');$source->statement('DROP TABLE IF EXISTS users');} catch (Throwable) {}
+        try {$source->statement('DROP TABLE IF EXISTS player_file_gamefile_rel');$source->statement('DROP TABLE IF EXISTS player_file_hashes');$source->statement('DROP TABLE IF EXISTS backup_nontransactional');$source->statement('DROP TABLE IF EXISTS backup_probe');$source->statement('DROP TABLE IF EXISTS backup_restore_epoch');$source->statement('DROP TABLE IF EXISTS users');} catch (Throwable) {}
     }
     if ($dir!==null) {
         // Only this invocation's private test directory, not any real backup.
-        foreach ([$id,$oldId] as $bundle) {
+        foreach ([$id,$oldId,$exceptionId] as $bundle) {
             if (is_string($bundle) && preg_match('/\Abackup-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{16}\z/',$bundle)) {
                 @unlink($dir.'/'.$bundle.'/dump.sql.gz');@unlink($dir.'/'.$bundle.'/manifest.json');@rmdir($dir.'/'.$bundle);
             }

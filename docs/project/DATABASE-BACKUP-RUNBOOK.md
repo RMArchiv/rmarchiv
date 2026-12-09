@@ -31,3 +31,15 @@ Owner approved DEV-only MariaDB client and private persistent mount. See [DEV ba
 ## 08.12.2026 — step (b) DEV global read lock privilege gate
 
 Fresh read-only preflight confirms 90 InnoDB, 2 MyISAM, zero visible extra objects and no direct global RELOAD for the configured application account. MariaDB requires RELOAD for FLUSH TABLES WITH READ LOCK (https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/flush-commands/flush). Do not invoke the existing single-transaction-only command against mixed engines as a substitute, use root credentials, or change grants automatically. A separately implemented, isolated-tested bounded global-lock mode and operator-approved locking identity are prerequisites. Temporary privilege on the existing DEV account (with verified revocation) or a short-lived dedicated backup account are owner choices, not approved by the request to run a backup alone. Report the measured lock duration or explicitly labeled conservative bound, bytes, SHA-256 and separate verification receipt only after a real successful backup. No live lock, backup, grant, or migration executed.
+
+## 09.12.2026 — binding owner exception, first pre-conversion DEV backup only
+
+Marcel 01:14 CET supersedes FTWRL and privilege gate: no grant/revoke/additional account, no global read lock. The two exact MyISAM tables are assumed static from 2024-01-30 metadata; no claim that last-update metadata proves static data. New explicit `--preconversion-myisam` only for first backup in otherwise empty dedicated directory (excluding own lock), verified DEV and exact 92-table inventory (90 InnoDB/2 MyISAM), names and historic timestamps. Counts and metadata must match before/after, schema/inventory and existing private dump integrity rules remain. Actual isolated CI uses synthetic same-name tables, not historic timestamps. No generic force or fallback.
+
+After new CI is green and identity independently rechecked:
+```
+docker exec -u 33:33 rmarchiv_web_dev php artisan db:backup --expected-address=<DEV-DB-IP> --expected-hostname=<DEV-DB-HOST> --preconversion-myisam
+docker exec -u 33:33 rmarchiv_web_dev php artisan db:backup --expected-address=<DEV-DB-IP> --expected-hostname=<DEV-DB-HOST> --verify=<returned-backup-id>
+```
+
+Record ID, UTC start/end, bytes, SHA-256, schema hash, table count and nontransactional metadata, warning and verify receipt. No FTWRL, no guaranteed MyISAM consistency; verify checks integrity/coverage, not a consistent snapshot or actual restore. Exception cannot be used with verify/prune/restore flags and cannot be repeated while any bundle exists; never remove backup to retry. Normal isolated restore-check refuses exception, normal backup still refuses mixed engines. Stop on any drift, refusal or failed verification. After accepted receipt, separately review size/index/fulltext/write paths and versioned conversion, validate before/after counts/engine, then normal all-InnoDB backup and verify; no migrations for #751/#753 before appropriate backup/restore gates. Do not treat exception as general operational proof. No DEV execution in this code round yet.

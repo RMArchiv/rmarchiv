@@ -15,10 +15,11 @@ final class CreateDatabaseBackup extends Command
     protected $signature='db:backup
         {--expected-address= : Independently confirmed DEV database IPv4}
         {--expected-hostname= : Independently confirmed DEV database hostname}
+        {--preconversion-myisam : Owner-approved DEV first backup only, MyISAM consistency not guaranteed}
         {--verify= : Verify an existing backup ID}
         {--restore-check : Import only into an empty isolated CI restore service}
         {--prune : Explicitly remove expired verified bundles from this dedicated directory}';
-    protected $description='Create or verify a private consistent MariaDB logical backup';
+    protected $description='Create or verify a private MariaDB logical backup (explicit DEV exception only for static MyISAM)';
 
     public function handle(DatabaseBackup $backup): int
     {
@@ -52,7 +53,9 @@ final class CreateDatabaseBackup extends Command
             $verify=$this->option('verify');
             $restore=$this->option('restore-check');
             $prune=$this->option('prune');
-            if (($restore && (!$ci || !is_string($verify))) || ($prune && ($restore || $verify!==null))) throw new RuntimeException();
+            $preconversion=(bool)$this->option('preconversion-myisam');
+            if (($restore && (!$ci || !is_string($verify))) || ($prune && ($restore || $verify!==null))
+                || ($preconversion && ($restore || $prune || $verify!==null))) throw new RuntimeException();
             if ($prune) {
                 $stage='retention';
                 $this->line(json_encode(['pruned'=>$backup->prune($db->getDatabaseName())],JSON_THROW_ON_ERROR));
@@ -76,14 +79,14 @@ final class CreateDatabaseBackup extends Command
             } else {
                 $stage='engine and object inventory';
                 $inventory=$backup->inventory($db);
-                if (!DatabaseBackup::consistent($inventory)) {
+                if (!$preconversion && !DatabaseBackup::consistent($inventory)) {
                     $this->line(json_encode(['backup_created'=>false,'base_tables'=>count($inventory['tables']),
                         'engines'=>$inventory['engines'],'visible_sql_objects'=>$inventory['objects'],
                         'reason'=>'single-transaction consistency not established'],JSON_THROW_ON_ERROR));
                     return self::FAILURE;
                 }
                 $stage='private dump and verification';
-                $m=$backup->create($db,$inventory);
+                $m=$backup->create($db,$inventory,$preconversion);
             }
             unset($m['table_names']);
             $this->line(json_encode($m+['verified'=>true,'isolated_restore_verified'=>(bool)$restore],JSON_THROW_ON_ERROR));

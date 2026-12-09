@@ -12,6 +12,10 @@ final class DatabaseBackup
 {
     private const NAME='/\A[a-zA-Z0-9_]{1,64}\z/';
     private const ID='/\Abackup-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{16}\z/';
+    private const PRECONVERSION='single-transaction-innodb-myisam-assumed-static';
+    private const PRECONVERSION_TABLES=['player_file_gamefile_rel','player_file_hashes'];
+    private const PRECONVERSION_UPDATES=['2024-01-30 21:05:18','2024-01-30 21:05:19'];
+    private const PRECONVERSION_WARNING='MyISAM is not transactionally consistent. Owner-approved static-data assumption only, no global read lock. Unchanged metadata and row counts do not prove absence of concurrent writes.';
 
     private static function require(bool $ok): void
     {
@@ -141,6 +145,49 @@ final class DatabaseBackup
             && $inventory['objects']===0 && $inventory['engines']['InnoDB']===count($inventory['tables']);
     }
 
+    /** Narrow, explicitly selected DEV pre-conversion exception, never a fallback. */
+    private function preconversionState(Connection $db,array $inventory): array
+    {
+        $ci=app()->environment('testing') && getenv('GITHUB_ACTIONS')==='true'
+            && getenv('RMARCHIV_TEST_ISOLATED')==='1'
+            && $db->getDatabaseName()==='rmarchiv_test' && $db->getConfig('host')==='127.0.0.1'
+            && (int)$db->getConfig('port')===3306 && $db->getConfig('username')==='rmarchiv_test';
+        $dev=!app()->environment('production','testing') && config('app.url')==='https://dev.rmarchiv.de'
+            && config('app.debug')===false
+            && trim((string)@file_get_contents(base_path('.git/HEAD')))==='ref: refs/heads/dev';
+        self::require(($ci||$dev) && $inventory['objects']===0
+            && $inventory['engines']===['InnoDB'=>count($inventory['tables'])-2,'MyISAM'=>2]
+            && count($inventory['tables'])>2 && ($ci||count($inventory['tables'])===92));
+        $state=[];
+        foreach ($db->select("SELECT TABLE_NAME AS name, ENGINE AS engine, UPDATE_TIME AS updated_at FROM information_schema.TABLES WHERE TABLE_SCHEMA=? AND TABLE_TYPE='BASE TABLE' AND ENGINE<>'InnoDB' ORDER BY TABLE_NAME",[$db->getDatabaseName()]) as $row) {
+            self::require($row->engine==='MyISAM' && in_array($row->name,self::PRECONVERSION_TABLES,true)
+                && is_string($row->updated_at) && preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\z/',$row->updated_at)===1);
+            $state[]=['table'=>$row->name,'last_update'=>$row->updated_at,
+                'rows'=>(int)$db->table($row->name)->count()];
+        }
+        self::require(array_column($state,'table')===self::PRECONVERSION_TABLES
+            && ($ci||array_column($state,'last_update')===self::PRECONVERSION_UPDATES));
+        return $state;
+    }
+
+    /** Verification is integrity/coverage, never a consistency upgrade. */
+    private static function validatePreconversionManifest(array $m): void
+    {
+        $state=$m['nontransactional_tables']??null;
+        self::require(is_array($state) && array_is_list($state) && count($state)===2
+            && array_column($state,'table')===self::PRECONVERSION_TABLES
+            && ($m['myisam_consistency_guaranteed']??null)===false
+            && ($m['global_read_lock']??null)===false
+            && ($m['consistency_warning']??null)===self::PRECONVERSION_WARNING
+            && ($m['owner_decision']??null)==='2026-12-09T01:14:00+01:00');
+        foreach ($state as $row) {
+            self::require(is_string($row['last_update']??null)
+                && preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\z/',$row['last_update'])===1
+                && is_int($row['rows']??null) && $row['rows']>=0
+                && in_array($row['table'],$m['table_names'],true));
+        }
+    }
+
     private function schemaPin(Connection $db,array $tables): string
     {
         $ctx=hash_init('sha256');
@@ -160,7 +207,7 @@ final class DatabaseBackup
     private function dump(string $optionFile,string $database,string $output,int $timeout): void
     {
         $args=[self::binary('mariadb-dump'),'--defaults-file='.$optionFile,'--single-transaction',
-            '--skip-lock-tables','--quick','--hex-blob','--no-tablespaces','--skip-add-locks',
+            '--skip-lock-tables','--skip-lock-all-tables','--quick','--hex-blob','--no-tablespaces','--skip-add-locks',
             '--routines','--events','--triggers','--default-character-set=utf8mb4',$database];
         $proc=@proc_open($args,[0=>['file','/dev/null','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,self::childEnvironment());
         self::require(is_resource($proc));
@@ -246,10 +293,19 @@ final class DatabaseBackup
         }
     }
 
-    public function create(Connection $db,array $inventory): array
+    public function create(Connection $db,array $inventory,bool $preconversion=false): array
     {
-        self::require(self::consistent($inventory));
-        return $this->locked(function ($root) use ($db,$inventory) {
+        self::require($preconversion||self::consistent($inventory));
+        return $this->locked(function ($root) use ($db,$inventory,$preconversion) {
+            $state=null;
+            if ($preconversion) {
+                // First backup only, in the dedicated directory. Never overwrite
+                // or reuse an already published or incomplete prior bundle.
+                foreach (new \FilesystemIterator($root,\FilesystemIterator::SKIP_DOTS) as $entry) {
+                    self::require($entry->getFilename()==='.backup.lock');
+                }
+                $state=$this->preconversionState($db,$inventory);
+            }
             $started=time();
             $id='backup-'.gmdate('Ymd\THis\Z',$started).'-'.bin2hex(random_bytes(8));
             $dir=$root.'/.pending-'.$id;
@@ -262,6 +318,7 @@ final class DatabaseBackup
                     (int)config('database_backup.timeout_seconds',600)));
                 self::require($inventory===$this->inventory($db)
                     && hash_equals($pin,$this->schemaPin($db,$inventory['tables'])));
+                if ($preconversion) self::require($state===$this->preconversionState($db,$inventory));
                 self::inspectDump($out,$inventory['tables']);
                 $size=self::privateFile($out)['size'];
                 $sha=hash_file('sha256',$out);
@@ -270,7 +327,13 @@ final class DatabaseBackup
                     'completed_at'=>gmdate('Y-m-d\TH:i:s\Z'),
                     'database'=>$db->getDatabaseName(),'tables'=>count($inventory['tables']),
                     'table_names'=>$inventory['tables'],'bytes'=>$size,'sha256'=>$sha,
-                    'consistency'=>'single-transaction-innodb','schema_sha256'=>$pin];
+                    'consistency'=>$preconversion?self::PRECONVERSION:'single-transaction-innodb','schema_sha256'=>$pin];
+                if ($preconversion) {
+                    $receipt+=['owner_decision'=>'2026-12-09T01:14:00+01:00',
+                        'global_read_lock'=>false,'myisam_consistency_guaranteed'=>false,
+                        'consistency_warning'=>self::PRECONVERSION_WARNING,'nontransactional_tables'=>$state];
+                    self::validatePreconversionManifest($receipt);
+                }
                 $fp=@fopen($manifest,'xb');
                 self::require(is_resource($fp));
                 try {
@@ -300,7 +363,7 @@ final class DatabaseBackup
         self::require(self::privateFile($manifest)['size']<=65536);
         $m=json_decode((string)file_get_contents($manifest),true,512,JSON_THROW_ON_ERROR);
         self::require(is_array($m) && ($m['version']??null)===1 && ($m['id']??null)===$id
-            && ($m['consistency']??null)==='single-transaction-innodb'
+            && in_array($m['consistency']??null,['single-transaction-innodb',self::PRECONVERSION],true)
             && is_string($m['database']??null) && preg_match(self::NAME,$m['database'])===1
             && is_string($m['created_at']??null) && preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z/',$m['created_at'])===1
             && is_array($m['table_names']??null) && array_is_list($m['table_names'])
@@ -315,6 +378,8 @@ final class DatabaseBackup
         $sorted=array_values(array_unique($m['table_names']));
         sort($sorted,SORT_STRING);
         self::require($sorted===$m['table_names']);
+        if ($m['consistency']===self::PRECONVERSION) self::validatePreconversionManifest($m);
+        else self::require(!array_key_exists('nontransactional_tables',$m) && !array_key_exists('consistency_warning',$m));
         $out=$dir.'/dump.sql.gz';
         self::require(self::privateFile($out)['size']===$m['bytes'] && hash_equals($m['sha256'],(string)hash_file('sha256',$out)));
         self::inspectDump($out,$m['table_names']);
@@ -341,7 +406,7 @@ final class DatabaseBackup
             && $this->inventory($target)===['tables'=>[],'engines'=>[],'objects'=>0]);
         $this->locked(function ($root) use ($id,$source,$target) {
             $m=$this->verifyAt($root,$id);
-            self::require($m['database']===$source->getDatabaseName());
+            self::require($m['database']===$source->getDatabaseName() && $m['consistency']==='single-transaction-innodb');
             self::withOptions($target->getConfig(),function ($optionFile) use ($root,$id,$target) {
                 $proc=@proc_open([self::binary('mariadb'),'--defaults-file='.$optionFile,
                     '--binary-mode','--default-character-set=utf8mb4',$target->getDatabaseName()],

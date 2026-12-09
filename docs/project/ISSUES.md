@@ -679,3 +679,6 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 - #755: Marcel accepts all three container recreations and new DB image 10731763b027. Technical acceptance PASS, closure pending full CI 48181100318 success. Future digest pin operator note in tools/dev-backup/README.md, not implemented.
 - #752 step (b): fresh DEV preflight confirms 90 InnoDB/2 MyISAM and no direct global RELOAD for existing app account. Real execution BLOCKED pending authorized locking identity and bounded isolated-tested lock mode. No live lock, grant, backup or migration.
+
+- #755 CLOSED/DONE: owner decision and CI 48181100318, 48182344295 verified 4/4 success, live acceptance documented.
+- #752 step (b): Marcel 2026-12-09 01:14 CET approves first DEV pre-conversion single-transaction backup without FTWRL on static-MyISAM assumption only. Explicit narrow exception code and isolated tests, remote CI pending; no actual DEV backup yet. No grant/revoke or new account. Conversion and normal backup remain subsequent steps.
