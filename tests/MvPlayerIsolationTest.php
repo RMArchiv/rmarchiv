@@ -107,6 +107,63 @@ final class MvPlayerIsolationTest extends TestCase
         $this->postJson($base.'/saves',[],$new)->assertOk();
     }
 
+    public function test_launch_cannot_follow_replaced_or_changed_archive_at_same_path(): void
+    {
+        [$user, , $game] = $this->fixture();
+        config(['player.mv_runtime_enabled'=>true,'player.mv_runtime_ingress_verified'=>true,'session.driver'=>'database',
+            'library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true,'playtime.mv_tracking_enabled'=>true]);
+        $path='/playermv/'.$game['file'].'/play';
+        $base='/mv-player/'.$game['file'];
+        $launch=$this->actingAs($user)->withSession(['_token'=>'fixture-csrf-token'])->get($path)->assertOk();
+        $this->withCookie(config('session.cookie'),$launch->getCookie(config('session.cookie'))->getValue())->withCredentials();
+        $ticket=$launch->viewData('ticket');
+        $headers=['X-MV-Ticket'=>$ticket,'X-MV-Bridge'=>$launch->viewData('bridge')];
+        $this->postJson($base.'/resource',['member'=>'index.html'],$headers)->assertOk()->assertSee('Synthetic MV frame');
+        $this->postJson($base.'/saves',[],$headers)->assertOk();
+        $disk=Storage::disk('local');
+        $archive='games/mv-isolation.zip';
+        // Retain the original inode, then install a different regular ZIP at
+        // exactly the same canonical filename. No real archive is touched.
+        $this->assertTrue($disk->move($archive,'games/mv-isolation-old.zip'));
+        $zip=new ZipArchive();
+        $this->assertTrue($zip->open($disk->path($archive),ZipArchive::CREATE|ZipArchive::OVERWRITE));
+        $this->assertTrue($zip->addFromString('www/index.html','<p>Replacement synthetic archive</p>'));
+        $this->assertTrue($zip->close());
+        $this->postJson($base.'/resource',['member'=>'index.html'],$headers)->assertNotFound();
+        $this->postJson($base.'/saves',[],$headers)->assertNotFound();
+        $this->postJson($base.'/saves/1',['global'=>'{}','save'=>'fixture'],$headers)->assertNotFound();
+        $this->postJson('/playtime/data/mv/'.$game['file'].'/start',[
+            'game_id'=>$game['game'],'gamefile_id'=>$game['file'],
+            'session_key'=>'00000000-0000-4000-8000-000000000001','generation'=>0,
+        ],$headers)->assertNotFound();
+        $this->assertDatabaseCount('games_savegames',0);
+        $this->assertDatabaseCount('play_sessions',0);
+        $fresh=$this->get($path)->assertOk();
+        $this->withCookie(config('session.cookie'),$fresh->getCookie(config('session.cookie'))->getValue())->withCredentials();
+        $new=['X-MV-Ticket'=>$fresh->viewData('ticket'),'X-MV-Bridge'=>$fresh->viewData('bridge')];
+        $this->postJson($base.'/resource',['member'=>'index.html'],$new)->assertOk()->assertSee('Replacement synthetic archive');
+        $this->postJson($base.'/saves',[],$new)->assertOk();
+        // Changes to the observed metadata on the same inode also revoke
+        // the launch, independently of the unchanged DB filename/index.
+        clearstatcache(true,$disk->path($archive));
+        $this->assertTrue(touch($disk->path($archive),filemtime($disk->path($archive))+60));
+        $this->postJson($base.'/resource',['member'=>'index.html'],$new)->assertNotFound();
+        $this->postJson($base.'/saves',[],$new)->assertNotFound();
+        $latest=$this->get($path)->assertOk();
+        $this->withCookie(config('session.cookie'),$latest->getCookie(config('session.cookie'))->getValue())->withCredentials();
+        $latestHeaders=['X-MV-Ticket'=>$latest->viewData('ticket'),'X-MV-Bridge'=>$latest->viewData('bridge')];
+        $this->postJson($base.'/resource',['member'=>'index.html'],$latestHeaders)->assertOk();
+        $key='mv-player:'.hash('sha256',$latest->viewData('ticket'));
+        $record=\Illuminate\Support\Facades\Cache::get($key);
+        unset($record['archive_snapshot']);
+        \Illuminate\Support\Facades\Cache::put($key,$record,now()->addHour());
+        $this->postJson($base.'/resource',['member'=>'index.html'],$latestHeaders)->assertNotFound();
+        $this->assertTrue($disk->delete($archive));
+        $this->getJson($path)->assertNotFound();
+        $this->assertDatabaseCount('games_savegames',0);
+        $this->assertDatabaseCount('play_sessions',0);
+    }
+
     public function test_retained_cache_record_cannot_extend_launch_deadline(): void
     {
         [$user, , $game] = $this->fixture();

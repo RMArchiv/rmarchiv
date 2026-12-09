@@ -43,10 +43,17 @@ final class MvPlayerSession
         abort_unless((int)$index->gamefile_id === (int)$file->id,404);
         $root = self::rootIdentity($index);
         abort_unless(hash_equals($root,self::rootIdentity(self::index($file))),404);
+        // Pin the canonical original before checking its entry point. Do not
+        // issue a launch if the archive changes during this read.
+        $fixity = app(ArchiveFixity::class);
+        $snapshot = $fixity->snapshot($file);
+        abort_unless(is_string($snapshot),404);
+        app(PlayerArchive::class)->member($file->filename, $index->value.'index.html');
+        abort_unless($fixity->snapshotMatches($file,$snapshot),404);
         $ticket = bin2hex(random_bytes(32));
         $bridge = bin2hex(random_bytes(32));
         $record = ['user' => $user->id, 'file' => $file->id, 'bridge' => $bridge, 'session' => $sessionId, 'archive' => hash('sha256', $file->filename ?? ''),
-            'generation' => app(PlaytimeGeneration::class)->current($user), 'scope' => $scope, 'root' => $root];
+            'generation' => app(PlaytimeGeneration::class)->current($user), 'scope' => $scope, 'root' => $root, 'archive_snapshot' => $snapshot];
         // Read-only, single archive capability; never a website/session credential.
         $expires = now();
         $expires->setTimestamp($expires->timestamp + 7200);
@@ -82,6 +89,8 @@ final class MvPlayerSession
                 && ($record['probe_until'] ?? null) === (int) config('player.mv_dev_qa_probe_until'),404);
         }
         abort_unless(is_string($record['archive'] ?? null) && hash_equals($record['archive'], hash('sha256', $file->filename ?? '')), 404);
+        abort_unless(is_string($record['archive_snapshot'] ?? null)
+            && app(ArchiveFixity::class)->snapshotMatches($file,$record['archive_snapshot']),404);
         $index = self::index($file);
         abort_unless(is_string($record['root'] ?? null)
             && hash_equals($record['root'],self::rootIdentity($index)),404);
@@ -95,11 +104,11 @@ final class MvPlayerSession
         return $record['generation'];
     }
 
-    /** Return the already authorized root, never resolve the index a second time. */
+    /** Return the authorized root and archive identity for the post-read check. */
     public function authorizeResource(Request $request, string $fileId): array
     {
-        [$file, , $root] = $this->authenticatedLaunch($request, $fileId);
-        return [$file, $root];
+        [$file, $record, $root] = $this->authenticatedLaunch($request, $fileId);
+        return [$file, $root, $record['archive_snapshot']];
     }
 
     private function authenticatedLaunch(Request $request, string $fileId, ?string $closeTicket=null, ?string $closeBridge=null): array

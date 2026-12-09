@@ -73,7 +73,8 @@ final class ArchiveFixity
         return $snapshot!=='' && $this->snapshot($file)===$snapshot;
     }
 
-    private function snapshot(GamesFile $file): ?string
+    /** Internal canonical filesystem identity, not a byte-level fixity receipt. */
+    public function snapshot(GamesFile $file): ?string
     {
         try {
             clearstatcache(true);

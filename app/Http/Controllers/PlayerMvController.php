@@ -9,6 +9,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\GamesFile;
+use App\Services\ArchiveFixity;
 use App\Services\MvPlayerSession;
 use App\Services\PlayerArchive;
 use Illuminate\Http\Request;
@@ -28,8 +29,7 @@ class PlayerMvController extends Controller
             ], 503)->header('Cache-Control', 'private, no-store');
         }
         $index = MvPlayerSession::index($gamefile);
-        // Confirm the entry point exists before issuing a capability.
-        app(PlayerArchive::class)->member($gamefile->filename, $index->value.'index.html');
+        // Session creation checks the entry point within the archive identity pin.
         $session = app(MvPlayerSession::class)->create($request->user(), $gamefile, $request->session()->getId(), $index);
 
         // Separate message correlation from both server-side launch credentials.
@@ -65,7 +65,7 @@ class PlayerMvController extends Controller
         \Debugbar::disable();
         abort_unless($request->query() === [] && $request->isJson()
             && strlen($request->getContent()) <= 16384, 404);
-        [$file, $root] = app(MvPlayerSession::class)->authorizeResource($request, $gamefileid);
+        [$file, $root, $snapshot] = app(MvPlayerSession::class)->authorizeResource($request, $gamefileid);
         $input = $request->json()->all();
         abort_unless(array_keys($input) === ['member'] && is_string($input['member']), 404);
         $member = $input['member'];
@@ -81,6 +81,8 @@ class PlayerMvController extends Controller
         };
         abort_if($type === null, 404);
         $content = $this->read($file, $member, $root);
+        // Never return bytes if the observed archive identity changed during the read.
+        abort_unless(app(ArchiveFixity::class)->snapshotMatches($file,$snapshot),404);
         return response($content, 200, [
             'Content-Type' => 'application/octet-stream',
             'X-MV-Resource-Type' => $type,
