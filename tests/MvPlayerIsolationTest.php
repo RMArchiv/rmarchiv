@@ -107,6 +107,56 @@ final class MvPlayerIsolationTest extends TestCase
         $this->postJson($base.'/saves',[],$new)->assertOk();
     }
 
+    public function test_retained_cache_record_cannot_extend_launch_deadline(): void
+    {
+        [$user, , $game] = $this->fixture();
+        config(['player.mv_runtime_enabled'=>true,'player.mv_runtime_ingress_verified'=>true,'session.driver'=>'database']);
+        config(['library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true,'playtime.mv_tracking_enabled'=>true]);
+        $this->travelTo(now()->startOfSecond());
+        $path='/playermv/'.$game['file'].'/play';
+        $base='/mv-player/'.$game['file'];
+        $launch=$this->actingAs($user)->withSession(['_token'=>'fixture-csrf-token'])->get($path)->assertOk();
+        $session=$launch->getCookie(config('session.cookie'))->getValue();
+        $this->withCookie(config('session.cookie'),$session)->withCredentials();
+        $ticket=$launch->viewData('ticket');
+        $headers=['X-MV-Ticket'=>$ticket,'X-MV-Bridge'=>$launch->viewData('bridge')];
+        $key='mv-player:'.hash('sha256',$ticket);
+        $record=\Illuminate\Support\Facades\Cache::get($key);
+        $this->assertIsArray($record);
+        $this->assertSame(now()->timestamp+7200,$record['expires_at']);
+        $this->postJson($base.'/resource',['member'=>'index.html'],$headers)->assertOk();
+        // Keep the original record beyond its permitted lifetime deliberately,
+        // as a synthetic cache retention or restoration regression.
+        \Illuminate\Support\Facades\Cache::put($key,$record,now()->addHours(4));
+        $this->travelTo(now()->setTimestamp($record['expires_at']-1));
+        $this->sessionFor($user,$session);
+        $this->postJson($base.'/resource',['member'=>'index.html'],$headers)->assertOk();
+        $this->postJson($base.'/saves',[],$headers)->assertOk();
+        $this->travel(1)->seconds();
+        $this->sessionFor($user,$session);
+        $this->assertTrue(\Illuminate\Support\Facades\Cache::has($key));
+        $this->postJson($base.'/resource',['member'=>'index.html'],$headers)->assertNotFound();
+        $this->postJson($base.'/saves',[],$headers)->assertNotFound();
+        $this->postJson($base.'/saves/1',['global'=>'{}','save'=>'fixture'],$headers)->assertNotFound();
+        $this->postJson('/playtime/data/mv/'.$game['file'].'/start',[
+            'game_id'=>$game['game'],'gamefile_id'=>$game['file'],
+            'session_key'=>'00000000-0000-4000-8000-000000000001','generation'=>0,
+        ],$headers)->assertNotFound();
+        $this->assertDatabaseCount('games_savegames',0);
+        $this->assertDatabaseCount('play_sessions',0);
+        // Even a still-live cache entry from before this deployment cannot
+        // supply an implicit deadline.
+        unset($record['expires_at']);
+        \Illuminate\Support\Facades\Cache::put($key,$record,now()->addHours(2));
+        $this->postJson($base.'/resource',['member'=>'index.html'],$headers)->assertNotFound();
+        $fresh=$this->get($path)->assertOk();
+        $this->withCookie(config('session.cookie'),$fresh->getCookie(config('session.cookie'))->getValue())->withCredentials();
+        $new=['X-MV-Ticket'=>$fresh->viewData('ticket'),'X-MV-Bridge'=>$fresh->viewData('bridge')];
+        $this->postJson($base.'/resource',['member'=>'index.html'],$new)->assertOk();
+        $this->postJson($base.'/saves',[],$new)->assertOk();
+        $this->travelBack();
+    }
+
     public function test_runtime_is_disabled_by_default_and_legacy_download_is_inert(): void
     {
         [$user, , $game] = $this->fixture();
@@ -181,6 +231,8 @@ final class MvPlayerIsolationTest extends TestCase
         $this->get('https://rmarchiv.de'.$path)->assertStatus(503);
         $this->get($origin.'/playermv/'.$normal['file'].'/play')->assertStatus(503);
         $launch=$this->get($origin.$path)->assertOk()->assertSee('mv-frame')->assertDontSee('data-mv-playtime',false);
+        $record=\Illuminate\Support\Facades\Cache::get('mv-player:'.hash('sha256',$launch->viewData('ticket')));
+        $this->assertSame((int)config('player.mv_dev_qa_probe_until'),$record['expires_at']);
         $this->withCookie(config('session.cookie'),$launch->getCookie(config('session.cookie'))->getValue())->withCredentials();
         $headers=['X-MV-Ticket'=>$launch->viewData('ticket'),'X-MV-Bridge'=>$launch->viewData('bridge')];
         $this->postJson($resource,['member'=>'index.html'],$headers)->assertOk();
