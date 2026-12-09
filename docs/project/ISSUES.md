@@ -685,3 +685,6 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 - #752 step (b) DONE for owner exception: CI 48194856140 4/4 and actual DEV backup/verify both pass; receipt in STATUS.md. No transactional MyISAM guarantee.
 - [#756](https://github.com/RMArchiv/rmarchiv/issues/756) — step (c) forward-only exact two-table conversion, reviewed live size/index/write paths, isolated migration test and receipt guard prepared. CI and actual DEV conversion pending.
+
+- #756 CLOSED: CI 48198247417 4/4, actual DEV conversion batch 105, 92/92 InnoDB, counts and internal hashes unchanged. #752 (c)/(d) DONE, normal backup and verify receipt in STATUS; (e) blocked on actual isolated restore proof.
+- #757 TODO: resources review/comment parity, P07-03, after #752/#751/#465, applicable P06-05 and P03-04/05 contracts. Roadmap/phase edit with next code commit.
