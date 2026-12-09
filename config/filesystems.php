@@ -104,6 +104,12 @@ return [
             'throw' => true,
         ],
 
+        'historical_media_policy' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/historical-media-policy'),
+            'visibility' => 'private',
+        ],
+
         'local' => [
             'driver'     => 'local',
             'root'       => storage_path('app/public'),

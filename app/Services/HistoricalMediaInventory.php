@@ -69,6 +69,18 @@ final class HistoricalMediaInventory
 
     public function report(int $limit = self::MAX_ROWS, bool $checkFiles = false): array
     {
+        return $this->scan($limit,$checkFiles,false)['report'];
+    }
+
+    /** Internal review only. Never serialize the returned candidate keys or row identities. */
+    public function bindingReview(int $limit = self::MAX_ROWS): array
+    {
+        $scan=$this->scan($limit,true,true);
+        return app(HistoricalMediaReview::class)->review($scan['report'],$scan['candidates'],$scan['deadline']);
+    }
+
+    private function scan(int $limit, bool $checkFiles, bool $review): array
+    {
         if ($limit<1 || $limit>self::MAX_ROWS) throw new \InvalidArgumentException('Invalid scan limit.');
         $contexts=[]; $names=[]; $rows=0; $bytes=0; $complete=true;
         // Bound memory, transferred text and runtime. A partial scan is never
@@ -83,6 +95,7 @@ final class HistoricalMediaInventory
             if (!$complete) continue;
             $query=DB::table($table)->select('id');
             if ($label==='revisions') {
+                if ($review) $query->addSelect('revisionable_type','revisionable_id');
                 // Never read arbitrary revision values (e.g. account fields).
                 $query->whereIn('revisionable_type', [
                     Game::class,News::class,UserList::class,Comment::class,
@@ -126,6 +139,15 @@ final class HistoricalMediaInventory
                     if ($label!=='revisions') {
                         $names[$name]['non_revision_contexts']=($names[$name]['non_revision_contexts']??0)|$bit;
                         $names[$name]['non_revision_rows']=($names[$name]['non_revision_rows']??0)+1;
+                        if ($review && $names[$name]['non_revision_rows']===1) {
+                            $names[$name]['source']=[$label,(int)$row->id];
+                        }
+                    } elseif ($review) {
+                        $parent=[(string)$row->revisionable_type,(int)$row->revisionable_id];
+                        if (isset($names[$name]['revision_parent']) && $names[$name]['revision_parent']!==$parent) {
+                            $names[$name]['revision_conflict']=true;
+                        }
+                        $names[$name]['revision_parent']=$parent;
                     }
                     $stats[$class.'_refs']++;
                 }
@@ -173,6 +195,6 @@ final class HistoricalMediaInventory
                 ? app(HistoricalMediaFiles::class)->reconcile($fileClasses,$deadline)
                 : ['complete'=>false,'reason'=>'reference-scan-incomplete'];
         }
-        return $report;
+        return ['report'=>$report,'candidates'=>$review?$names:[],'deadline'=>$deadline];
     }
 }

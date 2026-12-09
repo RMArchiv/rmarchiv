@@ -26,6 +26,13 @@ final class StoredContentController extends Controller
 
     public function attachment(string $filename)
     {
+        try {
+            $readable=app(\App\Services\HistoricalMediaBindings::class)->readable($filename,\Auth::user());
+        } catch (\Throwable) {
+            // A missing/unreadable policy registry cannot make private URLs public.
+            return response('',503,self::HEADERS);
+        }
+        abort_unless($readable,404);
         $path = app(ArchiveDownload::class)->path('attachments/'.$filename, 'attachments');
         return $this->image($path);
     }
