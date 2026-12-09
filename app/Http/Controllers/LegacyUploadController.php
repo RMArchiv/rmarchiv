@@ -166,6 +166,9 @@ class LegacyUploadController extends Controller
                 return $this->invalid('Conflicting upload part.');
             }
             if ($disk->exists($root.'/metadata.json') && $disk->exists($root.'/payload')) {
+                // A completed retry must prove that this exact part was
+                // accepted. Never silently acknowledge an unpinned part.
+                abort_unless($disk->exists($digestPath),503,'Legacy upload storage requires review.');
                 return $this->uploadResponse(json_decode($disk->get($root.'/metadata.json'), true, flags: JSON_THROW_ON_ERROR));
             }
             // An interrupted finalization may have left a payload plus parts.

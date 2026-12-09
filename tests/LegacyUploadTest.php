@@ -96,6 +96,15 @@ final class LegacyUploadTest extends TestCase
         $send(2, 'ghi')->assertOk()->assertJsonPath('type', 'upload')->assertJsonPath('uuid', $id);
         $this->assertSame('abcdefghi', Storage::disk('legacy_uploads')->get('users/'.$user->id.'/'.$id.'/payload'));
         $send(2, 'xxx')->assertUnprocessable();
+        // Missing accepted-part receipt must not make an arbitrary retry
+        // succeed against an already published payload.
+        $disk=Storage::disk('legacy_uploads');
+        $root='users/'.$user->id.'/'.$id;
+        $disk->delete($root.'/hashes/2');
+        $send(2, 'xxx')->assertStatus(503);
+        $send(2, 'ghi')->assertStatus(503);
+        $this->assertSame('abcdefghi',$disk->get($root.'/payload'));
+        $disk->assertMissing($root.'/hashes/2');
         $this->deleteJson('/gameupload/delete/'.$id)->assertOk();
     }
 

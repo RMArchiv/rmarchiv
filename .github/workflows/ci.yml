@@ -453,6 +453,12 @@ jobs:
             node "$RUNNER_TEMP/rm-browser/dev-theme-persistence-browser.cjs" --ci-isolated "$locale"
           done
           node "$RUNNER_TEMP/rm-browser/browser-session-ci.cjs"
+          php -l scripts/ci-legacy-upload-fixture.php
+          node --check scripts/ci-legacy-upload-browser.cjs
+          cp scripts/ci-legacy-upload-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          php scripts/ci-legacy-upload-fixture.php setup
+          node "$RUNNER_TEMP/rm-browser/ci-legacy-upload-browser.cjs"
+          php scripts/ci-legacy-upload-fixture.php cleanup
           cp scripts/ci-duplicate-review-browser.cjs scripts/dev-duplicate-review-browser.cjs "$RUNNER_TEMP/rm-browser/"
           php scripts/ci-duplicate-fixture.php setup
           node "$RUNNER_TEMP/rm-browser/ci-duplicate-review-browser.cjs" "$RUNNER_TEMP/rm-duplicate-fixture.json"
