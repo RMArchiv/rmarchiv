@@ -73,18 +73,27 @@ final class ForumAccessPolicyTest extends TestCase
         $this->get($url)->assertRedirect(url($url.'?page=1'));
         $this->get($url.'?page=1')->assertOk()->assertSee('rm-forum-post', false)
             ->assertDontSee('href="#thread-reply"', false)
+            ->assertDontSee('quote-post-button', false)
             ->assertDontSee('data-rmarchiv-editor', false);
         $this->actingAs($other)->get($url.'?page=1')->assertOk()
             ->assertSee('href="#thread-reply"', false)->assertSee('for="msg"', false)
+            ->assertSee('quote-post-button', false)->assertSee('aria-controls="thread-reply"',false)
+            ->assertSee('data-forum-quote-status', false)->assertSee('aria-live="polite"',false)
             ->assertSee('data-rmarchiv-editor', false);
         $this->postJson($url, ['catid' => $b['cat'], 'msg' => 'Wrong category'])->assertNotFound();
-        $this->post($url, ['catid' => $a['cat'], 'msg' => 'Reply'])->assertRedirect();
+        $quoted = "**Existing draft**\n\n> **Writer wrote:**\n>\n> Original\n>\n> > Historical quote\n\nReply";
+        $this->post($url, ['catid' => $a['cat'], 'msg' => $quoted])->assertRedirect();
         $reply = DB::table('board_posts')->where('user_id', $other->id)->first();
         $this->assertSame($a['cat'], (int) $reply->cat_id);
+        $this->assertSame($quoted,$reply->content_md);
+        $rendered=$this->get($url.'?page=1')->assertOk()->assertSee('<strong>Existing draft</strong>',false)
+            ->assertSee('Historical quote')->assertSee('Writer wrote:');
+        $this->assertGreaterThanOrEqual(2,substr_count($rendered->getContent(),'<blockquote class="blockquote">'));
         $this->postJson($url.'/edit/'.$reply->id, ['thread_id' => $a['thread'], 'post_id' => $reply->id, 'msg' => 'Edited', 'title' => 'Hijacked'])->assertForbidden();
         $this->assertDatabaseHas('board_threads', ['id' => $a['thread'], 'title' => 'Topic']);
         DB::table('board_threads')->where('id', $a['thread'])->update(['closed' => 1]);
         $this->get($url.'?page=1')->assertOk()->assertDontSee('href="#thread-reply"', false)
+            ->assertDontSee('quote-post-button', false)->assertDontSee('data-forum-quote-status',false)
             ->assertDontSee('data-rmarchiv-editor', false);
         $this->postJson($url, ['catid' => $a['cat'], 'msg' => 'Closed reply'])->assertForbidden();
         $this->assertDatabaseMissing('board_posts', ['content_md' => 'Closed reply']);

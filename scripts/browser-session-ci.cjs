@@ -631,6 +631,43 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await pollForm.locator('#answer1').fill('Second');
         await Promise.all([permissionPage.waitForURL(/\/board\/thread\/\d+\?page=/),pollForm.locator('button[type=submit]').click()]);
         assert.ok((await permissionPage.locator('main').innerText()).includes('CI synthetic poll'));
+        const quoteButton=permissionPage.locator('button.quote-post-button').first();
+        const replyTextarea=permissionPage.locator('#thread-reply textarea');
+        const quoteStatus=permissionPage.locator('[data-forum-quote-status]');
+        const editorAsset=/\/build\/assets\/ckeditorSetup-[^/]+\.js$/;
+        // Real native fallback without CKEditor, but with shared JS enabled.
+        await permissionContext.route(editorAsset,r=>r.abort());
+        await permissionPage.reload({waitUntil:'domcontentloaded'});
+        await replyTextarea.fill('CI native unsent draft');
+        await quoteButton.focus();
+        await permissionPage.keyboard.press('Enter');
+        assert.ok((await replyTextarea.inputValue()).startsWith('CI native unsent draft\n\n> **'));
+        assert.ok((await replyTextarea.inputValue()).includes('> Synthetic poll topic'));
+        assert.ok(await replyTextarea.evaluate(e=>document.activeElement===e&&e.selectionStart===e.value.length));
+        assert.equal(await quoteStatus.innerText(),await quoteStatus.getAttribute('data-quote-success'));
+        await permissionContext.unroute(editorAsset);
+        await permissionPage.reload({waitUntil:'domcontentloaded'});
+        await permissionPage.waitForFunction(()=>document.querySelector('#thread-reply textarea')?.dataset.editorInitialized==='ready');
+        await permissionPage.evaluate(()=>window.rmarchivEditors.msg.setData('**CI preserved draft**'));
+        await quoteButton.focus();
+        await permissionPage.keyboard.press('Enter');
+        await permissionPage.locator('#thread-reply .ck-content blockquote').waitFor();
+        assert.ok((await permissionPage.locator('#thread-reply .ck-content blockquote').innerText()).includes('Synthetic poll topic'));
+        assert.equal(await permissionPage.locator('#thread-reply .ck-content > p strong').first().innerText(),'CI preserved draft');
+        assert.ok(await permissionPage.evaluate(()=>document.activeElement?.classList.contains('ck-content')));
+        assert.equal(await quoteStatus.innerText(),await quoteStatus.getAttribute('data-quote-success'));
+        assert.ok((await replyTextarea.inputValue()).includes('> Synthetic poll topic'));
+        await permissionLayout();
+        const [quoteResponse]=await Promise.all([
+            permissionPage.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/board/thread/'+threadId),
+            permissionPage.locator('#thread-reply button#submit').click(),
+        ]);
+        assert.equal(quoteResponse.status(),302);
+        const savedQuote=permissionPage.locator('.board-post-content blockquote').filter({hasText:'Synthetic poll topic'});
+        await savedQuote.waitFor();
+        assert.ok(await permissionPage.locator('.board-post-content strong').filter({hasText:'CI preserved draft'}).count());
+        assert.ok((await permissionPage.locator('main').innerText()).includes('CI synthetic poll'));
+        console.log('Isolated Markdown quote insertion, native fallback, focus, responsive layout and submitted reply passed.');
         await permissionContext.close();
         console.log('Isolated forum category creation, ordering, confirmed empty-category deletion and poll creation passed.');
         console.log('Isolated role and permission creation, assignment, confirmed removal and responsive management passed.');

@@ -820,3 +820,5 @@ Local isolated HistoricalMediaBackupTest, HistoricalMediaBindingsTest, Historica
 | P07-05.01a | [#767](https://github.com/RMArchiv/rmarchiv/issues/767) | [#463](https://github.com/RMArchiv/rmarchiv/issues/463) | Serialize API v3 thread creation against confirmed empty-category deletion |
 
 #463 reopened for the newly found relationship race, previous browser acceptance retained. See STATUS.md for actual state.
+
+| P07-05.02 | [#768](https://github.com/RMArchiv/rmarchiv/issues/768) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Markdown-Zitatworkflow mit zugänglicher Eingabe und nativer Rückfalloption |

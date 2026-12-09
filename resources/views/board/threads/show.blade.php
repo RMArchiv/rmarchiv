@@ -213,10 +213,13 @@
                                                                 <button
                                                                     type="button"
                                                                     class="btn btn-sm btn-outline-primary quote-post-button"
+                                                                    data-quote-attribution="{{ __('forum_quote.attribution', ['author' => ':author']) }}"
                                                                     data-quote-user="{{ $user->name }}"
                                                                     data-quote-content="{{ base64_encode($post->content_md ?? strip_tags($post->content_html)) }}"
+                                                                    aria-controls="thread-reply"
+                                                                    hidden
                                                                 >
-                                                                    {{ __('design.reply') }}
+                                                                    {{ __('forum_quote.action') }}
                                                                 </button>
                                                             @endif
                                                         </div>
@@ -233,67 +236,6 @@
                 </div>
             </div>
         </div>
-        @if(Auth::check())
-            <script>
-                window.addEventListener('load', function () {
-                    function decodeQuoteContent(encoded) {
-                        const bytes = Uint8Array.from(atob(encoded), function (character) {
-                            return character.charCodeAt(0);
-                        });
-
-                        return new TextDecoder().decode(bytes);
-                    }
-
-                    function escapeHtml(value) {
-                        return value
-                            .replace(/&/g, '&amp;')
-                            .replace(/</g, '&lt;')
-                            .replace(/>/g, '&gt;')
-                            .replace(/"/g, '&quot;')
-                            .replace(/'/g, '&#039;');
-                    }
-
-                    function createQuote(user, content) {
-                        const normalizedContent = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-                        const quotedLines = normalizedContent
-                            .replace(/\r\n/g, '\n')
-                            .replace(/\r/g, '\n')
-                            .split('\n')
-                            .map(function (line) {
-                                return '> ' + line;
-                            })
-                            .join('\n');
-
-                        return {
-                            markdown: '> **' + user + ' schrieb:**\n' + quotedLines + '\n\n',
-                            html: '<blockquote><p><strong>' + escapeHtml(user) + ' schrieb:</strong></p><p>' + escapeHtml(normalizedContent).replace(/\n/g, '<br>') + '</p></blockquote><p>&nbsp;</p>'
-                        };
-                    }
-
-                    document.querySelectorAll('.quote-post-button').forEach(function (button) {
-                        button.addEventListener('click', function () {
-                            const quote = createQuote(
-                                button.dataset.quoteUser,
-                                decodeQuoteContent(button.dataset.quoteContent)
-                            );
-                            const textarea = document.getElementById('msg');
-                            const editor = window.rmarchivEditors && window.rmarchivEditors.msg;
-                            const currentValue = editor ? editor.getData() : (textarea ? textarea.value : '');
-                            const fallbackValue = textarea ? textarea.value : '';
-
-                            if (editor) {
-                                editor.setData((currentValue.trim() !== '' ? currentValue + '<p>&nbsp;</p>' : '') + quote.html);
-                            }
-
-                            if (textarea) {
-                                textarea.value = (fallbackValue.trim() !== '' ? fallbackValue + '\n\n' : '') + quote.markdown;
-                                textarea.closest('form').scrollIntoView({behavior: 'smooth', block: 'start'});
-                            }
-                        });
-                    });
-                });
-            </script>
-        @endif
         <div class="row" id="thread-reply">
             <div class="col-md-12 mb-3">
                 @if(Auth::check())
@@ -310,6 +252,9 @@
                                     <x-common.form-errors />
                                     <label class="form-label" for="msg">{{ __('app.message') }}</label>
                                     @include('_partials.markdown_editor')
+                                    <p class="form-text" data-forum-quote-status role="status" aria-live="polite"
+                                        data-quote-success="{{ __('forum_quote.inserted') }}"
+                                        data-quote-failure="{{ __('forum_quote.failed') }}"></p>
                                     <div><a href='#'>{{ trans('app.markdown_is_usable_here') }}</a></div>
                                 </div>
                                 <div class='foot'>

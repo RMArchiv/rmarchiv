@@ -50,7 +50,7 @@ foreach (['create-games', 'admin-user', 'create-game-comments', 'create-faq', 'c
 $permissionsOwner = \Tests\Support\ArchiveFixtures::account('ci-permissions-owner', 'owner');
 $ownerRole = \DB::table('user_roles')->where('name','owner')->value('id');
 \DB::table('user_permission_role')->insertOrIgnore(['role_id'=>$ownerRole,'permission_id'=>\DB::table('user_permissions')->where('name','admin-user')->value('id')]);
-foreach(['admin-board','create-threads'] as $name){
+foreach(['admin-board','create-threads','create-posts'] as $name){
     $id=\DB::table('user_permissions')->where('name',$name)->value('id') ?: \DB::table('user_permissions')->insertGetId(['name'=>$name]);
     \DB::table('user_permission_role')->insertOrIgnore(['role_id'=>$ownerRole,'permission_id'=>$id]);
 }
@@ -63,7 +63,7 @@ $logoPermission = \DB::table('user_permissions')->where('name','admin-games')->v
     ?: \DB::table('user_permissions')->insertGetId(['name'=>'admin-games']);
 \DB::table('user_permission_role')->insertOrIgnore(['role_id'=>$logoRole,'permission_id'=>$logoPermission]);
 // Synthetic reward definitions for real contribution POSTs in this isolated browser.
-foreach (['shoutbox', 'resource-add', 'logo-add', 'logo-vote'] as $reason) {
+foreach (['shoutbox', 'resource-add', 'logo-add', 'logo-vote', 'post-add'] as $reason) {
     \DB::table('obyx')->insert(['value'=>1, 'reason'=>$reason, 'reason_visible'=>'CI synthetic reward']);
 }
 \DB::table('developer')->insert([
