@@ -24,10 +24,23 @@ class BoardController extends Controller
 {
     public function index()
     {
-        $cats = BoardCat::with('last_user:id,name')->withCount('posts')->orderBy('order')->get();
+        $cats = BoardCat::with('last_user:id,name')->withCount('posts')
+            ->orderBy('order')->orderBy('id')->get();
+
+        // Preserve the historic sections without assuming that their rows still
+        // exist. Every additional category belongs to the catch-all section.
+        $sections = $cats->groupBy(static function (BoardCat $cat): string {
+            return match ((int) $cat->id) {
+                1 => 'organization',
+                2, 3, 4, 5, 6 => 'maker',
+                7, 8 => 'community',
+                default => 'other',
+            };
+        });
 
         return view('board.index', [
             'cats' => $cats,
+            'sections' => $sections,
         ]);
     }
 

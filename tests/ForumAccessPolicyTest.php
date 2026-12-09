@@ -40,6 +40,80 @@ final class ForumAccessPolicyTest extends TestCase
         return compact('cat', 'thread', 'post');
     }
 
+    public function test_forum_overview_only_lists_real_categories_once_in_stable_section_order(): void
+    {
+        $owner = ArchiveFixtures::account('forum-overview-owner', 'writer');
+        $moderator = ArchiveFixtures::account('forum-overview-mod', 'moderator');
+        $this->grant('moderator', 'admin-board');
+        $stamp = '2020-01-01 10:00:00';
+        foreach ([
+            [2, 9, 'Legacy maker later'],
+            [4, 1, 'Legacy maker first'],
+            [8, 2, 'Legacy community'],
+            [90, 4, 'Extra category later'],
+            [91, 1, 'Extra category <first>'],
+            [92, 1, 'Extra category tie'],
+        ] as [$id, $order, $title]) {
+            DB::table('board_cats')->insert([
+                'id' => $id, 'order' => $order, 'title' => $title, 'desc' => 'Synthetic fixture',
+                'last_user_id' => $owner->id, 'last_created_at' => $stamp, 'created_at' => $stamp,
+            ]);
+        }
+        $thread = DB::table('board_threads')->insertGetId([
+            'cat_id' => 90, 'user_id' => $owner->id, 'title' => 'Preserved topic',
+            'closed' => 0, 'pinned' => 0, 'last_user_id' => $owner->id,
+            'last_created_at' => $stamp, 'created_at' => $stamp,
+        ]);
+        DB::table('board_posts')->insert([
+            'cat_id' => 90, 'thread_id' => $thread, 'user_id' => $owner->id,
+            'content_md' => 'Preserved', 'content_html' => '<p>Preserved</p>', 'created_at' => $stamp,
+        ]);
+        $assertOverview = function ($response): void {
+            $response->assertOk()
+                ->assertDontSee('href="'.url('/board/cat/0').'"', false)
+                ->assertDontSee('id="forum-section-organization"', false)
+                ->assertSee('Extra category &lt;first&gt;', false)
+                ->assertSeeInOrder([
+                    'data-forum-overview-category="4"', 'data-forum-overview-category="2"',
+                    'data-forum-overview-category="8"', 'data-forum-overview-category="91"',
+                    'data-forum-overview-category="92"', 'data-forum-overview-category="90"',
+                ], false)
+                ->assertViewHas('sections', fn ($sections) =>
+                    $sections->get('other')->pluck('id')->map(fn ($id) => (int) $id)->all() === [91, 92, 90]);
+            foreach ([2, 4, 8, 90, 91, 92] as $id) {
+                $this->assertSame(1, substr_count($response->getContent(), 'data-forum-overview-category="'.$id.'"'));
+                $response->assertSee('href="'.url('/board/cat/'.$id).'"', false);
+            }
+            $response->assertViewHas('cats', fn ($cats) => (int) $cats->find(90)->posts_count === 1);
+        };
+        $assertOverview($this->get('/board'));
+        $assertOverview($this->actingAs($owner)->get('/board'));
+        $this->get('/board/cat/91')->assertOk();
+        $this->actingAs($moderator)->post('/board/create', [
+            'name' => 'New visible synthetic category', 'desc' => 'Fixture',
+        ])->assertRedirect();
+        $new = DB::table('board_cats')->where('title', 'New visible synthetic category')->value('id');
+        $this->assertGreaterThan(92, $new);
+        $this->get('/board')->assertOk()->assertSee('data-forum-overview-category="'.$new.'"', false);
+        $this->delete('/board/cat/'.$new, ['confirm' => '1'])->assertRedirect();
+        $this->get('/board')->assertOk()
+            ->assertDontSee('data-forum-overview-category="'.$new.'"', false)
+            ->assertSee('data-forum-overview-category="90"', false)
+            ->assertDontSee('href="'.url('/board/cat/0').'"', false);
+        $this->get('/board/cat/'.$new)->assertNotFound();
+        $this->assertDatabaseHas('board_posts', ['thread_id' => $thread, 'content_md' => 'Preserved']);
+    }
+
+    public function test_empty_forum_overview_has_no_placeholder_category_links(): void
+    {
+        $this->assertDatabaseCount('board_cats', 0);
+        $this->get('/board')->assertOk()
+            ->assertSee(__('forum_overview.empty'))
+            ->assertSee('data-state="empty"', false)
+            ->assertDontSee('data-forum-overview-category=', false)
+            ->assertDontSee('href="'.url('/board/cat/0').'"', false);
+    }
+
     public function test_post_ownership_and_thread_scope(): void
     {
         $owner = ArchiveFixtures::account('forum-owner', 'writer');

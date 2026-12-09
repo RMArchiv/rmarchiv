@@ -601,6 +601,33 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await Promise.all([permissionPage.waitForNavigation({waitUntil:'domcontentloaded'}),categoryForm.locator('button[type=submit]').click()]);
         const createdCategory=permissionPage.locator('[data-forum-category]').filter({hasText:'CI created category'});
         assert.equal(await createdCategory.count(),1);
+        // Public overview must include newly created categories outside historical IDs 1–8.
+        const newCategoryUrl=await createdCategory.locator('h3 a').getAttribute('href');
+        const newCategoryId=Number(new URL(newCategoryUrl,origin).pathname.split('/').pop());
+        assert.ok(newCategoryId>90);
+        const overviewGuest=await newContext();
+        try {
+            const overviewPage=await overviewGuest.newPage();
+            assert.equal((await overviewPage.goto(origin+'/board',{waitUntil:'domcontentloaded'})).status(),200);
+            const newRow=overviewPage.locator('[data-forum-overview-category="'+newCategoryId+'"]');
+            assert.equal(await newRow.count(),1);
+            assert.ok(await newRow.locator('h3 a').isVisible());
+            assert.equal(await newRow.locator('[data-forum-post-count]').getAttribute('data-forum-post-count'),'0');
+            assert.equal(await overviewPage.locator('[data-forum-overview-category="90"]').count(),1);
+            assert.equal(await overviewPage.locator('main a[href$="/board/cat/0"]').count(),0);
+            for(const width of [320,390,768,1024,1440]){
+                await overviewPage.setViewportSize({width,height:900});
+                for(const theme of ['classic','modern']){
+                    await overviewPage.locator('#rm-theme-footer').selectOption(theme);
+                    await overviewPage.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
+                    assert.ok(await newRow.isVisible());
+                    assert.ok(await overviewPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                }
+            }
+            await newRow.locator('h3 a').focus();
+            await Promise.all([overviewPage.waitForURL(u=>u.pathname==='/board/cat/'+newCategoryId),overviewPage.keyboard.press('Enter')]);
+            assert.ok((await overviewPage.locator('main h1').innerText()).includes('CI created category'));
+        } finally { await overviewGuest.close(); }
         const initialOrder=Number(await createdCategory.locator('[data-category-order]').innerText());
         await Promise.all([permissionPage.waitForNavigation({waitUntil:'domcontentloaded'}),createdCategory.locator('form[action$="/up"] button').click()]);
         assert.equal(Number(await createdCategory.locator('[data-category-order]').innerText()),initialOrder+1);
@@ -617,6 +644,16 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await Promise.all([permissionPage.waitForNavigation({waitUntil:'domcontentloaded'}),categoryDelete.locator('button[type=submit]').click()]);
         assert.equal(await createdCategory.count(),0);
         assert.equal(await occupiedCategory.count(),1);
+        const deletedOverview=await newContext();
+        try {
+            const overviewPage=await deletedOverview.newPage();
+            assert.equal((await overviewPage.goto(origin+'/board',{waitUntil:'domcontentloaded'})).status(),200);
+            assert.equal(await overviewPage.locator('[data-forum-overview-category="'+newCategoryId+'"]').count(),0);
+            assert.equal(await overviewPage.locator('[data-forum-overview-category="90"]').count(),1);
+            assert.equal(await overviewPage.locator('main a[href$="/board/cat/0"]').count(),0);
+            assert.equal((await overviewPage.goto(newCategoryUrl,{waitUntil:'domcontentloaded'})).status(),404);
+        } finally { await deletedOverview.close(); }
+        console.log('Isolated public forum overview displays new categories, removes deleted categories and preserves occupied categories across responsive layouts.');
         const pollCategory=permissionPage.locator('[data-forum-category] h3 a').filter({hasText:'CI poll category'});
         await pollCategory.click();
         await permissionPage.waitForURL(/\/board\/cat\/\d+/);

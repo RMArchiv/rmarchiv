@@ -54,7 +54,7 @@ foreach(['admin-board','create-threads','create-posts'] as $name){
     $id=\DB::table('user_permissions')->where('name',$name)->value('id') ?: \DB::table('user_permissions')->insertGetId(['name'=>$name]);
     \DB::table('user_permission_role')->insertOrIgnore(['role_id'=>$ownerRole,'permission_id'=>$id]);
 }
-$forumCat=\DB::table('board_cats')->insertGetId(['order'=>1,'title'=>'CI poll category','desc'=>'Synthetic category','last_user_id'=>$permissionsOwner->id,'last_created_at'=>now(),'created_at'=>now()]);
+$forumCat=\DB::table('board_cats')->insertGetId(['id'=>90,'order'=>1,'title'=>'CI poll category','desc'=>'Synthetic category','last_user_id'=>$permissionsOwner->id,'last_created_at'=>now(),'created_at'=>now()]);
 $forumThread=\DB::table('board_threads')->insertGetId(['cat_id'=>$forumCat,'user_id'=>$permissionsOwner->id,'title'=>'CI poll topic','closed'=>0,'pinned'=>0,'last_user_id'=>$permissionsOwner->id,'last_created_at'=>now(),'created_at'=>now()]);
 \DB::table('board_posts')->insert(['cat_id'=>$forumCat,'thread_id'=>$forumThread,'user_id'=>$permissionsOwner->id,'content_md'=>'Synthetic poll topic','content_html'=>'<p>Synthetic poll topic</p>','created_at'=>now()]);
 $logoAdmin = \Tests\Support\ArchiveFixtures::account('ci-logo-admin', 'ci-logo-admin');

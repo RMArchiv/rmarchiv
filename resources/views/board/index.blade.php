@@ -5,47 +5,21 @@
         <x-common.page-heading :title="__('app.board_overview')" :eyebrow="__('home.archive')" icon="fa-comments">
             {!! Breadcrumbs::render('forums') !!}
         </x-common.page-heading>
-        <div class="row">
-            <div class="col-md-12 mb-3">
-                <div class="card">
-                    <div class="card-header">
-                        Organisatorisches
-                    </div>
-                    <ul class="list-group">
-                        @include('board._partials.overview_cat_row', ['cats' => $cats, 'id' => 1])
+        @if($cats->isEmpty())
+            <x-common.state state="empty" :title="__('forum_overview.empty')" />
+        @endif
+        @foreach(['organization', 'maker', 'community', 'other'] as $section)
+            @if($sections->has($section))
+                <section class="card mb-3" aria-labelledby="forum-section-{{ $section }}">
+                    <h2 class="card-header h5 mb-0" id="forum-section-{{ $section }}">{{ __('forum_overview.'.$section) }}</h2>
+                    <ul class="list-group list-group-flush">
+                        @foreach($sections->get($section) as $cat)
+                            @include('board._partials.overview_cat_row', ['cat' => $cat])
+                        @endforeach
                     </ul>
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
-                <div class="card">
-                    <div class="card-header">
-                        RPG Maker
-                    </div>
-                    <ul class="list-group">
-                        @include('board._partials.overview_cat_row', ['cats' => $cats, 'id' => 4])
-                        @include('board._partials.overview_cat_row', ['cats' => $cats, 'id' => 5])
-                        @include('board._partials.overview_cat_row', ['cats' => $cats, 'id' => 2])
-                        @include('board._partials.overview_cat_row', ['cats' => $cats, 'id' => 3])
-                        @include('board._partials.overview_cat_row', ['cats' => $cats, 'id' => 6])
-                    </ul>
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-12 mb-3">
-                <div class="card">
-                    <div class="card-header">
-                        Community
-                    </div>
-                    <ul class="list-group">
-                        @include('board._partials.overview_cat_row', ['cats' => $cats, 'id' => 7])
-                        @include('board._partials.overview_cat_row', ['cats' => $cats, 'id' => 8])
-                    </ul>
-                </div>
-            </div>
-        </div>
+                </section>
+            @endif
+        @endforeach
 
         <div class="row">
             <div class="col-md-12 mb-3">

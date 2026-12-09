@@ -822,3 +822,5 @@ Local isolated HistoricalMediaBackupTest, HistoricalMediaBindingsTest, Historica
 #463 reopened for the newly found relationship race, previous browser acceptance retained. See STATUS.md for actual state.
 
 | P07-05.02 | [#768](https://github.com/RMArchiv/rmarchiv/issues/768) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Markdown-Zitatworkflow mit zugänglicher Eingabe und nativer Rückfalloption |
+
+| P07-05.03 | [#769](https://github.com/RMArchiv/rmarchiv/issues/769) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Vollständige öffentliche Kategorienübersicht ohne verwaiste Links |
