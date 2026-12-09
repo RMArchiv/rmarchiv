@@ -188,7 +188,7 @@ final class DatabaseBackup
         }
     }
 
-    private function schemaPin(Connection $db,array $tables): string
+    public function schemaPin(Connection $db,array $tables): string
     {
         $ctx=hash_init('sha256');
         foreach ($tables as $table) {

@@ -682,3 +682,6 @@ CI 47574913379 (`dddfcdec`) Versuche 1/2: PHPUnit/RAR PASS, bestehender Savegame
 
 - #755 CLOSED/DONE: owner decision and CI 48181100318, 48182344295 verified 4/4 success, live acceptance documented.
 - #752 step (b): Marcel 2026-12-09 01:14 CET approves first DEV pre-conversion single-transaction backup without FTWRL on static-MyISAM assumption only. Explicit narrow exception code and isolated tests, remote CI pending; no actual DEV backup yet. No grant/revoke or new account. Conversion and normal backup remain subsequent steps.
+
+- #752 step (b) DONE for owner exception: CI 48194856140 4/4 and actual DEV backup/verify both pass; receipt in STATUS.md. No transactional MyISAM guarantee.
+- [#756](https://github.com/RMArchiv/rmarchiv/issues/756) — step (c) forward-only exact two-table conversion, reviewed live size/index/write paths, isolated migration test and receipt guard prepared. CI and actual DEV conversion pending.

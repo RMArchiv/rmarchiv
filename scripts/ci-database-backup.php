@@ -66,8 +66,8 @@ try {
     $stage='explicit first pre-conversion exception';
     backupCheck(Artisan::call('db:backup',['--preconversion-myisam'=>true])===1);
     foreach (['player_file_gamefile_rel','player_file_hashes'] as $table) {
-        $source->statement('CREATE TABLE '.$table.' (id INT PRIMARY KEY) ENGINE=MyISAM');
-        $source->table($table)->insert(['id'=>1]);
+        $source->statement('CREATE TABLE '.$table.' (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, label VARCHAR(384) NOT NULL, payload VARBINARY(1024) NOT NULL, KEY legacy_prefix (label(191))) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci');
+        $source->table($table)->insert(['id'=>1,'label'=>'synthetic','payload'=>$bytes]);
     }
     backupCheck(Artisan::call('db:backup')===1);
     backupCheck(Artisan::call('db:backup',['--preconversion-myisam'=>true])===0);
@@ -91,8 +91,28 @@ try {
     backupCheck(file_put_contents($exceptionManifest,$originalManifest)!==false);
     backupCheck(Artisan::call('db:backup',['--verify'=>$exceptionId,'--restore-check'=>true])===1);
     backupCheck(Artisan::call('db:backup',['--verify'=>$exceptionId])===0);
-    foreach (['player_file_gamefile_rel','player_file_hashes'] as $table) $source->statement('DROP TABLE '.$table);
     echo "Explicit first pre-conversion backup, warning preserved on verify, repeat and false consistency claim refused PASS.\n";
+    $stage='versioned legacy engine conversion';
+    $migration=require dirname(__DIR__).'/database/migrations/2026_12_09_003800_convert_legacy_player_tables_to_innodb.php';
+    ob_start();
+    try {$migration->up();} finally {$conversionOutput=ob_get_clean();}
+    $conversion=json_decode(trim($conversionOutput),true,512,JSON_THROW_ON_ERROR);
+    backupCheck($conversion['state']==='converted'
+        && $service->inventory($source)['engines']===['InnoDB'=>5]);
+    foreach (['player_file_gamefile_rel','player_file_hashes'] as $table) {
+        $r=$conversion['tables'][$table];
+        backupCheck($r['before_rows']===1 && $r['after_rows']===1 && $r['btree_indexes']===2
+            && $r['columns_indexes_content_unchanged']===true
+            && hash_equals($bytes,$source->table($table)->where('id',1)->value('payload')));
+    }
+    $source->beginTransaction();
+    try {
+        $source->table('player_file_hashes')->insert(['id'=>2,'label'=>'rollback','payload'=>$bytes]);
+    } finally {$source->rollBack();}
+    backupCheck($source->table('player_file_hashes')->count()===1);
+    backupCheck(app(\App\Services\PlayerInnoDBConversion::class)->run($source)===['state'=>'already-innodb']);
+    foreach (['player_file_gamefile_rel','player_file_hashes'] as $table) $source->statement('DROP TABLE '.$table);
+    echo "Versioned MyISAM conversion, exact rows, columns, prefix indexes, binary content and InnoDB rollback PASS.\n";
     $stage='actual dump and manifest';
     backupCheck(Artisan::call('db:backup')===0);
     $m=json_decode(trim(Artisan::output()),true,512,JSON_THROW_ON_ERROR);
