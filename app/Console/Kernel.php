@@ -80,6 +80,12 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
+        // Explicit dedicated DEV worker mode. Invalid context fails closed,
+        // never falls through to the ordinary maintenance schedule.
+        if (getenv(\App\Support\DevStagedRetentionSchedule::FLAG) !== false) {
+            \App\Support\DevStagedRetentionSchedule::register($schedule);
+            return;
+        }
         // The default web container is not a supported fixity worker.
         if (config('preservation.fixity_recurring_enabled') === true
             && config('preservation.fixity_enabled') === true

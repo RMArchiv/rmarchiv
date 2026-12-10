@@ -52,13 +52,20 @@ class BoardController extends Controller
         abort_if($term !== '' && mb_strlen($term) < 2, 422);
         abort_unless($scope === null || (is_string($scope)
             && preg_match('/\A[1-9][0-9]{0,9}\z/', $scope) && (int) $scope <= 4294967295), 422);
+        $gameId = $request->query('game_id');
+        abort_unless($gameId === null || (is_string($gameId)
+            && preg_match('/\A[1-9][0-9]{0,9}\z/', $gameId) && (int) $gameId <= 4294967295), 422);
+        abort_if($gameId !== null && ($term !== '' || $scope !== null), 422);
         $cat = $scope === null ? null : BoardCat::findOrFail((int) $scope);
+        $referenceGame = $gameId === null ? null : \App\Models\Game::visibleTo(\Auth::user())->findOrFail((int) $gameId);
         $category = 'forum';
         $fuzzy = false;
-        $results = $term === '' ? null : \App\Support\ArchiveSearch::categoryQuery(
-            $category, $term, \Auth::user(), $fuzzy, $cat ? (int) $cat->id : null
-        )->paginate(25)->appends(array_filter(['term' => $term, 'category_id' => $scope], fn ($v) => $v !== null));
-        return response()->view('board.search', compact('category', 'cat', 'term', 'results', 'fuzzy'))
+        $searchTerm = $referenceGame ? ':'.$referenceGame->id.':' : $term;
+        $params = $referenceGame ? ['game_id' => $gameId] : array_filter(['term' => $term, 'category_id' => $scope], fn ($v) => $v !== null);
+        $results = $searchTerm === '' ? null : \App\Support\ArchiveSearch::categoryQuery(
+            $category, $searchTerm, \Auth::user(), $fuzzy, $cat ? (int) $cat->id : null, $referenceGame !== null
+        )->paginate(25)->appends($params);
+        return response()->view('board.search', compact('category', 'cat', 'term', 'results', 'fuzzy', 'referenceGame'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')
             ->header('Referrer-Policy', 'no-referrer');
     }

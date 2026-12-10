@@ -80,7 +80,7 @@ final class ArchiveSearch
         return $candidate->where(fn ($q) => $match($q, $pattern));
     }
 
-    public static function categoryQuery(string $category, string $term, ?User $viewer, ?bool &$fuzzy = null, ?int $forumCategory = null): Builder
+    public static function categoryQuery(string $category, string $term, ?User $viewer, ?bool &$fuzzy = null, ?int $forumCategory = null, bool $forumBodyOnly = false): Builder
     {
         $fuzzy = false;
         $term = GameSearch::term($term);
@@ -137,6 +137,12 @@ final class ArchiveSearch
                     ->selectRaw('LOCATE(?, board_threads.title) > 0 AS title_match', [$term])
                     ->when($forumCategory !== null, fn ($q) => $q->where('board_threads.cat_id', $forumCategory))
                     ->whereExists(clone $posts);
+                if ($forumBodyOnly) {
+                    // Existing :ID: references in stored post text, not titles
+                    // or fuzzy results. No claim of an editorial association.
+                    $query->whereExists(clone $matching)->orderBy('board_threads.title')->orderBy('board_threads.id');
+                    break;
+                }
                 $query = self::fallback(
                     (clone $query)->where(fn ($q) => $q->whereRaw('LOCATE(?, board_threads.title) > 0',[$term])
                         ->orWhereExists(clone $matching)),

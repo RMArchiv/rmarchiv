@@ -752,6 +752,27 @@ const sessionName = '__Host-rmarchiv-dev-session';
             await Promise.all([forumPage.waitForURL(previewUrl),forumPage.keyboard.press('Enter')]);
             assert.ok((await forumPage.locator('main h1').innerText()).includes('Synthetic Public Game'));
             console.log('Isolated historical inline game card visibility, responsive layout and keyboard navigation passed.');
+            const referenceLink=forumPage.locator('[data-game-forum-references]');
+            const referenceUrl=await referenceLink.getAttribute('href');
+            await referenceLink.focus();
+            await Promise.all([forumPage.waitForURL(referenceUrl),forumPage.keyboard.press('Enter')]);
+            await forumPage.locator('[data-forum-game-reference]').waitFor({state:'visible'});
+            const referenceHit=forumPage.locator('[data-forum-search-hit]');
+            assert.equal(await referenceHit.count(),1);
+            assert.equal(new URL(await referenceHit.getAttribute('href'),origin).searchParams.get('post'),firstId);
+            for(const width of [320,390,768,1024,1440]){
+                await forumPage.setViewportSize({width,height:900});
+                for(const theme of ['classic','modern']){
+                    await forumPage.locator('#rm-theme-footer').selectOption(theme);
+                    await forumPage.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
+                    assert.ok(await referenceHit.isVisible());
+                    assert.ok(await forumPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                }
+            }
+            await referenceHit.focus();
+            await Promise.all([forumPage.waitForURL(u=>u.searchParams.get('page')==='1'&&u.hash==='#c'+firstId),forumPage.keyboard.press('Enter')]);
+            await forumPage.locator('#c'+firstId).waitFor({state:'visible'});
+            console.log('Isolated reciprocal game forum reference navigation passed.');
             await forumPage.goto(origin+'/board/cat/90',{waitUntil:'domcontentloaded'});
             const forumSearch=forumPage.locator('[data-forum-search]');
             assert.equal(await forumSearch.locator('[name=category_id]').inputValue(),'90');

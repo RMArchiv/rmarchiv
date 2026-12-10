@@ -186,6 +186,7 @@
                         <div class="card mt-4">
                             <h2 class="card-header h5 mb-0" id="rm-discussion-heading">{{ __('app.comments') }}</h2>
                             <div class="card-body">
+                                <p><a class="btn btn-outline-primary" data-game-forum-references href="{{ route('board.search', ['game_id' => $game->id]) }}">{{ __('forum_game_reference.link') }}</a></p>
                                 @forelse($gameReviews['discussion'] as $comment)
                                     <x-games.discussion-entry :game="$game" :comment="$comment" />
                                 @empty

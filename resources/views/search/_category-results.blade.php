@@ -4,7 +4,7 @@
             $href = match($category) {
                 'developers' => route('developer.show.sorted',[$result->id]),
                 'resources' => route('resources.show',[$result->type,$result->cat,$result->id]),
-                'forum' => !$result->title_match && $result->matched_post_id
+                'forum' => (!empty($referenceGame) || !$result->title_match) && $result->matched_post_id
                     ? \App\Models\BoardPost::permalink($result->id, $result->matched_post_id)
                     : route('board.thread.show',[$result->id]),
             };
