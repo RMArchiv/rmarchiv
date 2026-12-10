@@ -48,8 +48,8 @@ final class ArchiveLifecycle
     public function available(GamesFile $file): bool
     {
         try {
-            $path = $this->archive->path($file->filename, 'games');
-            return is_readable($path) && filesize($path) > 0;
+            $this->archive->availableGamePath($file->filename);
+            return true;
         } catch (HttpExceptionInterface $e) {
             if ($e->getStatusCode() === 404) {
                 return false;

@@ -66,6 +66,9 @@ final class GameReleaseOverviewTest extends TestCase
         $this->head('/games/download/'.$winner.'/'.time())->assertOk();
         $this->get('/games/download/'.$winner.'/'.time())->assertOk()->assertDownload();
         $this->head('/games/download/'.$missing.'/'.time())->assertNotFound();
+        $this->head('/games/download/'.$zero.'/'.time())->assertNotFound();
+        $this->get('/games/download/'.$zero.'/'.time())->assertNotFound();
+        $this->assertDatabaseHas('games_files',['id'=>$zero,'downloadcount'=>0]);
         $this->head('/games/download/'.$forbidden.'/'.time())->assertForbidden();
         $this->head('/games/download/'.$withdrawn.'/'.time())->assertNotFound();
         $this->assertDatabaseHas('games_files',['id'=>$winner,'downloadcount'=>1]);

@@ -37,7 +37,7 @@ class GameFileController extends Controller
         if (!ctype_digit((string) $ts) || (int) $ts > time() || time() - (int) $ts > 1800) {
             return \Redirect::action([GameController::class, 'show'], ['game' => $game->id]);
         }
-        $path = app(\App\Services\ArchiveDownload::class)->path($file->filename, 'games');
+        $path = app(\App\Services\ArchiveDownload::class)->availableGamePath($file->filename);
         $parts = [
             '{title}' => $game->title,
             '{subtitle}' => $game->subtitle,
@@ -52,6 +52,7 @@ class GameFileController extends Controller
         $name = strtr($template, $parts);
         $name = preg_replace('/[\x00-\x1f\x7f\/\\\\%]/u', '_', $name) ?: $file->id.'.'.$file->extension;
         $response = response()->download($path, $name, ['Cache-Control' => 'private, no-store']);
+        $response->setPrivate();
         if ($request->isMethod('get')) {
             \DB::transaction(function () use ($file, $request) {
                 \DB::table('games_files')->where('id', $file->id)->increment('downloadcount');
@@ -77,7 +78,7 @@ class GameFileController extends Controller
         abort_unless($allowed, 404);
         $path = app(\App\Services\ArchiveDownload::class)->path('games_hashed/'.substr($hash, 0, 2).'/'.$hash, 'games_hashed');
 
-        return response()->download($path, $hash, ['Content-Type' => 'application/octet-stream', 'Cache-Control' => 'private, no-store']);
+        return response()->download($path, $hash, ['Content-Type' => 'application/octet-stream', 'Cache-Control' => 'private, no-store'])->setPrivate();
     }
 
     /** Backup service: explicit machine identity, never arbitrary client paths. */

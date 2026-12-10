@@ -22,6 +22,16 @@ final class ArchiveDownload
         return $this->resolve($relative, $folder, $diskName, false);
     }
 
+    /** A public game archive must contain readable bytes, as in the release overview. */
+    public function availableGamePath(?string $relative): string
+    {
+        $path = $this->path($relative, 'games');
+        clearstatcache(true, $path);
+        $size = @filesize($path);
+        abort_unless(is_readable($path) && is_int($size) && $size > 0, 404);
+        return $path;
+    }
+
     /** Missing regular files in an existing canonical directory may use a safe placeholder. */
     public function pathOrMissing(?string $relative, string $folder, string $diskName = 'local'): ?string
     {

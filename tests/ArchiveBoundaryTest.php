@@ -101,15 +101,17 @@ final class ArchiveBoundaryTest extends TestCase
         $this->assertFalse($backup->baseResponse->headers->hasCacheControlDirective('public'));
         $this->assertDatabaseHas('games_files', ['id' => $file, 'downloadcount' => 0]);
         $url = '/games/download/'.$file.'/'.time();
-        $this->get('/games/download/'.$file.'/'.(time() - 1801))->assertRedirect('/games/'.$game['game']);
+        $this->get('/games/download/'.$file.'/'.(time() - 1801))->assertRedirect('/games/'.$game['game'])
+            ->assertHeader('Cache-Control','no-store, private')->assertHeader('Referrer-Policy','no-referrer');
         $this->get('/games/download/'.$file.'/'.(time() + 60))->assertRedirect('/games/'.$game['game']);
         $this->assertDatabaseHas('games_files', ['id' => $file, 'downloadcount' => 0]);
-        $this->head($url)->assertOk();
+        $this->head($url)->assertOk()->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('Last-Modified');
         $this->assertDatabaseHas('games_files', ['id' => $file, 'downloadcount' => 0]);
-        $this->get($url)->assertOk();
+        $this->get($url)->assertOk()->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('Last-Modified');
         $this->assertDatabaseHas('games_files', ['id' => $file, 'downloadcount' => 1]);
         DB::table('games_files')->where('id', $file)->update(['forbidden' => 1]);
-        $this->getJson($url)->assertForbidden();
+        $this->getJson($url)->assertForbidden()->assertHeader('Cache-Control','no-store, private')
+            ->assertHeader('X-Content-Type-Options','nosniff')->assertHeaderMissing('ETag');
         $this->postJson($route, ['id' => $file], $headers)->assertForbidden();
         DB::table('games_files')->where('id', $file)->update(['forbidden' => 0]);
         DB::table('games')->where('id', $game['game'])->update(['is_banned' => 1]);
@@ -137,10 +139,13 @@ final class ArchiveBoundaryTest extends TestCase
         $path = 'games_hashed/'.substr($hash, 0, 2).'/'.$hash;
         Storage::disk('local')->put($path, 'synthetic content');
         $url = '/easyrpg/download/'.$hash;
-        $this->getJson($url)->assertNotFound();
+        $this->getJson($url)->assertNotFound()->assertHeader('Cache-Control','no-store, private');
         $id = DB::table('player_file_hashes')->insertGetId(['filehash' => $hash, 'supported' => 1, 'description' => 'Fixture']);
         DB::table('player_file_gamefile_rel')->insert(['gamefile_id' => $game['file'], 'file_hash_id' => $id, 'orig_filename' => 'fixture']);
-        $this->get($url)->assertOk()->assertDownload($hash);
+        $this->get($url)->assertOk()->assertDownload($hash)->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('Last-Modified')
+            ->assertHeader('X-Content-Type-Options','nosniff')->assertHeader('Referrer-Policy','no-referrer');
+        $this->get($url,['Range'=>'bytes=0-3'])->assertStatus(206)->assertHeader('Content-Range','bytes 0-3/17')
+            ->assertHeader('Cache-Control','no-store, private');
         DB::table('games_files')->where('id', $game['file'])->update(['forbidden' => 1]);
         $this->getJson($url)->assertNotFound();
         DB::table('games_files')->where('id', $game['file'])->update(['forbidden' => 0, 'deleted_at' => now()]);

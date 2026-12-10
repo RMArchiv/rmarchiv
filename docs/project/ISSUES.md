@@ -881,3 +881,5 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 | P03-04 | [#796](https://github.com/RMArchiv/rmarchiv/issues/796) | [#407](https://github.com/RMArchiv/rmarchiv/issues/407) | Echter Galerie-Originalabruf ohne irreführenden Platzhalter |
 
 | P03-04 | [#797](https://github.com/RMArchiv/rmarchiv/issues/797) | [#407](https://github.com/RMArchiv/rmarchiv/issues/407) | Legacy-Player-Mindestmetadaten und verständlicher Fallback |
+
+| P03-04 | [#798](https://github.com/RMArchiv/rmarchiv/issues/798) | [#407](https://github.com/RMArchiv/rmarchiv/issues/407), [#394](https://github.com/RMArchiv/rmarchiv/issues/394) | Einheitliche Download-Verfügbarkeit und private Antwort-Header |

@@ -144,3 +144,7 @@ Gallery trigger, original button and no-JS links opt in to strict=1 on the exist
 ### Legacy player action prerequisites (P03-04 / #797)
 
 GameReleaseOverview preserves the existing maker-2 first-file candidate and available/visible file requirement. Only ZIP metadata with exactly one canonical LDB and LMT index row in the same validated relative directory retains the unverified legacy attempt; otherwise a localized unavailable hint replaces the link. At most three root rows read, no archive-member read or compatibility inference. No new maker/file eligibility, player route or policy change. Downloads remain independent. Metadata can still be stale; actual playability requires separate runtime acceptance.
+
+### Game archive download response contract (P03-04 / #798)
+
+ArchiveDownload::availableGamePath shares canonical regular readable nonempty game archive resolution with ArchiveLifecycle::available and the ordinary timestamped download. Reject empty/missing/unreadable content before counter/log changes. Guest game and legacy hash download responses explicitly set private and share MediaResponseHeaders for all outcomes including redirects and errors; no-store, nosniff, no-referrer, no ETag/Last-Modified. Ordinary Range and HEAD semantics, authorization, filename and legacy timestamp unchanged. Hash byte availability and machine backup contract otherwise unchanged. No claim of integrity or runtime compatibility, no cache/proxy reconfiguration.
