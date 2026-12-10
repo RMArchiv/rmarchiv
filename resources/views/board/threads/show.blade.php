@@ -158,6 +158,7 @@
                                                     <div class="board-post-content">
                                                         {!! \App\Helpers\InlineBoxHelper::renderMarkdown($post->content_md, $post->content_html) !!}
                                                     </div>
+                                                    @include('board._partials.reaction')
                                                     @if(Auth::check())
                                                         <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
                                                             @include('reports._partials.report-button', [

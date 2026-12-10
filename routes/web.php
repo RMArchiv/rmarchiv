@@ -253,6 +253,9 @@ Route::get('board/thread/{threadid}/edit/{postid}', 'BoardController@post_edit')
 Route::post('board/thread/{threadid}/edit/{postid}', 'BoardController@post_update')->name('board.post.update')->middleware('permission:create-posts');
 Route::get('board/thread/{threadid}', 'BoardController@show_thread')->name('board.thread.show');
 Route::post('board/thread/{threadid}', 'BoardController@store_post')->name('board.post.store')->middleware('permission:create-posts');
+Route::post('board/thread/{threadid}/reaction/{postid}', 'BoardController@react')
+    ->where(['threadid' => '[1-9][0-9]{0,9}', 'postid' => '[1-9][0-9]{0,9}'])
+    ->middleware(['auth', 'throttle:60,1,forum-reaction'])->name('board.post.reaction');
 Route::post('board/thread/{id}/switchclosestate/{state}', 'BoardController@thread_close_switch')->name('board.thread.switch.close')->middleware('permission:mod-threads');
 Route::post('board/thread/{id}/move', 'BoardController@thread_move')->name('board.thread.move')->middleware('permission:mod-threads');
 Route::get('board/thread/{threadid}/vote/create', 'BoardController@create_vote')->name('board.vote.create')->middleware('permission:create-threads');

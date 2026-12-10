@@ -1020,6 +1020,58 @@ const sessionName = '__Host-rmarchiv-dev-session';
                     assert.equal(await modPage.locator('.rm-forum-topic a').filter({hasText:'CI moderation topic'}).count(),1);
                 } finally {await nativeMod.close();}
                 console.log('Isolated native thread moderation keyboard close reopen move and role isolation passed.');
+                const reactionReader=await loginReader('ci-forum-reaction-reader@example.invalid');
+                await a.goto(origin+modPath+'?page=1',{waitUntil:'domcontentloaded'});
+                const reactionId=await a.locator('[data-forum-reaction]').first().getAttribute('data-forum-reaction');
+                const reactionSelector='[data-forum-reaction="'+reactionId+'"]';
+                const state=async (page,total,own)=>{
+                    const row=page.locator(reactionSelector);
+                    await page.waitForFunction(({selector,total,own})=>{
+                        const row=document.querySelector(selector);
+                        return row?.querySelector('[data-reaction-count]')?.dataset.reactionCount===String(total)
+                            && (own===null ? !row.querySelector('button') : row.querySelector('button')?.getAttribute('aria-pressed')===String(own));
+                    },{selector:reactionSelector,total,own});
+                    return row;
+                };
+                const change=async (page,total,own)=>{
+                    const button=page.locator(reactionSelector+' button');
+                    await button.focus();
+                    const [response]=await Promise.all([
+                        page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===modPath+'/reaction/'+reactionId),
+                        page.keyboard.press('Enter')
+                    ]);
+                    assert.equal(response.status(),302);
+                    await page.waitForURL(u=>u.pathname===modPath&&u.hash==='#c'+reactionId);
+                    await state(page,total,own);
+                };
+                await state(a,0,false);
+                await change(a,1,true);
+                await reactionReader.goto(origin+modPath+'?page=1',{waitUntil:'domcontentloaded'});
+                await state(reactionReader,1,false);
+                await change(reactionReader,2,true);
+                await a.reload({waitUntil:'domcontentloaded'});
+                const ownReaction=await state(a,2,true);
+                for(const width of [320,390,768,1024,1440])for(const theme of ['classic','modern']){
+                    await a.setViewportSize({width,height:900});
+                    await a.locator('#rm-theme-footer').selectOption(theme);
+                    await a.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
+                    assert.ok(await ownReaction.locator('button').isVisible());
+                    assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                }
+                await b.goto(origin+modPath+'?page=1',{waitUntil:'domcontentloaded'});
+                await state(b,2,null);
+                const nativeReaction=await browser.newContext({javaScriptEnabled:false,ignoreHTTPSErrors:true,storageState:await readContexts[0].storageState()});
+                try{
+                    await nativeReaction.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+                    const nativePage=await nativeReaction.newPage();
+                    await nativePage.goto(origin+modPath+'?page=1',{waitUntil:'domcontentloaded'});
+                    await state(nativePage,2,true);
+                    await change(nativePage,1,false);
+                } finally {await nativeReaction.close();}
+                await reactionReader.reload({waitUntil:'domcontentloaded'});
+                await state(reactionReader,1,true);
+                await change(reactionReader,0,false);
+                console.log('Isolated idempotent forum reaction navigation, two-account state, public totals and native withdrawal passed.');
             } finally {for(const ctx of readContexts) await ctx.close();}
         } finally {await permalinkContext.close();}
         console.log('Isolated multipage forum permalinks resolve exact posts and reject cross-thread IDs.');

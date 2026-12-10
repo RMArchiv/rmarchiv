@@ -174,6 +174,7 @@ final class P04Privacy
         }
         foreach (app(BackupPrivacy::class)->records($actor) as $record) yield $record;
         foreach (\App\Support\BoardUnread::records($actor) as $record) yield $record;
+        foreach (\App\Support\BoardReactions::records($actor) as $record) yield $record;
         foreach (app(PersonalLibrary::class)->export($actor,$grant) as $record) yield ['kind'=>'library']+$record;
         foreach ($this->lists($actor)->select('id','is_public','created_at','updated_at')
             ->selectRaw('CAST(title AS BINARY) AS title, CAST(desc_md AS BINARY) AS description, CAST(desc_html AS BINARY) AS description_html')

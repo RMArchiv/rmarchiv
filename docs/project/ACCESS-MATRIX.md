@@ -77,6 +77,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `board/thread/{id}/switchclosestate/{state}` | `BoardController@thread_close_switch` | web, permission:mod-threads | mod-threads; state 0/1; POST + CSRF; GET/HEAD 405 |
 | GET\|HEAD | `board/thread/{threadid}` | `BoardController@show_thread` | web | public; thread exists; read tracker only own user; empty page 404; read marker only on displayed nonempty GET page |
 | POST | `board/thread/{threadid}` | `BoardController@store_post` | web, permission:create-posts | create-posts; open thread; category relation; transaction |
+| POST | `board/thread/{threadid}/reaction/{postid}` | `BoardController@react` | web, auth, throttle | own desired helpful state; add requires reply policy, withdrawal allowed after closure; locked scoped post, CSRF |
 | GET\|HEAD | `board/thread/{threadid}/edit/{postid}` | `BoardController@post_edit` | web, permission:create-posts | create-posts + author/mod-threads; parent scope |
 | POST | `board/thread/{threadid}/edit/{postid}` | `BoardController@post_update` | web, permission:create-posts | create-posts + author/mod-threads; URL/body IDs; thread rename author/mod |
 | GET\|HEAD | `board/thread/{threadid}/vote/create` | `BoardController@create_vote` | web, permission:create-threads | create-threads + thread owner/mod; open thread; one poll |

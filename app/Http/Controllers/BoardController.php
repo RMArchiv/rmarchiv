@@ -233,6 +233,7 @@ class BoardController extends Controller
                 'votes'     => $votes,
                 'moveCategories' => $moveCategories,
                 'postUserStats' => $postUserStats,
+                'postReactions' => \App\Support\BoardReactions::forPosts($posts->getCollection(), \Auth::id()),
             ]);
         }
     }
@@ -321,6 +322,15 @@ class BoardController extends Controller
         return redirect()->action('BoardController@show_thread', [$threadid]);
     }
 
+
+    public function react(Request $request, $threadid, $postid)
+    {
+        abort_if((int) $threadid > 4294967295 || (int) $postid > 4294967295, 404);
+        $data = $request->validate(['enabled' => 'required|boolean']);
+        \App\Support\BoardReactions::replace($request->user(), (int) $threadid, (int) $postid, (bool) $data['enabled']);
+        return redirect()->to(BoardPost::permalink((int) $threadid, (int) $postid))
+            ->header('Cache-Control', 'private, no-store');
+    }
 
     public function store_post(Request $request, $threadid)
     {
