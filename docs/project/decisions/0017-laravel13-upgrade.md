@@ -1,5 +1,5 @@
 # ADR-0017 — Laravel 13 migration priority
-Status: Accepted (Owner decision 10.12.2026), DEV runtime Laravel 13.46.0 deployed; full CI green; authenticated live QA acceptance pending (tool security blocker)
+Status: Accepted and implemented on DEV (Owner manual acceptance confirmed 10.12.2026; #806 CLOSED; PROD rollout separate)
 Date: 2026-12-10
 
 Marcel requires the complete application to migrate to the newest stable Laravel version before continuing normal roadmap work. This supersedes ADR-0003's version target, not its historic acceptance or safety constraints. Previous DEV Laravel 12.74.0/PHP 8.4.27; target and current DEV stable Laravel 13.46.0 as of 10.12.2026 (released 08.12.2026), manifest ^13.0, audited lock. PHP 8.4 meets 13.x requirements. Recheck latest stable at actual resolution. #806 priority, #805 dependency/security blocker. Keep #803/#804 and other gates open.
@@ -12,5 +12,7 @@ Marcel requires the complete application to migrate to the newest stable Laravel
 - 10.12.2026 follow-up: Packagist PKSA-4hy6-m98j-dz9f now reports >=12.45.0,<12.68.0|>=13.0.0,<13.27.0. The unchanged resolver accepts 13.46.0 and PHPUnit 12.5.48, isolated install/audit/platform check pass. Preserve token-based CSRF even for same-origin Fetch Metadata (no new origin-only authorization), set persistent cache serializable_classes=false, and bind an application-owned Dingo api:routes adapter without vendor edits. See current handoff for verification and remaining acceptance.
 
 - Actual DEV cutover: CI 48605931297 green 4/4, fresh verified private backup and retained old vendor, exact audited lock installed, both DEV runtimes 13.46.0, no schema changes. Public browser acceptance 90 layouts passed. Live authenticated QA mount rejected by tool security, no bypass. See [cutover handoff](../handoffs/2026-12-10-laravel13-dev-cutover.md). #806 remains open.
+
+- Final acceptance: CI 48646617268 on 1b5dfdad independently confirmed 4/4 green. Marcel explicitly confirmed all five manual live QA criteria (login/logout, settings/messages, roles/permissions, authenticated Classic/Modern desktop/mobile, DE/EN/ES switch). Owner report, not agent-authenticated execution; prior tool security rejection respected. #805/#806 closed. #803 independent guest criterion also closed with superseding green CI and actual guest evidence. Ordinary roadmap resumed at #804; #409 gate remains open. See [final handoff](../handoffs/2026-12-10-laravel13-accepted-performance.md).
 
 Sources: https://laravel.com/php/docs/13.x/upgrade ; https://github.com/laravel/framework/releases/tag/v13.46.0 ; https://github.com/laravel/framework/security/advisories/GHSA-5wcm-3v2w-8362

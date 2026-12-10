@@ -16,10 +16,16 @@ if (!in_array($path, $paths, true)) {
     fwrite(STDERR, "Only fixed DEV guest routes are allowed.\n");
     exit(1);
 }
+$options = array_slice($argv, 2);
+if (array_diff($options, ['--explain', '--timings', '--head']) || (in_array('--head', $options, true) && $path !== '/games/2759')) {
+    fwrite(STDERR, "Invalid probe option or HEAD route.\n");
+    exit(1);
+}
+$method = in_array('--head', $options, true) ? 'HEAD' : 'GET';
 require dirname(__DIR__).'/vendor/autoload.php';
 $app = require dirname(__DIR__).'/bootstrap/app.php';
 $kernel = $app->make(Kernel::class);
-$request = Request::create('https://dev.rmarchiv.de'.$path, 'GET', [], [], [], [
+$request = Request::create('https://dev.rmarchiv.de'.$path, $method, [], [], [], [
     'HTTP_ACCEPT_LANGUAGE' => 'de',
     'HTTP_USER_AGENT' => 'RMArchiv DEV query baseline',
     'REMOTE_ADDR' => '127.0.0.1',
@@ -34,7 +40,6 @@ if (config('app.url') !== 'https://dev.rmarchiv.de'
 $count = 0;
 $sqlMs = 0.0;
 $shapes = [];
-$options = array_slice($argv, 2);
 $explain = in_array('--explain', $options, true);
 $timings = in_array('--timings', $options, true);
 $selects = [];
@@ -47,11 +52,20 @@ DB::listen(function ($query) use (&$count, &$sqlMs, &$shapes, &$selects, &$durat
     if ($timings) {
         // Fixed classes and hashes only: never print SQL text or bindings.
         $kind = match (true) {
-            preg_match('/^select count\\(\\*\\) as aggregate from `games`/i', $query->sql) === 1 => 'game-count',
+            preg_match('/^select count\\(\\*\\) as (?:aggregate|`aggregate`) from `games`/i', $query->sql) === 1 => 'game-count',
             preg_match('/^select .*? from `games`/is', $query->sql) === 1 && str_contains($query->sql, 'similarity_score') => 'related-games',
-            preg_match('/^select max\\(`views`\\) as aggregate from `games`/i', $query->sql) === 1 => 'game-views-max',
+            preg_match('/^select max\\(`views`\\) as (?:aggregate|`aggregate`) from `games`/i', $query->sql) === 1 => 'game-views-max',
             preg_match('/^select .*? from `games`/is', $query->sql) === 1 => 'game-read',
             preg_match('/^select exists\\(/i', $query->sql) === 1 => 'exists',
+            preg_match('/^select .*? from `player_indexjson`/is', $query->sql) === 1 => 'player-index',
+            preg_match('/^select .*? from `activity_log`/is', $query->sql) === 1 => 'history',
+            preg_match('/^select .*? from `comments`/is', $query->sql) === 1 => 'comments',
+            preg_match('/^select .*? from `sessions`/is', $query->sql) === 1 => 'session-read',
+            preg_match('/^(?:update|insert into) `sessions`/i', $query->sql) === 1 => 'session-write',
+            preg_match('/^update `games`/i', $query->sql) === 1 => 'game-view-write',
+            preg_match('/^select .*? from `logos`/is', $query->sql) === 1 => 'header-logo',
+            preg_match('/^select .*? from `screenshots`/is', $query->sql) === 1 => 'screenshots',
+            preg_match('/^select .*? from `games_files`/is', $query->sql) === 1 => 'game-files',
             default => 'other',
         };
         $duration[$key] ??= ['kind'=>$kind,'count'=>0,'ms'=>0.0];
@@ -71,6 +85,7 @@ $status = $response->getStatusCode();
 $expected = $path === '/games/999999999' ? 404 : 200;
 echo json_encode([
     'path' => $path,
+    'method' => $method,
     'status' => $status,
     'queries' => $count,
     'sql_ms' => round($sqlMs, 2),
