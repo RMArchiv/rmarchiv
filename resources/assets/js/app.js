@@ -26,3 +26,4 @@ import "./catalogFilterDrawer";
 import "./forumQuotes";
 
 import "./forumPermalinks";
+import "./forumDrafts";

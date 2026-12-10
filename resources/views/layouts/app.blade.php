@@ -64,7 +64,7 @@
         //-->
     </script>
 </head>
-<body>
+<body data-forum-draft-scope="{{ Auth::check() && !Auth::user()->isBanned() && request()->hasSession() ? hash('sha256', 'forum-drafts-v1:'.request()->session()->getId().':'.Auth::id()) : '' }}">
 @php
     try {
         if (!$privateLibrary) {

@@ -211,6 +211,7 @@
                                     <x-common.form-errors />
                                     <label class="form-label" for="msg">{{ __('app.message') }}</label>
                                     @include('_partials.markdown_editor')
+                                    @include('board._partials.draft_controls', ['draftKey' => 'reply:'.$thread->id])
                                     <p class="form-text" data-forum-quote-status role="status" aria-live="polite"
                                         data-quote-success="{{ __('forum_quote.inserted') }}"
                                         data-quote-failure="{{ __('forum_quote.failed') }}"></p>

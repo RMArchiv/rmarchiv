@@ -70,6 +70,7 @@
 
                                 <label for='msg'>{{ trans('app.message') }}:</label>
                                 @include('_partials.markdown_editor')
+                                @include('board._partials.draft_controls', ['draftKey' => 'topic:'.$cat->id])
                                 <div><a href='#'>{{ trans('app.markdown_is_usable_here') }}</a></div>
                             </div>
                             <div class='foot'>

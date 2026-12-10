@@ -909,3 +909,5 @@ body { font-size: var(--rm-body-size); }
 .rm-inline-game-cover { width: 100px; height: 75px; max-width: 100%; object-fit: contain; flex: 0 0 auto; }
 .rm-inline-game-text { flex: 1 1 12rem; min-width: 0; }
 .rm-inline-game a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+[data-forum-draft][hidden], [data-forum-draft-manager][hidden] { display: none !important; }

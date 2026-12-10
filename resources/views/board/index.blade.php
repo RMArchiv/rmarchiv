@@ -6,6 +6,17 @@
             {!! Breadcrumbs::render('forums') !!}
         </x-common.page-heading>
         @include('board._partials.search_form', ['searchCategory' => null, 'searchTerm' => ''])
+        @auth
+            <section hidden data-forum-draft-manager class="card card-body mb-3"
+                data-draft-cleared="{{ __('forum_draft.cleared') }}"
+                data-draft-unavailable="{{ __('forum_draft.unavailable') }}"
+                data-draft-confirm="{{ __('forum_draft.confirm_clear') }}">
+                <h2 class="h6">{{ __('forum_draft.title') }}</h2>
+                <p class="small">{{ __('forum_draft.help') }}</p>
+                <button type="button" class="btn btn-secondary align-self-start" data-draft-clear-all>{{ __('forum_draft.clear_all') }}</button>
+                <p class="small mb-0 mt-2" role="status" data-draft-status></p>
+            </section>
+        @endauth
         @if($cats->isEmpty())
             <x-common.state state="empty" :title="__('forum_overview.empty')" />
         @endif

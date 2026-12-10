@@ -657,6 +657,22 @@ const sessionName = '__Host-rmarchiv-dev-session';
         const pollCategory=permissionPage.locator('[data-forum-category] h3 a').filter({hasText:'CI poll category'});
         await pollCategory.click();
         await permissionPage.waitForURL(/\/board\/cat\/\d+/);
+        // Create-topic drafts remain distinct from replies and are never submitted.
+        const topicDraft=permissionPage.locator('[data-forum-draft^="topic:"]');
+        await topicDraft.waitFor({state:'visible'});
+        await permissionPage.waitForFunction(()=>window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized==='ready');
+        await permissionPage.locator('[name=topic]').fill('CI unsent local topic');
+        await permissionPage.evaluate(()=>window.rmarchivEditors.msg.setData('**CI local topic body**'));
+        await topicDraft.locator('[data-draft-save]').click();
+        await permissionPage.reload({waitUntil:'domcontentloaded'});
+        await permissionPage.waitForFunction(()=>window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized==='ready');
+        assert.equal(await permissionPage.locator('[name=topic]').inputValue(),'');
+        await topicDraft.locator('[data-draft-restore]').click();
+        assert.equal(await permissionPage.locator('[name=topic]').inputValue(),'CI unsent local topic');
+        assert.ok((await permissionPage.evaluate(()=>window.rmarchivEditors.msg.getData())).includes('**CI local topic body**'));
+        await topicDraft.locator('[data-draft-delete]').click();
+        assert.equal(await permissionPage.locator('[name=topic]').inputValue(),'CI unsent local topic');
+        assert.ok(await topicDraft.locator('[data-draft-restore]').isDisabled());
         const pollTopic=permissionPage.locator('main a[href*="/board/thread/"]').filter({hasText:'CI poll topic'}).first();
         const threadId=new URL(await pollTopic.getAttribute('href'),origin).pathname.match(/\/board\/thread\/(\d+)/)[1];
         assert.equal((await permissionPage.goto(origin+'/board/thread/'+threadId+'/vote/create',{waitUntil:'domcontentloaded'})).status(),200);
@@ -682,6 +698,17 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.ok((await replyTextarea.inputValue()).includes('> Synthetic poll topic'));
         assert.ok(await replyTextarea.evaluate(e=>document.activeElement===e&&e.selectionStart===e.value.length));
         assert.equal(await quoteStatus.innerText(),await quoteStatus.getAttribute('data-quote-success'));
+        const replyDraft=permissionPage.locator('[data-forum-draft^="reply:"]');
+        const nativeSaved=await replyTextarea.inputValue();
+        await replyDraft.locator('[data-draft-save]').click();
+        await permissionPage.reload({waitUntil:'domcontentloaded'});
+        await replyTextarea.waitFor({state:'visible'});
+        assert.equal(await replyTextarea.inputValue(),'');
+        await replyDraft.locator('[data-draft-restore]').click();
+        assert.equal(await replyTextarea.inputValue(),nativeSaved);
+        await replyDraft.locator('[data-draft-delete]').click();
+        assert.equal(await replyTextarea.inputValue(),nativeSaved);
+        assert.ok(await replyDraft.locator('[data-draft-restore]').isDisabled());
         await permissionContext.unroute(editorAsset);
         await permissionPage.reload({waitUntil:'domcontentloaded'});
         await permissionPage.waitForFunction(()=>document.querySelector('#thread-reply textarea')?.dataset.editorInitialized==='ready');
@@ -694,6 +721,19 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.ok(await permissionPage.evaluate(()=>document.activeElement?.classList.contains('ck-content')));
         assert.equal(await quoteStatus.innerText(),await quoteStatus.getAttribute('data-quote-success'));
         assert.ok((await replyTextarea.inputValue()).includes('> Synthetic poll topic'));
+        const editorSaved=await permissionPage.evaluate(()=>window.rmarchivEditors.msg.getData());
+        await replyDraft.locator('[data-draft-save]').click();
+        await permissionPage.reload({waitUntil:'domcontentloaded'});
+        await permissionPage.waitForFunction(()=>window.rmarchivEditors?.msg && document.querySelector('#msg')?.dataset.editorInitialized==='ready');
+        assert.equal(await permissionPage.evaluate(()=>window.rmarchivEditors.msg.getData()),'');
+        await permissionPage.evaluate(()=>window.rmarchivEditors.msg.setData('CI do not overwrite'));
+        await replyDraft.locator('[data-draft-restore]').click();
+        assert.equal(await replyDraft.locator('[data-draft-status]').innerText(),await replyDraft.getAttribute('data-draft-not-empty'));
+        assert.equal(await permissionPage.evaluate(()=>window.rmarchivEditors.msg.getData()),'CI do not overwrite');
+        await permissionPage.evaluate(()=>window.rmarchivEditors.msg.setData(''));
+        await replyDraft.locator('[data-draft-restore]').focus();
+        await permissionPage.keyboard.press('Enter');
+        assert.equal(await permissionPage.evaluate(()=>window.rmarchivEditors.msg.getData()),editorSaved);
         await permissionLayout();
         const [quoteResponse]=await Promise.all([
             permissionPage.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/board/thread/'+threadId),
@@ -708,6 +748,41 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await permissionPage.waitForURL(u=>u.searchParams.get('page')==='1'&&u.hash==='#'+postedId);
         assert.equal(new URL(quoteResponse.headers().location,origin).searchParams.get('post'),postedId.slice(1));
         console.log('Isolated Markdown quote insertion, native fallback, focus, responsive layout and submitted reply passed.');
+        // Explicit saved copy remains until deletion even after a successful post.
+        await permissionPage.waitForFunction(()=>{
+            const button=document.querySelector('[data-forum-draft^="reply:"] [data-draft-restore]');
+            return button&&!button.disabled&&!button.closest('[data-forum-draft]').hidden;
+        });
+        const carriedDraft=await permissionPage.evaluate(()=>sessionStorage.getItem('rmarchiv.forum-drafts.v1'));
+        assert.ok(carriedDraft);
+        await permissionPage.goto(origin+'/board',{waitUntil:'domcontentloaded'});
+        const clearAll=permissionPage.locator('[data-draft-clear-all]');
+        await clearAll.waitFor({state:'visible'});
+        permissionPage.once('dialog',dialog=>dialog.accept());
+        await clearAll.click();
+        await permissionPage.waitForFunction(()=>sessionStorage.getItem('rmarchiv.forum-drafts.v1')===null);
+        const foreignDraftContext=await newContext();
+        try {
+            const foreignDraftPage=await foreignDraftContext.newPage();
+            await foreignDraftPage.goto(origin+'/login',{waitUntil:'domcontentloaded'});
+            await foreignDraftPage.locator('#email').fill('ci-browser-recipient@example.invalid');
+            await foreignDraftPage.locator('#password').fill('fixture-password-not-for-deployment');
+            await Promise.all([foreignDraftPage.waitForNavigation({waitUntil:'domcontentloaded'}),foreignDraftPage.locator('.rm-auth-form button[type=submit]').click()]);
+            assert.notEqual(new URL(foreignDraftPage.url()).pathname,'/login');
+            await foreignDraftPage.evaluate(raw=>sessionStorage.setItem('rmarchiv.forum-drafts.v1',raw),carriedDraft);
+            await foreignDraftPage.goto(origin+'/board',{waitUntil:'domcontentloaded'});
+            await foreignDraftPage.waitForFunction(()=>sessionStorage.getItem('rmarchiv.forum-drafts.v1')===null);
+        } finally {await foreignDraftContext.close();}
+        const guestDraftContext=await newContext();
+        try {
+            const guestDraftPage=await guestDraftContext.newPage();
+            await guestDraftPage.goto(origin+'/board',{waitUntil:'domcontentloaded'});
+            await guestDraftPage.evaluate(raw=>sessionStorage.setItem('rmarchiv.forum-drafts.v1',raw),carriedDraft);
+            await guestDraftPage.reload({waitUntil:'domcontentloaded'});
+            await guestDraftPage.waitForFunction(()=>sessionStorage.getItem('rmarchiv.forum-drafts.v1')===null);
+            assert.equal(await guestDraftPage.locator('[data-forum-draft-manager]').count(),0);
+        } finally {await guestDraftContext.close();}
+        console.log('Isolated opt-in tab-local topic and reply drafts, native fallback, no overwrite, deletion and account isolation passed.');
         await permissionContext.close();
 
         const permalinkContext=await newContext();
