@@ -374,6 +374,8 @@ Route::get('storage/resources/{filename}', 'StoredContentController@resource')->
 Route::get('storage/resource-preview/{id}/{size}', 'StoredContentController@resourcePreview')
     ->where('id', '[1-9][0-9]{0,9}')->whereIn('size', ['240', '480', '960'])
     ->middleware('throttle:120,1,resource-preview')->name('storage.resource.preview');
+Route::get('storage/resource-audio/{id}', 'StoredContentController@resourceAudio')
+    ->where('id', '[1-9][0-9]{0,9}')->middleware('throttle:30,1,resource-audio')->name('storage.resource.audio');
 
 //Spezialrouten
 Route::group(['middleware' => ['permission:admin-user']], function () {

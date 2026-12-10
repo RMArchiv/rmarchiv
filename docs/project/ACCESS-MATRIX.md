@@ -49,6 +49,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `storage/message-attachments/{filename}` | `StoredContentController@messageAttachment` | web | own unexpired draft or current thread participant; private storage, no-store |
 | GET\|HEAD | `storage/message-attachments/historical/{key}` | `StoredContentController@historicalMessageAttachment` | web | exact active original message identity and reference, current non-banned thread participant only, private no-store |
 | GET\|HEAD | `storage/attachments/{filename}` | `StoredContentController@attachment` | web | public historical image URL; canonical attachments subtree; raster MIME only; no-store/nosniff |
+| GET\|HEAD | `storage/resource-audio/{id}` | `StoredContentController@resourceAudio` | web, throttle 30/min | current public audio resource; bounded PCM WAV excerpt; no-store/nosniff |
 | GET\|HEAD | `storage/resource-preview/{id}/{size}` | `StoredContentController@resourcePreview` | web, throttle 120/min | public recorded image resource; canonical resources subtree; bounded re-encoded PNG; no-store/nosniff |
 | GET\|HEAD | `storage/resources/{filename}` | `StoredContentController@resource` | web | exact published resource path; canonical resources subtree; raster preview or attachment; no-store/nosniff |
 | GET\|HEAD | `auth/oidc` | `Auth\OidcController@redirect` | web | OIDC start GET only (HEAD 405); provider/session lifecycle P01-05 |

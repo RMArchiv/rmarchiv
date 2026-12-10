@@ -33,4 +33,9 @@ return [
     'preview_hint' => 'Vista previa estática y reducida. El original está disponible mediante descarga si existe.',
     'larger_preview' => 'Abrir vista previa ampliada',
     'file_unavailable' => 'No hay un archivo de recurso válido registrado.',
+    'audio_preview' => 'Vista previa de audio',
+    'audio_hint' => 'La vista previa contiene como máximo los primeros 30 segundos de un archivo PCM WAV compatible. No se reproduce automáticamente.',
+    'audio_open' => 'Abrir vista previa de audio',
+    'audio_close' => 'Cerrar vista previa de audio',
+    'audio_unavailable' => 'No hay una vista previa de audio compatible. Usa la descarga original si la necesitas.',
 ];

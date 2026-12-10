@@ -130,4 +130,16 @@ try {
 } finally {
     umask($previousUmask);
 }
+// Silent generated PCM fixture, only in the guarded isolated CI environment.
+$audioSamples=str_repeat("\x80",8000*31);
+$audioBytes='RIFF'.pack('V',36+strlen($audioSamples)).'WAVEfmt '.pack('VvvVVvv',16,1,1,8000,8000,1,8)
+    .'data'.pack('V',strlen($audioSamples)).$audioSamples;
+if (!\Illuminate\Support\Facades\Storage::disk('local')->put('resources/ci-bounded-preview.wav',$audioBytes)) {
+    throw new RuntimeException('Cannot write isolated audio fixture.');
+}
+\DB::table('resources')->insert([
+    'type'=>'sfx','cat'=>'music','user_id'=>$account->id,'title'=>'Synthetic PCM preview sample',
+    'desc_md'=>'','desc_html'=>'','content_type'=>'audio','content_path'=>'resources/ci-bounded-preview.wav',
+    'created_at'=>now(),'updated_at'=>now(),
+]);
 echo "Isolated browser fixture ready\n";

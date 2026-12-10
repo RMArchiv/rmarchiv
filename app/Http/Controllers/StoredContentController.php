@@ -75,6 +75,15 @@ final class StoredContentController extends Controller
             self::HEADERS + ['Content-Type' => 'image/png']);
     }
 
+    public function resourceAudio(string $id)
+    {
+        $bytes = app(\App\Services\ResourceAudioPreview::class)->render($id);
+        return response($bytes, 200, self::HEADERS + [
+            'Content-Type' => 'audio/wav', 'Content-Length' => (string) strlen($bytes),
+            'Accept-Ranges' => 'none',
+        ]);
+    }
+
     public function resource(string $filename)
     {
         $relative = 'resources/'.$filename;

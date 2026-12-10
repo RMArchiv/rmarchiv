@@ -33,4 +33,9 @@ return [
     'preview_hint' => 'Statische, verkleinerte Vorschau. Originaldatei über den Download verfügbar, sofern vorhanden.',
     'larger_preview' => 'Größere Vorschau öffnen',
     'file_unavailable' => 'Keine gültige Ressourcendatei verzeichnet.',
+    'audio_preview' => 'Audiovorschau',
+    'audio_hint' => 'Die Vorschau enthält höchstens die ersten 30 Sekunden einer unterstützten PCM-WAV-Datei. Sie startet nicht automatisch.',
+    'audio_open' => 'Audiovorschau öffnen',
+    'audio_close' => 'Audiovorschau schließen',
+    'audio_unavailable' => 'Keine unterstützte Audiovorschau verfügbar. Nutze bei Bedarf den Originaldownload.',
 ];

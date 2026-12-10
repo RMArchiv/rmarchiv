@@ -217,9 +217,17 @@ class ResourceController extends Controller
             ->where('content_id', '=', $id)
             ->orderBy('created_at', 'asc')->get();
 
+        $audioRequested = (request()->query->all()['audio_preview'] ?? null) === '1';
+        $audioCandidate = \App\Services\ResourceAudioPreview::candidate($resource->content_path, $resource->content_type);
+        $audioAvailable = $audioRequested && $audioCandidate
+            && app(\App\Services\ResourceAudioPreview::class)->available((string) $resource->id);
+
         return view('resources.show', [
             'resource' => $resource,
             'comments' => $comments,
+            'audioRequested' => $audioRequested,
+            'audioCandidate' => $audioCandidate,
+            'audioAvailable' => $audioAvailable,
         ]);
     }
 

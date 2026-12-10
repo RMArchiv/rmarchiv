@@ -33,4 +33,9 @@ return [
     'preview_hint' => 'Static, reduced preview. The original is available via download if present.',
     'larger_preview' => 'Open larger preview',
     'file_unavailable' => 'No valid resource file recorded.',
+    'audio_preview' => 'Audio preview',
+    'audio_hint' => 'The preview contains at most the first 30 seconds of a supported PCM WAV file. It does not play automatically.',
+    'audio_open' => 'Open audio preview',
+    'audio_close' => 'Close audio preview',
+    'audio_unavailable' => 'No supported audio preview available. Use the original download if needed.',
 ];

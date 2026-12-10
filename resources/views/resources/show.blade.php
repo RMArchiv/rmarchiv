@@ -28,6 +28,23 @@
                     <a href="{{ route('storage.resource.preview', [$resource->id, 960]) }}" rel="noreferrer">{{ __('resource_ui.larger_preview') }}</a>
                 </figure>
             @endif
+            @if($resource->content_type === 'audio')
+                <section id="resource-audio-preview" class="mb-3">
+                    <h2 class="h5">{{ __('resource_ui.audio_preview') }}</h2>
+                    @if($audioAvailable)
+                        <audio data-resource-audio controls preload="none" style="max-width:100%" aria-label="{{ __('resource_ui.audio_preview') }}" src="{{ route('storage.resource.audio', $resource->id) }}">
+                            {{ __('resource_ui.audio_unavailable') }}
+                        </audio>
+                        <p class="small text-muted">{{ __('resource_ui.audio_hint') }}</p>
+                        <a href="{{ $resourceUrl }}#resource-audio-preview">{{ __('resource_ui.audio_close') }}</a>
+                    @elseif($audioCandidate && !$audioRequested)
+                        <p class="small text-muted">{{ __('resource_ui.audio_hint') }}</p>
+                        <a class="btn btn-secondary" data-resource-audio-enable href="{{ $resourceUrl }}?audio_preview=1#resource-audio-preview">{{ __('resource_ui.audio_open') }}</a>
+                    @else
+                        <p data-resource-audio-unavailable>{{ __('resource_ui.audio_unavailable') }}</p>
+                    @endif
+                </section>
+            @endif
             <h2 class="h5">{{ __('app.description') }}</h2>
             <dl class="row mb-3">
                 <dt class="col-sm-4">{{ __('app.type') }}</dt><dd class="col-sm-8">{{ $resource->type }}</dd>
