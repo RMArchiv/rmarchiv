@@ -100,6 +100,13 @@ final class ArchiveSearch
                     fn ($q, $p) => $q->whereRaw(SearchTypos::sql('developer.name'), [$p])
                         ->orWhereExists(SearchAliases::fuzzyDevelopers($p)), $fuzzy
                 );
+                if ($fuzzy) {
+                    // A current canonical name takes priority over an alias
+                    // match. Both are already restricted to visible parents.
+                    $query->orderByRaw('CASE WHEN '.SearchTypos::sql('developer.name').' THEN 0 ELSE 1 END', [$pattern])
+                        ->orderBy('developer.name')->orderBy('developer.id');
+                    break;
+                }
                 $exactAlias = SearchAliases::developers($term, 'developer.id', true);
                 $query = $query->orderByRaw('CASE WHEN developer.name = ? THEN 0
                     WHEN EXISTS ('.$exactAlias->toSql().') THEN 1

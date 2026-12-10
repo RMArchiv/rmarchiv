@@ -100,9 +100,22 @@ final class GameSearch
             ->orWhereExists(self::fuzzyDevelopers($pattern,$viewer)));
     }
 
-    public static function order(Builder $games, string $term, string $column, string $direction, ?User $viewer = null): Builder
+    public static function order(Builder $games, string $term, string $column, string $direction, ?User $viewer = null, bool $fuzzy = false): Builder
     {
         if ($column !== 'relevance') return GameListOrder::apply($games, $column, $direction);
+        if ($fuzzy && ($pattern = SearchTypos::pattern($term)) !== null) {
+            // All candidates have one permitted edit. Prefer the actual
+            // matching field, not the alphabetic order of unrelated titles.
+            $alias = SearchAliases::fuzzyGames($pattern);
+            $developers = self::fuzzyDevelopers($pattern, $viewer);
+            return $games->orderByRaw('CASE
+                WHEN '.SearchTypos::sql('games.title').' THEN 0
+                WHEN EXISTS ('.$alias->toSql().') THEN 1
+                WHEN '.SearchTypos::sql('games.subtitle').' THEN 2
+                WHEN EXISTS ('.$developers->toSql().') THEN 3
+                ELSE 4 END', array_merge([$pattern], $alias->getBindings(), [$pattern], $developers->getBindings()))
+                ->orderBy('games.title')->orderBy('games.subtitle')->orderBy('games.id');
+        }
         // Canonical exact title, exact alias, canonical prefix/substring,
         // other alias, subtitle, developer, tag, description. Stable ties.
         $exactAlias = SearchAliases::games($term, true);
@@ -131,7 +144,8 @@ final class GameSearch
     {
         $term = self::term($term);
         if (mb_strlen($term) < 2) return new \Illuminate\Database\Eloquent\Collection;
-        return self::order(self::query($term,$viewer)->withCatalogRows(),$term,'relevance','asc',$viewer)
+        $query = self::query($term,$viewer,$fuzzy)->withCatalogRows();
+        return self::order($query,$term,'relevance','asc',$viewer,$fuzzy)
             ->limit(self::SUGGESTION_LIMIT)->get();
     }
 }

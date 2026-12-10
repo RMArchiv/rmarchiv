@@ -1277,6 +1277,27 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.ok(await page.locator('[data-catalog-game]').filter({hasText:'Synthetic Public Game'}).count());
         await contributeLayout('typo fallback search');
         console.log('Isolated typo fallback in published aliases, suggestions and results passed.');
+        await page.goto(origin+'/search/relevance/asc/Zentralwoklen',{waitUntil:'domcontentloaded'});
+        assert.ok(await page.locator('[data-search-fuzzy]').isVisible());
+        const rankRows=page.locator('[data-catalog-game]');
+        assert.equal(await rankRows.count(),2);
+        assert.ok((await rankRows.nth(0).innerText()).includes('Zentralwolken'));
+        assert.ok((await rankRows.nth(1).innerText()).includes('Synthetic Public Game'));
+        const rankedIds=await rankRows.evaluateAll(es=>es.map(e=>Number(e.dataset.catalogGame)));
+        const rankedInput=page.locator('#rm-page-term');
+        await rankedInput.fill('');
+        const [rankResponse]=await Promise.all([
+            page.waitForResponse(r=>new URL(r.url()).pathname==='/ac_search_new'&&new URL(r.url()).searchParams.get('term')==='Zentralwoklen'),
+            rankedInput.fill('Zentralwoklen')
+        ]);
+        assert.equal(rankResponse.status(),200);
+        assert.deepEqual((await rankResponse.json()).map(x=>Number(x.id)),rankedIds);
+        await page.locator('#rm-page-results [role=option]').nth(1).waitFor();
+        assert.equal(await page.locator('#rm-page-results [role=option] > span').first().innerText(),'Zentralwolken');
+        await rankedInput.press('ArrowDown');
+        await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),rankedInput.press('Enter')]);
+        assert.equal(new URL(page.url()).pathname,'/games/'+rankedIds[0]);
+        console.log('Isolated field-aware fuzzy relevance and ordered suggestions passed.');
         assert.equal((await page.goto(origin+'/tags',{waitUntil:'domcontentloaded'})).status(),200);
         await contributeLayout('tag index');
         await page.locator('[data-tag-card] a').filter({hasText:'CI discovery tag'}).click();

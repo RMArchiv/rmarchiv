@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\ArchiveFixtures;
+
+final class SearchFuzzyRelevanceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_fuzzy_relevance_prioritizes_matching_fields_and_keeps_scope(): void
+    {
+        $owner=ArchiveFixtures::account('fuzzy-rank-owner');
+        $canonical=ArchiveFixtures::game($owner)['game'];
+        $template=(array) DB::table('games')->where('id',$canonical)->first();
+        unset($template['id']);
+        $make=fn($title,$extra=[])=>DB::table('games')->insertGetId(array_replace($template,[
+            'title'=>$title,'subtitle'=>'','desc_md'=>'',
+        ],$extra));
+        DB::table('games')->where('id',$canonical)->update(['title'=>'Wolkenreich','subtitle'=>'','desc_md'=>'']);
+        $alias=$make('C Alias');
+        $subtitle=$make('B Subtitle',['subtitle'=>'Wolkenreich']);
+        $related=$make('A Developer');
+        $tie=$make('C Alias');
+        $hidden=$make('Wolkenreich private',['nsfw'=>1]);
+        $blocked=$make('Wolkenreich blocked',['is_banned'=>1]);
+        $qa=$make('Wolkenreich QA',['internal_qa'=>1]);
+        $unpublished=$make('D Unpublished');
+        $future=$make('E Future');
+        DB::table('game_aliases')->insert([
+            ['game_id'=>$alias,'name'=>'Wolkenreich','published_at'=>now()],
+            ['game_id'=>$tie,'name'=>'Wolkenreich','published_at'=>now()],
+            ['game_id'=>$unpublished,'name'=>'Wolkenreich','published_at'=>null],
+            ['game_id'=>$future,'name'=>'Wolkenreich','published_at'=>now()->addDay()],
+        ]);
+        $dev=DB::table('developer')->insertGetId(['name'=>'Wolkenreich','short'=>'','website_url'=>'','user_id'=>$owner->id]);
+        DB::table('games_developer')->insert(['game_id'=>$related,'developer_id'=>$dev,'user_id'=>$owner->id]);
+        $term='Wolkenriech';
+        $url='/search/relevance/asc/'.$term;
+        $expected=[$canonical,$alias,$tie,$subtitle,$related];
+        $r=$this->get($url)->assertOk()->assertSee('data-search-fuzzy',false);
+        $this->assertSame($expected,$r->viewData('games')->pluck('id')->all());
+        foreach (['/ac_search/'.$term,'/ac_search_new/'.$term,'/ac_search_new?term='.$term.'&category=games'] as $suggest) {
+            $this->assertSame($expected,array_column($this->getJson($suggest)->assertOk()->json(),'id'));
+        }
+        $this->get('/search/title/asc/'.$term)->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->pluck('id')->all()===[$related,$subtitle,$alias,$tie,$canonical]);
+        // A visible literal hit must suppress the fuzzy fallback.
+        $literal=$make('Wolkenriech');
+        $this->get($url)->assertOk()->assertDontSee('data-search-fuzzy',false)
+            ->assertViewHas('games',fn($g)=>$g->pluck('id')->all()===[$literal]);
+        $this->getJson('/ac_search_new?term='.$term.'&category=games')->assertOk()->assertJsonCount(1)->assertJsonPath('0.id',$literal);
+        DB::table('games')->where('id',$literal)->update(['is_banned'=>1]);
+        $this->get($url)->assertOk()->assertViewHas('games',fn($g)=>$g->pluck('id')->all()===$expected);
+        DB::table('game_aliases')->where('game_id',$alias)->update(['published_at'=>null]);
+        $this->getJson('/ac_search_new?term='.$term.'&category=games')->assertOk()->assertJsonCount(4)
+            ->assertJsonPath('0.id',$canonical)->assertJsonPath('1.id',$tie);
+    }
+
+    public function test_developer_name_precedes_alias_and_visibility_is_rechecked(): void
+    {
+        $owner=ArchiveFixtures::account('fuzzy-rank-developer');
+        $game=ArchiveFixtures::game($owner)['game'];
+        $restricted=ArchiveFixtures::game($owner,true)['game'];
+        $make=fn($name)=>DB::table('developer')->insertGetId(['name'=>$name,'short'=>'','website_url'=>'','user_id'=>$owner->id]);
+        $name=$make('Sternenstudio');
+        $alias=$make('A Alias');
+        $hidden=$make('Sternenstudio hidden');
+        $unlinked=$make('B Unlinked');
+        foreach ([[$name,$game],[$alias,$game],[$hidden,$restricted]] as [$id,$parent]) {
+            DB::table('games_developer')->insert(['game_id'=>$parent,'developer_id'=>$id,'user_id'=>$owner->id]);
+        }
+        foreach ([$alias,$unlinked] as $id) DB::table('developer_aliases')->insert(['developer_id'=>$id,'name'=>'Sternenstudio','published_at'=>now()]);
+        $term='Sternenstudoi';
+        $url='/search/relevance/asc/'.$term.'?category=developers';
+        $this->get($url)->assertOk()->assertViewHas('results',fn($r)=>$r->pluck('id')->all()===[$name,$alias]);
+        $this->getJson('/ac_search_new?term='.$term.'&category=developers')->assertOk()->assertJsonCount(2)
+            ->assertJsonPath('0.id',$name)->assertJsonPath('1.id',$alias);
+        DB::table('games_developer')->where('developer_id',$name)->update(['deleted_at'=>now()]);
+        $this->get($url)->assertOk()->assertViewHas('results',fn($r)=>$r->pluck('id')->all()===[$alias]);
+        $this->getJson('/ac_search_new?term='.$term.'&category=developers')->assertOk()->assertJsonCount(1)->assertJsonPath('0.id',$alias);
+    }
+}
