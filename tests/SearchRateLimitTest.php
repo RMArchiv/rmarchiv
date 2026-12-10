@@ -22,7 +22,8 @@ final class SearchRateLimitTest extends TestCase
             ->assertHeader('X-RateLimit-Remaining', '0');
         foreach (['/search', '/search/relevance/asc/Fixture'] as $url) {
             $this->get($url)->assertStatus(429)->assertHeader('Retry-After')
-                ->assertHeader('X-RateLimit-Remaining', '0')->assertHeader('Cache-Control', 'no-store, private');
+                ->assertHeader('X-RateLimit-Remaining', '0')->assertHeader('Cache-Control', 'no-store, private')
+                ->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         }
         $this->post('/search', ['term' => 'Fixture'])->assertStatus(429);
         // The autocomplete budget is independent.
@@ -50,7 +51,8 @@ final class SearchRateLimitTest extends TestCase
             ->assertHeader('X-RateLimit-Limit', '240')->assertHeader('X-RateLimit-Remaining', '0');
         foreach (['/ac_search/a', '/ac_search_new/a', '/ac_search_new?term=a&category=games'] as $url) {
             $this->getJson($url)->assertStatus(429)->assertHeader('Retry-After')
-                ->assertHeader('X-RateLimit-Remaining', '0')->assertHeader('Cache-Control', 'no-store, private');
+                ->assertHeader('X-RateLimit-Remaining', '0')->assertHeader('Cache-Control', 'no-store, private')
+                ->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         }
         $this->get('/search')->assertOk()->assertHeader('X-RateLimit-Remaining', '119');
         $this->actingAs($other)->getJson('/ac_search_new/a')->assertOk()

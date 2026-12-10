@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\SiteEnvironment;
+use App\Support\SearchResponsePrivacy;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -16,7 +17,13 @@ final class PreventNonPublicIndexing
             \Debugbar::disable();
         }
         if ($request->is('player/*','playermv/*','mv-runtime/*','mv-player/*','savegames/*','savegame/*','preservation','preservation/*','library/privacy','library/privacy/*','library/export','lists/export')) \Debugbar::disable();
+        $search = SearchResponsePrivacy::matches($request);
+        if ($search) {
+            \Debugbar::disable();
+            \Laravel\Nightwatch\Facades\Nightwatch::dontSample();
+        }
         $response = $next($request);
+        if ($search) SearchResponsePrivacy::apply($response);
 
         if (!SiteEnvironment::isPublic($request) || $response->getStatusCode() >= 400) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');

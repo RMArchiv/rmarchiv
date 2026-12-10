@@ -1,7 +1,8 @@
 @php
     $privateLibrary = request()->is('staff/archive') || (isset($developer) && $developer instanceof \App\Models\Developer && $developer->internal_qa) || isset($resumeSave) || request()->has('resume-save-id') || ($playtimeTracking ?? false) || request()->is('player/*','playermv/*','savegames/*','savegame/*','preservation','preservation/*','playtime','playtime/*','library','library/*','lists/create','lists/*/edit') || (request()->is('lists/*') && (isset($list) && !$list->isPubliclyVisible() || isset($owner) && (int)Auth::id() === (int)$owner->id));
-    $publicSite = !$privateLibrary && \App\Support\SiteEnvironment::isPublic(request());
-    $canonical = $privateLibrary ? null : (isset($gameShare) ? $gameShare['url'] : \App\Support\SiteEnvironment::canonical(request()));
+    $privateSearch = \App\Support\SearchResponsePrivacy::matches(request());
+    $publicSite = !$privateLibrary && !$privateSearch && \App\Support\SiteEnvironment::isPublic(request());
+    $canonical = ($privateLibrary || $privateSearch) ? null : (isset($gameShare) ? $gameShare['url'] : \App\Support\SiteEnvironment::canonical(request()));
     $pageTitle = html_entity_decode(trim(strip_tags($__env->yieldContent('pagetitle'))), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $siteTitle = 'rmarchiv.de :: your online rpgmaker resource';
     $fullTitle = $pageTitle === '' ? $siteTitle : $pageTitle.' :: '.$siteTitle;
@@ -67,7 +68,7 @@
 <body data-forum-draft-scope="{{ Auth::check() && !Auth::user()->isBanned() && request()->hasSession() ? hash('sha256', 'forum-drafts-v1:'.request()->session()->getId().':'.Auth::id()) : '' }}">
 @php
     try {
-        if (!$privateLibrary) {
+        if (!$privateLibrary && !$privateSearch) {
             \App\Helpers\DatabaseHelper::setOnline(Request::url());
         }
     } catch (\Throwable $e) {

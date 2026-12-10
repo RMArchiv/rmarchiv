@@ -51,7 +51,13 @@ const sizes = [320, 390, 768, 1024, 1440];
                 assert.ok(await page.locator('body').isVisible());
                 assert.equal(response.headers()['x-robots-tag'], 'noindex, nofollow', path);
                 assert.equal(await page.locator('head title').count(), 1, path);
-                assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), target + path, path);
+                if (path === '/search') {
+                    assert.equal(await page.locator('link[rel="canonical"],meta[property="og:url"]').count(), 0, path);
+                    assert.equal(response.headers()['referrer-policy'], 'no-referrer', path);
+                    assert.match(response.headers()['cache-control'], /no-store/, path);
+                } else {
+                    assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), target + path, path);
+                }
                 const html = await page.content();
                 assert.ok(!['stats.rmarchiv.de/', 'matomo.js', 'Stack trace', 'Whoops, looks like something went wrong'].some(value => html.includes(value)), path);
                 console.log('live guest browser', path, response.status());
