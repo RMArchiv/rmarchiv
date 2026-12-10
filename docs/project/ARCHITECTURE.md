@@ -136,3 +136,7 @@ SearchPagination validates explicit GET page values using the existing project i
 ### Minimal resource and forum suggestion projection (P03-03 / #795)
 
 The shared ArchiveSearch query accepts an explicit suggestion projection for non-game categories. Resources omit desc_md from SELECT while retaining its literal match predicate; forum omits matched_excerpt calculation and unused result metadata while retaining the first exact matching post ID and title_match. Full result pages and scoped forum/game-reference search retain excerpts and metadata. Developer projection, category order, visibility, relevance, literal/fuzzy fallback, LIMIT 8 and response contract unchanged. No general SQL latency claim.
+
+### Strict gallery originals (P03-04 / #796)
+
+Gallery trigger, original button and no-JS links opt in to strict=1 on the existing full screenshot show URL. Missing slot or missing file returns 404 instead of a successfully decoded placeholder, so the existing lightbox error UI is truthful. Non-strict historical show and preview URLs retain placeholder behavior. Game visibility, canonical screenshot paths, raster type/dimension limits and positive original encoding unchanged. No raw image delivery, no player or storage changes.

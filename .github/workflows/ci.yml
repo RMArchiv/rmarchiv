@@ -233,6 +233,7 @@ jobs:
       - run: node --check scripts/dev-search-shared-query-browser.cjs
       - run: node --check scripts/dev-search-pagination-browser.cjs
       - run: node --check scripts/dev-search-forum-projection-browser.cjs
+      - run: node --check scripts/dev-gallery-strict-original-browser.cjs
       - run: node --test tests/js/playtime-client.test.js tests/js/year-share.test.js tests/js/dev-mv-ingress-logs.test.cjs tests/js/forum-quotes.test.js tests/js/forum-permalinks.test.js tests/js/forum-drafts.test.js
       - run: node --test tests/js/dev-backup-transfer.test.cjs tests/js/dev-staged-upload-probe.test.cjs
       - run: npm run build

@@ -1643,7 +1643,7 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.equal(await galleryDialog.locator('[data-gallery-original]').evaluate(i=>i.naturalWidth),32);
         assert.ok(await galleryDialog.locator('[data-gallery-close]').evaluate(e=>e===document.activeElement));
         await editorPage.keyboard.press('ArrowRight');
-        await editorPage.waitForFunction(()=>document.querySelector('[data-gallery-dialog] [data-gallery-link]')?.href.endsWith('/screenshot/show/16/16'));
+        await editorPage.waitForFunction(()=>{const href=document.querySelector('[data-gallery-dialog] [data-gallery-link]')?.href; return href && new URL(href).pathname.endsWith('/screenshot/show/16/16') && new URL(href).searchParams.get('strict')==='1';});
         await galleryDialog.locator('[data-gallery-original]').waitFor({state:'visible'});
         await galleryDialog.locator('[data-gallery-zoom]').click();
         assert.equal(await galleryDialog.locator('[data-gallery-original]').evaluate(i=>i.clientWidth),32);

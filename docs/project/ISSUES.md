@@ -877,3 +877,5 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 | P03-03 | [#794](https://github.com/RMArchiv/rmarchiv/issues/794) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Validierte und begrenzte Suchpagination |
 
 | P03-03 | [#795](https://github.com/RMArchiv/rmarchiv/issues/795) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Minimale Ressourcen-/Forenvorschlagsprojektion, exakte Beitragsziele |
+
+| P03-04 | [#796](https://github.com/RMArchiv/rmarchiv/issues/796) | [#407](https://github.com/RMArchiv/rmarchiv/issues/407) | Echter Galerie-Originalabruf ohne irreführenden Platzhalter |

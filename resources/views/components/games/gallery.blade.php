@@ -10,12 +10,12 @@
                                                         @foreach($screenshots as $screen)
                                                             @php($i = $screen->screenshot_id)
                                                             <div class="{{'carousel-item ' . ($loop->first ? 'active':'')}}">
-                                                                <a class="d-block" data-gallery-trigger data-gallery-slot="{{ $i }}" href="{{ route('screenshot.show', [$game->id,$i,$i]) }}" aria-label="{{ __('design.gallery_image',['number'=>$i]) }} – {{ __('app.show_original_size') }}">
+                                                                <a class="d-block" data-gallery-trigger data-gallery-slot="{{ $i }}" href="{{ route('screenshot.show', [$game->id,$i,$i,'strict'=>1]) }}" aria-label="{{ __('design.gallery_image',['number'=>$i]) }} – {{ __('app.show_original_size') }}">
                                                                 <img onerror="this.onerror=null; this.src='/assets/no_image.png'"  class="d-block w-100 rm-feature-preview" width="960" height="720" @if(!$loop->first) loading="lazy" @endif decoding="async" src='{{ route('screenshot.preview', [$game->id, $i, 960]) }}'
                                                                             alt="{{ __('design.gallery_image', ['number' => $i]) }}"/>
                                                                 </a>
                                                             <div class="mt-2 d-flex gap-2 flex-wrap">
-                                                                <x-common.iconbutton data-gallery-open data-gallery-slot="{{ $i }}" data-gallery-label="{{ __('design.gallery_image', ['number'=>$i]) }}" showtextfrom="lg" icon="fa fa-expand" :href="route('screenshot.show', [$game->id, $i, $i])">{{ trans('app.show_original_size') }}</x-common.iconbutton>
+                                                                <x-common.iconbutton data-gallery-open data-gallery-slot="{{ $i }}" data-gallery-label="{{ __('design.gallery_image', ['number'=>$i]) }}" showtextfrom="lg" icon="fa fa-expand" :href="route('screenshot.show', [$game->id, $i, $i,'strict'=>1])">{{ trans('app.show_original_size') }}</x-common.iconbutton>
                                                                 @if(Auth::check() && Auth::user()->hasPermission('create-game-screenshots') && !Auth::user()->isBanned())
                                                                     <x-common.iconbutton showtextfrom="lg" icon="fa fa-upload" :href="route('screenshot.create', [$game->id, $i])">{{ $i==1 ? trans('app.upload.replace.titlescreen') : trans('app.upload.replace.screenshot')}}</x-common.iconbutton>
                                                                 @endif
@@ -86,7 +86,7 @@
                                                         <p class="mt-3">{{ __('gallery.original_links') }}</p>
                                                         <ul>
                                                             @foreach($screenshots as $screen)
-                                                                <li><a href="{{ route('screenshot.show', [$game->id,$screen->screenshot_id,$screen->screenshot_id]) }}">{{ __('design.gallery_image',['number'=>$screen->screenshot_id]) }}</a></li>
+                                                                <li><a href="{{ route('screenshot.show', [$game->id,$screen->screenshot_id,$screen->screenshot_id,'strict'=>1]) }}">{{ __('design.gallery_image',['number'=>$screen->screenshot_id]) }}</a></li>
                                                             @endforeach
                                                         </ul>
                                                     </noscript>

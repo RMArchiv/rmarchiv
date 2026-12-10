@@ -20,7 +20,11 @@ class ScreenshotController extends Controller
 
     public function show($gameid, $screenid, $full = null)
     {
-        $raster = $this->visibleRaster($gameid, $screenid);
+        // Gallery originals must be real images, not successful placeholders.
+        // Historical show and preview URLs retain their fallback contract.
+        $strict = request()->query('strict') === '1';
+        abort_if($strict && !$full, 404);
+        $raster = $this->visibleRaster($gameid, $screenid, $strict);
         try {
             $image = Image::read($raster);
             return $this->imageResponse(
@@ -45,7 +49,7 @@ class ScreenshotController extends Controller
         }
     }
 
-    private function visibleRaster($gameid, $screenid): \GdImage
+    private function visibleRaster($gameid, $screenid, bool $strict = false): \GdImage
     {
         abort_unless(ctype_digit((string) $screenid) && (int) $screenid >= 1
             && (int) $screenid <= self::MAX_SCREENSHOT_COUNT, 404);
@@ -54,6 +58,7 @@ class ScreenshotController extends Controller
         $path = $screenshot
             ? app(\App\Services\ArchiveDownload::class)->pathOrMissing($screenshot->filename, 'screenshots')
             : null;
+        abort_if($strict && $path === null, 404);
         $path ??= public_path('assets/no_image.png');
         $info = @getimagesize($path);
         abort_unless(is_array($info) && in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_GIF, IMAGETYPE_WEBP], true)
