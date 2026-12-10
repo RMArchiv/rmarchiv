@@ -1212,6 +1212,11 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await page.waitForURL(u=>u.searchParams.get('category')==='forum'&&u.searchParams.get('term')===literalTerm);
         assert.equal(await literalInput.inputValue(),literalTerm);
         console.log('Isolated literal search URL transport, suggestions, sorting and category navigation passed.');
+        await page.goto(origin+'/search',{waitUntil:'domcontentloaded'});
+        const {checkSearchComposition}=require('./search-composition-browser.cjs');
+        await checkSearchComposition(page,origin,'[data-rm-page-search]');
+        await checkSearchComposition(page,origin,'[data-rm-global-search]');
+        console.log('Isolated search composition, Unicode bound, abort and stale response suppression passed.');
         const nativeSearch=await browser.newContext({javaScriptEnabled:false,ignoreHTTPSErrors:true,viewport:{width:320,height:900}});
         await nativeSearch.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
         try {

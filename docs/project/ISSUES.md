@@ -855,3 +855,5 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 | P07-05.13 | [#783](https://github.com/RMArchiv/rmarchiv/issues/783) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Private Themenabonnements mit ungelesenen Beiträgen |
 
 | P03-03 | [#784](https://github.com/RMArchiv/rmarchiv/issues/784) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Literal search transport for reserved characters |
+
+| P03-03 | [#785](https://github.com/RMArchiv/rmarchiv/issues/785) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Unicode-IME und veraltete Suchvorschläge |

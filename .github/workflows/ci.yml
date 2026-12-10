@@ -406,7 +406,9 @@ jobs:
           test "$fixture_output" = 'Isolated browser fixture ready'
           npm install --prefix "$RUNNER_TEMP/rm-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/rm-browser/node_modules/.bin/playwright" install chromium --with-deps
-          cp scripts/browser-session-ci.cjs "$RUNNER_TEMP/rm-browser/"
+          node --check scripts/search-composition-browser.cjs
+          node --check scripts/dev-search-composition-browser.cjs
+          cp scripts/browser-session-ci.cjs scripts/search-composition-browser.cjs "$RUNNER_TEMP/rm-browser/"
           # Legacy needs native DELETE, intentionally not allowed by the separate TLS proxy.
           # Standalone disposable loopback HTTP app, synthetic host-only session only.
           (

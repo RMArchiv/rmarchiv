@@ -40,7 +40,7 @@ function initialize() {
     window.addEventListener('resize', () => groups.filter(group => group.open).forEach(positionPanel));
     document.addEventListener('click', event => { if (!event.target.closest('.rm-nav-group')) closeGroups(); });
     drawer.addEventListener('keydown', event => {
-        if (event.key !== 'Escape') return;
+        if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
         const open = groups.find(group => group.open);
         if (open) {
             event.preventDefault();
@@ -53,7 +53,7 @@ function initialize() {
     const input = header.querySelector('[data-rm-global-search] input[name=term]');
     document.querySelectorAll('[data-rm-global-search], [data-rm-page-search]').forEach(initializeSearch);
     document.addEventListener('keydown',event=>{
-        if((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase()==='k'){
+        if(!event.isComposing && event.keyCode !== 229 && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase()==='k'){
             event.preventDefault();
             closeGroups();
             if(drawer.classList.contains('show')){
@@ -67,7 +67,7 @@ function initializeSearch(form) {
     const input = form.querySelector('input[name=term]');
     const list = form.querySelector('[role=listbox]');
     const status = form.querySelector('[data-rm-search-status]');
-    let options = [], active = -1, timer, controller, sequence = 0;
+    let options = [], active = -1, timer, controller, sequence = 0, composing = false;
     input.setAttribute('role','combobox');
     input.setAttribute('aria-autocomplete','list');
     input.setAttribute('aria-controls',list.id);
@@ -75,6 +75,7 @@ function initializeSearch(form) {
     const close = () => {
         clearTimeout(timer);
         controller?.abort();
+        controller = undefined;
         sequence++;
         options = []; active = -1;
         list.hidden = true; list.replaceChildren();
@@ -94,10 +95,12 @@ function initializeSearch(form) {
         const option = options[index];
         if (option) window.location.assign(option.url);
     };
-    input.addEventListener('input', () => {
+    const schedule = () => {
         close();
         const query = input.value.trim();
-        if (query.length < 2) return;
+        // Match the server's Unicode character bound, not UTF-16 code units.
+        const length = Array.from(query).length;
+        if (composing || document.activeElement !== input || length < 2 || length > 255) return;
         const request = ++sequence;
         timer = setTimeout(async () => {
             controller = new AbortController();
@@ -110,7 +113,7 @@ function initializeSearch(form) {
                 });
                 if (!response.ok) throw Error('unavailable');
                 const data = await response.json();
-                if (request !== sequence || document.activeElement !== input) return;
+                if (request !== sequence || composing || document.activeElement !== input || input.value.trim() !== query) return;
                 const seen = new Set();
                 options = (Array.isArray(data) ? data : []).flatMap(item => {
                     const id = Number(item.id);
@@ -142,11 +145,25 @@ function initializeSearch(form) {
                 input.setAttribute('aria-expanded','true');
                 status.textContent=options.length+' '+list.getAttribute('aria-label');
             } catch(error) {
-                if (request===sequence && error.name!=='AbortError') status.textContent=form.dataset.unavailable;
+                if (request===sequence && !composing && document.activeElement===input && input.value.trim()===query && error.name!=='AbortError') status.textContent=form.dataset.unavailable;
             }
         },250);
+    };
+    input.addEventListener('compositionstart', () => {
+        composing = true;
+        close();
+    });
+    input.addEventListener('compositionend', () => {
+        composing = false;
+        schedule();
+    });
+    input.addEventListener('input', event => {
+        if (composing || event.isComposing) { close(); return; }
+        schedule();
     });
     input.addEventListener('keydown',event => {
+        // IME candidate navigation/confirmation belongs to the input method.
+        if (composing || event.isComposing || event.keyCode === 229) return;
         if(event.key==='Escape'){ event.stopPropagation(); if(!list.hidden || input.value){event.preventDefault(); close();} return; }
         if(!options.length) return;
         if(event.key==='ArrowDown' || event.key==='ArrowUp'){
@@ -154,8 +171,14 @@ function initializeSearch(form) {
             activate(event.key==='ArrowDown'?(active+1)%options.length:(active<0?options.length-1:(active+options.length-1)%options.length));
         } else if(event.key==='Enter' && active>=0){event.preventDefault();select(active);}
     });
-    input.addEventListener('blur',close);
-    form.addEventListener('submit',close);
+    input.addEventListener('blur', () => { composing = false; close(); });
+    // Capture before the optional history listener so an unfinished term is
+    // neither submitted nor stored as an intentional search.
+    form.addEventListener('submit', event => {
+        if (composing) event.preventDefault();
+        close();
+    }, true);
+    window.addEventListener('pagehide', () => { composing = false; close(); });
 }
 
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',initialize,{once:true});
