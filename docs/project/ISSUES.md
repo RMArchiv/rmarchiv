@@ -851,3 +851,5 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 | P07-05.11 | [#781](https://github.com/RMArchiv/rmarchiv/issues/781) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Explizite tab-lokale Forenentwürfe |
 
 | P07-05.12 | [#782](https://github.com/RMArchiv/rmarchiv/issues/782) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Idempotente Hilfreich-Reaktionen |
+
+| P07-05.13 | [#783](https://github.com/RMArchiv/rmarchiv/issues/783) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Private Themenabonnements mit ungelesenen Beiträgen |

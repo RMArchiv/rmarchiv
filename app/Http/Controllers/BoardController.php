@@ -70,6 +70,26 @@ class BoardController extends Controller
             ->header('Referrer-Policy', 'no-referrer');
     }
 
+    public function subscriptions(Request $request)
+    {
+        $topics = \App\Support\BoardSubscriptions::topics($request->user());
+        $firstUnreadPosts = \App\Support\BoardUnread::firstPosts(
+            $topics->getCollection()->filter(fn ($topic) => $topic->available), (int) $request->user()->id
+        );
+        return response()->view('board.subscriptions', compact('topics', 'firstUnreadPosts'))
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')
+            ->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function subscribe(Request $request, $threadid)
+    {
+        abort_if((int) $threadid > 4294967295, 404);
+        $data = $request->validate(['enabled' => 'required|boolean']);
+        \App\Support\BoardSubscriptions::replace($request->user(), (int) $threadid, (bool) $data['enabled']);
+        return redirect()->route('board.subscriptions')
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function show_cat($catid)
     {
         $thr = BoardThread::with('user:id,name', 'last_user:id,name')->withCount('posts')->withExists('votes')
@@ -234,6 +254,7 @@ class BoardController extends Controller
                 'moveCategories' => $moveCategories,
                 'postUserStats' => $postUserStats,
                 'postReactions' => \App\Support\BoardReactions::forPosts($posts->getCollection(), \Auth::id()),
+                'subscribed' => \App\Support\BoardSubscriptions::contains(\Auth::user(), (int) $threadid),
             ]);
         }
     }

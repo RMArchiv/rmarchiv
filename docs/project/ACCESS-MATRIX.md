@@ -75,6 +75,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `board/thread/vote/add` | `BoardController@add_vote` | web, permission:create-threads | create-threads; open thread; scoped poll/answer; own vote only |
 | POST | `board/thread/{id}/move` | `BoardController@thread_move` | web, permission:mod-threads | mod-threads; valid destination; thread/post transaction |
 | POST | `board/thread/{id}/switchclosestate/{state}` | `BoardController@thread_close_switch` | web, permission:mod-threads | mod-threads; state 0/1; POST + CSRF; GET/HEAD 405 |
+| GET\|HEAD | `board/subscriptions` | `BoardController@subscriptions` | web, auth | non-banned owner-only list and unread links, no-store, no read-state writes |
+| POST | `board/thread/{threadid}/subscription` | `BoardController@subscribe` | web, auth, throttle | own idempotent subscription, existing public topic on add, CSRF |
 | GET\|HEAD | `board/thread/{threadid}` | `BoardController@show_thread` | web | public; thread exists; read tracker only own user; empty page 404; read marker only on displayed nonempty GET page |
 | POST | `board/thread/{threadid}` | `BoardController@store_post` | web, permission:create-posts | create-posts; open thread; category relation; transaction |
 | POST | `board/thread/{threadid}/reaction/{postid}` | `BoardController@react` | web, auth, throttle | own desired helpful state; add requires reply policy, withdrawal allowed after closure; locked scoped post, CSRF |

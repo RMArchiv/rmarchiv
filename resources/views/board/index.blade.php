@@ -6,6 +6,9 @@
             {!! Breadcrumbs::render('forums') !!}
         </x-common.page-heading>
         @include('board._partials.search_form', ['searchCategory' => null, 'searchTerm' => ''])
+        @if(Auth::check() && !Auth::user()->isBanned())
+            <p><a class="btn btn-secondary" data-forum-subscriptions-link href="{{ route('board.subscriptions') }}">{{ __('forum_subscription.title') }}</a></p>
+        @endif
         @auth
             <section hidden data-forum-draft-manager class="card card-body mb-3"
                 data-draft-cleared="{{ __('forum_draft.cleared') }}"

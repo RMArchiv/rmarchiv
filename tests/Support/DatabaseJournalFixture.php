@@ -89,7 +89,7 @@ final class DatabaseJournalFixture
             }
             $rows[$table]=$data;
         }
-        foreach (['board_threads_tracker'=>'id','board_read_states'=>'thread_id','board_read_posts'=>'post_id','board_post_reactions'=>'post_id'] as $table=>$order) {
+        foreach (['board_threads_tracker'=>'id','board_read_states'=>'thread_id','board_read_posts'=>'post_id','board_post_reactions'=>'post_id','board_thread_subscriptions'=>'thread_id'] as $table=>$order) {
             $rows[$table]=DB::table($table)->where('user_id',$id)->orderBy($order)->get()->map(fn($row)=>(array)$row)->all();
         }
         $rows['credits']=DB::table('play_session_credits')->whereIn('session_id',
@@ -121,6 +121,7 @@ final class DatabaseJournalFixture
                 $generation=$role==='erased'?1:0;
                 \App\Support\BoardUnread::markPage($actor->id,$forum['thread'],[$forum['posts'][$i]]);
                 DB::table('board_post_reactions')->insert(['user_id'=>$actor->id,'post_id'=>$forum['posts'][$i],'created_at'=>now()]);
+                DB::table('board_thread_subscriptions')->insert(['user_id'=>$actor->id,'thread_id'=>$forum['thread'],'created_at'=>now()]);
                 app(PersonalLibrary::class)->save($actor,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'synthetic-'.$role]);
                 $list=app(CollectionMetadata::class)->create($actor,['title'=>'synthetic-'.$role,'desc'=>'Fixture','visibility'=>'private']);
                 $name=sprintf('00000000-0000-4000-8000-%012d.png',732+$i);
@@ -157,7 +158,7 @@ final class DatabaseJournalFixture
             }
             self::check(!Storage::disk(ContentAttachments::DISK)->exists('images/'.$f['files'][$role]));
         }
-        foreach (['board_threads_tracker','board_read_states','board_read_posts','board_post_reactions'] as $table) {
+        foreach (['board_threads_tracker','board_read_states','board_read_posts','board_post_reactions','board_thread_subscriptions'] as $table) {
             self::check(!DB::table($table)->where('user_id',$f['ids']['deleted'])->exists());
             self::check(DB::table($table)->where('user_id',$f['ids']['erased'])->exists());
             self::check(DB::table($table)->where('user_id',$f['ids']['preserved'])->exists());

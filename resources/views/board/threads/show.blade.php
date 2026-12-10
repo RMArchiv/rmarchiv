@@ -31,6 +31,15 @@
             {!! Breadcrumbs::render('thread', $posts->first()->cat, $thread) !!}
         </x-common.page-heading>
         @include('board._partials.search_form', ['searchCategory' => $thread->cat, 'searchTerm' => ''])
+        @if(Auth::check() && !Auth::user()->isBanned())
+            <section class="card card-body mb-3">
+                <p class="small mb-2">{{ __('forum_subscription.help') }}</p>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    @include('board._partials.subscription_form', ['subscriptionId' => $thread->id, 'subscribed' => $subscribed])
+                    <a href="{{ route('board.subscriptions') }}">{{ __('forum_subscription.title') }}</a>
+                </div>
+            </section>
+        @endif
         @include('board._partials.moderation', ['thread' => $thread])
         @if($poll)
         <div class="row">

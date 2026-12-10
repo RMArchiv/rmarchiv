@@ -1072,6 +1072,57 @@ const sessionName = '__Host-rmarchiv-dev-session';
                 await state(reactionReader,1,true);
                 await change(reactionReader,0,false);
                 console.log('Isolated idempotent forum reaction navigation, two-account state, public totals and native withdrawal passed.');
+                // A fresh reader follows a multipage topic after seeing only page 2.
+                const subscriptionList=origin+'/board/subscriptions';
+                const subscribedRow=(page,id)=>page.locator('[data-subscribed-thread="'+id+'"]');
+                const submitSubscription=async(page,button)=>{
+                    await button.focus();
+                    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.keyboard.press('Enter')]);
+                    await page.waitForURL(subscriptionList);
+                };
+                const topicId=threadUrl.split('/').pop();
+                const modId=modPath.split('/').pop();
+                await reactionReader.goto(origin+threadUrl+'?page=2',{waitUntil:'domcontentloaded'});
+                const follow=reactionReader.locator('[data-forum-subscription="'+topicId+'"] button');
+                assert.equal(await follow.getAttribute('aria-pressed'),'false');
+                await submitSubscription(reactionReader,follow);
+                const ownSubscription=subscribedRow(reactionReader,topicId);
+                await ownSubscription.waitFor({state:'visible'});
+                assert.equal(await reactionReader.locator('[data-subscribed-thread]').count(),1);
+                const unread=ownSubscription.locator('[data-subscription-unread]');
+                assert.equal(new URL(await unread.getAttribute('href'),origin).searchParams.get('post'),firstId);
+                await b.goto(origin+modPath+'?page=1',{waitUntil:'domcontentloaded'});
+                await submitSubscription(b,b.locator('[data-forum-subscription="'+modId+'"] button'));
+                assert.equal(await subscribedRow(b,modId).count(),1);
+                assert.equal(await subscribedRow(b,topicId).count(),0);
+                await reactionReader.reload({waitUntil:'domcontentloaded'});
+                assert.equal(await subscribedRow(reactionReader,modId).count(),0);
+                for(const width of [320,390,768,1024,1440])for(const theme of ['classic','modern']){
+                    await reactionReader.setViewportSize({width,height:900});
+                    await reactionReader.locator('#rm-theme-footer').selectOption(theme);
+                    await reactionReader.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
+                    assert.ok(await unread.isVisible());
+                    assert.ok(await reactionReader.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                }
+                await unread.focus();
+                await Promise.all([reactionReader.waitForURL(u=>u.searchParams.get('page')==='1'&&u.hash==='#c'+firstId),reactionReader.keyboard.press('Enter')]);
+                await reactionReader.locator('#c'+firstId).waitFor({state:'visible'});
+                assert.equal(await follow.getAttribute('aria-pressed'),'true');
+                await reactionReader.goto(subscriptionList,{waitUntil:'domcontentloaded'});
+                assert.equal(await ownSubscription.locator('[data-subscription-unread]').count(),0);
+                const nativeSub=await browser.newContext({javaScriptEnabled:false,ignoreHTTPSErrors:true,storageState:await readContexts[2].storageState()});
+                try{
+                    await nativeSub.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+                    const nativePage=await nativeSub.newPage();
+                    await nativePage.goto(subscriptionList,{waitUntil:'domcontentloaded'});
+                    await submitSubscription(nativePage,subscribedRow(nativePage,topicId).locator('button'));
+                    assert.equal(await nativePage.locator('[data-subscribed-thread]').count(),0);
+                } finally {await nativeSub.close();}
+                await b.reload({waitUntil:'domcontentloaded'});
+                assert.equal(await subscribedRow(b,modId).count(),1);
+                await submitSubscription(b,subscribedRow(b,modId).locator('button'));
+                assert.equal(await b.locator('[data-subscribed-thread]').count(),0);
+                console.log('Isolated private forum subscriptions, two-account lists, exact unread navigation and native unsubscribe passed.');
             } finally {for(const ctx of readContexts) await ctx.close();}
         } finally {await permalinkContext.close();}
         console.log('Isolated multipage forum permalinks resolve exact posts and reject cross-thread IDs.');

@@ -17,6 +17,7 @@
         <p>{{ __('backup_token.privacy_scope') }}</p>
         <p>{{ __('forum_read.export_scope') }}</p>
         <p>{{ __('forum_reaction.export_scope') }}</p>
+        <p>{{ __('forum_subscription.export_scope') }}</p>
         <p class="mb-0">{{ __('p04privacy.legacy') }}</p>
     </section>
     <section class="card card-body mb-3">

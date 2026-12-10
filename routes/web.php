@@ -251,6 +251,9 @@ Route::get('board/cat/{catid}/thread/create', 'BoardController@create_thread')->
 Route::post('board/thread/create', 'BoardController@store_thread')->name('board.thread.store')->middleware('permission:create-threads');
 Route::get('board/thread/{threadid}/edit/{postid}', 'BoardController@post_edit')->name('board.post.edit')->middleware('permission:create-posts');
 Route::post('board/thread/{threadid}/edit/{postid}', 'BoardController@post_update')->name('board.post.update')->middleware('permission:create-posts');
+Route::get('board/subscriptions', 'BoardController@subscriptions')->middleware('auth')->name('board.subscriptions');
+Route::post('board/thread/{threadid}/subscription', 'BoardController@subscribe')
+    ->where('threadid', '[1-9][0-9]{0,9}')->middleware(['auth', 'throttle:60,1,forum-subscription'])->name('board.thread.subscription');
 Route::get('board/thread/{threadid}', 'BoardController@show_thread')->name('board.thread.show');
 Route::post('board/thread/{threadid}', 'BoardController@store_post')->name('board.post.store')->middleware('permission:create-posts');
 Route::post('board/thread/{threadid}/reaction/{postid}', 'BoardController@react')
