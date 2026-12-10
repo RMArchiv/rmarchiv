@@ -38,4 +38,9 @@ return [
     'audio_open' => 'Abrir vista previa de audio',
     'audio_close' => 'Cerrar vista previa de audio',
     'audio_unavailable' => 'No hay una vista previa de audio compatible. Usa la descarga original si la necesitas.',
+    'source_preview' => 'Vista previa del código',
+    'source_hint' => 'Visualización de texto de solo lectura. Las palabras clave se resaltan con reglas simples; el código no se ejecuta.',
+    'source_open' => 'Mostrar código',
+    'source_close' => 'Cerrar código',
+    'source_unavailable' => 'No hay una vista previa de texto compatible. Usa la descarga original si la necesitas.',
 ];

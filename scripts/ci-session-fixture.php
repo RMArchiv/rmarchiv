@@ -142,4 +142,14 @@ if (!\Illuminate\Support\Facades\Storage::disk('local')->put('resources/ci-bound
     'desc_md'=>'','desc_html'=>'','content_type'=>'audio','content_path'=>'resources/ci-bounded-preview.wav',
     'created_at'=>now(),'updated_at'=>now(),
 ]);
+// Plain synthetic source, only inside this guarded disposable fixture.
+$sourceBytes="const example = '<script id=\"ci-source-marker\">void 0</script>';\nreturn example;\n";
+if (!\Illuminate\Support\Facades\Storage::disk('local')->put('resources/ci-inert-source.js',$sourceBytes)) {
+    throw new RuntimeException('Cannot write isolated source fixture.');
+}
+\DB::table('resources')->insert([
+    'type'=>'scripts','cat'=>'fixture','user_id'=>$account->id,'title'=>'Synthetic inert source sample',
+    'desc_md'=>'','desc_html'=>'','content_type'=>'archive','content_path'=>'resources/ci-inert-source.js',
+    'created_at'=>now(),'updated_at'=>now(),
+]);
 echo "Isolated browser fixture ready\n";

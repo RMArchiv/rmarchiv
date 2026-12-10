@@ -38,4 +38,9 @@ return [
     'audio_open' => 'Audiovorschau öffnen',
     'audio_close' => 'Audiovorschau schließen',
     'audio_unavailable' => 'Keine unterstützte Audiovorschau verfügbar. Nutze bei Bedarf den Originaldownload.',
+    'source_preview' => 'Quelltextvorschau',
+    'source_hint' => 'Nur lesbare Textdarstellung. Schlüsselwörter werden vereinfacht hervorgehoben; der Code wird nicht ausgeführt.',
+    'source_open' => 'Quelltext anzeigen',
+    'source_close' => 'Quelltext schließen',
+    'source_unavailable' => 'Keine unterstützte Textvorschau verfügbar. Nutze bei Bedarf den Originaldownload.',
 ];

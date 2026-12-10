@@ -2036,6 +2036,18 @@ const sessionName = '__Host-rmarchiv-dev-session';
         assert.ok(await audio.evaluate(a=>a.paused));
         assert.ok(previewAudioRequests>=1);
         assert.equal(originalAudioRequests,0);
+        // Explicit inert source preview: markup stays literal text, never DOM.
+        assert.equal((await infoGuest.goto(origin+'/resources/scripts?content_type=archive&view=grid')).status(),200);
+        await infoGuest.getByRole('link',{name:'Synthetic inert source sample',exact:true}).click();
+        assert.equal(await infoGuest.locator('code[data-resource-source]').count(),0);
+        await infoGuest.locator('[data-resource-source-enable]').press('Enter');
+        await infoGuest.waitForURL(u=>u.searchParams.get('source_preview')==='1');
+        const sourcePreview=infoGuest.locator('code[data-resource-source]');
+        assert.equal(await sourcePreview.textContent(),'const example = \'<script id="ci-source-marker">void 0</script>\';\nreturn example;\n');
+        assert.equal(await sourcePreview.locator('strong').count(),2);
+        assert.equal(await infoGuest.locator('#ci-source-marker').count(),0);
+        assert.equal(await sourcePreview.locator('*:not(strong)').count(),0);
+        assert.equal(originalAudioRequests,0);
         await infoGuestContext.close();
         console.log('Isolated information pages, reduced motion and resource comment/rating passed.');
         console.log('Isolated explicit silent PCM audio preview, 30-second decode and no original requests passed.');

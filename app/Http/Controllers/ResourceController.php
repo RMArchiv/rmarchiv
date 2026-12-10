@@ -222,13 +222,25 @@ class ResourceController extends Controller
         $audioAvailable = $audioRequested && $audioCandidate
             && app(\App\Services\ResourceAudioPreview::class)->available((string) $resource->id);
 
-        return view('resources.show', [
+        $sourceRequested = (request()->query->all()['source_preview'] ?? null) === '1';
+        $sourceCandidate = \App\Services\ResourceSourcePreview::candidate($resource->content_path, $resource->type, $resource->content_type);
+        $sourcePreview = $sourceRequested && $sourceCandidate
+            ? app(\App\Services\ResourceSourcePreview::class)->preview((string) $resource->id) : null;
+
+        $view = view('resources.show', [
             'resource' => $resource,
             'comments' => $comments,
             'audioRequested' => $audioRequested,
             'audioCandidate' => $audioCandidate,
             'audioAvailable' => $audioAvailable,
+            'sourceRequested' => $sourceRequested,
+            'sourceCandidate' => $sourceCandidate,
+            'sourcePreview' => $sourcePreview,
         ]);
+        return $sourceRequested ? response($view, 200, [
+            'Cache-Control'=>'private, no-store', 'Referrer-Policy'=>'no-referrer',
+            'X-Content-Type-Options'=>'nosniff',
+        ]) : $view;
     }
 
     public function create()

@@ -45,6 +45,24 @@
                     @endif
                 </section>
             @endif
+            @if($resource->type === 'scripts')
+                <section id="resource-source-preview" class="mb-3" style="min-width:0;max-width:100%">
+                    <h2 class="h5">{{ __('resource_ui.source_preview') }}</h2>
+                    @if($sourcePreview !== null)
+                        <p class="small text-muted">{{ __('resource_ui.source_hint') }}</p>
+                        <pre class="border rounded p-2" tabindex="0" aria-label="{{ __('resource_ui.source_preview') }}" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:30rem;overflow:auto"><code data-resource-source>@php
+                            foreach ($sourcePreview['tokens'] as $token) {
+                                echo $token['keyword'] ? '<strong class="text-primary">'.e($token['text']).'</strong>' : e($token['text']);
+                            }
+                        @endphp</code></pre>
+                        <a href="{{ $resourceUrl }}#resource-source-preview">{{ __('resource_ui.source_close') }}</a>
+                    @elseif($sourceCandidate && !$sourceRequested)
+                        <a class="btn btn-secondary" data-resource-source-enable href="{{ $resourceUrl }}?source_preview=1#resource-source-preview">{{ __('resource_ui.source_open') }}</a>
+                    @else
+                        <p data-resource-source-unavailable>{{ __('resource_ui.source_unavailable') }}</p>
+                    @endif
+                </section>
+            @endif
             <h2 class="h5">{{ __('app.description') }}</h2>
             <dl class="row mb-3">
                 <dt class="col-sm-4">{{ __('app.type') }}</dt><dd class="col-sm-8">{{ $resource->type }}</dd>

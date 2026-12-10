@@ -38,4 +38,9 @@ return [
     'audio_open' => 'Open audio preview',
     'audio_close' => 'Close audio preview',
     'audio_unavailable' => 'No supported audio preview available. Use the original download if needed.',
+    'source_preview' => 'Source preview',
+    'source_hint' => 'Read-only text display. Keywords are highlighted using simple rules; the code is not executed.',
+    'source_open' => 'Show source',
+    'source_close' => 'Close source',
+    'source_unavailable' => 'No supported text preview available. Use the original download if needed.',
 ];
