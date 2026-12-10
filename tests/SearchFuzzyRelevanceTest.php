@@ -61,6 +61,27 @@ final class SearchFuzzyRelevanceTest extends TestCase
             ->assertJsonPath('0.id',$canonical)->assertJsonPath('1.id',$tie);
     }
 
+    public function test_ci_ranking_fixture_does_not_create_related_or_year_2000_catalog_hits(): void
+    {
+        $owner=ArchiveFixtures::account('fuzzy-rank-browser-owner');
+        $source=ArchiveFixtures::game($owner)['game'];
+        ArchiveFixtures::game($owner, true);
+        $this->get('/games/'.$source)->assertOk()->assertSee('data-related-empty',false)
+            ->assertDontSee('data-related-id=',false);
+        $this->get('/games?year_from=2000&year_to=2000')->assertOk()->assertSee('data-catalog-total="1"',false);
+
+        $canonical=\Tests\Support\FuzzyRankingFixture::create($source);
+        $this->get('/games/'.$source)->assertOk()->assertSee('data-related-empty',false)
+            ->assertDontSee('data-related-id=',false);
+        $this->get('/games?year_from=2000&year_to=2000')->assertOk()->assertSee('data-catalog-total="1"',false);
+        $term=\Tests\Support\FuzzyRankingFixture::TERM;
+        $this->get('/search/relevance/asc/'.$term)->assertOk()->assertSee('data-search-fuzzy',false)
+            ->assertViewHas('games',fn($g)=>$g->pluck('id')->all()===[$canonical,$source]);
+        $this->getJson('/ac_search_new?term='.$term.'&category=games')->assertOk()->assertJsonCount(2)
+            ->assertJsonPath('0.id',$canonical)->assertJsonPath('1.id',$source);
+        $this->get('/games/'.$canonical)->assertOk()->assertSee(\Tests\Support\FuzzyRankingFixture::TITLE);
+    }
+
     public function test_developer_name_precedes_alias_and_visibility_is_rechecked(): void
     {
         $owner=ArchiveFixtures::account('fuzzy-rank-developer');

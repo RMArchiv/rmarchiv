@@ -88,13 +88,7 @@ $noteReport = \Tests\Support\ArchiveFixtures::report($account,$publicGame['game'
 \DB::table('user_reports')->where('id',$noteReport)->update(['reason'=>'CI game moderation note fixture']);
 \DB::table('game_aliases')->insert(['game_id'=>$publicGame['game'],'name'=>'CI historical alternate title','published_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
 \DB::table('game_aliases')->insert(['game_id'=>$publicGame['game'],'name'=>'CI unpublished alternate title','published_at'=>null,'created_at'=>now(),'updated_at'=>now()]);
-// Distinct fuzzy ranking fixture, deliberately alphabetical alias first.
-$rankFixture = (array) \DB::table('games')->where('id',$publicGame['game'])->first();
-unset($rankFixture['id']);
-\DB::table('games')->insert(array_replace($rankFixture,[
-    'title'=>'Zentralwolken','subtitle'=>'','desc_md'=>'','desc_html'=>'','invisible_on_start_page'=>1,
-]));
-\DB::table('game_aliases')->insert(['game_id'=>$publicGame['game'],'name'=>'Zentralwolken','published_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
+// Competing fuzzy ranking rows are created only after the other CI browser fixtures finish.
 $genreRoot = \DB::table('tags')->insertGetId(['title'=>'genre']);
 $genreBranch = \DB::table('tags')->insertGetId(['title'=>'CI genre fixture','parent_id'=>$genreRoot]);
 $publicTag = \DB::table('tags')->insertGetId(['title'=>'CI discovery tag','parent_id'=>$genreBranch]);

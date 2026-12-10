@@ -675,6 +675,14 @@ jobs:
           # All independent runtime probes must pass. Preserve a Legacy failure
           # while allowing the isolated MV probes to produce their own evidence.
           test "$legacy_status" = 0
+          # Last isolated browser probe: the competing public game and alias
+          # must not exist during earlier discovery, catalog or moderation checks.
+          php -l scripts/ci-search-fuzzy-relevance-fixture.php
+          node --check scripts/ci-search-fuzzy-relevance-browser.cjs
+          cp scripts/ci-search-fuzzy-relevance-browser.cjs "$RUNNER_TEMP/rm-browser/"
+          php scripts/ci-search-fuzzy-relevance-fixture.php
+          node "$RUNNER_TEMP/rm-browser/ci-search-fuzzy-relevance-browser.cjs"
+          # The disposable runner database is discarded after this final probe.
       - name: Composer security audit
         if: always()
         run: composer audit --locked
