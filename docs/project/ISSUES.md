@@ -835,3 +835,6 @@ Local isolated HistoricalMediaBackupTest, HistoricalMediaBindingsTest, Historica
 | P07-05.07 | [#774](https://github.com/RMArchiv/rmarchiv/issues/774) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Responsive zugängliche historische Spielvorschaukarten |
 
 | P07-05.08 | [#775](https://github.com/RMArchiv/rmarchiv/issues/775) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Kategoriesuche mit exaktem Beitragslink |
+
+| P07-05.09 | [#776](https://github.com/RMArchiv/rmarchiv/issues/776) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Native zugängliche Themenmoderation |
+| P07-05.09 | [#777](https://github.com/RMArchiv/rmarchiv/issues/777) | [#776](https://github.com/RMArchiv/rmarchiv/issues/776) | Moderationsfeedback über Legacy-Redirect erhalten |

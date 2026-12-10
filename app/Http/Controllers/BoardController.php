@@ -190,14 +190,26 @@ class BoardController extends Controller
             }
         }
 
-        if (\Auth::check() && $posts->count() !== 0) {
-            $moveCategories = BoardCat::orderBy('order')->get(['id', 'title']);
+        if ($posts->isNotEmpty() && \Illuminate\Support\Facades\Gate::allows('moderate', $thread)) {
+            $moveCategories = BoardCat::where('id', '<>', $thread->cat_id)
+                ->orderBy('order')->orderBy('id')->get(['id', 'title']);
         }
 
         $postUserStats = $this->getPostUserStats($posts->pluck('user_id')->unique());
 
         abort_if($posts->isEmpty(), 404);
         if (! $request->get('page')) {
+            // The legacy bare-thread redirect is an intermediate hop. Preserve
+            // only moderation feedback so the displayed page can announce it.
+            if ($request->hasSession()) {
+                $session = $request->session();
+                if ($session->has('forum_moderation_status')) {
+                    $session->keep('forum_moderation_status');
+                }
+                if ($session->get('errors')?->getBag('moveThread')->any()) {
+                    $session->keep(['errors', '_old_input']);
+                }
+            }
             return redirect('board/thread/'.$threadid.'?page='.$posts->lastPage());
         } else {
             if ($request->isMethod('GET') && \Auth::check()) {
@@ -335,7 +347,8 @@ class BoardController extends Controller
         abort_unless(in_array((string) $state, ['0', '1'], true), 404);
         $thread->closed = (int) $state;
         $thread->save();
-        return redirect()->action('BoardController@show_thread', $id);
+        return redirect()->action('BoardController@show_thread', $id)
+            ->with('forum_moderation_status', (int) $state === 1 ? 'closed_success' : 'opened_success');
     }
 
 
@@ -385,7 +398,8 @@ class BoardController extends Controller
         $this->syncBoardCategoryActivity($oldCatId);
         $this->syncBoardCategoryActivity($newCatId);
 
-        return redirect()->action('BoardController@show_thread', $thread->id);
+        return redirect()->action('BoardController@show_thread', $thread->id)
+            ->with('forum_moderation_status', 'moved_success');
     }
 
     public function post_edit($threadid, $postid)

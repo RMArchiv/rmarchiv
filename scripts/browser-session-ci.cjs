@@ -864,6 +864,66 @@ const sessionName = '__Host-rmarchiv-dev-session';
                 await nextB.click();
                 await b.locator('[data-forum-all-read]').waitFor({state:'visible'});
                 console.log('Isolated two-account first unread navigation and exact page progress passed.');
+                // Native moderation controls remain usable without any scripts.
+                await a.goto(origin+'/board',{waitUntil:'domcontentloaded'});
+                const modCategory=a.locator('[data-forum-overview-category] h3 a').filter({hasText:'CI moderation category'});
+                await modCategory.click();
+                await a.waitForURL(/\/board\/cat\/\d+$/);
+                const modTopic=a.locator('.rm-forum-topic a').filter({hasText:'CI moderation topic'});
+                await modTopic.click();
+                await a.waitForURL(u=>u.searchParams.get('page')==='1');
+                const modPath=new URL(a.url()).pathname;
+                const details=a.locator('[data-forum-moderation]');
+                const summary=details.locator('summary');
+                await summary.focus();
+                await a.keyboard.press('Enter');
+                assert.ok(await details.evaluate(e=>e.open));
+                const moveForm=details.locator('[data-forum-move-form]');
+                assert.equal(await moveForm.locator('select').inputValue(),'');
+                for(const width of [320,390,768,1024,1440]){
+                    await a.setViewportSize({width,height:900});
+                    for(const theme of ['classic','modern']){
+                        await a.locator('#rm-theme-footer').selectOption(theme);
+                        await a.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
+                        assert.ok(await moveForm.isVisible());
+                        assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                    }
+                }
+                await b.goto(origin+modPath+'?page=1',{waitUntil:'domcontentloaded'});
+                assert.equal(await b.locator('[data-forum-moderation]').count(),0);
+                const nativeMod=await browser.newContext({javaScriptEnabled:false,ignoreHTTPSErrors:true,storageState:await readContexts[0].storageState()});
+                try {
+                    await nativeMod.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+                    const modPage=await nativeMod.newPage();
+                    const openControls=async()=>{
+                        const control=modPage.locator('[data-forum-moderation]');
+                        if(!await control.evaluate(e=>e.open)){
+                            await control.locator('summary').focus();
+                            await modPage.keyboard.press('Enter');
+                        }
+                        assert.ok(await control.evaluate(e=>e.open));
+                    };
+                    const submit=async selector=>{
+                        const button=modPage.locator(selector);
+                        await button.focus();
+                        await Promise.all([modPage.waitForNavigation({waitUntil:'domcontentloaded'}),modPage.keyboard.press('Enter')]);
+                        await modPage.locator('[data-forum-moderation-status]').waitFor({state:'visible'});
+                    };
+                    await modPage.goto(origin+modPath+'?page=1',{waitUntil:'domcontentloaded'});
+                    await openControls();
+                    await submit('[data-forum-state-form] button');
+                    assert.equal(await modPage.locator('[data-forum-thread-state]').getAttribute('data-forum-thread-state'),'closed');
+                    await openControls();
+                    await submit('[data-forum-state-form] button');
+                    assert.equal(await modPage.locator('[data-forum-thread-state]').getAttribute('data-forum-thread-state'),'open');
+                    await openControls();
+                    await modPage.locator('[data-forum-move-form] select').selectOption('90');
+                    await submit('[data-forum-move-form] button');
+                    assert.ok(await modPage.locator('[data-forum-moderation-status]').isVisible());
+                    await modPage.goto(origin+'/board/cat/90',{waitUntil:'domcontentloaded'});
+                    assert.equal(await modPage.locator('.rm-forum-topic a').filter({hasText:'CI moderation topic'}).count(),1);
+                } finally {await nativeMod.close();}
+                console.log('Isolated native thread moderation keyboard close reopen move and role isolation passed.');
             } finally {for(const ctx of readContexts) await ctx.close();}
         } finally {await permalinkContext.close();}
         console.log('Isolated multipage forum permalinks resolve exact posts and reject cross-thread IDs.');

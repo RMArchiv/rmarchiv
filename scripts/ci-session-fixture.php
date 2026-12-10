@@ -50,7 +50,7 @@ foreach (['create-games', 'admin-user', 'create-game-comments', 'create-faq', 'c
 $permissionsOwner = \Tests\Support\ArchiveFixtures::account('ci-permissions-owner', 'owner');
 $ownerRole = \DB::table('user_roles')->where('name','owner')->value('id');
 \DB::table('user_permission_role')->insertOrIgnore(['role_id'=>$ownerRole,'permission_id'=>\DB::table('user_permissions')->where('name','admin-user')->value('id')]);
-foreach(['admin-board','create-threads','create-posts'] as $name){
+foreach(['admin-board','create-threads','create-posts','mod-threads'] as $name){
     $id=\DB::table('user_permissions')->where('name',$name)->value('id') ?: \DB::table('user_permissions')->insertGetId(['name'=>$name]);
     \DB::table('user_permission_role')->insertOrIgnore(['role_id'=>$ownerRole,'permission_id'=>$id]);
 }
@@ -62,6 +62,10 @@ $permalinkThread=\DB::table('board_threads')->insertGetId(['cat_id'=>$forumCat,'
 for($i=1;$i<=26;$i++){
     \DB::table('board_posts')->insert(['cat_id'=>$forumCat,'thread_id'=>$permalinkThread,'user_id'=>$permissionsOwner->id,'content_md'=>'CI permalink post '.$i,'content_html'=>'<p>CI permalink post '.$i.'</p>','created_at'=>now()]);
 }
+// Independent moderation fixture, never mutate the poll/permalink thread.
+$moderationFixture = \Tests\Support\ArchiveFixtures::forumThread($permissionsOwner, 2, now()->toDateTimeString());
+\DB::table('board_cats')->where('id',$moderationFixture['cat'])->update(['title'=>'CI moderation category']);
+\DB::table('board_threads')->where('id',$moderationFixture['thread'])->update(['title'=>'CI moderation topic']);
 $logoAdmin = \Tests\Support\ArchiveFixtures::account('ci-logo-admin', 'ci-logo-admin');
 $logoRole = \DB::table('user_roles')->where('name', 'ci-logo-admin')->value('id');
 $logoPermission = \DB::table('user_permissions')->where('name','admin-games')->value('id')
