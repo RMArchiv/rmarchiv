@@ -382,6 +382,9 @@ final class MvPlayerIsolationTest extends TestCase
 
     public function test_playtime_bridge_is_disabled_by_default_and_scoped_to_current_runtime(): void
     {
+        // PlaySessions credits whole server epoch seconds. Start and subsequent
+        // relative travels must share a frozen clock, even across a slow request.
+        $this->travelTo(now()->startOfSecond());
         [$user, $other, $game, $foreign] = $this->fixture();
         config(['player.mv_runtime_enabled'=>true,'player.mv_runtime_ingress_verified'=>true,'session.driver'=>'database',
             'library.enabled'=>true,'playtime.enabled'=>true,'playtime.sessions_http_enabled'=>true]);
