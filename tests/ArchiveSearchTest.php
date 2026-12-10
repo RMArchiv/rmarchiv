@@ -65,23 +65,31 @@ final class ArchiveSearchTest extends TestCase
             'created_at'=>now(),'updated_at'=>now(),
         ]);
         $exact=$make('TileFixture');
+        $prefix=$make('TileFixture extra');
+        $substring=$make('Z TileFixture');
         $desc=$make('A description fixture','TileFixture <script>escaped</script>');
         $tagged=$make('B tag fixture');
+        $taggedTie=$make('B tag fixture');
         $wrong=$make('Wrong relation');
         $tag=DB::table('tags')->insertGetId(['title'=>'TileFixture']);
-        foreach ([[$tagged,'resource'],[$tagged,'resource'],[$wrong,'game']] as [$id,$type]) {
+        foreach ([[$tagged,'resource'],[$tagged,'resource'],[$taggedTie,'resource'],[$wrong,'game']] as [$id,$type]) {
             DB::table('tag_relations')->insert(['tag_id'=>$tag,'content_id'=>$id,'content_type'=>$type,'user_id'=>$owner->id]);
         }
         $response=$this->get('/search/relevance/asc/TileFixture?category=resources')->assertOk()
             ->assertDontSee('Wrong relation')->assertDontSee('<script>escaped</script>',false)
             ->assertSee(route('resources.show',['gfx','tiles',$exact]),false);
-        $this->assertSame([$exact,$desc,$tagged],array_map('intval',$response->viewData('results')->pluck('id')->all()));
-        $this->getJson('/ac_search_new/TileFixture?category=resources')->assertOk()->assertJsonCount(3)
-            ->assertJsonPath('0.id',$exact)->assertJsonPath('1.id',$desc)->assertJsonPath('2.id',$tagged)
-            ->assertJsonPath('0.url',route('resources.show',['gfx','tiles',$exact],false))
-            ->assertDontSee('escaped')->assertDontSee('Wrong relation');
+        $expected=[$exact,$prefix,$substring,$tagged,$taggedTie,$desc];
+        $this->assertSame($expected,array_map('intval',$response->viewData('results')->pluck('id')->all()));
+        foreach (['resources','all'] as $mode) {
+            $suggestions=$this->getJson('/ac_search_new/TileFixture?category='.$mode)->assertOk()->assertJsonCount(6)
+                ->assertJsonPath('0.url',route('resources.show',['gfx','tiles',$exact],false))
+                ->assertDontSee('escaped')->assertDontSee('Wrong relation')->json();
+            $this->assertSame($expected,array_column($suggestions,'id'));
+        }
         DB::table('resources')->where('id',$exact)->delete();
-        $this->get('/search/relevance/asc/TileFixture?category=resources')->assertOk()->assertViewHas('results',fn($r)=>$r->total()===2);
+        $this->get('/search/relevance/asc/TileFixture?category=resources')->assertOk()->assertViewHas('results',fn($r)=>$r->total()===5);
+        DB::table('tag_relations')->where('tag_id',$tag)->where('content_id',$tagged)->where('content_type','resource')->delete();
+        $this->get('/search/relevance/asc/TileFixture?category=resources')->assertOk()->assertViewHas('results',fn($r)=>$r->total()===4);
     }
 
     public function test_forum_returns_only_existing_public_threads_and_matching_posts(): void

@@ -127,7 +127,16 @@ final class ArchiveSearch
                         ->orWhereRaw('LOCATE(?, desc_md) > 0',[$term])->orWhereExists($tags)),
                     $query, $pattern, fn ($q, $p) => $q->whereRaw(SearchTypos::sql('resources.title'), [$p]), $fuzzy
                 );
-                $query = self::rank($query,'resources.title',$term,'resources.id');
+                // Rank matching metadata before description-only hits, just
+                // as game search does. Fuzzy candidates match only the title.
+                $query = $fuzzy
+                    ? self::rank($query,'resources.title',$term,'resources.id')
+                    : $query->orderByRaw('CASE WHEN resources.title = ? THEN 0
+                        WHEN LOCATE(?, resources.title) = 1 THEN 1
+                        WHEN LOCATE(?, resources.title) > 0 THEN 2
+                        WHEN EXISTS ('.$tags->toSql().') THEN 3 ELSE 4 END',
+                        array_merge([$term,$term,$term], $tags->getBindings()))
+                        ->orderBy('resources.title')->orderBy('resources.id');
                 break;
             case 'forum':
                 // Threads with an existing category and at least one current post.
