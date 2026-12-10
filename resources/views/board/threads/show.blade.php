@@ -46,6 +46,7 @@
             </x-slot:actions>
             {!! Breadcrumbs::render('thread', $posts->first()->cat, $thread) !!}
         </x-common.page-heading>
+        @include('board._partials.search_form', ['searchCategory' => $thread->cat, 'searchTerm' => ''])
         @if($errors->moveThread->any())
             <div class="alert alert-warning" role="alert">
                 @foreach($errors->moveThread->all() as $error)<div>{{ $error }}</div>@endforeach

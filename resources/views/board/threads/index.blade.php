@@ -5,6 +5,7 @@
         <x-common.page-heading :title="$cat->title" :eyebrow="__('app.board_overview')" icon="fa-comments">
             {!! Breadcrumbs::render('forum', $cat) !!}
         </x-common.page-heading>
+        @include('board._partials.search_form', ['searchCategory' => $cat, 'searchTerm' => ''])
         <div class="row">
             <div class="col-md-12 mb-3">
                 <div class="card">

@@ -5,6 +5,7 @@
         <x-common.page-heading :title="__('app.board_overview')" :eyebrow="__('home.archive')" icon="fa-comments">
             {!! Breadcrumbs::render('forums') !!}
         </x-common.page-heading>
+        @include('board._partials.search_form', ['searchCategory' => null, 'searchTerm' => ''])
         @if($cats->isEmpty())
             <x-common.state state="empty" :title="__('forum_overview.empty')" />
         @endif

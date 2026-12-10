@@ -64,6 +64,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `banuser/{userid}/ban` | `UserBanController@ban` | web, permission:admin-user | admin-user; target hierarchy; duration and reason validated; lock |
 | POST | `banuser/{userid}/unban` | `UserBanController@unban` | web, permission:admin-user | admin-user; target hierarchy; lock |
 | GET\|HEAD | `board` | `BoardController@index` | web | public read |
+| GET\|HEAD | `board/search` | `BoardController@search` | web, throttle | public bounded forum search, optional existing category, private/no-store, no read-marker mutation |
 | GET\|HEAD | `board/cat/{catid}` | `BoardController@show_cat` | web | public; category must exist |
 | GET\|HEAD | `board/cat/{catid}/thread/create` | `BoardController@create_thread` | web, permission:create-threads | create-threads; category exists; redirect to existing form |
 | POST | `board/cat/{catid}/{direction}` | `BoardController@order_cat` | web, permission:admin-board | admin-board + admin/owner/moderator; exact direction; POST + CSRF; GET/HEAD 405 |

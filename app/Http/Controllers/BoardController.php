@@ -43,6 +43,26 @@ class BoardController extends Controller
         ]);
     }
 
+    public function search(Request $request)
+    {
+        $raw = $request->query('term', '');
+        $scope = $request->query('category_id');
+        abort_unless(is_string($raw), 422);
+        $term = \App\Support\GameSearch::term($raw);
+        abort_if($term !== '' && mb_strlen($term) < 2, 422);
+        abort_unless($scope === null || (is_string($scope)
+            && preg_match('/\A[1-9][0-9]{0,9}\z/', $scope) && (int) $scope <= 4294967295), 422);
+        $cat = $scope === null ? null : BoardCat::findOrFail((int) $scope);
+        $category = 'forum';
+        $fuzzy = false;
+        $results = $term === '' ? null : \App\Support\ArchiveSearch::categoryQuery(
+            $category, $term, \Auth::user(), $fuzzy, $cat ? (int) $cat->id : null
+        )->paginate(25)->appends(array_filter(['term' => $term, 'category_id' => $scope], fn ($v) => $v !== null));
+        return response()->view('board.search', compact('category', 'cat', 'term', 'results', 'fuzzy'))
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')
+            ->header('Referrer-Policy', 'no-referrer');
+    }
+
     public function show_cat($catid)
     {
         $thr = BoardThread::with('user:id,name', 'last_user:id,name')->withCount('posts')->withExists('votes')

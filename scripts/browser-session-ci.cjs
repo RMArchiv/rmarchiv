@@ -752,6 +752,29 @@ const sessionName = '__Host-rmarchiv-dev-session';
             await Promise.all([forumPage.waitForURL(previewUrl),forumPage.keyboard.press('Enter')]);
             assert.ok((await forumPage.locator('main h1').innerText()).includes('Synthetic Public Game'));
             console.log('Isolated historical inline game card visibility, responsive layout and keyboard navigation passed.');
+            await forumPage.goto(origin+'/board/cat/90',{waitUntil:'domcontentloaded'});
+            const forumSearch=forumPage.locator('[data-forum-search]');
+            assert.equal(await forumSearch.locator('[name=category_id]').inputValue(),'90');
+            await forumSearch.locator('[name=term]').fill('CI permalink post 26');
+            await Promise.all([forumPage.waitForURL(u=>u.pathname==='/board/search'&&u.searchParams.get('category_id')==='90'),forumSearch.locator('[name=term]').press('Enter')]);
+            const hit=forumPage.locator('[data-forum-search-hit]');
+            await hit.waitFor({state:'visible'});
+            assert.equal(await hit.count(),1);
+            assert.equal(new URL(await hit.getAttribute('href'),origin).searchParams.get('post'),lastId);
+            assert.ok((await forumPage.locator('[data-forum-search-excerpt]').innerText()).includes('CI permalink post 26'));
+            for(const width of [320,390,768,1024,1440]){
+                await forumPage.setViewportSize({width,height:900});
+                for(const theme of ['classic','modern']){
+                    await forumPage.locator('#rm-theme-footer').selectOption(theme);
+                    await forumPage.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
+                    assert.ok(await hit.isVisible());
+                    assert.ok(await forumPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                }
+            }
+            await hit.focus();
+            await Promise.all([forumPage.waitForURL(u=>u.searchParams.get('page')==='2'&&u.hash==='#c'+lastId),forumPage.keyboard.press('Enter')]);
+            await forumPage.locator('#c'+lastId).waitFor({state:'visible'});
+            console.log('Isolated scoped forum search and exact matching reply navigation passed.');
             await forumPage.goto(lastUrl,{waitUntil:'domcontentloaded'});
             assert.equal(new URL(forumPage.url()).hash,'#c'+lastId);
             await forumPage.goto(firstUrl,{waitUntil:'domcontentloaded'});

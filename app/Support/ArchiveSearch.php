@@ -50,7 +50,8 @@ final class ArchiveSearch
                 'url' => match ($category) {
                     'developers' => route('developer.show.sorted', [$row->id], false),
                     'resources' => route('resources.show', [$row->type,$row->cat,$row->id], false),
-                    'forum' => route('board.thread.show', [$row->id], false),
+                    'forum' => route('board.thread.show', !$row->title_match && $row->matched_post_id
+                        ? [$row->id, 'post' => $row->matched_post_id] : [$row->id], false),
                 },
             ])->all();
         }
@@ -79,7 +80,7 @@ final class ArchiveSearch
         return $candidate->where(fn ($q) => $match($q, $pattern));
     }
 
-    public static function categoryQuery(string $category, string $term, ?User $viewer, ?bool &$fuzzy = null): Builder
+    public static function categoryQuery(string $category, string $term, ?User $viewer, ?bool &$fuzzy = null, ?int $forumCategory = null): Builder
     {
         $fuzzy = false;
         $term = GameSearch::term($term);
@@ -126,12 +127,19 @@ final class ArchiveSearch
                 // Match post text via EXISTS; return one thread, never private messages.
                 $posts = DB::table('board_posts as bp')->whereColumn('bp.thread_id','board_threads.id')
                     ->whereColumn('bp.cat_id','board_threads.cat_id')->selectRaw('1');
+                $matching = (clone $posts)->whereRaw('LOCATE(?, bp.content_md) > 0', [$term]);
                 $query = DB::table('board_threads')->join('board_cats','board_cats.id','=','board_threads.cat_id')
                     ->select('board_threads.id','board_threads.title','board_cats.title as category_title','board_threads.last_created_at')
+                    ->addSelect('board_threads.cat_id')
+                    ->selectSub((clone $matching)->select('bp.id')->orderBy('bp.id')->limit(1), 'matched_post_id')
+                    ->selectSub((clone $matching)->select([])->selectRaw('SUBSTRING(bp.content_md, GREATEST(1, LOCATE(?, bp.content_md) - 60), 180)', [$term])
+                        ->orderBy('bp.id')->limit(1), 'matched_excerpt')
+                    ->selectRaw('LOCATE(?, board_threads.title) > 0 AS title_match', [$term])
+                    ->when($forumCategory !== null, fn ($q) => $q->where('board_threads.cat_id', $forumCategory))
                     ->whereExists(clone $posts);
                 $query = self::fallback(
                     (clone $query)->where(fn ($q) => $q->whereRaw('LOCATE(?, board_threads.title) > 0',[$term])
-                        ->orWhereExists((clone $posts)->whereRaw('LOCATE(?, bp.content_md) > 0',[$term]))),
+                        ->orWhereExists(clone $matching)),
                     $query, $pattern, fn ($q, $p) => $q->whereRaw(SearchTypos::sql('board_threads.title'), [$p]), $fuzzy
                 );
                 $query = self::rank($query,'board_threads.title',$term,'board_threads.id');

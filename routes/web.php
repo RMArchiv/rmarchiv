@@ -241,6 +241,7 @@ Route::get('shoutbox', 'ShoutboxController@index');
 
 //Routen für Forum/Board
 Route::get('board', 'BoardController@index')->name('board.show');
+Route::get('board/search', 'BoardController@search')->middleware('throttle:60,1,forum-search')->name('board.search');
 Route::get('board/create', 'BoardController@create_cat')->name('board.cat.create')->middleware('permission:admin-board');
 Route::post('board/create', 'BoardController@store_cat')->name('board.cat.store')->middleware('permission:admin-board');
 Route::get('board/cat/{catid}', 'BoardController@show_cat')->name('board.cat.show');

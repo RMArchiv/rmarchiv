@@ -833,3 +833,5 @@ Local isolated HistoricalMediaBackupTest, HistoricalMediaBindingsTest, Historica
 | Security | [#773](https://github.com/RMArchiv/rmarchiv/issues/773) | [#459](https://github.com/RMArchiv/rmarchiv/issues/459), [#771](https://github.com/RMArchiv/rmarchiv/issues/771) | Carbon auf 3.15.2 gegen zwei neue CVEs aktualisieren |
 
 | P07-05.07 | [#774](https://github.com/RMArchiv/rmarchiv/issues/774) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Responsive zugängliche historische Spielvorschaukarten |
+
+| P07-05.08 | [#775](https://github.com/RMArchiv/rmarchiv/issues/775) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Kategoriesuche mit exaktem Beitragslink |
