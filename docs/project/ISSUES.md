@@ -891,3 +891,6 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 | P03-05 | [#800](https://github.com/RMArchiv/rmarchiv/issues/800) | [#408](https://github.com/RMArchiv/rmarchiv/issues/408) | Valide Share-Vorschaubilder und sicherer Raster-Fallback |
 
 | P03-05 | [#802](https://github.com/RMArchiv/rmarchiv/issues/802) | [#408](https://github.com/RMArchiv/rmarchiv/issues/408) | Einheitliche öffentliche Ereignis- und Feldprojektion der Archivhistorie |
+
+| P03-06 | [#803](https://github.com/RMArchiv/rmarchiv/issues/803) | [#409](https://github.com/RMArchiv/rmarchiv/issues/409) | Integrierte öffentliche Gast-Journey und HTML-Nachmessung |
+| P03-06 | [#804](https://github.com/RMArchiv/rmarchiv/issues/804) | [#409](https://github.com/RMArchiv/rmarchiv/issues/409), #397 | Ursache der gemessenen Such-/Detail-Latenzabweichung prüfen |

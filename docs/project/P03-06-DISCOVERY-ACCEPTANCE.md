@@ -25,3 +25,18 @@ HTML-Ziel mindestens 30% kleiner für diese beiden Standardrouten in dieser Stic
 - P03-04: tatsächliche Player-Kompatibilität/alte Archivdateien, P03-01/P02-04.
 - P03-05: Nutzerkorrekturen #581/#582, letztere CI prüfen, P03-03/P03-04.
 - P03-06: Abhängigkeiten, vollständige manuelle Sprach-/Screenreader-/Zoomabnahme, repräsentative Performance-/Last-/INP-Nachweise und echte Play-Journey fehlen weiterhin. Kein DONE. Nächster unabhängiger fachlicher Umfang nach ADR-0007: P04-01 private Bibliotheks-Datenmodell- und Zustandslogik, ohne abhängige ungeprüfte Funktionen freizugeben.
+
+## 10.12.2026 — Aktualisierte öffentliche Teilabnahme (#803)
+
+DEV 6c01e57c, unabhängige Gast-Journey ohne Zugangsdaten: scripts/dev-discovery-guest-regression.cjs, dynamisch begrenzte Auswahl aus öffentlichen Katalogspielen (Maker, Verfügbarkeit, A–Z; keine feste QA-ID). 12/12 Journeys, 60 Layouts, 12 List/Grid-Paritäten, 12 HEAD 200 mit privaten Headern, 24 Datenschutzprüfungen für Suche/Vorschläge, 3 HTTP 422 für ungültige Suchseitenzahl. DE/EN/ES, 390/1440, Classic/Modern. Kanonische Detail-/Share-Links, Gallery-Original-Parameter, Historienlink und kein Self-match in Empfehlungen geprüft. Keine echten Archiv-GETs, Playerstarts, Login oder Inhaltsänderungen. Diese Teilabnahme ergänzt frühere Nachweise, ersetzt keine echte Player-/Rollen-/Screenreader-/Zoomabnahme.
+
+HTTP-Messprofil unverändert gemäß P01-07 (1+10 sequenzielle Abrufe, 125ms Pause, neue TLS-Verbindung, identity, de, nearest rank). 66/66 HTTP 200. Erst- und Wiederholungsreihe für Suche und Detail:
+
+| Route | HTML ursprünglich | HTML aktuell | p50/p95 ursprünglich (ms) | p50/p95 aktuell (ms) |
+|---|---:|---:|---:|---:|
+| /games | 227906 | 90796 | 261.2/359.9 | 179.6/259.8 |
+| /tags | 372400 | 36033 | 148.9/315.6 | 126.6/209.6 |
+| /search/title/asc/Mond | 44998 | 60769 | 92.0/114.2 | 197.6/240.4; 221.5/533.0 |
+| /games/2759 | 55658 | 70241 | 98.5/121.4 | 146.8/177.4; 122.7/248.5 |
+
+Katalog und Tags ca. 60,2% bzw. 90,3% weniger HTML als ursprüngliche Baseline; 30%-Ziel für beide erfüllt. Suche und Detail zeigen wiederholte Abweichungen >10%, #804 zur Ursachenanalyse eröffnet. Kein kontrollierter Vorher/Nachher-Versuch, kein Lasttest, kein garantierter Cold Cache, p95 bei n=10 ist Maximum. Datenbestand, Funktionen und Hostlast nicht konstant. Keine kausale Attribution, insbesondere keine Aussage, dass #800 die Abweichung verursacht. Alle Abhängigkeiten/Gates bleiben offen. [Handoff](handoffs/2026-12-10-P03-06-guest-discovery.md).

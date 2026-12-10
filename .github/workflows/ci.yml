@@ -239,6 +239,7 @@ jobs:
       - run: node --check scripts/dev-game-contributions-browser.cjs
       - run: node --check scripts/dev-share-raster-browser.cjs
       - run: node --check scripts/dev-history-projection-browser.cjs
+      - run: node --check scripts/dev-discovery-guest-regression.cjs
       - run: node --test tests/js/playtime-client.test.js tests/js/year-share.test.js tests/js/dev-mv-ingress-logs.test.cjs tests/js/forum-quotes.test.js tests/js/forum-permalinks.test.js tests/js/forum-drafts.test.js
       - run: node --test tests/js/dev-backup-transfer.test.cjs tests/js/dev-staged-upload-probe.test.cjs
       - run: npm run build
