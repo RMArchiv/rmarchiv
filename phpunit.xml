@@ -31,7 +31,6 @@
         <env name="SESSION_DRIVER" value="array" force="true"/>
         <env name="QUEUE_DRIVER" value="sync" force="true"/>
         <env name="MAIL_DRIVER" value="array" force="true"/>
-        <env name="SCOUT_DRIVER" value="null" force="true"/>
         <env name="NIGHTWATCH_ENABLED" value="false" force="true"/>
         <env name="OIDC_ENABLED" value="false" force="true"/>
         <env name="REDIS_HOST" value="127.0.0.1" force="true"/>

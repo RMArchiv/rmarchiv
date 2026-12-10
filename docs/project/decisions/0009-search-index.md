@@ -1,6 +1,6 @@
 # ADR-0009 — Globale Suche zunächst ohne verpflichtenden Sekundärindex
 
-Status: Accepted für die DEV-Architektur (2026-12-03, #572); keine Produktionsfreigabe. Referenz: [Messprotokoll](../SEARCH-ENGINE-SPIKE.md), ADR-0007 und P03-03.
+Status: Accepted für die SQL-Architektur (2026-12-03, #572); Legacy-Paket-/Importentscheidung durch [ADR-0016](0016-retire-legacy-search.md) ersetzt (10.12.2026, #791). Historischer Text nachfolgend unverändert; keine Produktionsfreigabe. Referenz: [Messprotokoll](../SEARCH-ENGINE-SPIKE.md), ADR-0007 und P03-03.
 
 ## Kontext
 

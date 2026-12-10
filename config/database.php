@@ -125,6 +125,8 @@ return [
 
     'redis' => [
 
+        // Predis retired by ADR-0016. Optional Redis usage requires phpredis.
+        'client' => 'phpredis',
         'cluster' => false,
 
         'default' => [

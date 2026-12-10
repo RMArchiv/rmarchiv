@@ -57,7 +57,6 @@ final class OfflinePrivacyRuntime
             'mail.default' => 'array',
             'mail.driver' => 'array',
             'mail.mailers.array' => ['transport' => 'array'],
-            'scout.driver' => 'null',
             'nightwatch.enabled' => false,
             'debugbar.enabled' => false,
         ]);

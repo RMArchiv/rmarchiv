@@ -25,7 +25,6 @@ abstract class TestCase extends BaseTestCase
                 'cache.default' => 'array',
                 'mail.default' => 'array',
                 'mail.mailers.array' => ['transport' => 'array'],
-                'scout.driver' => 'null',
                 'nightwatch.enabled' => false,
                 'debugbar.enabled' => false,
                 'oidc.enabled' => false,

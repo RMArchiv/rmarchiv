@@ -17,7 +17,7 @@ $app->afterBootstrapping(\Illuminate\Foundation\Bootstrap\LoadConfiguration::cla
     $app['config']->set([
         'app.debug'=>false,'session.driver'=>'array','session.domain'=>null,
         'cache.default'=>'array','mail.default'=>'array',
-        'mail.mailers.array'=>['transport'=>'array'],'scout.driver'=>'null',
+        'mail.mailers.array'=>['transport'=>'array'],
         'nightwatch.enabled'=>false,'debugbar.enabled'=>false,'oidc.enabled'=>false,
     ]);
 });

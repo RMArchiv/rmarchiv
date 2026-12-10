@@ -9,7 +9,8 @@ use App\Models\Game;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Laravel\Scout\EngineManager;
+use Composer\InstalledVersions;
+use Illuminate\Support\Facades\Artisan;
 use Tests\Support\ArchiveFixtures;
 
 final class LegacyCatalogIndexTest extends TestCase
@@ -26,20 +27,14 @@ final class LegacyCatalogIndexTest extends TestCase
         return $data;
     }
 
-    public function test_create_update_and_delete_never_touch_the_disabled_legacy_index(): void
+    public function test_create_update_and_delete_never_touch_the_retired_legacy_index(): void
     {
-        $this->assertFalse(config('scout.legacy_catalog_sync'));
-        config(['scout.driver' => 'tntsearch']);
         $storage = Storage::disk('local');
         // Real invalid index files, only in the isolated fake storage.
         foreach (['games.index', 'developer.index'] as $name) {
             $storage->put($name, 'synthetic corrupt SQLite index');
         }
         config(['scout.tntsearch.storage' => $storage->path('')]);
-        $this->mock(EngineManager::class, function ($mock) {
-            $mock->shouldReceive('engine')->never();
-            $mock->shouldReceive('driver')->never();
-        });
         $data = $this->fixtureGameData();
         $game = DB::transaction(fn () => Game::forceCreate($data));
         $dev = DB::transaction(fn () => Developer::create([
@@ -69,17 +64,11 @@ final class LegacyCatalogIndexTest extends TestCase
         }
     }
 
-    public function test_classified_title_edit_stays_staff_only_when_legacy_index_is_disabled(): void
+    public function test_classified_title_edit_stays_staff_only_after_legacy_index_retirement(): void
     {
         $owner = ArchiveFixtures::account('qa-legacy-edit-owner','owner');
         $gameId = ArchiveFixtures::game($owner)['game'];
         DB::table('games')->where('id',$gameId)->update(['internal_qa'=>1,'title'=>'Classified original synthetic game']);
-        $this->assertFalse(config('scout.legacy_catalog_sync'));
-        config(['scout.driver'=>'tntsearch']);
-        $this->mock(EngineManager::class,function ($mock) {
-            $mock->shouldReceive('engine')->never();
-            $mock->shouldReceive('driver')->never();
-        });
         $game=Game::findOrFail($gameId);
         $this->actingAs($owner);
         foreach (['Qaxor Revised Synthetic Game','Classified original synthetic game'] as $title) {
@@ -92,44 +81,47 @@ final class LegacyCatalogIndexTest extends TestCase
         }
     }
 
-    public function test_explicit_import_is_available_without_automatic_sync(): void
+    public function test_legacy_index_commands_are_retired_without_touching_historical_files(): void
     {
-        $data = $this->fixtureGameData();
-        $game = Game::forceCreate($data);
-        $dev = Developer::create(['name'=>'Manual fixture team','short'=>'','website_url'=>'','user_id'=>$data['user_id']]);
         $storage = Storage::disk('local');
-        // The legacy configuration uses a separate connection; override only in this isolated test.
-        $db = config('database.connections.mysql');
-        config(['scout.driver'=>'tntsearch', 'scout.prefix'=>'qa_manual_', 'scout.tntsearch.storage'=>$storage->path(''),
-            'scout.tntsearch.host'=>$db['host'], 'scout.tntsearch.database'=>$db['database'],
-            'scout.tntsearch.username'=>$db['username'], 'scout.tntsearch.password'=>$db['password']]);
-        $this->assertFalse($storage->exists($game->searchableAs().'.index'));
-        Game::makeAllSearchable(500);
-        // Separate engine instances, as in separate operator CLI invocations.
-        app(EngineManager::class)->forgetDrivers();
-        Developer::makeAllSearchable(500);
-        app(EngineManager::class)->forgetDrivers();
-        $this->assertTrue($storage->exists($game->searchableAs().'.index'));
-        $this->assertTrue($storage->exists($dev->searchableAs().'.index'));
-        $this->assertContains($game->id, array_map('intval', Game::search('Indexausfall')->raw()['ids']));
-        app(EngineManager::class)->forgetDrivers();
-        $this->assertContains($dev->id, array_map('intval', Developer::search('Manual fixture team')->raw()['ids']));
+        $names = ['games.index', 'developer.index', 'database/searchdb.sqlite'];
+        foreach ($names as $name) {
+            $storage->put($name, 'synthetic historical index');
+        }
+        // Old deployment settings cannot re-enable the removed runtime.
+        config(['scout.driver'=>'tntsearch', 'scout.legacy_catalog_sync'=>true,
+            'scout.tntsearch.storage'=>$storage->path('')]);
+        $this->artisan('search:index')->expectsOutputToContain('Legacy search indexing is retired')
+            ->assertExitCode(1);
+        $commands = Artisan::all();
+        foreach (['scout:import','scout:flush','scout:index','scout:delete-index'] as $name) {
+            $this->assertArrayNotHasKey($name, $commands);
+        }
+        foreach ($names as $name) {
+            $this->assertSame('synthetic historical index', $storage->get($name));
+        }
     }
 
-    public function test_opt_in_restores_legacy_observer_on_model_boot(): void
+    public function test_retired_packages_and_model_observers_cannot_be_loaded(): void
     {
-        config(['scout.legacy_catalog_sync'=>true, 'scout.after_commit'=>false]);
+        foreach (['predis/predis', 'laravel/scout', 'teamtnt/tntsearch',
+            'teamtnt/laravel-scout-tntsearch-driver'] as $package) {
+            $this->assertFalse(InstalledVersions::isInstalled($package), $package);
+        }
+        $this->assertFalse(class_exists(\Predis\Client::class));
+        $this->assertFalse(class_exists(\Laravel\Scout\EngineManager::class));
+        $this->assertFalse(class_exists(\TeamTNT\TNTSearch\TNTSearch::class));
+        $this->assertSame('phpredis', config('database.redis.client'));
+        config(['scout.driver'=>'tntsearch', 'scout.legacy_catalog_sync'=>true]);
         $data = $this->fixtureGameData();
-        $engine = \Mockery::mock(\Laravel\Scout\Engines\Engine::class);
-        $engine->shouldReceive('update')->times(4);
-        $engine->shouldReceive('delete')->twice();
-        $this->mock(EngineManager::class, fn ($mock) => $mock->shouldReceive('engine')->andReturn($engine));
         $game = Game::forceCreate($data);
-        $dev = Developer::create(['name'=>'Opt in fixture team','short'=>'','website_url'=>'','user_id'=>$data['user_id']]);
-        $game->title = 'Opt in game update';
+        $dev = Developer::create(['name'=>'Retired observer fixture team','short'=>'','website_url'=>'','user_id'=>$data['user_id']]);
+        $game->title = 'Retired observer fixture game';
         $game->save();
-        $dev->name = 'Opt in team update';
+        $dev->name = 'Retired observer update';
         $dev->save();
+        $this->assertSame('Retired observer fixture game', $game->fresh()->title);
+        $this->assertSame('Retired observer update', $dev->fresh()->name);
         $game->delete();
         $dev->delete();
         $this->assertDatabaseMissing('games',['id'=>$game->id]);

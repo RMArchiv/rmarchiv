@@ -186,7 +186,6 @@ jobs:
       CACHE_DRIVER: array
       SESSION_DRIVER: array
       QUEUE_DRIVER: sync
-      SCOUT_DRIVER: "null"
       NIGHTWATCH_ENABLED: "false"
       OIDC_ENABLED: "false"
     steps:
@@ -733,7 +732,6 @@ jobs:
       CACHE_DRIVER: array
       SESSION_DRIVER: array
       QUEUE_DRIVER: sync
-      SCOUT_DRIVER: "null"
       NIGHTWATCH_ENABLED: "false"
       OIDC_ENABLED: "false"
     steps:

@@ -50,10 +50,6 @@ Lokalen Webserver starten
 ```bash
 php artisan serv
 ```
-Suche indexieren
-```bash
-php artisan scout:import "App\Models\Developer"
-php artisan scout:import "App\Models\Game"
-```
+Die globale Suche liest direkt aus MariaDB und benötigt keinen Indeximport. Scout/TNTSearch und Predis sind gemäß [ADR-0016](docs/project/decisions/0016-retire-legacy-search.md) stillgelegt; historische Indexdateien bleiben erhalten.
 
 Nun kann das Script auf http://localhost:8000 im Browser geöffnet werden.

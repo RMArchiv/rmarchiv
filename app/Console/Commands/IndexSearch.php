@@ -23,7 +23,7 @@ class IndexSearch extends Command
      *
      * @var string
      */
-    protected $description = 'Recreate the fuzzysearch index';
+    protected $description = 'Report retirement of the legacy search index (ADR-0016)';
 
     /**
      * Create a new command instance.
@@ -38,7 +38,9 @@ class IndexSearch extends Command
      *
      * @return mixed
      */
-    public function handle()
+    public function handle(): int
     {
+        $this->error('Legacy search indexing is retired. SQL search requires no index rebuild (ADR-0016). Historical files remain untouched.');
+        return self::FAILURE;
     }
 }

@@ -868,4 +868,4 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 
 | P03-03 | [#790](https://github.com/RMArchiv/rmarchiv/issues/790) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Kanonische Unicode-Komposition für Tippfehlertoleranz |
 
-| P03-03 / Security | [#791](https://github.com/RMArchiv/rmarchiv/issues/791) | [#790](https://github.com/RMArchiv/rmarchiv/issues/790), [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Predis dependency audit remediation, BLOCKED by inconsistent upstream advisory range or owner architecture decision |
+| P03-03 / Security | [#791](https://github.com/RMArchiv/rmarchiv/issues/791) | [#790](https://github.com/RMArchiv/rmarchiv/issues/790), [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Predis dependency audit remediation, owner variant B accepted, legacy runtime retirement ADR-0016 implemented, CI pending |

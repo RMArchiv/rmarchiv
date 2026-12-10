@@ -7,13 +7,11 @@
 
 namespace App\Models;
 
-use App\Support\LegacyCatalogSearchable;
 use Illuminate\Database\Eloquent\Model;
 
 class Developer extends Model
 {
     use \Venturecraft\Revisionable\RevisionableTrait;
-    use LegacyCatalogSearchable;
 
     protected $table = 'developer';
     public $timestamps = true;

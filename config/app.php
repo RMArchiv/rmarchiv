@@ -29,12 +29,6 @@ return [
 
     'version' => '0.2.23c10',
 
-    'tntsearch' => [
-        'driver'   => 'sqlite',
-        'database' => base_path('/storage/database/searchdb.sqlite'),
-        'storage'  => storage_path(),
-    ],
-
     /*
     |--------------------------------------------------------------------------
     | Application Name
@@ -211,8 +205,6 @@ return [
         Mews\Captcha\CaptchaServiceProvider::class,
         Telegram\Bot\Laravel\TelegramServiceProvider::class,
         Spatie\Activitylog\ActivitylogServiceProvider::class,
-        Laravel\Scout\ScoutServiceProvider::class,
-        TeamTNT\Scout\TNTSearchScoutServiceProvider::class,
         Eusonlito\LaravelMeta\MetaServiceProvider::class,
         Msurguy\Honeypot\HoneypotServiceProvider::class,
         //Potsky\LaravelLocalizationHelpers\LaravelLocalizationHelpersServiceProvider::class,

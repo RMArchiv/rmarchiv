@@ -6,7 +6,7 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Laravel\Scout\EngineManager;
+use Composer\InstalledVersions;
 use Tests\Support\ArchiveFixtures;
 
 final class SearchIndexIndependenceTest extends TestCase
@@ -23,10 +23,10 @@ final class SearchIndexIndependenceTest extends TestCase
         $dev=DB::table('developer')->insertGetId(['name'=>'Indexfreies Studio','short'=>'','website_url'=>'','user_id'=>$owner->id]);
         DB::table('games_developer')->insert(['game_id'=>$public,'developer_id'=>$dev,'user_id'=>$owner->id]);
         DB::table('game_aliases')->insert(['game_id'=>$public,'name'=>'Historisches Testspiel','published_at'=>now()]);
-        $this->mock(EngineManager::class,function($mock){
-            $mock->shouldReceive('engine')->never();
-            $mock->shouldReceive('driver')->never();
-        });
+        $this->assertFalse(InstalledVersions::isInstalled('laravel/scout'));
+        $this->assertFalse(InstalledVersions::isInstalled('teamtnt/tntsearch'));
+        // Stale deployment flags cannot reactivate the retired index.
+        config(['scout.driver'=>'tntsearch', 'scout.legacy_catalog_sync'=>true]);
         foreach (['/ac_search/Indexfreies','/ac_search_new/Indexfreies','/ac_search_new/Indexfreies?category=games','/ac_search_new/Indexfreies?category=all'] as $url) {
             $this->getJson($url)->assertOk()->assertDontSee('geheim');
         }
