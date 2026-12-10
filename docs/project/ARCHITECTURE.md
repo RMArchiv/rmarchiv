@@ -156,3 +156,7 @@ Game detail loads active award records and active category/page relations in exi
 ### Share raster validation (P03-05 / #800)
 
 ScreenshotRaster shares bounded GD raster decoding between screenshot endpoints and the single eligible public slot-one share image. Check size first (nonempty, at most 20 MiB), accepted image types, dimensions at most 4096 each and four million pixels, then decode. Missing, invalid or undecodable public title image emits static share fallback; NSFW/internal QA share behavior unchanged. No raw image/path publication, writes or cache. This adds at most one bounded decode to eligible detail HTML requests, not a latency guarantee. Subsequent preview requests independently recheck visibility and bytes, so later file changes remain possible.
+
+### Public archive history projection (P03-05 / #802)
+
+GameHistory::publicEntry is shared by detail preview and full history. Existing known events and changed allowlisted fields only, generic localized label for other events, no raw unknown description/field key or historical value displayed. Unknown-only or malformed changes retain the event with existing unavailable-field hint. Full history retains all rows, order, pagination, timestamps and existing actor policy. Translated duplicate labels deduplicated. No historical data mutation or new query.

@@ -889,3 +889,5 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 | Security | [#801](https://github.com/RMArchiv/rmarchiv/issues/801) | #797, #798, #799, #800 | Guzzle/PSR-7 Sicherheitsupdate, unveränderte Audit-Gates |
 
 | P03-05 | [#800](https://github.com/RMArchiv/rmarchiv/issues/800) | [#408](https://github.com/RMArchiv/rmarchiv/issues/408) | Valide Share-Vorschaubilder und sicherer Raster-Fallback |
+
+| P03-05 | [#802](https://github.com/RMArchiv/rmarchiv/issues/802) | [#408](https://github.com/RMArchiv/rmarchiv/issues/408) | Einheitliche öffentliche Ereignis- und Feldprojektion der Archivhistorie |

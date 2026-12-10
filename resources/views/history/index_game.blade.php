@@ -10,18 +10,10 @@
     <div class="d-grid gap-3">
         @forelse($activity as $a)
             @php
-                $changes = $a->changes();
-                $old = $changes->get('old');
-                $new = $changes->get('attributes');
-                $fields = $a->description === 'updated' && is_array($old) && is_array($new)
-                    ? array_unique(array_merge(
-                        array_keys(\App\Helpers\MiscHelper::array_diff_assoc_recursive($old, $new)),
-                        array_keys(\App\Helpers\MiscHelper::array_diff_assoc_recursive($new, $old))))
-                    : [];
+                $entry = \App\Support\GameHistory::publicEntry($a);
+                $fields = array_unique(array_map(fn ($field) => __('history_ui.fields.'.$field), $entry['fields']));
                 $actor = in_array($a->causer_type, $userTypes, true) ? $actors->get($a->causer_id) : null;
-                $labels = __('history_ui.fields');
-                $event = in_array($a->description, ['created','updated','deleted','restored'], true)
-                    ? __('history_ui.events.'.$a->description) : $a->description;
+                $event = $entry['event'] === 'other' ? __('game_context.other_event') : __('history_ui.events.'.$entry['event']);
             @endphp
             <article class="card" data-history-entry="{{ $a->id }}">
                 <div class="card-body">
@@ -40,10 +32,10 @@
                         <p class="mb-1">{{ __('app.change') }}</p>
                         <ul class="list-unstyled d-flex flex-wrap gap-2 mb-0" data-history-fields>
                             @foreach($fields as $field)
-                                <li class="border rounded px-2 py-1 text-break">{{ $labels[$field] ?? $field }}</li>
+                                <li class="border rounded px-2 py-1 text-break">{{ $field }}</li>
                             @endforeach
                         </ul>
-                    @elseif($a->description === 'updated')
+                    @elseif($entry['event'] === 'updated')
                         <p class="text-muted mb-0">{{ __('history_ui.fields_unavailable') }}</p>
                     @endif
                 </div>

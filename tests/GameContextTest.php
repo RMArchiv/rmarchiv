@@ -52,7 +52,11 @@ final class GameContextTest extends TestCase
         $this->assertSame(3,$xp->query('//*[@data-compatibility-status="unknown"]')->length);
         $this->assertSame(0,$xp->query('//*[@id="game-compatibility"]//a')->length);
         $this->get(route('history.game.index',$game['game']))->assertOk()
-            ->assertSee('data-history-entry="'.$first.'"',false)->assertSee('data-history-entry="'.$changed.'"',false);
+            ->assertSee('data-history-entry="'.$first.'"',false)->assertSee('data-history-entry="'.$changed.'"',false)
+            ->assertSee('data-history-entry="'.$other.'"',false)->assertSee(__('game_context.other_event'))
+            ->assertSee(__('history_ui.fields.title'))->assertSee(__('history_ui.fields.website_url'))
+            ->assertDontSee('PRIVATE_CONTEXT_EVENT')->assertDontSee('secret_field')
+            ->assertDontSee('OLD_PRIVATE_CONTEXT')->assertDontSee('NEW_PRIVATE_CONTEXT')->assertDontSee('PRIVATE_CONTEXT_URL');
         $this->get('/games/'.$restricted['game'])->assertNotFound();
         $this->actingAs($owner)->post('/user_settings/nsfw',['show_nsfw'=>1])->assertRedirect();
         $this->get('/games/'.$restricted['game'])->assertOk()->assertViewHas('historyPreview',fn($entries)=>$entries->count()===1);
