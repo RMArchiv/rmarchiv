@@ -138,7 +138,14 @@ class BoardController extends Controller
             $position = BoardPost::whereThreadId($thread->id)->where('id', '<=', $post->id)->count();
             $page = max(1, (int) ceil($position / BoardPost::THREAD_PAGE_SIZE));
 
-            return redirect()->to(route('board.thread.show', [$thread->id, 'page' => $page]).'#c'.$post->id)
+            $destination = [$thread->id, 'page' => $page];
+            // Only legacy-fragment recovery needs a one-hop marker to prevent
+            // automatic navigation loops if a post moves between requests.
+            if (($query['legacy_fragment'] ?? null) === '1') {
+                $destination['resolved_post'] = $post->id;
+            }
+
+            return redirect()->to(route('board.thread.show', $destination).'#c'.$post->id)
                 ->header('Cache-Control', 'private, no-store');
         }
         $posts = BoardPost::with('user.roles', 'thread', 'cat')->whereThreadId($threadid)->orderBy('id')->paginate(BoardPost::THREAD_PAGE_SIZE);

@@ -24,3 +24,5 @@ import "./searchHistory";
 import "./catalogPresets";
 import "./catalogFilterDrawer";
 import "./forumQuotes";
+
+import "./forumPermalinks";

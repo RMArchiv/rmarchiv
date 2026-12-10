@@ -826,3 +826,6 @@ Local isolated HistoricalMediaBackupTest, HistoricalMediaBindingsTest, Historica
 | P07-05.03 | [#769](https://github.com/RMArchiv/rmarchiv/issues/769) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Vollständige öffentliche Kategorienübersicht ohne verwaiste Links |
 
 | P07-05.04 | [#770](https://github.com/RMArchiv/rmarchiv/issues/770) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Stabile Beitragspermalinks und genaue Antwortnavigation |
+
+| P07-05.05 | [#771](https://github.com/RMArchiv/rmarchiv/issues/771) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Historische externe Beitragsfragmente auflösen |
+| P07-05.06 | [#772](https://github.com/RMArchiv/rmarchiv/issues/772) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Erster ungelesener Beitrag und genauer privater Lesefortschritt |

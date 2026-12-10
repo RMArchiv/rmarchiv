@@ -135,6 +135,16 @@ final class ForumAccessPolicyTest extends TestCase
         $this->get($link($ids[0]))->assertRedirect($destination(1, $ids[0]));
         $this->get($link($ids[24]))->assertRedirect($destination(1, $ids[24]));
         $this->get($link($ids[25]))->assertRedirect($destination(2, $ids[25]));
+        $legacyDestination = url($url.'?page=2&resolved_post='.$ids[25]).'#c'.$ids[25];
+        $this->get($link($ids[25]).'&legacy_fragment=1')->assertRedirect($legacyDestination)
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->head($link($ids[25]).'&legacy_fragment=1')->assertRedirect($legacyDestination);
+        $this->get($link($ids[25]).'&legacy_fragment[]=1')->assertRedirect($destination(2, $ids[25]));
+        $this->get($link($b['post']).'&legacy_fragment=1')->assertNotFound();
+        $this->get($url.'?page=2&resolved_post='.$ids[25])->assertOk()
+            ->assertSee('data-forum-legacy-base="'.$url.'"', false)
+            ->assertSee('data-forum-legacy-fallback', false)
+            ->assertSee('id="c'.$ids[25].'"', false);
         $this->get($link($ids[50]))->assertRedirect($destination(3, $ids[50]));
         $this->get($link($b['post']))->assertNotFound();
         foreach (['0', '-1', '1.0', '4294967296', '999999999999999999999', 'missing', '99999999'] as $invalid) {

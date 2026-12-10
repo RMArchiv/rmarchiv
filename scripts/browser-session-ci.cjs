@@ -738,6 +738,44 @@ const sessionName = '__Host-rmarchiv-dev-session';
             assert.ok(await forumPage.locator('#c'+firstId).isVisible());
             assert.equal(await forumPage.locator('#c'+lastId).count(),0);
             assert.equal((await forumPage.goto(origin+'/board/thread/'+threadId+'?post='+firstId,{waitUntil:'domcontentloaded'})).status(),404);
+            // Old external links have only a fragment, including on the bare thread URL.
+            await forumPage.goto(origin+threadUrl+'#c'+firstId,{waitUntil:'domcontentloaded'});
+            await forumPage.waitForURL(u=>u.searchParams.get('page')==='1'&&u.searchParams.get('resolved_post')===firstId&&u.hash==='#c'+firstId);
+            await forumPage.locator('#c'+firstId).waitFor({state:'visible'});
+            assert.equal(await forumPage.locator('[data-forum-legacy-fallback]').isVisible(),false);
+            // Existing anchors and ordinary fragment navigation never trigger a new lookup.
+            await forumPage.goto(origin+threadUrl+'?page=1#c'+firstId,{waitUntil:'domcontentloaded'});
+            assert.equal(new URL(forumPage.url()).searchParams.has('resolved_post'),false);
+            await forumPage.evaluate(()=>location.hash='thread-reply');
+            assert.equal(new URL(forumPage.url()).hash,'#thread-reply');
+            // A stale one-hop destination must offer a native retry, never loop.
+            await forumPage.goto(origin+threadUrl+'?page=2&resolved_post='+firstId+'#c'+firstId,{waitUntil:'domcontentloaded'});
+            const retry=forumPage.locator('[data-forum-legacy-retry]');
+            await retry.waitFor({state:'visible'});
+            assert.equal(new URL(forumPage.url()).searchParams.get('page'),'2');
+            await retry.focus();
+            await Promise.all([forumPage.waitForURL(u=>u.searchParams.get('page')==='1'&&u.hash==='#c'+firstId),forumPage.keyboard.press('Enter')]);
+            await forumPage.locator('#c'+firstId).waitFor({state:'visible'});
+            const [invalidLegacy]=await Promise.all([
+                forumPage.waitForResponse(r=>new URL(r.url()).pathname==='/board/thread/'+threadId&&new URL(r.url()).searchParams.get('post')===firstId),
+                forumPage.goto(origin+'/board/thread/'+threadId+'#c'+firstId,{waitUntil:'domcontentloaded'}),
+            ]);
+            assert.equal(invalidLegacy.status(),404);
+            await forumPage.waitForURL(u=>u.searchParams.get('post')===firstId);
+            assert.equal(await forumPage.locator('#c'+firstId).count(),0);
+            const noJsForum=await browser.newContext({javaScriptEnabled:false,ignoreHTTPSErrors:true});
+            try {
+                await noJsForum.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+                const nativePage=await noJsForum.newPage();
+                await nativePage.goto(origin+threadUrl+'#c'+firstId,{waitUntil:'domcontentloaded'});
+                assert.equal(new URL(nativePage.url()).searchParams.get('page'),'2');
+                assert.equal(await nativePage.locator('#c'+firstId).count(),0);
+                await nativePage.goto(firstUrl,{waitUntil:'domcontentloaded'});
+                assert.equal(new URL(nativePage.url()).searchParams.get('page'),'1');
+                assert.equal(new URL(nativePage.url()).hash,'#c'+firstId);
+                assert.ok(await nativePage.locator('#c'+firstId).isVisible());
+            } finally {await noJsForum.close();}
+            console.log('Isolated legacy forum fragment navigation and bounded retry passed.');
         } finally {await permalinkContext.close();}
         console.log('Isolated multipage forum permalinks resolve exact posts and reject cross-thread IDs.');
         console.log('Isolated forum category creation, ordering, confirmed empty-category deletion and poll creation passed.');

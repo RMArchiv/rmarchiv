@@ -2,10 +2,14 @@
 @section('pagetitle', $posts->first()->thread->title)
 @section('content')
 
-    <div class="container rm-forum-thread">
-        @php
-            $thread = $posts->first()->thread;
-        @endphp
+    @php
+        $thread = $posts->first()->thread;
+    @endphp
+    <div class="container rm-forum-thread" data-forum-legacy-base="{{ route('board.thread.show', $thread->id, false) }}">
+        <div class="alert alert-warning" role="status" hidden data-forum-legacy-fallback>
+            {{ __('forum_permalink.not_on_page') }}
+            <a data-forum-legacy-retry>{{ __('forum_permalink.retry') }}</a>
+        </div>
         <x-common.page-heading :title="$thread->title" :eyebrow="__('app.board_overview')" icon="fa-comments">
             <x-slot:actions>
                 @can('reply', $thread)
