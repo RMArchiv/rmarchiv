@@ -39,7 +39,9 @@ final class InlineBoxHelper
         $html = self::markdownHtml($markdown, $legacyHtml);
         $parts = preg_split('/(<[^>]*>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
         $skip = 0;
-        $boxes = [];
+        $textParts = [];
+        $ids = [];
+        $pattern = '/\[color=([^\]\r\n]{1,80})\]([^\r\n]*?)\[\/color\]|~~([^\r\n]+?)~~|:([0-9]{1,10}):/i';
         foreach ($parts as $index => $part) {
             if ($index % 2 === 1) {
                 if (preg_match('/^<(a|code|pre)(?:\s|>)/i', $part)) {
@@ -52,16 +54,27 @@ final class InlineBoxHelper
                 }
                 continue;
             }
-            if ($skip > 0) {
-                continue;
+            if ($skip > 0) continue;
+            $textParts[] = $index;
+            if (!$gameBoxes) continue;
+            preg_match_all($pattern, $part, $matches, PREG_SET_ORDER);
+            foreach ($matches as $match) {
+                if (!isset($match[4]) || (int) $match[4] < 1 || (int) $match[4] > 4294967295) continue;
+                $id = (int) $match[4];
+                if (count($ids) < 30) $ids[$id] = $id;
             }
+        }
 
-            $parts[$index] = preg_replace_callback(
-                '/\[color=([^\]\r\n]{1,80})\]([^\r\n]*?)\[\/color\]|~~([^\r\n]+?)~~|:([0-9]{1,10}):/i',
-                static function (array $match) use ($gameBoxes, &$boxes): string {
+        // Resolve at most 30 distinct IDs per stored Markdown body in one
+        // bounded catalog query. Never cache cards across viewers or requests.
+        $games = $ids === [] ? collect() : Game::whereKey(array_values($ids))
+            ->visibleTo(Auth::user())->withCatalogRows()->get()->keyBy('id');
+        $boxes = [];
+        foreach ($textParts as $index) {
+            $parts[$index] = preg_replace_callback($pattern,
+                static function (array $match) use ($games, &$boxes): string {
                     if ($match[1] !== '') {
                         $color = trim($match[1]);
-                        // No arbitrary CSS, quotes, semicolons, URLs or functions.
                         if (!preg_match('/\A(?:#[0-9a-f]{3}|#[0-9a-f]{4}|#[0-9a-f]{6}|#[0-9a-f]{8}|[a-z]{1,24})\z/i', $color)) {
                             return $match[0];
                         }
@@ -70,21 +83,12 @@ final class InlineBoxHelper
                     if (($match[3] ?? '') !== '') {
                         return '<s>'.$match[3].'</s>';
                     }
-                    if (!$gameBoxes || count($boxes) >= 30 && !array_key_exists($match[4], $boxes)) {
-                        return $match[0];
-                    }
-
-                    $id = $match[4];
-                    if (!array_key_exists($id, $boxes)) {
-                        $user = Auth::user();
-                        $game = Game::whereKey($id)->visibleTo($user)
-                            ->withCatalogRows()
-                            ->first();
-                        $boxes[$id] = $game ? view('_partials.inline_gamebox', ['game' => $game])->render() : $match[0];
-                    }
-                    return $boxes[$id];
+                    $id = (int) ($match[4] ?? 0);
+                    $game = $games->get($id);
+                    if (!$game) return $match[0];
+                    return $boxes[$id] ??= view('_partials.inline_gamebox', ['game' => $game])->render();
                 },
-                $part
+                $parts[$index]
             );
         }
 

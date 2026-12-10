@@ -92,7 +92,12 @@ $publicTag = \DB::table('tags')->insertGetId(['title'=>'CI discovery tag','paren
     'created_at'=>now(),'updated_at'=>now(),
 ]);
 \Tests\Support\ArchiveFixtures::savegame($account,$publicGame['file'],1);
-\Tests\Support\ArchiveFixtures::game($account, true);
+$restrictedPreview = \Tests\Support\ArchiveFixtures::game($account, true);
+// Public and restricted historical tokens inside the first page of the multipage fixture.
+$previewPost = \DB::table('board_posts')->where('thread_id',$permalinkThread)->orderBy('id')->value('id');
+\DB::table('board_posts')->where('id',$previewPost)->update([
+    'content_md'=>'Before :'.$publicGame['game'].': after. :'.$restrictedPreview['game'].':',
+]);
 $comment = \DB::table('comments')->insertGetId([
     'user_id'=>$account->id, 'content_id'=>$publicGame['game'], 'content_type'=>'game',
     'comment_md'=>'Synthetic reported comment', 'comment_html'=>'<p>Synthetic reported comment</p>',

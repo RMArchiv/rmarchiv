@@ -1,71 +1,49 @@
-<div class="card">
-    <div class="card-header">
-        <a href='{{ url('games', $game->id) }}'>
-            @if($game->gamefiles->first()?->gamefiletype)
-                <span class='typeiconlist'>
-                        <span class='typei type_{{ $game->gamefiles->first()->gamefiletype->short }}'
-                              title='{{ $game->gamefiles->first()->gamefiletype->title }}'>{{ $game->gamefiles->first()->gamefiletype->title }}</span>
-                    </span>
-            @endif
-            @if($game->maker)
-            <span class="platformiconlist">
-                    <a href="{{ route('maker.show', $game->maker->id) }}">
-                        <span class="typei type_{{ $game->maker->short }}" title="{{ $game->maker->title }}">
-                            {{ $game->maker->title }}
-                        </span>
-                    </a>
+@php
+    $file = $game->gamefiles->first(fn ($file) => !$file->trashed() && (int) $file->forbidden === 0);
+    $title = $game->title.($game->subtitle ? ' – '.$game->subtitle : '');
+    $release = $game->catalogReleaseDate();
+@endphp
+<span class="rm-inline-game card d-block my-2" data-inline-game="{{ $game->id }}">
+    <span class="card-body d-block p-2">
+        <a class="rm-inline-game-main d-flex flex-wrap align-items-start gap-2 text-decoration-none" href="{{ route('games.show', $game->id) }}">
+            <img class="rm-inline-game-cover rounded" width="100" height="75" loading="lazy" decoding="async" src="{{ route('screenshot.preview', [$game->id, 1, 240]) }}" alt="">
+            <span class="rm-inline-game-text d-block">
+                <strong class="d-block">{{ $title }}</strong>
+                @if($file?->gamefiletype)
+                    <span class="d-inline-block small">{{ $file->gamefiletype->title }}</span>
+                @endif
+                @if($game->language)
+                    <span class="d-inline-block small">{{ $game->language->name }}</span>
+                @endif
+                @if($game->cdcs->isNotEmpty())
+                    <span class="d-inline-block small"><img src="/assets/cdc.png" alt=""> {{ __('app.coupdecoeur') }}</span>
+                @endif
+                @if($game->desc_md)
+                    <span class="d-block small mt-1">{{ \Illuminate\Support\Str::limit($game->desc_md, 320) }}</span>
+                @endif
             </span>
-            @endif
-                <a href="{{ action('GameController@show', $game->id) }}">
-                    {{ $game->title }}
-                    @if($game->subtitle)
-                        <small> - {{ $game->subtitle }}</small>
-                    @endif
-                </a>
-            @if($game->language)
-            <span><img src="/assets/lng/16/{{ strtoupper($game->language->short) }}.png"
-                       title="{{ $game->language->name }}"></span>
-            @endif
         </a>
-    </div>
-    <ul class="list-group">
-        <li class="list-group-item media" style="margin-top: 0px;">
-            <a class="float-end" href="{{ url('games', $game->id) }}"><span class="badge">{{ $game->comments }}</span></a>
-            <a class="float-start" href="{{ url('games', $game->id) }}"><img width="100" height="75" loading="lazy" decoding="async" class="rm-list-preview img-responsive img-rounded" src='{{ route('screenshot.preview', [$game->id, 1, 240]) }}' alt='{{ trans('app.titlescreen') }}' title='{{ trans('app.titlescreen') }}'/></a>
-            <div class="thread-info">
-                <div class="media-heading">
-                    {{ \Illuminate\Support\Str::limit($game->desc_md ?? '', 320) }}
-                    @if($game->cdcs->count() > 0)
-                        <div class="cdcstack">
-                            <img src="/assets/cdc.png" title="{{ trans('app.coupdecoeur') }}" alt="{{ trans('app.coupdecoeur') }}">
-                        </div>
-                    @endif
-                </div>
-                <div class="media-body" style="font-size: 12px;">
-                    <x-util.devlinks :developers="$game->catalogDevelopers" /><br>
-                    {{ trans('app.release_date') }}:
-                    {{ $game->catalogReleaseDate() }}
-                    <span> • </span>
-                    {{ trans('app.addition_date') }} {{ \Carbon\Carbon::parse($game->created_at)->diffForHumans() }}
-                    <span> • </span>
-                    <img src='/assets/rate_up.gif' alt='{{ trans('app.rate_up') }}'/> {{ $game->voteup ?? 0 }} -
-                    <img src='/assets/rate_down.gif' alt='{{ trans('app.rate_down') }}'/> {{ $game->votedown ?? 0 }}
-                    <span> • </span>
-                    AVG: {{ number_format(floatval($game->avg), 2) }}&nbsp;
-                    @if($game->avg > 0)
-                        <img src='/assets/rate_up.gif' alt='{{ trans('app.rate_up') }}'/>
-                    @elseif($game->avg == 0)
-                        <img src='/assets/rate_neut.gif' alt='{{ trans('app.rate_neut') }}'/>
-                    @elseif($game->avg < 0)
-                        <img src='/assets/rate_down.gif' alt='{{ trans('app.rate_down') }}'/>
-                    @endif
-                    <div class="float-end">
-                        @foreach($game->tags->filter(fn ($relation) => $relation->tag !== null) as $tag)
-                            <a href="{{ action('TaggingController@showGames', [$tag->tag_id]) }}"><span class="label label-primary">{{ $tag->tag->title }}</span></a>
-                        @endforeach
-                    </div>
-                </div>
-            </div>
-        </li>
-    </ul>
-</div>
+        <span class="d-flex flex-wrap gap-2 small mt-2">
+            @if($game->maker)
+                <a href="{{ route('maker.show', $game->maker->id) }}">{{ $game->maker->title }}</a>
+            @endif
+            @foreach($game->catalogDevelopers->unique('id') as $developer)
+                <a href="{{ url('developer', $developer->id) }}">{{ $developer->name }}</a>
+            @endforeach
+            @if($release)
+                <span>{{ __('app.release_date') }}: {{ $release }}</span>
+            @endif
+            <span>{{ __('app.addition_date') }}: {{ \Carbon\Carbon::parse($game->created_at)->diffForHumans() }}</span>
+            <span>{{ __('app.rate_up') }}: {{ $game->voteup ?? 0 }} · {{ __('app.rate_down') }}: {{ $game->votedown ?? 0 }}</span>
+            <span>{{ __('forum_game_preview.rating') }}: {{ number_format((float) $game->avg, 2) }}</span>
+            <span>{{ __('app.comments') }}: {{ $game->comments ?? 0 }}</span>
+        </span>
+        @if($game->tags->contains(fn ($relation) => $relation->tag !== null))
+            <span class="d-flex flex-wrap gap-2 small mt-2">
+                @foreach($game->tags->filter(fn ($relation) => $relation->tag !== null)->unique('tag_id') as $tag)
+                    <a href="{{ action('TaggingController@showGames', [$tag->tag_id]) }}">{{ $tag->tag->title }}</a>
+                @endforeach
+            </span>
+        @endif
+    </span>
+</span>

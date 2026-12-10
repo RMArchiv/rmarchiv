@@ -730,6 +730,28 @@ const sessionName = '__Host-rmarchiv-dev-session';
             const firstId=await firstLink.getAttribute('data-forum-post-permalink');
             const firstUrl=await firstLink.getAttribute('href');
             assert.ok(firstId!==lastId);
+            const gameCard=forumPage.locator('.board-post-content [data-inline-game]');
+            assert.equal(await gameCard.count(),1);
+            assert.ok((await gameCard.innerText()).includes('Synthetic Public Game'));
+            assert.equal(await gameCard.locator('a a').count(),0);
+            assert.equal(await gameCard.locator('xpath=ancestor::p').count(),1);
+            assert.ok((await gameCard.locator('xpath=ancestor::p').innerText()).includes('after.'));
+            const gameLink=gameCard.locator('.rm-inline-game-main');
+            const previewUrl=await gameLink.getAttribute('href');
+            for(const width of [320,390,768,1024,1440]){
+                await forumPage.setViewportSize({width,height:900});
+                for(const theme of ['classic','modern']){
+                    await forumPage.locator('#rm-theme-footer').selectOption(theme);
+                    await forumPage.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
+                    assert.ok(await gameCard.isVisible());
+                    assert.ok(await forumPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                    assert.ok(await gameCard.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+                }
+            }
+            await gameLink.focus();
+            await Promise.all([forumPage.waitForURL(previewUrl),forumPage.keyboard.press('Enter')]);
+            assert.ok((await forumPage.locator('main h1').innerText()).includes('Synthetic Public Game'));
+            console.log('Isolated historical inline game card visibility, responsive layout and keyboard navigation passed.');
             await forumPage.goto(lastUrl,{waitUntil:'domcontentloaded'});
             assert.equal(new URL(forumPage.url()).hash,'#c'+lastId);
             await forumPage.goto(firstUrl,{waitUntil:'domcontentloaded'});
