@@ -41,6 +41,7 @@ class Kernel extends ConsoleKernel
         Commands\AcknowledgeBackupRestore::class,
         Commands\ActivateDevBackupProfile::class,
         Commands\CreateDatabaseBackup::class,
+        Commands\ProfileDatabaseWrites::class,
         Commands\AuditStagedUploads::class,
         Commands\AuditHistoricalMedia::class,
         Commands\BindHistoricalMedia::class,
