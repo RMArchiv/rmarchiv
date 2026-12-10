@@ -152,3 +152,7 @@ ArchiveDownload::availableGamePath shares canonical regular readable nonempty ga
 ### Game contribution detail context (P03-05 / #799)
 
 Game detail loads active award records and active category/page relations in existing eager batches. The contributions component links awards only when page/category/subcategory are present and mutually consistent; otherwise preserves the recorded placement with a localized unavailable label. Unknown contributor or role has a localized fallback, no missing-user profile link or avatar. Valid existing credits and award links remain, decorative icons have empty alt text and a valid credit uses one named link. No record mutation, schema change or global award-directory policy change.
+
+### Share raster validation (P03-05 / #800)
+
+ScreenshotRaster shares bounded GD raster decoding between screenshot endpoints and the single eligible public slot-one share image. Check size first (nonempty, at most 20 MiB), accepted image types, dimensions at most 4096 each and four million pixels, then decode. Missing, invalid or undecodable public title image emits static share fallback; NSFW/internal QA share behavior unchanged. No raw image/path publication, writes or cache. This adds at most one bounded decode to eligible detail HTML requests, not a latency guarantee. Subsequent preview requests independently recheck visibility and bytes, so later file changes remain possible.

@@ -30,9 +30,11 @@ final class GameShareMetadata
         $screen = $screenshots->first(fn ($s) => (int)$s->screenshot_id === 1);
         if (!$restricted && $screen) {
             try {
-                // Missing/invalid paths use the static fallback. The preview route independently
-                // rechecks visibility, format, dimensions and decoding on every image request.
-                if (app(\App\Services\ArchiveDownload::class)->pathOrMissing($screen->filename,'screenshots') !== null) {
+                // Check at most one public title raster, using the same limits and decoder
+                // as the preview route. Never emit a known broken share image URL.
+                $resolved = app(\App\Services\ArchiveDownload::class)->pathOrMissing($screen->filename,'screenshots');
+                if ($resolved !== null) {
+                    app(\App\Services\ScreenshotRaster::class)->read($resolved);
                     $path = '/games/'.$game->id.'/screenshot/preview/1/480';
                 }
             } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {

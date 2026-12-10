@@ -81,6 +81,29 @@ final class GameShareTest extends TestCase
         }
         $response->assertDontSee('PRIVATE_HISTORICAL_FIXTURE');
         $this->assertDatabaseHas('games',['id'=>$id,'website_url'=>'www.example.invalid/old','makerpendium_article'=>'javascript:PRIVATE_HISTORICAL_FIXTURE']);
+        $original = Storage::disk('local')->get($path);
+        foreach (['Not a raster', substr($original, 0, 33)] as $invalid) {
+            Storage::disk('local')->put($path,$invalid);
+            $fallback=$this->xpath($this->get($canonical)->assertOk());
+            $this->assertSame('https://dev.rmarchiv.de/assets/no_image.png',$fallback->query('//meta[@property="og:image"]/@content')->item(0)->nodeValue);
+            $this->assertSame('https://dev.rmarchiv.de/assets/no_image.png',$fallback->query('//meta[@name="twitter:image"]/@content')->item(0)->nodeValue);
+            $this->get($image)->assertNotFound();
+            $this->assertSame($invalid,Storage::disk('local')->get($path));
+        }
+        foreach ([[4097,1],[2001,2000]] as [$width,$height]) {
+            $oversize=UploadedFile::fake()->image('oversize.png',$width,$height);
+            Storage::disk('local')->put($path,file_get_contents($oversize->getRealPath()));
+            $fallback=$this->xpath($this->get($canonical)->assertOk());
+            $this->assertSame('https://dev.rmarchiv.de/assets/no_image.png',$fallback->query('//meta[@property="og:image"]/@content')->item(0)->nodeValue);
+            $this->get($image)->assertNotFound();
+        }
+        Storage::disk('local')->put($path,$original);
+        $handle=fopen(Storage::disk('local')->path($path),'r+b');
+        try { $this->assertTrue(ftruncate($handle,20*1024*1024+1)); }
+        finally { fclose($handle); }
+        $fallback=$this->xpath($this->get($canonical)->assertOk());
+        $this->assertSame('https://dev.rmarchiv.de/assets/no_image.png',$fallback->query('//meta[@property="og:image"]/@content')->item(0)->nodeValue);
+        $this->get($image)->assertNotFound();
         Storage::disk('local')->delete($path);
         $fallback=$this->xpath($this->get($canonical)->assertOk());
         $this->assertSame('https://dev.rmarchiv.de/assets/no_image.png',$fallback->query('//meta[@property="og:image"]/@content')->item(0)->nodeValue);
