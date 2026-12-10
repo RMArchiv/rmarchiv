@@ -102,7 +102,8 @@ function initializeSearch(form) {
         timer = setTimeout(async () => {
             controller = new AbortController();
             try {
-                const endpoint = new URL(form.dataset.suggestUrl + '/' + encodeURIComponent(query), location.origin);
+                const endpoint = new URL(form.dataset.suggestUrl, location.origin);
+                endpoint.searchParams.set('term', query);
                 endpoint.searchParams.set('category', form.dataset.suggestCategory);
                 const response = await fetch(endpoint, {
                     signal:controller.signal, headers:{Accept:'application/json'}, credentials:'same-origin', cache:'no-store',

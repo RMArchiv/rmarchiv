@@ -22,6 +22,31 @@ final class GameSearch
         return trim($term);
     }
 
+    /** Preserve old share links for ordinary words; transport reserved characters
+     * as query data rather than ambiguous encoded route segments. */
+    public static function resultUrl(string $term, string $orderby = 'relevance', string $direction = 'asc', string $category = 'games'): string
+    {
+        $params = ['orderby' => $orderby, 'direction' => $direction];
+        if ($term !== '') {
+            if (preg_match('/\A[\p{L}\p{M}\p{N} _.-]+\z/u', $term) && !in_array($term, ['.', '..'], true)) {
+                $params['query'] = $term;
+            } else {
+                $params['term'] = $term;
+            }
+        }
+        if ($category !== 'games') $params['category'] = $category;
+        return route('search.index.sorted', $params);
+    }
+
+    /** Legacy path and modern query forms are mutually exclusive. */
+    public static function requestTerm(string $path = ''): string
+    {
+        if (!request()->query->has('term')) return self::term($path);
+        $term = request()->query('term');
+        abort_unless($path === '' && is_string($term), 422);
+        return self::term($term);
+    }
+
     private static function developers(string $term, ?User $viewer): SqlBuilder
     {
         return DB::table('games_developer as gd')

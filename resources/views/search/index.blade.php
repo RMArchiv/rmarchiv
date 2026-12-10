@@ -26,7 +26,7 @@
         @foreach(\App\Support\ArchiveSearch::CATEGORIES as $mode)
             <a class="btn {{ $category === $mode ? 'btn-primary' : 'btn-secondary' }}" data-search-category="{{ $mode }}"
                 @if($category === $mode) aria-current="true" @endif
-                href="{{ isset($term) ? route('search.index.sorted', array_merge(['relevance','asc',$term], $mode === 'games' ? [] : ['category'=>$mode])) : url('/search').($mode === 'games' ? '' : '?category='.$mode) }}">
+                href="{{ isset($term) ? \App\Support\GameSearch::resultUrl($term, 'relevance', 'asc', $mode) : url('/search').($mode === 'games' ? '' : '?category='.$mode) }}">
                 {{ __('discovery_ui.category_'.$mode) }}
             </a>
         @endforeach

@@ -23,8 +23,9 @@ class AutocompleteController extends Controller
         ])->values())->header('Cache-Control','private, no-store');
     }
 
-    public function searchNew($term)
+    public function searchNew($term = '')
     {
+        $term = \App\Support\GameSearch::requestTerm($term);
         if (request()->query->has('category')) {
             $mode = request()->query('category');
             abort_unless(is_string($mode), 422);

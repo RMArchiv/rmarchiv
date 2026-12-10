@@ -1194,6 +1194,24 @@ const sessionName = '__Host-rmarchiv-dev-session';
         await page.goto(origin+'/search/title/asc/no-ci-match-827364',{waitUntil:'domcontentloaded'});
         assert.ok(await page.locator('main [data-state="empty"]').isVisible());
         await contributeLayout('search empty');
+        // Reserved characters must survive suggestions, native form POST and category links.
+        const literalTerm='CI missing / ? # %_ + %2F & Über';
+        const literalInput=page.locator('#rm-page-term');
+        const [literalSuggestion]=await Promise.all([
+            page.waitForResponse(r=>new URL(r.url()).pathname==='/ac_search_new'&&new URL(r.url()).searchParams.get('term')===literalTerm),
+            literalInput.fill(literalTerm)
+        ]);
+        assert.equal(literalSuggestion.status(),200);
+        assert.deepEqual(await literalSuggestion.json(),[]);
+        await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('[data-rm-page-search] button[type=submit]').click()]);
+        assert.equal(new URL(page.url()).searchParams.get('term'),literalTerm);
+        assert.equal(await literalInput.inputValue(),literalTerm);
+        await page.locator('.rm-catalog-sorting a[href*="/search/title/"]').first().click();
+        await page.waitForURL(u=>u.pathname.startsWith('/search/title/')&&u.searchParams.get('term')===literalTerm);
+        await page.locator('[data-search-category=forum]').click();
+        await page.waitForURL(u=>u.searchParams.get('category')==='forum'&&u.searchParams.get('term')===literalTerm);
+        assert.equal(await literalInput.inputValue(),literalTerm);
+        console.log('Isolated literal search URL transport, suggestions, sorting and category navigation passed.');
         const nativeSearch=await browser.newContext({javaScriptEnabled:false,ignoreHTTPSErrors:true,viewport:{width:320,height:900}});
         await nativeSearch.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
         try {

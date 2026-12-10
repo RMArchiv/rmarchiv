@@ -39,7 +39,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `ac_faqcat/{term}` | `AutocompleteController@faqcat` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_games/{term}` | `AutocompleteController@game` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_search/{term}` | `AutocompleteController@search` | web | public visible game search metadata; shared literal SQL search, deterministic relevance, max 12, private/no-store |
-| GET\|HEAD | `ac_search_new/{term}` | `AutocompleteController@searchNew` | web | public visible game search metadata; shared literal SQL search, deterministic relevance, max 12, private/no-store |
+| GET\|HEAD | `ac_search_new/{term?}` | `AutocompleteController@searchNew` | web | public visible game search metadata; shared literal SQL search, deterministic relevance, max 12, private/no-store |
 | GET\|HEAD | `ac_tag/{term}` | `AutocompleteController@tag` | web | public autocomplete catalog metadata; visibility/filter/limit review P01-05/P01-06 |
 | GET\|HEAD | `ac_user/{term}` | `AutocompleteController@user` | web | public username/ID only; search limits P01-06 |
 | POST | `attachment/content/{context}` | `SubmitController@content_attachment_submit` | web, auth, throttle:30,1,image-upload | news/report/game/event/comment/list only; context create policy; own raster draft; CSRF; quota |

@@ -307,7 +307,7 @@ Route::get('ac_award_subcat/{term}', 'AutocompleteController@awardsubcat');
 Route::get('ac_user/{term}', 'AutocompleteController@user');
 Route::get('ac_tag/{term}', 'AutocompleteController@tag');
 Route::get('ac_search/{term}', 'AutocompleteController@search');
-Route::get('ac_search_new/{term}', 'AutocompleteController@searchNew');
+Route::get('ac_search_new/{term?}', 'AutocompleteController@searchNew');
 
 //Routen für Messageboxen
 Route::get('submit/logo/success', 'MsgBoxController@submit_logo')->name('submit.logo.success');

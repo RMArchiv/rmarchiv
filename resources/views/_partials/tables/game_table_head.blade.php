@@ -25,13 +25,13 @@
             }
             $sortUrl = match ($action) {
                 'GameController@index' => route('games.index.sorted', [$column, $nextDirection]),
-                'SearchController@index' => route('search.index.sorted', [$column, $nextDirection, $term ?? '']),
+                'SearchController@index' => \App\Support\GameSearch::resultUrl($term ?? '', $column, $nextDirection),
                 'DeveloperController@show' => route('developer.show.sorted', [$id, $column, $nextDirection]),
                 default => action($action, $params),
             };
         @endphp
         <a @if($selected) aria-current="true" @endif class="{{ $selected ? ($direction === 'asc' ? 'activated' : 'activated reverse') : '' }}"
-           href="{{ $sortUrl . ($action === 'GameController@index' ? ($filters ? '?'.http_build_query($filters) : '') : App\Helpers\MiscHelper::getQueryString()) }}">
+           href="{{ $sortUrl . ($action === 'GameController@index' ? ($filters ? '?'.http_build_query($filters) : '') : ($action === 'SearchController@index' ? '' : App\Helpers\MiscHelper::getQueryString())) }}">
             @if($column === 'voteup' || $column === 'votedown')
                 <i class="fa {{ $column === 'voteup' ? 'fa-thumbs-up' : 'fa-thumbs-down' }}" aria-hidden="true"></i> {{ __($label) }}
             @else

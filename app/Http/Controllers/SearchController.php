@@ -12,17 +12,17 @@ class SearchController extends Controller
     public function index($orderby = 'relevance', $direction = 'asc', $query = '')
     {
         $category = ArchiveSearch::category(request()->query('category','games'));
-        $term = GameSearch::term($query);
-        if ($term === '') return view('search.index', compact('category'));
+        $term = GameSearch::requestTerm($query);
+        if ($term === '') return response()->view('search.index', compact('category'))->header('Cache-Control','private, no-store');
         [$orderby, $direction] = GameSearch::normalizeOrder($orderby, $direction);
         $viewer = \Auth::user();
         if ($category !== 'games') {
-            $results = ArchiveSearch::categoryQuery($category,$term,$viewer,$fuzzy)->paginate(25)->appends(['category'=>$category]);
+            $results = ArchiveSearch::categoryQuery($category,$term,$viewer,$fuzzy)->paginate(25)->appends(array_merge(['category'=>$category], request()->query->has('term') ? ['term'=>$term] : []));
             return response()->view('search.index',compact('results','category','term','orderby','direction','fuzzy'))
                 ->header('Cache-Control','private, no-store');
         }
         $rows = GameListOrder::pageSize($viewer?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
-        $games = GameSearch::order(GameSearch::query($term,$viewer,$fuzzy)->withCatalogRows(),$term,$orderby,$direction,$viewer)->paginate($rows);
+        $games = GameSearch::order(GameSearch::query($term,$viewer,$fuzzy)->withCatalogRows(),$term,$orderby,$direction,$viewer)->paginate($rows)->appends(request()->query->has('term') ? ['term'=>$term] : []);
         return response()->view('search.index', compact('games','category','term','orderby','direction','fuzzy'))
             ->header('Cache-Control','private, no-store');
     }
@@ -33,6 +33,6 @@ class SearchController extends Controller
         $term = GameSearch::term($data['term'] ?? '');
         [$orderby, $direction] = GameSearch::normalizeOrder($orderby,$direction);
         $category = $data['category'] ?? 'games';
-        return redirect()->route('search.index.sorted', array_merge([$orderby,$direction,$term], $category === 'games' ? [] : ['category'=>$category]));
+        return redirect()->to(GameSearch::resultUrl($term,$orderby,$direction,$category));
     }
 }
