@@ -60,6 +60,62 @@ final class GameContextTest extends TestCase
         $this->get('/games/'.$restricted['game'])->assertNotFound();
     }
 
+    public function test_contribution_context_preserves_valid_entries_and_handles_broken_relations(): void
+    {
+        $owner=ArchiveFixtures::account('contribution-context-owner');
+        $entry=ArchiveFixtures::game($owner);
+        $game=$entry['game'];
+        $page=DB::table('award_pages')->insertGetId([
+            'title'=>'Valid award organizer','short'=>'fixture','website_url'=>'','user_id'=>$owner->id,
+        ]);
+        $cat=DB::table('award_cats')->insertGetId([
+            'title'=>'Valid award category','award_page_id'=>$page,'year'=>2020,'month'=>1,'user_id'=>$owner->id,
+        ]);
+        $sub=DB::table('award_subcats')->insertGetId([
+            'title'=>'Valid award subcategory','desc_html'=>'','desc_md'=>'','cat_id'=>$cat,'page_id'=>$page,
+        ]);
+        $base=['game_id'=>$game,'developer_id'=>0,'award_cat_id'=>$cat,'award_page_id'=>$page,
+            'award_subcat_id'=>$sub,'user_id'=>$owner->id,'place'=>1,'description'=>''];
+        $valid=DB::table('games_awards')->insertGetId($base);
+        $missing=DB::table('games_awards')->insertGetId(array_replace($base,[
+            'award_cat_id'=>999999,'award_page_id'=>999999,'award_subcat_id'=>999999,'place'=>2,
+        ]));
+        $withdrawn=DB::table('games_awards')->insertGetId(array_replace($base,['deleted_at'=>now()]));
+        $badSub=DB::table('award_subcats')->insertGetId([
+            'title'=>'Wrong unrelated subcategory','desc_html'=>'','desc_md'=>'','cat_id'=>999999,'page_id'=>$page,
+        ]);
+        $mismatch=DB::table('games_awards')->insertGetId(array_replace($base,['award_subcat_id'=>$badSub,'place'=>3]));
+        $deletedPage=DB::table('award_pages')->insertGetId([
+            'title'=>'Withdrawn organizer label','short'=>'deleted','website_url'=>'','user_id'=>$owner->id,'deleted_at'=>now(),
+        ]);
+        $deleted=DB::table('games_awards')->insertGetId(array_replace($base,['award_page_id'=>$deletedPage,'place'=>2]));
+        $type=DB::table('user_credit_types')->insertGetId(['title'=>'Valid contribution role']);
+        $credit=DB::table('user_credits')->insertGetId(['game_id'=>$game,'user_id'=>$owner->id,'credit_type_id'=>$type]);
+        $orphan=DB::table('user_credits')->insertGetId(['game_id'=>$game,'user_id'=>999999,'credit_type_id'=>$type]);
+        $unknown=DB::table('user_credits')->insertGetId(['game_id'=>$game,'user_id'=>$owner->id,'credit_type_id'=>999999]);
+        $before=DB::table('games_awards')->where('game_id',$game)->orderBy('id')->get()->toJson();
+        $credits=DB::table('user_credits')->where('game_id',$game)->orderBy('id')->get()->toJson();
+        $response=$this->get('/games/'.$game)->assertOk()
+            ->assertSee('Valid award organizer')->assertSee('Valid award category')->assertSee('Valid award subcategory')
+            ->assertSee('Valid contribution role')->assertDontSee('Wrong unrelated subcategory')
+            ->assertDontSee('Withdrawn organizer label')->assertSee(__('game_context.award_unavailable'))
+            ->assertSee(__('game_context.contributor_unknown'))->assertSee(__('game_context.credit_type_unknown'));
+        $dom=new \DOMDocument();
+        @$dom->loadHTML($response->getContent());
+        $xp=new \DOMXPath($dom);
+        $this->assertSame(1,$xp->query('//*[@data-context-award="'.$valid.'"]//a[@href="'.url('awards',$cat).'"]')->length);
+        foreach ([$missing,$mismatch,$deleted] as $id) {
+            $this->assertSame(1,$xp->query('//*[@data-context-award="'.$id.'"]')->length);
+            $this->assertSame(0,$xp->query('//*[@data-context-award="'.$id.'"]//a')->length);
+        }
+        $this->assertSame(0,$xp->query('//*[@data-context-award="'.$withdrawn.'"]')->length);
+        $this->assertSame(1,$xp->query('//*[@data-context-credit="'.$credit.'"]//a[@href="'.url('users',$owner->id).'"]')->length);
+        $this->assertSame(0,$xp->query('//*[@data-context-credit="'.$orphan.'"]//a|//*[@data-context-credit="'.$orphan.'"]//img')->length);
+        $this->assertSame(1,$xp->query('//*[@data-context-credit="'.$unknown.'"]//a')->length);
+        $this->assertSame($before,DB::table('games_awards')->where('game_id',$game)->orderBy('id')->get()->toJson());
+        $this->assertSame($credits,DB::table('user_credits')->where('game_id',$game)->orderBy('id')->get()->toJson());
+    }
+
     public function test_empty_and_legacy_history_have_safe_fallbacks(): void
     {
         $owner=ArchiveFixtures::account('context-empty-owner');

@@ -252,7 +252,9 @@ class GameController extends Controller
     {
         $game = Game::with([
             'maker', 'gamefiles.language', 'license', 'tags.tag',
-            'user:id,name', 'awards.cat', 'awards.page', 'awards.subcat',
+            'user:id,name', 'awards' => fn ($q) => $q->whereNull('games_awards.deleted_at'),
+            'awards.cat' => fn ($q) => $q->whereNull('award_cats.deleted_at'),
+            'awards.page' => fn ($q) => $q->whereNull('award_pages.deleted_at'), 'awards.subcat',
             'credits.user:id,name', 'credits.type',
         ])->visibleTo(\Auth::user())->findOrFail($id);
         $game->setRelation('catalogDevelopers', $game->visibleCatalogDevelopers($game->internal_qa ? request()->user() : null));

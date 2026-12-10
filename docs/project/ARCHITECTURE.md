@@ -148,3 +148,7 @@ GameReleaseOverview preserves the existing maker-2 first-file candidate and avai
 ### Game archive download response contract (P03-04 / #798)
 
 ArchiveDownload::availableGamePath shares canonical regular readable nonempty game archive resolution with ArchiveLifecycle::available and the ordinary timestamped download. Reject empty/missing/unreadable content before counter/log changes. Guest game and legacy hash download responses explicitly set private and share MediaResponseHeaders for all outcomes including redirects and errors; no-store, nosniff, no-referrer, no ETag/Last-Modified. Ordinary Range and HEAD semantics, authorization, filename and legacy timestamp unchanged. Hash byte availability and machine backup contract otherwise unchanged. No claim of integrity or runtime compatibility, no cache/proxy reconfiguration.
+
+### Game contribution detail context (P03-05 / #799)
+
+Game detail loads active award records and active category/page relations in existing eager batches. The contributions component links awards only when page/category/subcategory are present and mutually consistent; otherwise preserves the recorded placement with a localized unavailable label. Unknown contributor or role has a localized fallback, no missing-user profile link or avatar. Valid existing credits and award links remain, decorative icons have empty alt text and a valid credit uses one named link. No record mutation, schema change or global award-directory policy change.

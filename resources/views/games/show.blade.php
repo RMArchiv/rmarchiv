@@ -110,70 +110,7 @@
                             </div>
                         </div>
                         <div class="col-lg-5 rm-detail-section" id="game-contributions" tabindex="-1">
-                            {{-- awards --}}
-                            <div class="row g-3">
-                                <div class="col-12">
-                                    <div class="card">
-                                        <h2 class="card-header h5 mb-0">{{ trans('app.awards') }}</h2>
-                                        <ul class="list-group">
-                                            @if(count($game?->awards ?? []) > 0)
-                                                @foreach($game->awards as $aw)
-                                                    <?php
-                                                    if ($aw->place == 1) {
-                                                        $icon = 'medal_gold.png';
-                                                    } elseif ($aw->place == 2) {
-                                                        $icon = 'medal_silver.png';
-                                                    } elseif ($aw->place == 3) {
-                                                        $icon = 'medal_bronze.png';
-                                                    } else {
-                                                        $icon = 'no';
-                                                    }
-                                                    ?>
-                                                    <li class="list-group-item">
-                                                        <img src="/assets/{{ $icon }}">({{ $aw->cat->year }}) {{ trans('app.place') }} {{ $aw->place }} - {{ $aw->page->title }}
-                                                        <a href="{{ url('awards', $aw->award_cat_id) }}">{{ $aw->cat->title }} - {{ $aw->subcat->title }}</a>
-                                                    </li>
-                                                @endforeach
-                                            @else
-                                                <li class="list-group-item">
-                                                    {{ trans('app.game_no_awards') }}
-                                                </li>
-                                            @endif
-                                        </ul>
-                                    </div>
-                                </div>
-
-                                <div class="col-12">
-                                    <div class="row">
-                                        {{-- credits --}}
-                                        <div class="col-md-12">
-                                            <div class="card">
-                                                <h2 class="card-header h5 mb-0">{{ trans('app.user_credits') }}</h2>
-                                                <ul class="list-group">
-                                                    @if ($game->credits->count() != 0)
-                                                        @foreach ($game->credits as $cr)
-                                                            <li class="list-group-item">
-                                                                <a href='{{ url('users', $cr->user_id) }}' class='usera'
-                                                                    title="{{ $cr->user->name }}"><img width="16px"
-                                                                        src='//{{ config('app.avatar_path') }}?gender=male&id={{ $cr->user_id }}'
-                                                                        alt="{{ $cr->user->name }}" class='avatar' />
-                                                                </a>
-                                                                <a href='{{ url('users', $cr->user_id) }}'
-                                                                    class='user'>{{ $cr->user->name }}</a>
-                                                                [{{ $cr->type->title }}]
-                                                            </li>
-                                                        @endforeach
-                                                    @else
-                                                        <li class="list-group-item">{{ trans('app.no_user_credits_added') }}
-                                                        </li>
-                                                    @endif
-                                                </ul>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                            </div>
+                            <x-games.contributions :game="$game" />
                         </div>
                     </div>
                     <x-games.compatibility :game="$game" />
