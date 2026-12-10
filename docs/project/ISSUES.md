@@ -829,3 +829,5 @@ Local isolated HistoricalMediaBackupTest, HistoricalMediaBindingsTest, Historica
 
 | P07-05.05 | [#771](https://github.com/RMArchiv/rmarchiv/issues/771) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Historische externe Beitragsfragmente auflösen |
 | P07-05.06 | [#772](https://github.com/RMArchiv/rmarchiv/issues/772) | [#432](https://github.com/RMArchiv/rmarchiv/issues/432) | Erster ungelesener Beitrag und genauer privater Lesefortschritt |
+
+| Security | [#773](https://github.com/RMArchiv/rmarchiv/issues/773) | [#459](https://github.com/RMArchiv/rmarchiv/issues/459), [#771](https://github.com/RMArchiv/rmarchiv/issues/771) | Carbon auf 3.15.2 gegen zwei neue CVEs aktualisieren |
