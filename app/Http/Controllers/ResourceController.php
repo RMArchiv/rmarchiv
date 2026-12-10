@@ -88,26 +88,21 @@ class ResourceController extends Controller
         ]);
     }
 
+    public const LIST_SORTS = [
+        'type' => 'resources.type', 'category' => 'resources.cat', 'author' => 'users.name',
+        'created_at' => 'resources.created_at', 'title' => 'resources.title', 'content_type' => 'resources.content_type',
+        'upvotes' => 'voteup', 'downvotes' => 'votedown', 'rating' => 'voteavg',
+        'popularity' => 'commentcount', 'comments' => 'commentcount',
+    ];
+
     private function getResourceListing(Request $request, ?string $type = null, ?string $category = null)
     {
-        $sort = $request->query('sort', 'created_at');
+        $sort = $request->query->all()['sort'] ?? 'created_at';
         $sort = is_string($sort) ? $sort : 'created_at';
-        $requestedDirection = $request->query('direction', 'desc');
+        $requestedDirection = $request->query->all()['direction'] ?? 'desc';
         $direction = is_string($requestedDirection) && strtolower($requestedDirection) === 'asc' ? 'asc' : 'desc';
 
-        $sortMap = [
-            'type' => 'resources.type',
-            'category' => 'resources.cat',
-            'author' => 'users.name',
-            'created_at' => 'resources.created_at',
-            'title' => 'resources.title',
-            'content_type' => 'resources.content_type',
-            'upvotes' => 'voteup',
-            'downvotes' => 'votedown',
-            'rating' => 'voteavg',
-            'popularity' => 'commentcount',
-            'comments' => 'commentcount',
-        ];
+        $sortMap = self::LIST_SORTS;
 
         if (! array_key_exists($sort, $sortMap)) {
             $sort = 'created_at';
@@ -157,6 +152,8 @@ class ResourceController extends Controller
         if ($sort !== 'created_at') {
             $query->orderBy('resources.created_at', 'desc');
         }
+
+        $query->orderBy('resources.id', $direction);
 
         return $query->paginate(25)->withQueryString();
     }

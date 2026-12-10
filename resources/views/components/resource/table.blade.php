@@ -4,76 +4,108 @@
         @include('resources.'. $type .'._partials.nav')
     @endisset
     @php
-        $currentSort = request('sort', 'created_at');
-        $currentDirection = request('direction', 'desc');
-        $sortLink = function (string $column) use ($currentSort, $currentDirection) {
-            $nextDirection = $currentSort === $column && $currentDirection === 'asc' ? 'desc' : 'asc';
-            return request()->fullUrlWithQuery([
-                'sort' => $column,
-                'direction' => $nextDirection,
-                'page' => 1,
-            ]);
-        };
-        $sortIndicator = function (string $column) use ($currentSort, $currentDirection) {
-            if ($currentSort !== $column) {
-                return '';
-            }
-
-            return $currentDirection === 'asc' ? ' ^' : ' v';
-        };
+        $parameters = request()->query->all();
+        $sorts = array_keys(\App\Http\Controllers\ResourceController::LIST_SORTS);
+        $currentSort = is_string($parameters['sort'] ?? null) && in_array($parameters['sort'], $sorts, true) ? $parameters['sort'] : 'created_at';
+        $currentDirection = is_string($parameters['direction'] ?? null) && strtolower($parameters['direction']) === 'asc' ? 'asc' : 'desc';
+        $layout = ($parameters['view'] ?? null) === 'grid' ? 'grid' : 'list';
+        $sortLink = fn (string $column) => request()->fullUrlWithQuery([
+            'sort' => $column, 'direction' => $currentSort === $column && $currentDirection === 'asc' ? 'desc' : 'asc', 'page' => 1,
+        ]);
     @endphp
-    <div class="card">
-    <div class="table-responsive rm-scroll-table" tabindex="0" role="region" aria-label="{{ $title }}">
-    <table id='rmarchiv_prodlist' class='boxtable pagedtable table table-striped'>
-        <thead>
-        <tr class='sortable'>
-            <th><a href="{{ $sortLink('type') }}">Typ{{ $sortIndicator('type') }}</a></th>
-            <th><a href="{{ $sortLink('category') }}">Kategorie{{ $sortIndicator('category') }}</a></th>
-            <th><a href="{{ $sortLink('author') }}">Autor{{ $sortIndicator('author') }}</a></th>
-            <th><a href="{{ $sortLink('created_at') }}">Hinzugefügt{{ $sortIndicator('created_at') }}</a></th>
-            <th><a href="{{ $sortLink('title') }}">Titel{{ $sortIndicator('title') }}</a></th>
-            <th><a href="{{ $sortLink('content_type') }}">Inhalt{{ $sortIndicator('content_type') }}</a></th>
-            <th><a href="{{ $sortLink('upvotes') }}">Likes{{ $sortIndicator('upvotes') }}</a></th>
-            <th><a href="{{ $sortLink('downvotes') }}">Dislikes{{ $sortIndicator('downvotes') }}</a></th>
-            <th><a href="{{ $sortLink('rating') }}">Bewertung{{ $sortIndicator('rating') }}</a></th>
-            <th><a href="{{ $sortLink('popularity') }}">Popularität{{ $sortIndicator('popularity') }}</a></th>
-            <th><a href="{{ $sortLink('comments') }}">Kommentare{{ $sortIndicator('comments') }}</a></th>
-        </tr>
-        </thead>
-
-        @foreach($resources as $res)
-            <tr>
-                <td>{{ $res->restype }}</td>
-                <td>{{ $res->rescat }}</td>
-                <td class=>{{ $res->username }}</td>
-                <td class='date'><time datetime='{{ $res->rescreatedat }}' title='{{ $res->rescreatedat }}'>{{ \Carbon\Carbon::parse($res->rescreatedat)->diffForHumans() }}</time></td>
-                <td><a href="{{ route('resources.show', [$res->restype, $res->rescat, $res->resid]) }}">{{ $res->restitle }}</a></td>
-                <td>{{ $res->contenttype }}</td>
-                <td class='votes'>{{ $res->voteup ?? 0 }}</td>
-                <td class='votes'>{{ $res->votedown ?? 0 }}</td>
-                @php $avg = @(($res->voteup - $res->votedown) / ($res->voteup + $res->votedown != 0 ? $res->voteup + $res->votedown : 1)) @endphp
-                <td class='votes'>{{ number_format($avg, 2) }}&nbsp;
-                    @if($avg > 0)
-                        <img src='/assets/rate_up.gif' alt='up' />
-                    @elseif($avg == 0)
-                        <img src='/assets/rate_neut.gif' alt='neut' />
-                    @elseif($avg < 0)
-                        <img src='/assets/rate_down.gif' alt='down' />
-                    @endif
-                </td>
-                @php
-                    $perc = \App\Helpers\MiscHelper::getPopularity($res->commentcount, $commentsmax);
-                @endphp
-                <td><div class='innerbar_solo' style='width: {{ $perc }}%' title='{{ number_format($perc, 2) }}%'><span>{{ $perc }}</span></div></td>
-                <td>{{ $res->commentcount }}</td>
-            </tr>
-        @endforeach
-    </table>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <nav class="d-flex flex-wrap gap-2" aria-label="{{ __('resource_ui.layout') }}">
+            @foreach(['list', 'grid'] as $mode)
+                <a class="btn {{ $layout === $mode ? 'btn-primary' : 'btn-secondary' }}" href="{{ request()->fullUrlWithQuery(['view' => $mode]) }}" data-resource-view="{{ $mode }}" @if($layout === $mode) aria-current="true" @endif>{{ __('resource_ui.'.$mode) }}</a>
+            @endforeach
+        </nav>
+        <form method="get" action="{{ url()->current() }}" class="d-flex flex-wrap align-items-end gap-2">
+            <input type="hidden" name="view" value="{{ $layout }}">
+            <div>
+                <label for="resource-sort">{{ __('resource_ui.sort') }}</label>
+                <select id="resource-sort" name="sort" class="form-select">
+                    @foreach($sorts as $column)
+                        <option value="{{ $column }}" @selected($currentSort === $column)>{{ __('resource_ui.'.$column) }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="resource-direction">{{ __('resource_ui.direction') }}</label>
+                <select id="resource-direction" name="direction" class="form-select">
+                    <option value="asc" @selected($currentDirection === 'asc')>{{ __('resource_ui.asc') }}</option>
+                    <option value="desc" @selected($currentDirection === 'desc')>{{ __('resource_ui.desc') }}</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-secondary">{{ __('resource_ui.apply') }}</button>
+        </form>
+        <span class="text-muted" data-resource-total="{{ $resources->total() }}">{{ __('resource_ui.total', ['count' => $resources->total()]) }}</span>
     </div>
-        @if(method_exists($resources, 'links'))
-            <div class="card-footer">
-                {{ $resources->links('vendor.pagination.bootstrap-4') }}
+    <div data-resource-layout="{{ $layout }}">
+        @if($resources->isEmpty())
+            <x-common.state state="empty" :title="__('app.search_nothing_found')" />
+        @elseif($layout === 'grid')
+            <ul class="rm-catalog-grid list-unstyled" aria-label="{{ $title }}">
+                @foreach($resources as $res)
+                    @php
+                        $avg = ($res->voteup - $res->votedown) / max(1, $res->voteup + $res->votedown);
+                        $perc = \App\Helpers\MiscHelper::getPopularity($res->commentcount, $commentsmax);
+                    @endphp
+                    <li class="rm-catalog-tile card" data-resource-id="{{ $res->resid }}">
+                        <div class="card-body d-flex flex-column gap-2">
+                            <div class="rm-catalog-meta"><span>{{ $res->restype }}</span><span>{{ $res->rescat }}</span><span>{{ $res->contenttype }}</span></div>
+                            <h2 class="h5 mb-0"><a href="{{ route('resources.show', [$res->restype, $res->rescat, $res->resid]) }}">{{ $res->restitle }}</a></h2>
+                            <p class="mb-0">{{ __('resource_ui.author') }}: {{ $res->username ?? __('info_ui.unknown_user') }}</p>
+                            <p class="small mb-0">{{ __('resource_ui.created_at') }}: <time datetime="{{ $res->rescreatedat }}">{{ \Carbon\Carbon::parse($res->rescreatedat)->diffForHumans() }}</time></p>
+                            <div class="rm-catalog-meta">
+                                <span>{{ __('resource_ui.upvotes') }}: {{ $res->voteup }}</span>
+                                <span>{{ __('resource_ui.downvotes') }}: {{ $res->votedown }}</span>
+                                <span>{{ __('resource_ui.rating') }}: {{ number_format($avg, 2) }}</span>
+                                <span>{{ __('resource_ui.popularity') }}: {{ number_format($perc, 2) }}%</span>
+                                <span>{{ __('resource_ui.comments') }}: {{ $res->commentcount }}</span>
+                            </div>
+                            <a class="btn btn-primary mt-auto" href="{{ route('resources.show', [$res->restype, $res->rescat, $res->resid]) }}">{{ __('catalog_ui.details') }}</a>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @else
+            <div class="card">
+                <div class="table-responsive rm-scroll-table" tabindex="0" role="region" aria-label="{{ $title }}">
+                    <table id="rmarchiv_prodlist" class="boxtable pagedtable table table-striped">
+                        <thead>
+                            <tr class="sortable">
+                                @foreach($sorts as $column)
+                                    <th scope="col" @if($currentSort === $column) aria-sort="{{ $currentDirection === 'asc' ? 'ascending' : 'descending' }}" @endif>
+                                        <a href="{{ $sortLink($column) }}">{{ __('resource_ui.'.$column) }}@if($currentSort === $column) <span aria-hidden="true">{{ $currentDirection === 'asc' ? '↑' : '↓' }}</span>@endif</a>
+                                    </th>
+                                @endforeach
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($resources as $res)
+                                @php
+                                    $avg = ($res->voteup - $res->votedown) / max(1, $res->voteup + $res->votedown);
+                                    $perc = \App\Helpers\MiscHelper::getPopularity($res->commentcount, $commentsmax);
+                                @endphp
+                                <tr data-resource-id="{{ $res->resid }}">
+                                    <td>{{ $res->restype }}</td>
+                                    <td>{{ $res->rescat }}</td>
+                                    <td>{{ $res->username ?? __('info_ui.unknown_user') }}</td>
+                                    <td class="date"><time datetime="{{ $res->rescreatedat }}" title="{{ $res->rescreatedat }}">{{ \Carbon\Carbon::parse($res->rescreatedat)->diffForHumans() }}</time></td>
+                                    <td><a href="{{ route('resources.show', [$res->restype, $res->rescat, $res->resid]) }}">{{ $res->restitle }}</a></td>
+                                    <td>{{ $res->contenttype }}</td>
+                                    <td class="votes">{{ $res->voteup }}</td>
+                                    <td class="votes">{{ $res->votedown }}</td>
+                                    <td class="votes">{{ number_format($avg, 2) }} <img src="/assets/rate_{{ $avg > 0 ? 'up' : ($avg < 0 ? 'down' : 'neut') }}.gif" alt="" /></td>
+                                    <td><div class="innerbar_solo" style="width: {{ $perc }}%" title="{{ number_format($perc, 2) }}%"><span>{{ $perc }}</span></div></td>
+                                    <td>{{ $res->commentcount }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </div>
         @endif
+        <div class="mt-3">{{ $resources->links('vendor.pagination.bootstrap-4') }}</div>
     </div>
 </div>
