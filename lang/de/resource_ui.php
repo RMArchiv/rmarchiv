@@ -43,4 +43,9 @@ return [
     'source_open' => 'Quelltext anzeigen',
     'source_close' => 'Quelltext schließen',
     'source_unavailable' => 'Keine unterstützte Textvorschau verfügbar. Nutze bei Bedarf den Originaldownload.',
+    'license' => 'Lizenz',
+    'maker' => 'RPG-Maker / Engine',
+    'creator' => 'Urheber',
+    'metadata_unknown' => 'Unbekannt (nicht strukturiert erfasst)',
+    'rights_hint' => 'Eine fehlende Lizenzangabe ist keine Nutzungserlaubnis. Der Beitragende ist das einreichende Konto, nicht automatisch der Urheber. Beachte vorhandene Hinweise in der Beschreibung und Originaldatei.',
 ];

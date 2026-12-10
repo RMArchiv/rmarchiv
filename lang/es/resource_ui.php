@@ -43,4 +43,9 @@ return [
     'source_open' => 'Mostrar código',
     'source_close' => 'Cerrar código',
     'source_unavailable' => 'No hay una vista previa de texto compatible. Usa la descarga original si la necesitas.',
+    'license' => 'Licencia',
+    'maker' => 'RPG Maker / motor',
+    'creator' => 'Autor original',
+    'metadata_unknown' => 'Desconocido (sin metadatos estructurados)',
+    'rights_hint' => 'La ausencia de una licencia no concede permiso de reutilización. El colaborador es la cuenta que aportó el recurso, no necesariamente su autor original. Consulta las indicaciones de la descripción y del archivo original.',
 ];

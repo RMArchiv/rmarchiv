@@ -43,4 +43,9 @@ return [
     'source_open' => 'Show source',
     'source_close' => 'Close source',
     'source_unavailable' => 'No supported text preview available. Use the original download if needed.',
+    'license' => 'License',
+    'maker' => 'RPG Maker / engine',
+    'creator' => 'Creator',
+    'metadata_unknown' => 'Unknown (not recorded as structured metadata)',
+    'rights_hint' => 'A missing license entry does not grant permission to reuse. The contributor is the submitting account, not necessarily the creator. Check any information in the description and original file.',
 ];

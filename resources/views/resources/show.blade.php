@@ -67,9 +67,13 @@
             <dl class="row mb-3">
                 <dt class="col-sm-4">{{ __('app.type') }}</dt><dd class="col-sm-8">{{ $resource->type }}</dd>
                 <dt class="col-sm-4">{{ __('app.category') }}</dt><dd class="col-sm-8">{{ $resource->cat }}</dd>
+                <dt class="col-sm-4">{{ __('resource_ui.maker') }}</dt><dd class="col-sm-8" data-resource-maker="unknown">{{ __('resource_ui.metadata_unknown') }}</dd>
+                <dt class="col-sm-4">{{ __('resource_ui.creator') }}</dt><dd class="col-sm-8" data-resource-creator="unknown">{{ __('resource_ui.metadata_unknown') }}</dd>
+                <dt class="col-sm-4">{{ __('resource_ui.license') }}</dt><dd class="col-sm-8" data-resource-license="unknown">{{ __('resource_ui.metadata_unknown') }}</dd>
             </dl>
             <div class="rm-editorial-prose">{!! \App\Helpers\InlineBoxHelper::markdownHtml($resource->desc_md, $resource->desc_html) !!}</div>
-            <p class="text-muted mt-3">{{ __('app.created_at') }} <time datetime="{{ $resource->created_at }}">{{ \Carbon\Carbon::parse($resource->created_at)->diffForHumans() }}</time> {{ __('app.by') }}
+            <p class="small text-muted" data-resource-rights-hint>{{ __('resource_ui.rights_hint') }}</p>
+            <p class="text-muted mt-3">{{ __('app.created_at') }} <time datetime="{{ $resource->created_at }}">{{ \Carbon\Carbon::parse($resource->created_at)->diffForHumans() }}</time> · {{ __('resource_ui.author') }}:
                 @if($resource->userid && $resource->username)
                     <a href="{{ url('users', $resource->userid) }}">{{ $resource->username }}</a>
                 @else
