@@ -61,6 +61,9 @@ final class UploadContent
         if ((new \finfo(FILEINFO_MIME_TYPE))->file($path) !== $info['mime']) {
             return false;
         }
+        if ($info[2] === IMAGETYPE_WEBP && !function_exists('imagecreatefromwebp')) {
+            return false;
+        }
         $decoded = match ($info[2]) {
             IMAGETYPE_JPEG => @imagecreatefromjpeg($path),
             IMAGETYPE_PNG => @imagecreatefrompng($path),

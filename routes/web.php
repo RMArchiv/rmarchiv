@@ -371,6 +371,9 @@ Route::get('storage/message-attachments/{filename}', 'StoredContentController@me
 Route::get('storage/message-attachments/historical/{key}', 'StoredContentController@historicalMessageAttachment')->name('storage.historical-message-attachment');
 Route::get('storage/attachments/{filename}', 'StoredContentController@attachment')->name('storage.attachment');
 Route::get('storage/resources/{filename}', 'StoredContentController@resource')->name('storage.resource');
+Route::get('storage/resource-preview/{id}/{size}', 'StoredContentController@resourcePreview')
+    ->where('id', '[1-9][0-9]{0,9}')->whereIn('size', ['240', '480', '960'])
+    ->middleware('throttle:120,1,resource-preview')->name('storage.resource.preview');
 
 //Spezialrouten
 Route::group(['middleware' => ['permission:admin-user']], function () {

@@ -8,6 +8,8 @@
     $canComment = Gate::allows('create', [\App\Models\Comment::class, 'resource']);
     $popularity = \App\Helpers\MiscHelper::getPopularity($resource->commentcount, \App\Helpers\DatabaseHelper::getCommentsMax('resource'));
     $resourceUrl = route('resources.show', [$resource->type, $resource->cat, $resource->id]);
+    $resourceFilename = \App\Services\ResourceRasterPreview::filename($resource->content_path);
+    $resourceFileUrl = $resourceFilename === null ? null : url('/storage/resources').'/'.rawurlencode($resourceFilename);
 @endphp
 <div class="container rm-resource-detail">
     <x-common.page-heading :title="$resource->title" :eyebrow="__('app.resources_overview')" icon="fa-folder-open">
@@ -19,8 +21,12 @@
     @include('resources._partials.nav')
     <div class="rm-resource-detail-grid mt-3">
         <section class="card card-body rm-resource-main">
-            @if(in_array($resource->content_type, ['image','imagefile'], true))
-                <img src="{{ asset('storage/'.$resource->content_path) }}" class="img-fluid mb-3 align-self-start" style="max-height:400px" alt="{{ $resource->title }}" />
+            @if($resourceFileUrl && in_array($resource->content_type, ['image','imagefile'], true))
+                <figure class="mb-3">
+                    <img data-resource-preview src="{{ route('storage.resource.preview', [$resource->id, 480]) }}" class="img-fluid align-self-start" style="max-height:400px" alt="{{ __('resource_ui.preview_alt', ['title' => $resource->title]) }}" decoding="async" />
+                    <figcaption class="small text-muted">{{ __('resource_ui.preview_hint') }}</figcaption>
+                    <a href="{{ route('storage.resource.preview', [$resource->id, 960]) }}" rel="noreferrer">{{ __('resource_ui.larger_preview') }}</a>
+                </figure>
             @endif
             <h2 class="h5">{{ __('app.description') }}</h2>
             <dl class="row mb-3">
@@ -42,8 +48,10 @@
                     @else
                         <x-common.state state="disabled" :title="__('info_ui.unsafe_url')" />
                     @endif
+                @elseif($resourceFileUrl)
+                    <a class="btn btn-primary" href="{{ $resourceFileUrl }}" download><i class="fa fa-download" aria-hidden="true"></i> {{ __('app.download') }}</a>
                 @else
-                    <a class="btn btn-primary" href="{{ asset('storage/'.$resource->content_path) }}" download><i class="fa fa-download" aria-hidden="true"></i> {{ __('app.download') }}</a>
+                    <x-common.state state="disabled" :title="__('resource_ui.file_unavailable')" />
                 @endif
             </div>
         </section>

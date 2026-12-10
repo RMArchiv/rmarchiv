@@ -29,4 +29,8 @@ return [
     'kind_archive' => 'Archiv',
     'reset_filters' => 'Filter zurücksetzen',
     'contributor_help' => 'Suche nach dem öffentlichen Namen des einreichenden Kontos, nicht nach einem bestätigten Urheber.',
+    'preview_alt' => 'Vorschau: :title',
+    'preview_hint' => 'Statische, verkleinerte Vorschau. Originaldatei über den Download verfügbar, sofern vorhanden.',
+    'larger_preview' => 'Größere Vorschau öffnen',
+    'file_unavailable' => 'Keine gültige Ressourcendatei verzeichnet.',
 ];

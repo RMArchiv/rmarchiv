@@ -29,4 +29,8 @@ return [
     'kind_archive' => 'Archivo',
     'reset_filters' => 'Restablecer filtros',
     'contributor_help' => 'Busca el nombre público de la cuenta que aportó el recurso, no un autor verificado.',
+    'preview_alt' => 'Vista previa: :title',
+    'preview_hint' => 'Vista previa estática y reducida. El original está disponible mediante descarga si existe.',
+    'larger_preview' => 'Abrir vista previa ampliada',
+    'file_unavailable' => 'No hay un archivo de recurso válido registrado.',
 ];

@@ -29,4 +29,8 @@ return [
     'kind_archive' => 'Archive',
     'reset_filters' => 'Reset filters',
     'contributor_help' => 'Search the public name of the submitting account, not a verified creator.',
+    'preview_alt' => 'Preview: :title',
+    'preview_hint' => 'Static, reduced preview. The original is available via download if present.',
+    'larger_preview' => 'Open larger preview',
+    'file_unavailable' => 'No valid resource file recorded.',
 ];

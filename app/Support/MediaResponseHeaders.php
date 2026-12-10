@@ -12,7 +12,7 @@ final class MediaResponseHeaders
     public static function matches(Request $request): bool
     {
         return $request->is('storage/attachments/*','storage/content-attachments/*',
-            'storage/message-attachments/*','storage/resources/*',
+            'storage/message-attachments/*','storage/resources/*','storage/resource-preview/*',
             'games/download/*','easyrpg/download/*');
     }
 

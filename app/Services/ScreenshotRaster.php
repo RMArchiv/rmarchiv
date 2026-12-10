@@ -16,6 +16,7 @@ final class ScreenshotRaster
         abort_unless(is_array($info) && in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_GIF, IMAGETYPE_WEBP], true)
             && $info[0] > 0 && $info[1] > 0 && $info[0] <= 4096 && $info[1] <= 4096
             && $info[0] * $info[1] <= 4_000_000, 404);
+        abort_unless($info[2] !== IMAGETYPE_WEBP || function_exists('imagecreatefromwebp'), 404);
         $raster = match ($info[2]) {
             IMAGETYPE_PNG => @imagecreatefrompng($path),
             IMAGETYPE_JPEG => @imagecreatefromjpeg($path),

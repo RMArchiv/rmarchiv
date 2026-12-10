@@ -69,6 +69,12 @@ final class StoredContentController extends Controller
         return response($copy['bytes'],200,self::HEADERS+['Content-Type'=>$copy['mime']]);
     }
 
+    public function resourcePreview(string $id, string $size)
+    {
+        return response(app(\App\Services\ResourceRasterPreview::class)->render($id, $size), 200,
+            self::HEADERS + ['Content-Type' => 'image/png']);
+    }
+
     public function resource(string $filename)
     {
         $relative = 'resources/'.$filename;
