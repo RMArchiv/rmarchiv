@@ -16,7 +16,7 @@ class AutocompleteController extends Controller
 {
     public function search($term)
     {
-        $games = \App\Support\GameSearch::suggestions($term, \Auth::user());
+        $games = \App\Support\ArchiveSearch::gameSuggestions($term, \Auth::user(), legacy: true);
         return response()->json($games->map(fn ($game) => [
             'id' => $game->id, 'title' => $game->title,
             'value' => view('_partials.inline_gamebox', ['game'=>$game])->render(),
@@ -32,7 +32,7 @@ class AutocompleteController extends Controller
             return response()->json(\App\Support\ArchiveSearch::suggestions($mode, $term, \Auth::user()))
                 ->header('Cache-Control', 'private, no-store');
         }
-        $games = \App\Support\GameSearch::suggestions($term, \Auth::user());
+        $games = \App\Support\ArchiveSearch::gameSuggestions($term, \Auth::user(), legacy: true);
         $result = $games->map(function ($g) {
             $file = $g->gamefiles->first(fn ($file) => !$file->trashed() && (int) $file->forbidden === 0);
             return [

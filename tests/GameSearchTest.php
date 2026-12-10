@@ -12,6 +12,59 @@ final class GameSearchTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_shared_ordered_query_preserves_legacy_limits_and_modern_sql_bound(): void
+    {
+        $owner = ArchiveFixtures::account('search-bound-owner');
+        $base = ArchiveFixtures::game($owner)['game'];
+        $template = (array) DB::table('games')->where('id', $base)->first();
+        unset($template['id']);
+        DB::table('games')->where('id', $base)->update(['title'=>'BoundFixture','subtitle'=>'','desc_md'=>'']);
+        $expected = [$base];
+        for ($i=1; $i<=14; $i++) {
+            $expected[] = DB::table('games')->insertGetId(array_replace($template, [
+                'title'=>sprintf('BoundFixture %02d',$i),'subtitle'=>'','desc_md'=>'',
+            ]));
+        }
+        foreach ([['nsfw'=>1], ['internal_qa'=>1], ['is_banned'=>1], ['deleted_at'=>now()]] as $extra) {
+            DB::table('games')->insert(array_replace($template, [
+                'title'=>'BoundFixture hidden','subtitle'=>'','desc_md'=>'Private bound fixture',
+            ],$extra));
+        }
+
+        $query = \App\Support\ArchiveSearch::resultQuery('games','BoundFixture',null,$fuzzy);
+        $this->assertFalse($fuzzy);
+        $this->assertSame($expected,$query->get()->pluck('id')->all());
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            $actual = \App\Support\ArchiveSearch::gameSuggestions('BoundFixture',null);
+            $sql = array_column(DB::getQueryLog(),'query');
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $this->assertSame(array_slice($expected,0,8),$actual->pluck('id')->all());
+        $this->assertTrue(collect($sql)->contains(fn($q)=>preg_match('/from `games`.*limit 8$/is',$q)===1));
+        $this->assertFalse(collect($sql)->contains(fn($q)=>preg_match('/from `games`.*limit 12$/is',$q)===1));
+
+        foreach (['/ac_search/BoundFixture','/ac_search_new/BoundFixture'] as $url) {
+            $response = $this->getJson($url)->assertOk()->assertJsonCount(12)->assertDontSee('Private bound fixture');
+            $this->assertSame(array_slice($expected,0,12),array_column($response->json(),'id'));
+        }
+        foreach (['games','all'] as $category) {
+            $response = $this->getJson('/ac_search_new?term=BoundFixture&category='.$category)
+                ->assertOk()->assertJsonCount(8)->assertDontSee('Private bound fixture');
+            $this->assertSame(array_slice($expected,0,8),array_column($response->json(),'id'));
+        }
+        $this->get('/search?term=BoundFixture')->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->total()===15 && $g->pluck('id')->all()===$expected);
+        $this->get('/search/title/desc/BoundFixture')->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->pluck('id')->all()===array_reverse($expected));
+        $this->get('/search?term=B')->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->total()===15);
+        $this->getJson('/ac_search_new?term=B&category=games')->assertExactJson([]);
+    }
+
     public function test_relevance_and_suggestions_share_visible_literal_matches(): void
     {
         $owner = ArchiveFixtures::account('search-fixture-owner');

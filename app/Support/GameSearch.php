@@ -140,12 +140,4 @@ final class GameSearch
         return $column === 'relevance' ? ['relevance','asc'] : GameListOrder::normalize($column,$direction);
     }
 
-    public static function suggestions(string $term, ?User $viewer): \Illuminate\Database\Eloquent\Collection
-    {
-        $term = self::term($term);
-        if (mb_strlen($term) < 2) return new \Illuminate\Database\Eloquent\Collection;
-        $query = self::query($term,$viewer,$fuzzy)->withCatalogRows();
-        return self::order($query,$term,'relevance','asc',$viewer,$fuzzy)
-            ->limit(self::SUGGESTION_LIMIT)->get();
-    }
 }

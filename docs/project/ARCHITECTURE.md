@@ -120,3 +120,7 @@ SearchTypos::pattern checks valid UTF-8 and the existing raw maximum of 32 codep
 ### Legacy search retirement (ADR-0016 / #791)
 
 Owner approved removal of the obsolete Scout/TNTSearch/Predis runtime chain. SQL remains authoritative, no public search changes. Historical index files preserved, explicit Scout import/sync retired, search:index fails with clear diagnostic. Optional Redis configuration requires native phpredis; no new service/extension. Historical ADR-0009 import contract superseded, historical spike retained as evidence only. No ordinary rollback to known vulnerable lock. See [ADR-0016](decisions/0016-retire-legacy-search.md).
+
+### Shared ordered global search query (P03-03 / #792)
+
+ArchiveSearch::resultQuery is the public global result/suggestion query boundary for games, developers, resources and forum, delegates to existing authoritative SQL visibility and ranking. ArchiveSearch::gameSuggestions uses that same query and bounds SQL at 12 for legacy payloads or 8 for category-aware payloads; mixed category round-robin overall 8 unchanged. Presentation and pagination remain controller-specific, result sorting unchanged, dedicated scoped forum search and staff queries retain their existing specialized paths. No index, dependencies, storage or new request contract.

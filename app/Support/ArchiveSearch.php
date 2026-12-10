@@ -7,6 +7,8 @@ namespace App\Support;
 use App\Models\Game;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 
 /** Search only public destinations; use the authoritative database, not stale index hits. */
@@ -22,6 +24,30 @@ final class ArchiveSearch
 
     public const SUGGESTION_LIMIT = 8;
 
+    /** One ordered query for global results and suggestions. Presentation,
+     * pagination and endpoint-specific payloads remain at the call site. */
+    public static function resultQuery(string $category, string $term, ?User $viewer,
+        ?bool &$fuzzy = null, string $orderby = 'relevance', string $direction = 'asc'): Builder|EloquentBuilder
+    {
+        self::category($category);
+        $term = GameSearch::term($term);
+        if ($category !== 'games') {
+            return self::categoryQuery($category, $term, $viewer, $fuzzy);
+        }
+        [$orderby, $direction] = GameSearch::normalizeOrder($orderby, $direction);
+        $query = GameSearch::query($term, $viewer, $fuzzy)->withCatalogRows();
+        return GameSearch::order($query, $term, $orderby, $direction, $viewer, $fuzzy);
+    }
+
+    /** Legacy game payloads retain 12 rows; category-aware payloads use 8. */
+    public static function gameSuggestions(string $term, ?User $viewer, bool $legacy = false): EloquentCollection
+    {
+        $term = GameSearch::term($term);
+        if (mb_strlen($term) < 2) return new EloquentCollection;
+        return self::resultQuery('games', $term, $viewer)
+            ->limit($legacy ? GameSearch::SUGGESTION_LIMIT : self::SUGGESTION_LIMIT)->get();
+    }
+
     /** Keep suggestion destinations and ordering aligned with the result queries. */
     public static function suggestions(string $mode, string $term, ?User $viewer): array
     {
@@ -32,7 +58,7 @@ final class ArchiveSearch
         $groups = [];
         foreach ($mode === 'all' ? self::CATEGORIES : [$mode] as $category) {
             if ($category === 'games') {
-                $groups[] = GameSearch::suggestions($term, $viewer)->take(self::SUGGESTION_LIMIT)->map(fn ($game) => [
+                $groups[] = self::gameSuggestions($term, $viewer)->map(fn ($game) => [
                     'category' => $category, 'id' => $game->id, 'title' => $game->title,
                     'subtitle' => $game->subtitle,
                     'detail' => implode(' · ', array_filter([$game->maker?->title, $game->catalogDevelopers->pluck('name')->unique()->implode(', ')])),
@@ -40,7 +66,7 @@ final class ArchiveSearch
                 ])->values()->all();
                 continue;
             }
-            $groups[] = self::categoryQuery($category, $term, $viewer)->limit(self::SUGGESTION_LIMIT)->get()->map(fn ($row) => [
+            $groups[] = self::resultQuery($category, $term, $viewer)->limit(self::SUGGESTION_LIMIT)->get()->map(fn ($row) => [
                 'category' => $category, 'id' => $row->id, 'title' => $row->title,
                 'detail' => match ($category) {
                     'resources' => $row->type.' · '.$row->cat,

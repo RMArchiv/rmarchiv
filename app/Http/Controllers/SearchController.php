@@ -17,13 +17,12 @@ class SearchController extends Controller
         [$orderby, $direction] = GameSearch::normalizeOrder($orderby, $direction);
         $viewer = \Auth::user();
         if ($category !== 'games') {
-            $results = ArchiveSearch::categoryQuery($category,$term,$viewer,$fuzzy)->paginate(25)->appends(array_merge(['category'=>$category], request()->query->has('term') ? ['term'=>$term] : []));
+            $results = ArchiveSearch::resultQuery($category,$term,$viewer,$fuzzy)->paginate(25)->appends(array_merge(['category'=>$category], request()->query->has('term') ? ['term'=>$term] : []));
             return response()->view('search.index',compact('results','category','term','orderby','direction','fuzzy'))
                 ->header('Cache-Control','private, no-store');
         }
         $rows = GameListOrder::pageSize($viewer?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
-        $query = GameSearch::query($term,$viewer,$fuzzy)->withCatalogRows();
-        $games = GameSearch::order($query,$term,$orderby,$direction,$viewer,$fuzzy)->paginate($rows)->appends(request()->query->has('term') ? ['term'=>$term] : []);
+        $games = ArchiveSearch::resultQuery($category,$term,$viewer,$fuzzy,$orderby,$direction)->paginate($rows)->appends(request()->query->has('term') ? ['term'=>$term] : []);
         return response()->view('search.index', compact('games','category','term','orderby','direction','fuzzy'))
             ->header('Cache-Control','private, no-store');
     }
