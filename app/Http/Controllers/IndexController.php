@@ -100,7 +100,8 @@ class IndexController extends Controller
                 ->whereHas('settings')->where('end_date', '>=', now())
                 ->orderBy('start_date')->orderBy('id')->limit(3)->get()
             : collect();
-        $unreadThreadIds = BoardUnread::ids($threads, $user?->id);
+        $firstUnreadPosts = BoardUnread::firstPosts($threads, $user?->id);
+        $unreadThreadIds = array_keys($firstUnreadPosts);
         $shoutbox = $widgets['shoutbox']
             ? Cache::remember(Shoutbox::HOME_CACHE_KEY, now()->addMinutes(2), fn () =>
                 Shoutbox::publiclyVisible()->with('user:id,name')->orderByDesc('created_at')->orderByDesc('id')->limit(5)->get()->reverse()->values())
@@ -114,7 +115,7 @@ class IndexController extends Controller
 
         return view('index.index', array_merge($stats, compact(
             'widgets', 'cdc', 'featured', 'latestadded', 'latestreleased', 'topalltime', 'hiddenGems',
-            'previewGameIds', 'news', 'threads', 'unreadThreadIds', 'shoutbox', 'historical', 'upcomingEvents'
+            'previewGameIds', 'news', 'threads', 'unreadThreadIds', 'firstUnreadPosts', 'shoutbox', 'historical', 'upcomingEvents'
         )));
     }
 

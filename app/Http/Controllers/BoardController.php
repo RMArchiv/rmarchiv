@@ -15,7 +15,6 @@ use App\Models\BoardPost;
 use App\Models\BoardThread;
 use Illuminate\Http\Request;
 use App\Models\BoardPollVote;
-use App\Helpers\DatabaseHelper;
 use App\Models\BoardPollAnswer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -54,10 +53,12 @@ class BoardController extends Controller
             ->paginate(25);
 
         $cat = BoardCat::findOrFail($catid);
-        $unreadThreadIds = \App\Support\BoardUnread::ids($thr->getCollection(), \Auth::id());
+        $firstUnreadPosts = \App\Support\BoardUnread::firstPosts($thr->getCollection(), \Auth::id());
+        $unreadThreadIds = array_keys($firstUnreadPosts);
 
         return view('board.threads.index', [
             'unreadThreadIds' => $unreadThreadIds,
+            'firstUnreadPosts' => $firstUnreadPosts,
             'threads' => $thr,
             'cat'     => $cat,
         ]);
@@ -179,10 +180,12 @@ class BoardController extends Controller
         if (! $request->get('page')) {
             return redirect('board/thread/'.$threadid.'?page='.$posts->lastPage());
         } else {
-            if ($request->isMethod('GET')) {
-                DatabaseHelper::setThreadViewDate($threadid);
+            if ($request->isMethod('GET') && \Auth::check()) {
+                \App\Support\BoardUnread::markPage((int) \Auth::id(), (int) $threadid, $posts->pluck('id')->all());
             }
+            $firstUnread = \App\Support\BoardUnread::firstPosts(collect([$thread]), \Auth::id())[$thread->id] ?? null;
             return view('board.threads.show', [
+                'firstUnread' => $firstUnread,
                 'posts'     => $posts,
                 'poll'      => $poll,
                 'answers'   => $pollanswers,
@@ -258,24 +261,24 @@ class BoardController extends Controller
         $html = (string) \Markdown::convert($data['msg']);
         abort_if(mb_strlen($html) > 9000, 422);
         $date = now();
-        $threadid = DB::transaction(function () use ($data, $html, $date) {
+        [$threadid, $postId] = DB::transaction(function () use ($data, $html, $date) {
             BoardCat::lockForUpdate()->findOrFail($data['category']);
             $threadid = DB::table('board_threads')->insertGetId([
                 'cat_id' => $data['category'], 'user_id' => \Auth::id(),
                 'title' => $data['topic'], 'closed' => 0, 'pinned' => 0,
                 'last_user_id' => \Auth::id(), 'created_at' => $date, 'last_created_at' => $date,
             ]);
-            DB::table('board_posts')->insert([
+            $postId = DB::table('board_posts')->insertGetId([
                 'cat_id' => $data['category'], 'thread_id' => $threadid, 'user_id' => \Auth::id(),
                 'content_md' => $data['msg'], 'content_html' => $html, 'created_at' => $date,
             ]);
             DB::table('board_cats')->where('id', $data['category'])->update([
                 'last_created_at' => $date, 'last_user_id' => \Auth::id(),
             ]);
-            return $threadid;
+            return [$threadid, $postId];
         });
         event(new Obyx('thread-add', \Auth::id()));
-        DatabaseHelper::setThreadViewDate($threadid);
+        \App\Support\BoardUnread::markPage((int) \Auth::id(), (int) $threadid, [$postId]);
         return redirect()->action('BoardController@show_thread', [$threadid]);
     }
 

@@ -43,6 +43,28 @@ final class ArchiveFixtures
         return User::findOrFail($id);
     }
 
+    public static function forumThread(User $owner, int $count, string $stamp): array
+    {
+        $cat = DB::table('board_cats')->insertGetId([
+            'order' => 1, 'title' => 'Synthetic read category', 'desc' => 'Fixture',
+            'last_user_id' => $owner->id, 'last_created_at' => $stamp, 'created_at' => $stamp,
+        ]);
+        $thread = DB::table('board_threads')->insertGetId([
+            'cat_id' => $cat, 'user_id' => $owner->id, 'title' => 'Synthetic read thread',
+            'closed' => 0, 'pinned' => 0, 'last_user_id' => $owner->id,
+            'last_created_at' => $stamp, 'created_at' => $stamp,
+        ]);
+        $posts = [];
+        for ($i = 0; $i < $count; $i++) {
+            $posts[] = DB::table('board_posts')->insertGetId([
+                'cat_id' => $cat, 'thread_id' => $thread, 'user_id' => $owner->id,
+                'content_md' => 'Synthetic post '.$i, 'content_html' => '<p>Synthetic post '.$i.'</p>',
+                'created_at' => $stamp,
+            ]);
+        }
+        return compact('cat', 'thread', 'posts');
+    }
+
     /** Isolated synthetic machine identity, never shared with a real environment. */
     public static function backupToken(User $actor): string
     {

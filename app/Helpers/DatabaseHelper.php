@@ -13,7 +13,6 @@ use App\Models\Developer;
 use App\Models\GamesFile;
 use App\Models\UserOnline;
 use App\Models\BoardThread;
-use App\Models\BoardThreadsTracker;
 use App\Models\GamesDeveloper;
 use Carbon\CarbonInterval;
 use Illuminate\Support\Facades\Cache;
@@ -142,38 +141,18 @@ class DatabaseHelper
      */
     public static function isThreadUnread($thread_id)
     {
-        if (\Auth::check()) {
-            $track = BoardThreadsTracker::where('thread_id', '=', $thread_id)
-                ->where('user_id', '=', \Auth::id())->first();
-
-            $thread = BoardThread::whereId($thread_id)->first();
-
-            if ($track) {
-                if (Carbon::parse($track->last_read)->timestamp < Carbon::parse($thread->last_created_at)->timestamp) {
-                    return true;
-                } else {
-                    return false;
-                }
-            } else {
-                return true;
-            }
-        } else {
-            return false;
-        }
+        $thread = BoardThread::find($thread_id);
+        return $thread && \Auth::check()
+            && isset(\App\Support\BoardUnread::firstPosts(collect([$thread]), \Auth::id())[$thread->id]);
     }
 
     /**
      * @param $thread_id
      */
-    public static function setThreadViewDate($thread_id)
+    public static function setThreadViewDate($thread_id, array $displayedPostIds = [])
     {
         if (\Auth::check()) {
-            $track = BoardThreadsTracker::updateOrInsert([
-                'user_id'   => \Auth::id(),
-                'thread_id' => $thread_id,
-            ], [
-                'last_read' => Carbon::now(),
-            ]);
+            \App\Support\BoardUnread::markPage((int) \Auth::id(), (int) $thread_id, $displayedPostIds);
         }
     }
 

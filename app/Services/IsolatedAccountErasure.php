@@ -18,7 +18,8 @@ final class IsolatedAccountErasure
 {
     private const P04 = ['user_lists','user_list_items','games_savegames','user_game_states',
         'user_manual_playtimes','play_sessions','playtime_generations','playtime_community_consents'];
-    private const ACCOUNT = ['user_settings','user_role_user','permission_user','sessions','user_online'];
+    private const ACCOUNT = ['user_settings','user_role_user','permission_user','sessions','user_online',
+        'board_read_posts','board_read_states','board_threads_tracker'];
 
     private function database(?\App\Support\JournalRestoreContext $context=null): Connection
     {

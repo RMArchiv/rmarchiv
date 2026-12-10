@@ -119,8 +119,8 @@
                             <div class="rm-landing-panel-heading"><h3 id="rm-home-forum"><i class="fa fa-comments" aria-hidden="true"></i> {{ __('home.forum_activity') }}</h3><a href="{{ url('/board') }}">{{ __('home.view_all') }}</a></div>
                             <ul class="rm-landing-rows">
                                 @foreach($threads as $thread)
-                                    <li><a href="{{ route('board.thread.show', $thread->id) }}" @class(['rm-landing-row-link', 'fw-bold' => in_array($thread->id, $unreadThreadIds, true)])>
-                                        <span><strong>{{ $thread->title }}</strong><small>{{ $thread->cat?->title }} @if($thread->last_user) · {{ $thread->last_user->name }} @endif</small></span>
+                                    <li><a href="{{ isset($firstUnreadPosts[$thread->id]) ? \App\Models\BoardPost::permalink($thread->id, $firstUnreadPosts[$thread->id]) : route('board.thread.show', $thread->id) }}" @class(['rm-landing-row-link', 'fw-bold' => in_array($thread->id, $unreadThreadIds, true)])>
+                                        <span><strong>{{ $thread->title }}</strong><small>{{ $thread->cat?->title }} @if($thread->last_user) · {{ $thread->last_user->name }} @endif @isset($firstUnreadPosts[$thread->id]) · {{ __('forum_read.first') }} @endisset</small></span>
                                         <i class="fa fa-chevron-right" aria-hidden="true"></i>
                                     </a></li>
                                 @endforeach

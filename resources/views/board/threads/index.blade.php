@@ -25,6 +25,9 @@
                                             <i class="fa fa-signal fa-rotate-270"></i>
                                         @endif
                                         <a @if(in_array($thread->id, $unreadThreadIds, true)) style="font-weight: bold;" @endif href="{{ route('board.thread.show', $thread->id) }}">{{ $thread->title }}</a>
+                                        @isset($firstUnreadPosts[$thread->id])
+                                            <a class="btn btn-sm btn-outline-primary ms-1" data-forum-first-unread href="{{ \App\Models\BoardPost::permalink($thread->id, $firstUnreadPosts[$thread->id]) }}" aria-label="{{ __('forum_read.first_in', ['thread' => $thread->title]) }}">{{ __('forum_read.first') }}</a>
+                                        @endisset
                                     </div>
                                     <div class="media-body rm-forum-topic-meta">
                                         <a href="{{ route('board.cat.show', $cat->id) }}"><span @if(in_array($thread->id, $unreadThreadIds, true)) style="font-weight: bold;" @endif>{{ $cat->title }}</span></a>

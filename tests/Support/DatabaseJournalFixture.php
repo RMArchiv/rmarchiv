@@ -89,6 +89,9 @@ final class DatabaseJournalFixture
             }
             $rows[$table]=$data;
         }
+        foreach (['board_threads_tracker'=>'id','board_read_states'=>'thread_id','board_read_posts'=>'post_id'] as $table=>$order) {
+            $rows[$table]=DB::table($table)->where('user_id',$id)->orderBy($order)->get()->map(fn($row)=>(array)$row)->all();
+        }
         $rows['credits']=DB::table('play_session_credits')->whereIn('session_id',
             DB::table('play_sessions')->where('user_id',$id)->select('id'))
             ->orderBy('session_id')->orderBy('sequence')->get()->map(fn($row)=>(array)$row)->all();
@@ -110,11 +113,13 @@ final class DatabaseJournalFixture
         DB::table('users')->where('id',$ids['catalog'])->update(['banned_at'=>now()]);
         DB::table('user_settings')->where('user_id',$ids['catalog'])->update(['is_banned'=>1]);
         $files=[];
+        $forum=ArchiveFixtures::forumThread(User::findOrFail($ids['catalog']),3,now()->toDateTimeString());
         Carbon::setTestNow(now('UTC')->startOfSecond());
         try {
             foreach (['erased','preserved','deleted'] as $i=>$role) {
                 $actor=User::findOrFail($ids[$role]);
                 $generation=$role==='erased'?1:0;
+                \App\Support\BoardUnread::markPage($actor->id,$forum['thread'],[$forum['posts'][$i]]);
                 app(PersonalLibrary::class)->save($actor,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'synthetic-'.$role]);
                 $list=app(CollectionMetadata::class)->create($actor,['title'=>'synthetic-'.$role,'desc'=>'Fixture','visibility'=>'private']);
                 $name=sprintf('00000000-0000-4000-8000-%012d.png',732+$i);
@@ -150,6 +155,11 @@ final class DatabaseJournalFixture
                 self::check(!DB::table($table)->where('user_id',$id)->exists());
             }
             self::check(!Storage::disk(ContentAttachments::DISK)->exists('images/'.$f['files'][$role]));
+        }
+        foreach (['board_threads_tracker','board_read_states','board_read_posts'] as $table) {
+            self::check(!DB::table($table)->where('user_id',$f['ids']['deleted'])->exists());
+            self::check(DB::table($table)->where('user_id',$f['ids']['erased'])->exists());
+            self::check(DB::table($table)->where('user_id',$f['ids']['preserved'])->exists());
         }
         self::check(DB::table('users')->where('id',$f['ids']['erased'])->exists()
             &&!DB::table('users')->where('id',$f['ids']['deleted'])->exists()

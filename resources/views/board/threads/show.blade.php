@@ -12,6 +12,11 @@
         </div>
         <x-common.page-heading :title="$thread->title" :eyebrow="__('app.board_overview')" icon="fa-comments">
             <x-slot:actions>
+                @if($firstUnread !== null)
+                    <a class="btn btn-outline-primary" data-forum-first-unread href="{{ \App\Models\BoardPost::permalink($thread->id, $firstUnread) }}">{{ __('forum_read.first') }}</a>
+                @elseif(Auth::check())
+                    <span class="align-self-center" data-forum-all-read>{{ __('forum_read.all_read') }}</span>
+                @endif
                 @can('reply', $thread)
                     <a href="#thread-reply" class="btn btn-primary"><i class="fa fa-reply" aria-hidden="true"></i> {{ __('design.reply') }}</a>
                 @endcan

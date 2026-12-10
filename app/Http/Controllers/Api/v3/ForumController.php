@@ -9,7 +9,6 @@ namespace App\Http\Controllers\Api\v3;
 
 use App\Http\Controllers\Controller;
 use App\Events\Obyx;
-use App\Helpers\DatabaseHelper;
 use App\Models\BoardCat;
 use App\Models\BoardPost;
 use App\Models\BoardThread;
@@ -238,7 +237,7 @@ class ForumController extends Controller
         [$thread, $post] = $created;
         event(new Obyx('thread-add', Auth::id()));
         event(new Obyx('post-add', Auth::id()));
-        DatabaseHelper::setThreadViewDate($thread->id);
+        \App\Support\BoardUnread::markPage((int) Auth::id(), (int) $thread->id, [(int) $post->id]);
 
         return response()->json([
             'status_code' => 201,

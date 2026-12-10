@@ -354,7 +354,17 @@ final class P04PrivacyTest extends TestCase
         $a=ArchiveFixtures::account('ci-account-erasure-clean');
         $b=ArchiveFixtures::account('ci-account-erasure-foreign','admin');
         $game=ArchiveFixtures::game($b);
+        $forum=ArchiveFixtures::forumThread($b, 2, now()->toDateTimeString());
+        \App\Support\BoardUnread::markPage($a->id, $forum['thread'], [$forum['posts'][0]]);
+        \App\Support\BoardUnread::markPage($b->id, $forum['thread'], [$forum['posts'][1]]);
         config(['library.enabled'=>true,'playtime.enabled'=>true,'playtime.community_consent_enabled'=>true]);
+        $this->actingAs($a);
+        $ownRows=array_values(array_filter($this->rows(),fn($r)=>str_starts_with($r['kind'],'forum_read_')));
+        $this->assertSame(['forum_read_legacy','forum_read_state','forum_read_post'],array_column($ownRows,'kind'));
+        $this->assertSame($forum['posts'][0],$ownRows[2]['post_id']);
+        $this->actingAs($b);
+        $foreignRows=array_values(array_filter($this->rows(),fn($r)=>$r['kind']==='forum_read_post'));
+        $this->assertSame([['kind'=>'forum_read_post','thread_id'=>$forum['thread'],'post_id'=>$forum['posts'][1]]],$foreignRows);
         app(PersonalLibrary::class)->save($a,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'synthetic']);
         app(ManualPlaytime::class)->replace($a,$game['game'],['seconds'=>42,'revision'=>0]);
         app(CommunityPlaytimeConsent::class)->replace($a,true,0,1,0);
@@ -385,6 +395,11 @@ final class P04PrivacyTest extends TestCase
         $audit3=DB::table('backup_permission_audit')->insertGetId(['actor_id'=>$b->id,'target_user_id'=>$b->id,'granted'=>true,'created_at'=>now()]);
         app(\App\Services\IsolatedAccountErasure::class)->erase($a,0);
         $this->assertDatabaseMissing('users',['id'=>$a->id]);
+        foreach (['board_threads_tracker','board_read_states','board_read_posts'] as $table) {
+            $this->assertDatabaseMissing($table,['user_id'=>$a->id]);
+            $this->assertDatabaseHas($table,['user_id'=>$b->id]);
+        }
+        $this->assertDatabaseHas('board_read_posts',['user_id'=>$b->id,'post_id'=>$forum['posts'][1]]);
         $this->assertDatabaseHas('backup_permission_audit',['id'=>$audit1,'actor_id'=>$b->id,'target_user_id'=>null,'granted'=>1]);
         $this->assertDatabaseHas('backup_permission_audit',['id'=>$audit2,'actor_id'=>null,'target_user_id'=>$b->id,'granted'=>0]);
         $this->assertDatabaseHas('backup_permission_audit',['id'=>$audit3,'actor_id'=>$b->id,'target_user_id'=>$b->id,'granted'=>1]);

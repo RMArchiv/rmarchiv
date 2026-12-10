@@ -776,6 +776,50 @@ const sessionName = '__Host-rmarchiv-dev-session';
                 assert.ok(await nativePage.locator('#c'+firstId).isVisible());
             } finally {await noJsForum.close();}
             console.log('Isolated legacy forum fragment navigation and bounded retry passed.');
+
+            // Same topic, two independent authenticated browsers. Reading the
+            // last page must not advance past unseen posts on the first page.
+            const readContexts=[];
+            try {
+                const loginReader=async email=>{
+                    const ctx=await newContext();
+                    readContexts.push(ctx);
+                    const reader=await ctx.newPage();
+                    await reader.goto(origin+'/login',{waitUntil:'domcontentloaded'});
+                    await reader.locator('#email').fill(email);
+                    await reader.locator('#password').fill('fixture-password-not-for-deployment');
+                    await Promise.all([reader.waitForNavigation({waitUntil:'domcontentloaded'}),reader.locator('.rm-auth-form button[type=submit]').click()]);
+                    assert.notEqual(new URL(reader.url()).pathname,'/login');
+                    return reader;
+                };
+                const a=await loginReader('ci-permissions-owner@example.invalid');
+                const b=await loginReader('ci-browser-recipient@example.invalid');
+                await a.goto(origin+threadUrl+'?page=2',{waitUntil:'domcontentloaded'});
+                const nextA=a.locator('[data-forum-first-unread]');
+                await nextA.waitFor({state:'visible'});
+                assert.equal(new URL(await nextA.getAttribute('href'),origin).searchParams.get('post'),firstId);
+                await b.goto(origin+threadUrl+'?page=1',{waitUntil:'domcontentloaded'});
+                const nextB=b.locator('[data-forum-first-unread]');
+                await nextB.waitFor({state:'visible'});
+                assert.equal(new URL(await nextB.getAttribute('href'),origin).searchParams.get('post'),lastId);
+                for(const width of [320,390,768,1024,1440]){
+                    await a.setViewportSize({width,height:900});
+                    for(const theme of ['classic','modern']){
+                        await a.locator('#rm-theme-footer').selectOption(theme);
+                        await a.waitForFunction(t=>document.documentElement.dataset.rmTheme===t,theme);
+                        assert.ok(await nextA.isVisible());
+                        assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                    }
+                }
+                await nextA.focus();
+                await Promise.all([a.waitForURL(u=>u.searchParams.get('page')==='1'&&u.hash==='#c'+firstId),a.keyboard.press('Enter')]);
+                await a.locator('[data-forum-all-read]').waitFor({state:'visible'});
+                await b.reload({waitUntil:'domcontentloaded'});
+                assert.equal(new URL(await nextB.getAttribute('href'),origin).searchParams.get('post'),lastId);
+                await nextB.click();
+                await b.locator('[data-forum-all-read]').waitFor({state:'visible'});
+                console.log('Isolated two-account first unread navigation and exact page progress passed.');
+            } finally {for(const ctx of readContexts) await ctx.close();}
         } finally {await permalinkContext.close();}
         console.log('Isolated multipage forum permalinks resolve exact posts and reject cross-thread IDs.');
         console.log('Isolated forum category creation, ordering, confirmed empty-category deletion and poll creation passed.');
