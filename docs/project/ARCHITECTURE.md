@@ -160,3 +160,7 @@ ScreenshotRaster shares bounded GD raster decoding between screenshot endpoints 
 ### Public archive history projection (P03-05 / #802)
 
 GameHistory::publicEntry is shared by detail preview and full history. Existing known events and changed allowlisted fields only, generic localized label for other events, no raw unknown description/field key or historical value displayed. Unknown-only or malformed changes retain the event with existing unavailable-field hint. Full history retains all rows, order, pagination, timestamps and existing actor policy. Translated duplicate labels deduplicated. No historical data mutation or new query.
+
+### Exact game search pagination (P03-06 / #804)
+
+SearchPagination::games reads the existing ordered visible result query with compact catalog columns and COUNT(*) OVER () for an exact total from the same statement on populated pages. Temporary total removed from hydrated models; eager relations, page size, query transport, ordering, visibility, fuzzy fallback and public payload unchanged. Empty first page total zero; empty later page separate exact count, no change to valid deep-page behavior. Other categories, suggestion and catalog pagination unchanged. MariaDB window may use a temporary table and filesort; no index or cache changes, no representative load guarantee.

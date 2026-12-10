@@ -72,16 +72,56 @@ final class SearchPaginationTest extends TestCase
         DB::table('board_threads')->where('id',$forum['thread'])->update(['title'=>'PageFixture thread']);
         DB::table('board_posts')->where('id',$forum['posts'][0])->update(['content_md'=>':'.$game.':']);
         $url = '/search?term=PageFixture';
-        $first = $this->get($url)->assertOk()->viewData('games');
+        // Compare the exact existing paginator contract with the new window query.
+        $measure = function (string $path): array {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            try {
+                $page = $this->get($path)->assertOk()->viewData('games');
+                return [$page, array_column(DB::getQueryLog(),'query')];
+            } finally {
+                DB::disableQueryLog();
+                DB::flushQueryLog();
+            }
+        };
+        $countQueries = static fn (array $sql) => count(array_filter($sql,
+            fn ($q) => preg_match('/^select count\(\*\) as aggregate from `games`/i',$q) === 1));
+        $windowQueries = static fn (array $sql) => array_values(array_filter($sql,
+            fn ($q) => str_contains($q,'COUNT(*) OVER () AS search_total')));
+        [$first,$sql] = $measure($url);
+        $this->assertSame(21,$first->total());
+        $this->assertSame(0,$countQueries($sql));
+        $this->assertCount(1,$windowQueries($sql));
+        $this->assertStringStartsWith('select `games`.`id`, `games`.`title`,',$windowQueries($sql)[0]);
+        $this->assertArrayNotHasKey('search_total',$first->first()->getAttributes());
+        $this->assertArrayNotHasKey('desc_md',$first->first()->getAttributes());
+        foreach (['title','developer.name','release_date','created_at','voteup','votedown','avg','views','comments','relevance'] as $sort) {
+            foreach (['asc','desc'] as $direction) {
+                $reference = \App\Support\ArchiveSearch::resultQuery('games','PageFixture',null,$fuzzy,$sort,$direction)
+                    ->paginate(20,['*'],'page',1);
+                $actual = $this->get('/search/'.$sort.'/'.$direction.'/PageFixture')->assertOk()->viewData('games');
+                $this->assertSame($reference->total(),$actual->total());
+                $this->assertSame($reference->pluck('id')->all(),$actual->pluck('id')->all(),$sort.'/'.$direction);
+            }
+        }
         $this->assertSame(1,$first->currentPage());
         $this->assertSame(array_slice($expected,0,20),$first->pluck('id')->all());
-        $second = $this->get($first->nextPageUrl())->assertOk()->viewData('games');
+        [$second,$sql] = $measure($first->nextPageUrl());
+        $this->assertSame(21,$second->total());
+        $this->assertSame(0,$countQueries($sql));
+        $this->assertCount(1,$windowQueries($sql));
         $this->assertSame(2,$second->currentPage());
         $this->assertSame(array_slice($expected,20),$second->pluck('id')->all());
         $this->get('/search/title/desc/PageFixture?page=2')->assertOk()
             ->assertViewHas('games',fn($g)=>$g->currentPage()===2 && $g->pluck('id')->all()===[$game]);
-        $this->get($url.'&page=1000000')->assertOk()
-            ->assertViewHas('games',fn($g)=>$g->currentPage()===1000000 && $g->total()===21 && $g->isEmpty());
+        [$outside,$sql] = $measure($url.'&page=1000000');
+        $this->assertTrue($outside->currentPage()===1000000 && $outside->total()===21 && $outside->isEmpty());
+        $this->assertSame(1,$countQueries($sql));
+        $this->assertCount(1,$windowQueries($sql));
+        [$empty,$sql] = $measure('/search?term=NoMatchingPageFixtureXYZ');
+        $this->assertTrue($empty->total()===0 && $empty->isEmpty());
+        $this->assertSame(0,$countQueries($sql));
+        $this->assertCount(1,$windowQueries($sql));
         foreach ([
             $url.'&category=developers',$url.'&category=resources',$url.'&category=forum',
             '/board/search?term=PageFixture&category_id='.$forum['cat'],

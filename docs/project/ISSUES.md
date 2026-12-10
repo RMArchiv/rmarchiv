@@ -894,3 +894,5 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 
 | P03-06 | [#803](https://github.com/RMArchiv/rmarchiv/issues/803) | [#409](https://github.com/RMArchiv/rmarchiv/issues/409) | Integrierte öffentliche Gast-Journey und HTML-Nachmessung |
 | P03-06 | [#804](https://github.com/RMArchiv/rmarchiv/issues/804) | [#409](https://github.com/RMArchiv/rmarchiv/issues/409), #397 | Ursache der gemessenen Such-/Detail-Latenzabweichung prüfen |
+
+| Security | [#805](https://github.com/RMArchiv/rmarchiv/issues/805) | #803, #804, #409 | Laravel-Audit blockiert, widersprüchliche Hersteller-Versionsbereiche |

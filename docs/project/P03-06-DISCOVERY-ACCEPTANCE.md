@@ -40,3 +40,16 @@ HTTP-Messprofil unverändert gemäß P01-07 (1+10 sequenzielle Abrufe, 125ms Pau
 | /games/2759 | 55658 | 70241 | 98.5/121.4 | 146.8/177.4; 122.7/248.5 |
 
 Katalog und Tags ca. 60,2% bzw. 90,3% weniger HTML als ursprüngliche Baseline; 30%-Ziel für beide erfüllt. Suche und Detail zeigen wiederholte Abweichungen >10%, #804 zur Ursachenanalyse eröffnet. Kein kontrollierter Vorher/Nachher-Versuch, kein Lasttest, kein garantierter Cold Cache, p95 bei n=10 ist Maximum. Datenbestand, Funktionen und Hostlast nicht konstant. Keine kausale Attribution, insbesondere keine Aussage, dass #800 die Abweichung verursacht. Alle Abhängigkeiten/Gates bleiben offen. [Handoff](handoffs/2026-12-10-P03-06-guest-discovery.md).
+
+## 10.12.2026 — SQL-Ursachenanalyse und erste Korrektur (#804)
+
+Aktueller Ausgangspunkt 16cddb26. DEV CLI-Probe optional --timings gibt nur die acht teuersten Queryformen als kurze Hashes, feste Klassen, Anzahl und Zeit aus, keine SQL-Texte/Bindings. Drei Baseline-Proben Mond: Count + Read 113.28 / 123.05 / 110.50 ms; 14 Queries. EXPLAIN games 3910, tag_relations 13382, games_developer 3694 geschätzte Zeilen in Full Scans, keine EXPLAIN ANALYZE. Alternativen IN und UNION/IN bzw. UNION-Join vor Commit verworfen (kein stabiler Vorteil, UNION/IN ca. 197–225 ms für beide Abfragen). Original GameSearch unverändert. Kompakte Fensterabfrage COUNT(*) OVER () liefert auf gefüllten Seiten die exakte Zahl direkt mit Treffern; zwei Mond-Nachproben 64.12 / 62.75 ms, 13 Queries. Weitere Einzelproben (Count+Read → Window): title/rpg 83.29 → 54.33 ms, relevance/rpg 129.46 → 72.19, relevance/Mond 119.73 → 78.90. EXPLAIN weiterhin Full Scans, zusätzlich temporäre Tabelle/Filesort. Nicht repräsentative Stichproben, keine kausale Langzeit-/Lastbehauptung.
+
+HTTP-Nachmessung identisches Profil 44/44 HTTP 200:
+
+| Route | Vorher p50/p95 (ms) | Nachher p50/p95 (ms) |
+|---|---:|---:|
+| /search/title/asc/Mond | 197.6/240.4; 221.5/533.0 | 168.2/216.8; 162.8/380.0 |
+| /games/2759 | 146.8/177.4; 122.7/248.5 | 160.7/462.9; 117.5/166.0 |
+
+Suchmedian niedriger, ursprüngliche 92.0/114.2 ms nicht erreicht. Detail nicht geändert: CLI 24 Queries, related-games 11.84–19.39 ms, andere Queryformen/Verbindungszeit schwanken, Views-Max 2.13–3.47 ms; keine eindeutige Ursache insbesondere kein Nachweis gegen Rasterprüfung. #804 bleibt offen für Detailursache und repräsentativen Nachweis. #805 neuer Laravel-Auditblocker. [Handoff](handoffs/2026-12-10-P03-06-search-performance.md).

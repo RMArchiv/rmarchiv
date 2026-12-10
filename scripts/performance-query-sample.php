@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 if (PHP_SAPI !== 'cli') {
     exit(1);
 }
-$paths = ['/', '/games', '/games?tag_q=RPG&include_subtags=1', '/games?letter=A&year_from=2000&year_to=2026&file_available=1&min_rating=0', '/search/title/asc/Mond', '/developer', '/makers', '/resources',
+$paths = ['/', '/games', '/games?tag_q=RPG&include_subtags=1', '/games?letter=A&year_from=2000&year_to=2026&file_available=1&min_rating=0', '/search/title/asc/Mond', '/search/title/asc/rpg', '/search/relevance/asc/rpg', '/search/relevance/asc/Mond', '/developer', '/makers', '/resources',
     '/awards', '/board', '/board/cat/1', '/stats', '/faq', '/tags', '/login', '/games/2759', '/games/999999999'];
 $path = $argv[1] ?? '';
 if (!in_array($path, $paths, true)) {
@@ -34,13 +34,30 @@ if (config('app.url') !== 'https://dev.rmarchiv.de'
 $count = 0;
 $sqlMs = 0.0;
 $shapes = [];
-$explain = ($argv[2] ?? '') === '--explain';
+$options = array_slice($argv, 2);
+$explain = in_array('--explain', $options, true);
+$timings = in_array('--timings', $options, true);
 $selects = [];
-DB::listen(function ($query) use (&$count, &$sqlMs, &$shapes, &$selects, $explain) {
+$duration = [];
+DB::listen(function ($query) use (&$count, &$sqlMs, &$shapes, &$selects, &$duration, $explain, $timings) {
     $count++;
     $sqlMs += $query->time;
     $key = hash('sha256', $query->sql);
     $shapes[$key] = ($shapes[$key] ?? 0) + 1;
+    if ($timings) {
+        // Fixed classes and hashes only: never print SQL text or bindings.
+        $kind = match (true) {
+            preg_match('/^select count\\(\\*\\) as aggregate from `games`/i', $query->sql) === 1 => 'game-count',
+            preg_match('/^select .*? from `games`/is', $query->sql) === 1 && str_contains($query->sql, 'similarity_score') => 'related-games',
+            preg_match('/^select max\\(`views`\\) as aggregate from `games`/i', $query->sql) === 1 => 'game-views-max',
+            preg_match('/^select .*? from `games`/is', $query->sql) === 1 => 'game-read',
+            preg_match('/^select exists\\(/i', $query->sql) === 1 => 'exists',
+            default => 'other',
+        };
+        $duration[$key] ??= ['kind'=>$kind,'count'=>0,'ms'=>0.0];
+        $duration[$key]['count']++;
+        $duration[$key]['ms'] += $query->time;
+    }
     if ($explain && count($selects) < 8 && $query->connectionName === 'mysql'
         && preg_match('/^\s*select\b/i', $query->sql)
         && preg_match('/\b(?:from|join)\s+`(?:games|games_files|developer|board_cats|board_threads|board_posts|award_cats|tag_relations|tags)`/i', $query->sql)) {
@@ -61,6 +78,14 @@ echo json_encode([
     'largest_repeat_count' => $shapes ? max($shapes) : 0,
     'kernel_ms' => round((hrtime(true) - $start) / 1e6, 2),
 ], JSON_THROW_ON_ERROR).PHP_EOL;
+if ($timings) {
+    uasort($duration, static fn ($a,$b) => $b['ms'] <=> $a['ms']);
+    $top = [];
+    foreach (array_slice($duration, 0, 8, true) as $shape => $entry) {
+        $top[] = ['shape'=>substr($shape,0,12),'kind'=>$entry['kind'],'count'=>$entry['count'],'ms'=>round($entry['ms'],2)];
+    }
+    echo json_encode(['top_query_timings'=>$top], JSON_THROW_ON_ERROR).PHP_EOL;
+}
 // Plain EXPLAIN only, never ANALYZE. No SQL or bindings in output.
 if ($explain && $status === $expected) {
     foreach ($selects as $shape => [$sql, $bindings]) {
