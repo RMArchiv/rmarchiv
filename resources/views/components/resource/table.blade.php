@@ -71,7 +71,7 @@
                             <div class="rm-catalog-meta"><span>{{ $res->restype }}</span><span>{{ $res->rescat }}</span><span>{{ $res->contenttype }}</span></div>
                             <h2 class="h5 mb-0"><a href="{{ route('resources.show', [$res->restype, $res->rescat, $res->resid]) }}">{{ $res->restitle }}</a></h2>
                             <p class="mb-0">{{ __('resource_ui.author') }}: {{ $res->username ?? __('info_ui.unknown_user') }}</p>
-                            <p class="small mb-0" data-resource-license="unknown">{{ __('resource_ui.license') }}: {{ __('resource_ui.metadata_unknown') }}</p>
+                            <p class="small mb-0" data-resource-license="{{ $res->resourceMetadata['license'] === null ? 'unknown' : 'recorded' }}">{{ __('resource_ui.license') }}: {{ $res->resourceMetadata['license'] ?? __('resource_ui.metadata_unknown') }}</p>
                             <p class="small mb-0">{{ __('resource_ui.created_at') }}: <time datetime="{{ $res->rescreatedat }}">{{ \Carbon\Carbon::parse($res->rescreatedat)->diffForHumans() }}</time></p>
                             <div class="rm-catalog-meta">
                                 <span>{{ __('resource_ui.upvotes') }}: {{ $res->voteup }}</span>
@@ -109,7 +109,7 @@
                                     <td>{{ $res->rescat }}</td>
                                     <td>{{ $res->username ?? __('info_ui.unknown_user') }}</td>
                                     <td class="date"><time datetime="{{ $res->rescreatedat }}" title="{{ $res->rescreatedat }}">{{ \Carbon\Carbon::parse($res->rescreatedat)->diffForHumans() }}</time></td>
-                                    <td><a href="{{ route('resources.show', [$res->restype, $res->rescat, $res->resid]) }}">{{ $res->restitle }}</a><div class="small text-muted" data-resource-license="unknown">{{ __('resource_ui.license') }}: {{ __('resource_ui.metadata_unknown') }}</div></td>
+                                    <td><a href="{{ route('resources.show', [$res->restype, $res->rescat, $res->resid]) }}">{{ $res->restitle }}</a><div class="small text-muted" data-resource-license="{{ $res->resourceMetadata['license'] === null ? 'unknown' : 'recorded' }}">{{ __('resource_ui.license') }}: {{ $res->resourceMetadata['license'] ?? __('resource_ui.metadata_unknown') }}</div></td>
                                     <td>{{ $res->contenttype }}</td>
                                     <td class="votes">{{ $res->voteup }}</td>
                                     <td class="votes">{{ $res->votedown }}</td>

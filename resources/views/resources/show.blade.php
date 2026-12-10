@@ -67,9 +67,9 @@
             <dl class="row mb-3">
                 <dt class="col-sm-4">{{ __('app.type') }}</dt><dd class="col-sm-8">{{ $resource->type }}</dd>
                 <dt class="col-sm-4">{{ __('app.category') }}</dt><dd class="col-sm-8">{{ $resource->cat }}</dd>
-                <dt class="col-sm-4">{{ __('resource_ui.maker') }}</dt><dd class="col-sm-8" data-resource-maker="unknown">{{ __('resource_ui.metadata_unknown') }}</dd>
-                <dt class="col-sm-4">{{ __('resource_ui.creator') }}</dt><dd class="col-sm-8" data-resource-creator="unknown">{{ __('resource_ui.metadata_unknown') }}</dd>
-                <dt class="col-sm-4">{{ __('resource_ui.license') }}</dt><dd class="col-sm-8" data-resource-license="unknown">{{ __('resource_ui.metadata_unknown') }}</dd>
+                <dt class="col-sm-4">{{ __('resource_ui.maker') }}</dt><dd class="col-sm-8" data-resource-maker="{{ $resourceMetadata['makers'] ? 'recorded' : 'unknown' }}">{{ $resourceMetadata['makers'] ? implode(', ', array_column($resourceMetadata['makers'], 'title')) : __('resource_ui.metadata_unknown') }}</dd>
+                <dt class="col-sm-4">{{ __('resource_ui.creator') }}</dt><dd class="col-sm-8" data-resource-creator="{{ $resourceMetadata['creator'] === null ? 'unknown' : 'recorded' }}">{{ $resourceMetadata['creator'] ?? __('resource_ui.metadata_unknown') }}</dd>
+                <dt class="col-sm-4">{{ __('resource_ui.license') }}</dt><dd class="col-sm-8" data-resource-license="{{ $resourceMetadata['license'] === null ? 'unknown' : 'recorded' }}">{{ $resourceMetadata['license'] ?? __('resource_ui.metadata_unknown') }}</dd>
             </dl>
             <div class="rm-editorial-prose">{!! \App\Helpers\InlineBoxHelper::markdownHtml($resource->desc_md, $resource->desc_html) !!}</div>
             <p class="small text-muted" data-resource-rights-hint>{{ __('resource_ui.rights_hint') }}</p>

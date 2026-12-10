@@ -173,7 +173,14 @@ class ResourceController extends Controller
 
         $query->orderBy('resources.id', $direction);
 
-        return $query->paginate(25)->withQueryString();
+        $page = $query->paginate(25)->withQueryString();
+        $metadata = app(\App\Services\ResourceMetadataProjection::class)->forIds(
+            $page->getCollection()->pluck('resid')->map(fn ($id) => (int)$id)->all()
+        );
+        foreach ($page as $row) {
+            $row->resourceMetadata = $metadata[(int)$row->resid] ?? \App\Services\ResourceMetadataProjection::unknown();
+        }
+        return $page;
     }
 
     public function show($type, $cat, $id)
@@ -236,6 +243,8 @@ class ResourceController extends Controller
             'sourceRequested' => $sourceRequested,
             'sourceCandidate' => $sourceCandidate,
             'sourcePreview' => $sourcePreview,
+            'resourceMetadata' => app(\App\Services\ResourceMetadataProjection::class)->forIds([(int)$resource->id])[(int)$resource->id]
+                ?? \App\Services\ResourceMetadataProjection::unknown(),
         ]);
         return $sourceRequested ? response($view, 200, [
             'Cache-Control'=>'private, no-store', 'Referrer-Policy'=>'no-referrer',
