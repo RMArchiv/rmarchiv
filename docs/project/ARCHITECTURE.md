@@ -132,3 +132,7 @@ Modern category-aware game suggestions retain the shared ordered result query an
 ### Search pagination validation (P03-03 / #794)
 
 SearchPagination validates explicit GET page values using the existing project integer range 1..1000000 before global or dedicated forum search queries (including game references); omitted page defaults to 1. Explicit validated integer is passed to the paginator. Malformed/out-of-bound inputs are private HTTP 422, valid pages beyond the result count retain empty HTTP 200. Existing sort, filters, links and page sizes unchanged. Bound avoids unbounded integer offsets, not a latency or concurrent load guarantee. Suggestion endpoints and other catalog pagination contracts unchanged.
+
+### Minimal resource and forum suggestion projection (P03-03 / #795)
+
+The shared ArchiveSearch query accepts an explicit suggestion projection for non-game categories. Resources omit desc_md from SELECT while retaining its literal match predicate; forum omits matched_excerpt calculation and unused result metadata while retaining the first exact matching post ID and title_match. Full result pages and scoped forum/game-reference search retain excerpts and metadata. Developer projection, category order, visibility, relevance, literal/fuzzy fallback, LIMIT 8 and response contract unchanged. No general SQL latency claim.

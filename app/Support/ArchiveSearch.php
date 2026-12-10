@@ -27,12 +27,12 @@ final class ArchiveSearch
     /** One ordered query for global results and suggestions. Presentation,
      * pagination and endpoint-specific payloads remain at the call site. */
     public static function resultQuery(string $category, string $term, ?User $viewer,
-        ?bool &$fuzzy = null, string $orderby = 'relevance', string $direction = 'asc'): Builder|EloquentBuilder
+        ?bool &$fuzzy = null, string $orderby = 'relevance', string $direction = 'asc', bool $suggestion = false): Builder|EloquentBuilder
     {
         self::category($category);
         $term = GameSearch::term($term);
         if ($category !== 'games') {
-            return self::categoryQuery($category, $term, $viewer, $fuzzy);
+            return self::categoryQuery($category, $term, $viewer, $fuzzy, suggestion: $suggestion);
         }
         [$orderby, $direction] = GameSearch::normalizeOrder($orderby, $direction);
         $query = GameSearch::query($term, $viewer, $fuzzy)->withCatalogRows();
@@ -73,7 +73,7 @@ final class ArchiveSearch
                 ])->values()->all();
                 continue;
             }
-            $groups[] = self::resultQuery($category, $term, $viewer)->limit(self::SUGGESTION_LIMIT)->get()->map(fn ($row) => [
+            $groups[] = self::resultQuery($category, $term, $viewer, suggestion: true)->limit(self::SUGGESTION_LIMIT)->get()->map(fn ($row) => [
                 'category' => $category, 'id' => $row->id, 'title' => $row->title,
                 'detail' => match ($category) {
                     'resources' => $row->type.' · '.$row->cat,
@@ -113,7 +113,7 @@ final class ArchiveSearch
         return $candidate->where(fn ($q) => $match($q, $pattern));
     }
 
-    public static function categoryQuery(string $category, string $term, ?User $viewer, ?bool &$fuzzy = null, ?int $forumCategory = null, bool $forumBodyOnly = false): Builder
+    public static function categoryQuery(string $category, string $term, ?User $viewer, ?bool &$fuzzy = null, ?int $forumCategory = null, bool $forumBodyOnly = false, bool $suggestion = false): Builder
     {
         $fuzzy = false;
         $term = GameSearch::term($term);
@@ -152,7 +152,8 @@ final class ArchiveSearch
                 $tags = DB::table('tag_relations as tr')->join('tags as tag','tag.id','=','tr.tag_id')
                     ->whereColumn('tr.content_id','resources.id')->where('tr.content_type','resource')
                     ->whereRaw('LOCATE(?, tag.title) > 0',[$term])->selectRaw('1');
-                $query = DB::table('resources')->select('id','title','type','cat','desc_md')
+                $query = DB::table('resources')->select('id','title','type','cat')
+                    ->when(!$suggestion, fn ($q) => $q->addSelect('desc_md'))
                     ->where('title','<>','')->where('type','<>','')->where('cat','<>','')
                     ->whereRaw("LOCATE('/', type) = 0 AND LOCATE('/', cat) = 0");
                 $query = self::fallback(
@@ -178,11 +179,11 @@ final class ArchiveSearch
                     ->whereColumn('bp.cat_id','board_threads.cat_id')->selectRaw('1');
                 $matching = (clone $posts)->whereRaw('LOCATE(?, bp.content_md) > 0', [$term]);
                 $query = DB::table('board_threads')->join('board_cats','board_cats.id','=','board_threads.cat_id')
-                    ->select('board_threads.id','board_threads.title','board_cats.title as category_title','board_threads.last_created_at')
-                    ->addSelect('board_threads.cat_id')
+                    ->select('board_threads.id','board_threads.title','board_cats.title as category_title')
+                    ->when(!$suggestion, fn ($q) => $q->addSelect('board_threads.last_created_at','board_threads.cat_id'))
                     ->selectSub((clone $matching)->select('bp.id')->orderBy('bp.id')->limit(1), 'matched_post_id')
-                    ->selectSub((clone $matching)->select([])->selectRaw('SUBSTRING(bp.content_md, GREATEST(1, LOCATE(?, bp.content_md) - 60), 180)', [$term])
-                        ->orderBy('bp.id')->limit(1), 'matched_excerpt')
+                    ->when(!$suggestion, fn ($q) => $q->selectSub((clone $matching)->select([])->selectRaw('SUBSTRING(bp.content_md, GREATEST(1, LOCATE(?, bp.content_md) - 60), 180)', [$term])
+                        ->orderBy('bp.id')->limit(1), 'matched_excerpt'))
                     ->selectRaw('LOCATE(?, board_threads.title) > 0 AS title_match', [$term])
                     ->when($forumCategory !== null, fn ($q) => $q->where('board_threads.cat_id', $forumCategory))
                     ->whereExists(clone $posts);

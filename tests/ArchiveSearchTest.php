@@ -12,6 +12,65 @@ final class ArchiveSearchTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_suggestions_do_not_select_unused_resource_descriptions_or_forum_excerpts(): void
+    {
+        $owner = ArchiveFixtures::account('search-text-projection');
+        $resource = DB::table('resources')->insertGetId([
+            'type'=>'gfx','cat'=>'tiles','user_id'=>$owner->id,'title'=>'Visible resource',
+            'desc_md'=>'ProjectionNeedle '.str_repeat('Resource description ',80),
+            'desc_html'=>'','content_type'=>'url','content_path'=>'https://example.invalid/',
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $forum = ArchiveFixtures::forumThread($owner,2,now()->toDateTimeString());
+        DB::table('board_posts')->where('id',$forum['posts'][1])->update([
+            'content_md'=>'ProjectionNeedle '.str_repeat('Forum excerpt ',80),
+        ]);
+        $measure = function (string $category) {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            try {
+                $rows = \App\Support\ArchiveSearch::suggestions($category,'ProjectionNeedle',null);
+                return [$rows,array_column(DB::getQueryLog(),'query')];
+            } finally {
+                DB::disableQueryLog();
+                DB::flushQueryLog();
+            }
+        };
+        [$resources,$resourceSql] = $measure('resources');
+        $this->assertSame([[
+            'category'=>'resources','id'=>$resource,'title'=>'Visible resource','detail'=>'gfx · tiles',
+            'url'=>route('resources.show',['gfx','tiles',$resource],false),
+        ]],$resources);
+        $this->assertCount(2,$resourceSql);
+        $this->assertStringStartsWith('select `id`, `title`, `type`, `cat` from `resources`',$resourceSql[1]);
+        $this->assertStringContainsString('LOCATE(?, desc_md)',$resourceSql[1]);
+        $this->assertStringEndsWith('limit 8',$resourceSql[1]);
+
+        [$threads,$forumSql] = $measure('forum');
+        $title = DB::table('board_threads')->where('id',$forum['thread'])->value('title');
+        $categoryTitle = DB::table('board_cats')->where('id',$forum['cat'])->value('title');
+        $this->assertSame([[
+            'category'=>'forum','id'=>$forum['thread'],'title'=>$title,'detail'=>$categoryTitle,
+            'url'=>route('board.thread.show',[$forum['thread'],'post'=>$forum['posts'][1]],false),
+        ]],$threads);
+        $this->assertCount(2,$forumSql);
+        $this->assertStringNotContainsString('matched_excerpt',implode(' ',$forumSql));
+        $this->assertStringNotContainsString('SUBSTRING(bp.content_md',implode(' ',$forumSql));
+        $this->assertStringContainsString('matched_post_id',$forumSql[1]);
+        $this->assertStringContainsString('LOCATE(?, bp.content_md)',$forumSql[1]);
+        $this->assertStringEndsWith('limit 8',$forumSql[1]);
+
+        $this->getJson('/ac_search_new?term=ProjectionNeedle&category=all')->assertOk()
+            ->assertExactJson(array_merge($resources,$threads));
+        $this->get('/search?term=ProjectionNeedle&category=resources')->assertOk()
+            ->assertViewHas('results',fn($r)=>str_contains($r->first()->desc_md,'Resource description'));
+        $this->get('/search?term=ProjectionNeedle&category=forum')->assertOk()
+            ->assertViewHas('results',fn($r)=>(int)$r->first()->matched_post_id===$forum['posts'][1]
+                && str_contains($r->first()->matched_excerpt,'Forum excerpt'));
+        $this->get('/board/search?term=ProjectionNeedle&category_id='.$forum['cat'])->assertOk()
+            ->assertViewHas('results',fn($r)=>str_contains($r->first()->matched_excerpt,'Forum excerpt'));
+    }
+
     public function test_developers_require_current_visible_games_and_are_paginated(): void
     {
         $owner = ArchiveFixtures::account('archive-search-owner');
