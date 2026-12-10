@@ -124,3 +124,7 @@ Owner approved removal of the obsolete Scout/TNTSearch/Predis runtime chain. SQL
 ### Shared ordered global search query (P03-03 / #792)
 
 ArchiveSearch::resultQuery is the public global result/suggestion query boundary for games, developers, resources and forum, delegates to existing authoritative SQL visibility and ranking. ArchiveSearch::gameSuggestions uses that same query and bounds SQL at 12 for legacy payloads or 8 for category-aware payloads; mixed category round-robin overall 8 unchanged. Presentation and pagination remain controller-specific, result sorting unchanged, dedicated scoped forum search and staff queries retain their existing specialized paths. No index, dependencies, storage or new request contract.
+
+### Minimal game suggestion projection (P03-03 / #793)
+
+Modern category-aware game suggestions retain the shared ordered result query and SQL visibility/rank predicates but replace catalog eager loads with maker and public developer labels, select only id/title/subtitle/maker_id, and keep LIMIT 8. Legacy rich payloads and result pages retain full catalog rows. Description/tag/alias matching remains in SQL; not hydrating the description is not removing its matching capability. Isolated positive literal fixture has four service-level SQL queries with one and eight matches; not a whole-HTTP or general latency bound.

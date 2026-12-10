@@ -871,3 +871,5 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 | P03-03 / Security | [#791](https://github.com/RMArchiv/rmarchiv/issues/791) | [#790](https://github.com/RMArchiv/rmarchiv/issues/790), [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Predis dependency audit remediation, owner variant B accepted, legacy runtime retirement ADR-0016 implemented, CI pending |
 
 | P03-03 | [#792](https://github.com/RMArchiv/rmarchiv/issues/792) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Gemeinsamer geordneter Suchabfragevertrag, SQL-Vorschlagslimit |
+
+| P03-03 | [#793](https://github.com/RMArchiv/rmarchiv/issues/793) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Minimale Datenprojektion und Relation-Budget moderner Spielvorschläge |

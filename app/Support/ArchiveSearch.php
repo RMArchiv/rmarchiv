@@ -44,8 +44,15 @@ final class ArchiveSearch
     {
         $term = GameSearch::term($term);
         if (mb_strlen($term) < 2) return new EloquentCollection;
-        return self::resultQuery('games', $term, $viewer)
-            ->limit($legacy ? GameSearch::SUGGESTION_LIMIT : self::SUGGESTION_LIMIT)->get();
+        $query = self::resultQuery('games', $term, $viewer);
+        if (!$legacy) {
+            // Modern suggestions only expose title, subtitle, maker and public
+            // developer labels. Do not hydrate descriptions or unused relations.
+            $query->withoutEagerLoads()
+                ->select('games.id', 'games.title', 'games.subtitle', 'games.maker_id')
+                ->with(['maker:id,title', 'catalogDevelopers']);
+        }
+        return $query->limit($legacy ? GameSearch::SUGGESTION_LIMIT : self::SUGGESTION_LIMIT)->get();
     }
 
     /** Keep suggestion destinations and ordering aligned with the result queries. */

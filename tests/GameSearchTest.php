@@ -65,6 +65,68 @@ final class GameSearchTest extends TestCase
         $this->getJson('/ac_search_new?term=B&category=games')->assertExactJson([]);
     }
 
+    public function test_modern_suggestions_load_only_display_fields_and_batched_labels(): void
+    {
+        $owner = ArchiveFixtures::account('search-projection-owner');
+        $game = ArchiveFixtures::game($owner)['game'];
+        DB::table('games')->where('id',$game)->update([
+            'title'=>'ProjectionFixture','subtitle'=>'Visible subtitle',
+            'desc_md'=>'Description only fixture',
+        ]);
+        $dev = DB::table('developer')->insertGetId([
+            'name'=>'Visible team','short'=>'','website_url'=>'','user_id'=>$owner->id,
+        ]);
+        $hidden = DB::table('developer')->insertGetId([
+            'name'=>'Hidden QA team','short'=>'','website_url'=>'','user_id'=>$owner->id,'internal_qa'=>1,
+        ]);
+        foreach ([$dev,$dev,$hidden] as $id) {
+            DB::table('games_developer')->insert(['game_id'=>$game,'developer_id'=>$id,'user_id'=>$owner->id]);
+        }
+        $measure = function () {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            try {
+                $rows = \App\Support\ArchiveSearch::suggestions('games','ProjectionFixture',null);
+                return [$rows,array_column(DB::getQueryLog(),'query')];
+            } finally {
+                DB::disableQueryLog();
+                DB::flushQueryLog();
+            }
+        };
+        [$rows,$sql] = $measure();
+        $this->assertSame([[
+            'category'=>'games','id'=>$game,'title'=>'ProjectionFixture','subtitle'=>'Visible subtitle',
+            'detail'=>'Fixture Maker · Visible team','url'=>route('games.show',[$game],false),
+        ]],$rows);
+        $this->assertCount(4,$sql); // literal existence, projected rows, maker and developer labels
+        $select = collect($sql)->first(fn($q)=>preg_match('/from `games`.*limit 8$/is',$q)===1);
+        $this->assertNotNull($select);
+        $this->assertStringStartsWith('select `games`.`id`, `games`.`title`, `games`.`subtitle`, `games`.`maker_id` from',$select);
+        $this->assertCount(1,array_filter($sql,fn($q)=>str_contains($q,'laravel_through_key')));
+        foreach (['games_files','games_files_types','languages','games_coupdecoeurs','tag_relations'] as $table) {
+            $this->assertFalse(collect($sql)->contains(fn($q)=>preg_match('/^select [^()]*? from `'.preg_quote($table,'/').'`(?:\s|$)/i',$q)===1),$table);
+        }
+        $template = (array) DB::table('games')->where('id',$game)->first();
+        unset($template['id']);
+        for ($i=1;$i<=7;$i++) {
+            $id = DB::table('games')->insertGetId(array_replace($template,['title'=>'ProjectionFixture '.$i]));
+            DB::table('games_developer')->insert(['game_id'=>$id,'developer_id'=>$dev,'user_id'=>$owner->id]);
+        }
+        [$many,$manySql] = $measure();
+        $this->assertCount(8,$many);
+        $this->assertCount(count($sql),$manySql);
+        $this->getJson('/ac_search_new/ProjectionFixture')->assertOk()->assertJsonCount(8)
+            ->assertJsonPath('0.description','Description only fixture')
+            ->assertJsonPath('0.makerShort','fixture')
+            ->assertJsonPath('0.language','English')
+            ->assertJsonPath('0.gameTypeShort','full')
+            ->assertJsonPath('0.developers','Visible team')->assertDontSee('Hidden QA team');
+        $this->getJson('/ac_search_new/ProjectionFixture?category=games')->assertOk()
+            ->assertExactJson($many)->assertDontSee('Description only fixture');
+        $this->get('/search?term=ProjectionFixture')->assertOk()
+            ->assertViewHas('games',fn($g)=>$g->first()->relationLoaded('gamefiles') && $g->total()===8);
+    }
+
     public function test_relevance_and_suggestions_share_visible_literal_matches(): void
     {
         $owner = ArchiveFixtures::account('search-fixture-owner');
