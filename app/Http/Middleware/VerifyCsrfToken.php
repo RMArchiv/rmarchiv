@@ -22,6 +22,13 @@ class VerifyCsrfToken extends BaseVerifier
         'tlg/webhook',
     ];
 
+    // Laravel 13 may accept a same-origin Fetch Metadata header without a token.
+    // Preserve RMArchiv's existing token requirement for all protected mutations.
+    protected function hasValidOrigin($request)
+    {
+        return false;
+    }
+
     protected function newCookie($request, $config)
     {
         if (!($config['isolated'] ?? false)) {

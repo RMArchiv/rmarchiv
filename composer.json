@@ -21,7 +21,7 @@
         "intervention/image-laravel": "^1.5",
         "irazasyed/telegram-bot-sdk": "^3.6",
         "kyslik/column-sortable": "^8.2",
-        "laravel/framework": "^12.0",
+        "laravel/framework": "^13.0",
         "laravel/nightwatch": "^1.26",
         "laravel/ui": "^4.0",
         "lithiumdev/laravel-tagcloud": "^1.0",
@@ -41,7 +41,7 @@
         "fakerphp/faker": "^1.9.1",
         "fruitcake/laravel-debugbar": "^4.2",
         "mockery/mockery": "^1.6",
-        "phpunit/phpunit": "^11.5",
+        "phpunit/phpunit": "^12.0",
         "reliese/laravel": "^v1.1.6",
         "symfony/css-selector": "^7.4",
         "symfony/dom-crawler": "^7.4"

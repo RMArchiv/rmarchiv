@@ -103,7 +103,13 @@ final class DevProxySessionTest extends TestCase
         $this->withSession(['_token' => 'fixture-csrf-token']);
         $credentials = ['email' => $account->email, 'password' => 'fixture-password-not-for-deployment', 'remember' => '1'];
         $this->postJson('https://dev.rmarchiv.de/login', $credentials)->assertStatus(419);
-        $response = $this->post('https://dev.rmarchiv.de/login', [...$credentials, '_token' => 'fixture-csrf-token']);
+        foreach (['same-origin', 'same-site', 'cross-site'] as $origin) {
+            $headers = ['Sec-Fetch-Site' => $origin];
+            $this->postJson('https://dev.rmarchiv.de/login', $credentials, $headers)->assertStatus(419);
+            $this->postJson('https://dev.rmarchiv.de/login', [...$credentials, '_token' => 'wrong'], $headers)->assertStatus(419);
+            $this->assertGuest();
+        }
+        $response = $this->post('https://dev.rmarchiv.de/login', [...$credentials, '_token' => 'fixture-csrf-token'], ['Sec-Fetch-Site' => 'same-origin']);
         $response->assertRedirect();
         $this->assertAuthenticatedAs($account);
         $remember = collect($response->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === $guard->getRecallerName());
@@ -113,7 +119,10 @@ final class DevProxySessionTest extends TestCase
         $this->assertTrue($remember->isHttpOnly());
         $this->get('https://dev.rmarchiv.de/user_settings')->assertOk();
         $this->withSession(['_token' => 'fixture-logout-csrf']);
-        $this->post('https://dev.rmarchiv.de/logout', ['_token' => 'fixture-logout-csrf'])->assertRedirect();
+        $this->postJson('https://dev.rmarchiv.de/logout', [], ['Sec-Fetch-Site' => 'same-origin'])->assertStatus(419);
+        $this->postJson('https://dev.rmarchiv.de/logout', ['_token' => 'wrong'], ['Sec-Fetch-Site' => 'same-origin'])->assertStatus(419);
+        $this->assertAuthenticatedAs($account);
+        $this->post('https://dev.rmarchiv.de/logout', ['_token' => 'fixture-logout-csrf'], ['Sec-Fetch-Site' => 'same-origin'])->assertRedirect();
         $this->assertGuest();
     }
 }

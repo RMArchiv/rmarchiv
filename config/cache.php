@@ -22,6 +22,10 @@ return [
 
     'default' => env('CACHE_DRIVER', 'file'),
 
+    // Application and Laratrust cache records use scalar values and arrays.
+    // Do not rehydrate arbitrary PHP classes from persistent cache payloads.
+    'serializable_classes' => false,
+
     /*
     |--------------------------------------------------------------------------
     | Cache Stores

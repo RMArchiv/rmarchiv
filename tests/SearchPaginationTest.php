@@ -85,7 +85,7 @@ final class SearchPaginationTest extends TestCase
             }
         };
         $countQueries = static fn (array $sql) => count(array_filter($sql,
-            fn ($q) => preg_match('/^select count\(\*\) as aggregate from `games`/i',$q) === 1));
+            fn ($q) => preg_match('/^select count\(\*\) as (?:aggregate|`aggregate`) from `games`/i',$q) === 1));
         $windowQueries = static fn (array $sql) => array_values(array_filter($sql,
             fn ($q) => str_contains($q,'COUNT(*) OVER () AS search_total')));
         [$first,$sql] = $measure($url);
