@@ -48,6 +48,11 @@
                 <a class="btn btn-secondary" href="{{ route('login') }}" data-player-login>{{ __('release_overview.player_login') }}</a>
             @endauth
         </div>
+    @elseif($overview['legacyPlayerUnavailable'])
+        <div class="card-body border-top" data-player-unavailable>
+            <h3 class="h6">{{ __('release_overview.browser_play') }}</h3>
+            <p class="small text-muted mb-0">{{ __('release_overview.player_metadata_unavailable') }}</p>
+        </div>
     @endif
     @can('update', $game)
         <div class="card-footer"><a href="{{ action('GameFileController@create', $game->id) }}">{{ __('app.gamefile_list_and_add') }}</a></div>

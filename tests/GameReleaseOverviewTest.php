@@ -6,6 +6,7 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\ArchiveFixtures;
 
@@ -85,9 +86,41 @@ final class GameReleaseOverviewTest extends TestCase
             ->assertSee('data-release-download',false);
         DB::table('makers')->insertOrIgnore(['id'=>2,'title'=>'Synthetic legacy maker','short'=>'fixture2k','website_url'=>'','user_id'=>$owner->id]);
         DB::table('games')->where('id',$entry['game'])->update(['maker_id'=>2]);
+        $this->get($path)->assertOk()->assertSee('data-player-unavailable',false)
+            ->assertDontSee('data-player-login',false)->assertDontSee('data-legacy-player',false)
+            ->assertSee('data-release-download',false);
+        $this->actingAs($owner)->get($path)->assertOk()->assertSee('data-player-unavailable',false)
+            ->assertDontSee('data-legacy-player',false);
+
+        $roots = ['.\\/rpg_rt.ldb'=>'fixture/RPG_RT.ldb','.\\/rpg_rt.lmt'=>'fixture/RPG_RT.lmt'];
+        $insert = fn($key,$filename)=>DB::table('player_indexjson')->insertGetId([
+            'gamefile_id'=>$entry['file'],'key'=>$key,'value'=>$filename,'filename'=>$filename,
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $ldb = $insert(array_key_first($roots),reset($roots));
+        $this->get($path)->assertOk()->assertSee('data-player-unavailable',false)->assertDontSee('data-legacy-player',false);
+        $lmt = $insert(array_key_last($roots),end($roots));
+        $this->get($path)->assertOk()->assertSee('data-legacy-player',false)
+            ->assertDontSee('data-player-login',false)->assertDontSee('data-player-unavailable',false)
+            ->assertSee(__('release_overview.player_unverified'));
+        Auth::logout();
         $this->get($path)->assertOk()->assertSee('data-player-login',false)->assertDontSee('data-legacy-player',false);
-        $this->actingAs($owner)->get($path)->assertOk()->assertSee('data-legacy-player',false)
-            ->assertDontSee('data-player-login',false);
+        $this->actingAs($owner);
+        $duplicate = $insert(array_key_first($roots),reset($roots));
+        $this->get($path)->assertOk()->assertSee('data-player-unavailable',false)->assertDontSee('data-legacy-player',false);
+        DB::table('player_indexjson')->where('id',$duplicate)->delete();
+        foreach (['other/RPG_RT.lmt','fixture/wrong.lmt','../RPG_RT.lmt'] as $invalid) {
+            DB::table('player_indexjson')->where('id',$lmt)->update(['filename'=>$invalid]);
+            $this->get($path)->assertOk()->assertSee('data-player-unavailable',false)->assertDontSee('data-legacy-player',false);
+        }
+        DB::table('player_indexjson')->where('id',$lmt)->update(['filename'=>end($roots)]);
+        DB::table('games_files')->where('id',$entry['file'])->update(['extension'=>'rar']);
+        $this->get($path)->assertOk()->assertSee('data-player-unavailable',false)->assertDontSee('data-legacy-player',false)
+            ->assertSee('data-release-download',false);
+        DB::table('games_files')->where('id',$entry['file'])->update(['extension'=>'zip','forbidden'=>1]);
+        $this->get($path)->assertOk()->assertDontSee('data-legacy-player',false)->assertDontSee('data-player-unavailable',false)
+            ->assertDontSee('data-release-download',false);
+        DB::table('games_files')->where('id',$entry['file'])->update(['forbidden'=>0]);
         Storage::disk('local')->delete('games/demo.zip');
         $this->get($path)->assertOk()->assertSee('data-release-empty',false)
             ->assertDontSee('data-legacy-player',false)->assertDontSee('data-release-download',false);

@@ -13,6 +13,7 @@ return [
     'restricted' => 'Download unavailable for this account.',
     'browser_play' => 'Browser player',
     'player_unverified' => 'Compatibility of this release is not confirmed. The existing player remains available to try.',
+    'player_metadata_unavailable' => 'The prerequisites for the existing browser player are not established for this release. The download remains available.',
     'try_player' => 'Try existing player',
     'player_login' => 'Sign in to try the existing player',
 ];

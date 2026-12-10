@@ -140,3 +140,7 @@ The shared ArchiveSearch query accepts an explicit suggestion projection for non
 ### Strict gallery originals (P03-04 / #796)
 
 Gallery trigger, original button and no-JS links opt in to strict=1 on the existing full screenshot show URL. Missing slot or missing file returns 404 instead of a successfully decoded placeholder, so the existing lightbox error UI is truthful. Non-strict historical show and preview URLs retain placeholder behavior. Game visibility, canonical screenshot paths, raster type/dimension limits and positive original encoding unchanged. No raw image delivery, no player or storage changes.
+
+### Legacy player action prerequisites (P03-04 / #797)
+
+GameReleaseOverview preserves the existing maker-2 first-file candidate and available/visible file requirement. Only ZIP metadata with exactly one canonical LDB and LMT index row in the same validated relative directory retains the unverified legacy attempt; otherwise a localized unavailable hint replaces the link. At most three root rows read, no archive-member read or compatibility inference. No new maker/file eligibility, player route or policy change. Downloads remain independent. Metadata can still be stale; actual playability requires separate runtime acceptance.
