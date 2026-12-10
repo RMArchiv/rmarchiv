@@ -151,6 +151,15 @@ final class CommunityRegressionTest extends TestCase
         $this->assertFalse(\Cache::has('home.stats'));
         $this->assertSame('unchanged', \Cache::get('home.unrelated.fixture'));
         $this->get('/')->assertOk()->assertSee('Fresh shout fixture');
+        $cached = \Cache::get($key);
+        $this->assertIsArray($cached);
+        $this->assertCount(1,$cached);
+        $this->assertSame(['shout_md','shout_html','created_at','user'],array_keys($cached[0]));
+        $this->assertSame(['id'=>$admin->id,'name'=>$admin->name],$cached[0]['user']);
+        $this->assertSame('Fresh shout fixture',$cached[0]['shout_md']);
+        $this->assertIsString($cached[0]['created_at']);
+        $this->assertIsString($cached[0]['shout_html']);
+        $this->assertSame($cached,unserialize(serialize($cached),['allowed_classes'=>false]));
         $this->actingAs($reader)->get('/')->assertOk()->assertSee('Fresh shout fixture');
         $this->get('/shoutbox')->assertOk()->assertSee('Fresh shout fixture');
     }

@@ -19,7 +19,7 @@ class Kernel extends HttpKernel
      * @var array
      */
     protected $middleware = [
-        \Illuminate\Foundation\Http\Middleware\CheckForMaintenanceMode::class,
+        \Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance::class,
         \App\Http\Middleware\TrustProxies::class,
         \App\Http\Middleware\PreventNonPublicIndexing::class,
         \App\Http\Middleware\DebugBarMiddleware::class,

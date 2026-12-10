@@ -896,3 +896,5 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 | P03-06 | [#804](https://github.com/RMArchiv/rmarchiv/issues/804) | [#409](https://github.com/RMArchiv/rmarchiv/issues/409), #397 | Ursache der gemessenen Such-/Detail-Latenzabweichung prüfen |
 
 | Security | [#805](https://github.com/RMArchiv/rmarchiv/issues/805) | #803, #804, #409 | Laravel-Audit blockiert, widersprüchliche Hersteller-Versionsbereiche |
+
+| Priority | [#806](https://github.com/RMArchiv/rmarchiv/issues/806) | #805, #803, #804 | Owner: vollständige Migration auf neuestes stabiles Laravel vor normaler Roadmap, ADR-0017 |

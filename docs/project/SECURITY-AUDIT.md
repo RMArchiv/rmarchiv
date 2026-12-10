@@ -29,3 +29,7 @@ P01-01 DONE: GitHub CI #46536042319 auf ecb56da8 vollständig erfolgreich, einsc
 
 ## Korrektur CKEditor (01.12.2026)
 Das frühere Update auf 47.7.6 (LTS) verursachte trotz grünem Audit einen reproduzierbaren Browserfehler `license-key-lts-not-allowed` mit dem bestehenden GPL-Schlüssel. Reguläre Ausgabe 49.1.0 exakt gepinnt, Lock und Dev-Assets aktualisiert. npm audit --audit-level=high --json meldet 0 bekannte Schwachstellen. Chromium-Test der gebauten Editor-Assets (Texteingabe, tatsächliches Formular-POST und nativer Textarea-Fallback) bestanden. Keine Umgehung der Lizenzprüfung.
+
+## 10.12.2026 — Laravel 13 priority and resolver blocker
+
+#803 CI 48573608225 audit red on Laravel 12.74.0, 33 advisories. #805: target 12.76.0 blocked by Composer. Owner now prioritizes complete upgrade #806 to Laravel 13.46.0 (latest GitHub release 08.12.2026), ADR-0017. Isolated candidate manifest ^13.0, exact target update with --with-all-dependencies --no-install --no-scripts --no-plugins --no-interaction exited 2, all 13.x blocked. Packagist API confirms PKSA-4hy6-m98j-dz9f affected >=12.45.0|<13.27.0, vendor GHSA-5wcm-3v2w-8362 patched >=12.68.0 and >=13.27.0; inconsistent range covers current latest 13.x too. No claim all advisories false positives. No bypass, no install, original manifest/lock checksums unchanged in DEV and restored isolated workspace. PHP 8.4.27 compatible, current Laravel-dependent locked packages declare 13 support but solver/runtime validation blocked. Full upgrade and audit still open. See ADR-0017 and #806.

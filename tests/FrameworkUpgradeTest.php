@@ -12,6 +12,14 @@ final class FrameworkUpgradeTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_existing_session_serialization_and_maintenance_middleware_are_explicit(): void
+    {
+        $this->assertSame('php',config('session.serialization'));
+        $middleware = app(\Illuminate\Contracts\Http\Kernel::class)->getGlobalMiddleware();
+        $this->assertContains(\Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance::class,$middleware);
+        $this->assertNotContains(\Illuminate\Foundation\Http\Middleware\CheckForMaintenanceMode::class,$middleware);
+    }
+
     public function test_existing_password_hash_still_authenticates_web_user(): void
     {
         $user = ArchiveFixtures::account('framework-login');

@@ -1,5 +1,5 @@
 # ADR-0003 — Laravel-12-Upgradepfad
-Status: Accepted (Laravel 12.74.0 in Dev integriert; Legacy-Einschränkungen dokumentiert)
+Status: Accepted (Laravel 12.74.0 in Dev integriert; Legacy-Einschränkungen dokumentiert). Versionsziel seit 10.12.2026 durch [ADR-0017](0017-laravel13-upgrade.md) abgelöst; tatsächliche Migration noch offen.
 Datum: 2026-11-30
 
 Kontext: Laravel 11 blockiert den sicheren Composer-Resolver. Laravel 12 benötigt weniger inkompatible Änderungen als Laravel 13 (TNTSearch v15 unterstützt 12, nicht 13); die geringere Migrationsbreite ist bewusst gewählt. Kein pauschales Ignorieren von Advisories oder Plattformanforderungen.

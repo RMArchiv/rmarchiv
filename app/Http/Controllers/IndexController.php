@@ -103,8 +103,14 @@ class IndexController extends Controller
         $firstUnreadPosts = BoardUnread::firstPosts($threads, $user?->id);
         $unreadThreadIds = array_keys($firstUnreadPosts);
         $shoutbox = $widgets['shoutbox']
-            ? Cache::remember(Shoutbox::HOME_CACHE_KEY, now()->addMinutes(2), fn () =>
-                Shoutbox::publiclyVisible()->with('user:id,name')->orderByDesc('created_at')->orderByDesc('id')->limit(5)->get()->reverse()->values())
+            ? collect(Cache::remember(Shoutbox::HOME_CACHE_KEY, now()->addMinutes(2), fn () =>
+                Shoutbox::publiclyVisible()->with('user:id,name')->orderByDesc('created_at')->orderByDesc('id')->limit(5)
+                    ->get()->reverse()->values()->map(fn (Shoutbox $shout) => [
+                        'shout_md'=>$shout->shout_md,
+                        'shout_html'=>$shout->shout_html,
+                        'created_at'=>$shout->created_at?->toDateTimeString(),
+                        'user'=>$shout->user ? ['id'=>$shout->user->id,'name'=>$shout->user->name] : null,
+                    ])->all()))
             : collect();
 
         // Public counts are revalidated on every request and never include opt-in content.

@@ -39,7 +39,7 @@ class Shoutbox extends Model
 {
     use Notifiable;
     use \Venturecraft\Revisionable\RevisionableTrait;
-    public const HOME_CACHE_KEY = 'home.shoutbox.qa-safe-v1';
+    public const HOME_CACHE_KEY = 'home.shoutbox.qa-safe-v2';
     public const QA_PREFIX = '[RMArchiv-QA TEST DEV]';
 
     public static function hasQaMarker(string $message): bool

@@ -26,6 +26,9 @@ return [
 
     'driver' => 'database',
 
+    // Preserve the existing session payload format during the framework upgrade.
+    'serialization' => 'php',
+
     /*
     |--------------------------------------------------------------------------
     | Session Lifetime
