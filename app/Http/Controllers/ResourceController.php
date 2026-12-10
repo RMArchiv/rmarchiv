@@ -88,6 +88,8 @@ class ResourceController extends Controller
         ]);
     }
 
+    public const CONTENT_TYPES = ['url', 'audio', 'video', 'image', 'archive'];
+
     public const LIST_SORTS = [
         'type' => 'resources.type', 'category' => 'resources.cat', 'author' => 'users.name',
         'created_at' => 'resources.created_at', 'title' => 'resources.title', 'content_type' => 'resources.content_type',
@@ -97,7 +99,15 @@ class ResourceController extends Controller
 
     private function getResourceListing(Request $request, ?string $type = null, ?string $category = null)
     {
-        $sort = $request->query->all()['sort'] ?? 'created_at';
+        $parameters = $request->query->all();
+        $contentType = $parameters['content_type'] ?? '';
+        $contributor = $parameters['contributor'] ?? '';
+        abort_unless(is_string($contentType) && ($contentType === '' || in_array($contentType, self::CONTENT_TYPES, true))
+            && is_string($contributor), 422);
+        $contributor = \App\Support\GameSearch::term($contributor);
+        $request->attributes->set('resource_listing_filters', ['content_type' => $contentType, 'contributor' => $contributor]);
+
+        $sort = $parameters['sort'] ?? 'created_at';
         $sort = is_string($sort) ? $sort : 'created_at';
         $requestedDirection = $request->query->all()['direction'] ?? 'desc';
         $direction = is_string($requestedDirection) && strtolower($requestedDirection) === 'asc' ? 'asc' : 'desc';
@@ -146,6 +156,14 @@ class ResourceController extends Controller
 
         if ($category !== null) {
             $query->where('resources.cat', '=', $category);
+        }
+
+        if ($contentType !== '') {
+            $query->where('resources.content_type', $contentType);
+        }
+        // This is the recorded submitting account, not a verified creator or rights holder.
+        if ($contributor !== '') {
+            $query->whereRaw('LOCATE(?, users.name) > 0', [$contributor]);
         }
 
         $query->orderBy($sortMap[$sort], $direction);

@@ -5,6 +5,7 @@
     @endisset
     @php
         $parameters = request()->query->all();
+        $filters = request()->attributes->get('resource_listing_filters', ['content_type' => '', 'contributor' => '']);
         $sorts = array_keys(\App\Http\Controllers\ResourceController::LIST_SORTS);
         $currentSort = is_string($parameters['sort'] ?? null) && in_array($parameters['sort'], $sorts, true) ? $parameters['sort'] : 'created_at';
         $currentDirection = is_string($parameters['direction'] ?? null) && strtolower($parameters['direction']) === 'asc' ? 'asc' : 'desc';
@@ -36,7 +37,22 @@
                     <option value="desc" @selected($currentDirection === 'desc')>{{ __('resource_ui.desc') }}</option>
                 </select>
             </div>
+            <div>
+                <label for="resource-content-type">{{ __('resource_ui.content_type') }}</label>
+                <select id="resource-content-type" name="content_type" class="form-select">
+                    <option value="">{{ __('resource_ui.all_content_types') }}</option>
+                    @foreach(\App\Http\Controllers\ResourceController::CONTENT_TYPES as $kind)
+                        <option value="{{ $kind }}" @selected($filters['content_type'] === $kind)>{{ __('resource_ui.kind_'.$kind) }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="resource-contributor">{{ __('resource_ui.author') }}</label>
+                <input id="resource-contributor" name="contributor" type="search" class="form-control" maxlength="255" value="{{ $filters['contributor'] }}" aria-describedby="resource-contributor-help">
+            </div>
             <button type="submit" class="btn btn-secondary">{{ __('resource_ui.apply') }}</button>
+            <a class="btn btn-secondary" data-resource-reset href="{{ url()->current() . '?' . http_build_query(['view' => $layout, 'sort' => $currentSort, 'direction' => $currentDirection], '', '&', PHP_QUERY_RFC3986) }}">{{ __('resource_ui.reset_filters') }}</a>
+            <small id="resource-contributor-help" class="text-muted w-100">{{ __('resource_ui.contributor_help') }}</small>
         </form>
         <span class="text-muted" data-resource-total="{{ $resources->total() }}">{{ __('resource_ui.total', ['count' => $resources->total()]) }}</span>
     </div>
