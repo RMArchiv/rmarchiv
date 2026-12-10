@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Support\HeaderLogo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\ArchiveFixtures;
 
@@ -156,6 +159,60 @@ final class RemainingAccessPolicyTest extends TestCase
         $this->assertSoftDeleted('logos', ['id' => $id]);
         $this->getJson('/api/v3/logos/'.$id)->assertNotFound();
         $this->postJson('/logo/vote/'.$id, ['value' => 1])->assertNotFound();
+    }
+
+    public function test_header_logo_remains_renderable_across_persistent_cache_hits_and_invalidation(): void
+    {
+        $path = sys_get_temp_dir().'/rm-logo-cache-'.bin2hex(random_bytes(12));
+        config([
+            'cache.default' => 'logo-fixture',
+            'cache.stores.logo-fixture' => ['driver' => 'file', 'path' => $path],
+        ]);
+        $this->assertFalse(config('cache.serializable_classes'));
+        $cache = Cache::store('logo-fixture');
+        try {
+            \Illuminate\Support\Facades\Event::fake([\App\Events\Obyx::class]);
+            $member = ArchiveFixtures::account('logo-cache-member');
+            $admin = ArchiveFixtures::account('logo-cache-admin', 'admin');
+            $this->grant('admin', 'admin-games');
+            $id = DB::table('logos')->insertGetId([
+                'title' => 'Synthetic cached logo', 'extension' => 'image/png',
+                'filename' => 'logos/cache-fixture.png', 'user_id' => $member->id,
+            ]);
+            $this->actingAs($member)->get('/logo/vote')->assertOk()
+                ->assertSee('rm-brand-fallback', false);
+            $this->post('/logo/vote/'.$id, ['value' => 1])->assertRedirect();
+            $this->assertFalse($cache->has(HeaderLogo::CACHE_KEY));
+            // Legacy object payload must never be rehydrated by the new header.
+            $cache->put('header.random_logo', (object) ['logoid' => 999999, 'title' => 'Stale fixture'], 600);
+            $this->get('/logo/vote')->assertOk()->assertSee('data-logo-empty', false)
+                ->assertSee('alt="Synthetic cached logo"', false)->assertDontSee('Stale fixture');
+            $this->assertSame(['logoid' => $id, 'title' => 'Synthetic cached logo', 'id' => $member->id, 'name' => $member->name], $cache->get(HeaderLogo::CACHE_KEY));
+            \Auth::logout();
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            try {
+                $this->get('/login')->assertOk()->assertSee('id="email"', false)
+                    ->assertSee('alt="Synthetic cached logo"', false);
+                $this->assertFalse(collect(DB::getQueryLog())->contains(fn ($query) => str_contains($query['query'], 'logo_votes')));
+            } finally {
+                DB::disableQueryLog();
+                DB::flushQueryLog();
+            }
+            $cache->put(HeaderLogo::CACHE_KEY, (object) ['logoid' => $id], 600);
+            $this->get('/login')->assertOk()->assertSee('rm-brand-fallback', false);
+            $cache->forget(HeaderLogo::CACHE_KEY);
+            $this->actingAs($admin)->get('/logo/admin')->assertOk()
+                ->assertSee('alt="Synthetic cached logo"', false);
+            $this->post('/logo/admin/delete/'.$id)->assertRedirect();
+            $this->assertFalse($cache->has(HeaderLogo::CACHE_KEY));
+            $this->assertFalse($cache->has('header.random_logo'));
+            $this->get('/logo/admin')->assertOk()->assertSee('rm-brand-fallback', false)
+                ->assertDontSee('alt="Synthetic cached logo"', false);
+            $this->assertSoftDeleted('logos', ['id' => $id]);
+        } finally {
+            File::deleteDirectory($path);
+        }
     }
 
     public function test_uploads_require_existing_parent_and_authentication(): void

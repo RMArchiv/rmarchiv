@@ -14,6 +14,9 @@
 - Full local Laravel 13 suite before final CSRF and count-regex corrections: 566 tests, 29937 assertions, 1 failure (SearchPaginationTest line 119), 18 pre-existing CI-only skips. No other failures. Diagnostic targeted run confirmed exactly one count query on out-of-range page. Final targeted suite (SearchPaginationTest, DevProxySessionTest, FrameworkUpgradeTest, RouteInventoryTest) on both Laravel 13/PHPUnit 12 and Laravel 12/PHPUnit 11: each 11 tests / 898 assertions, all passed. No final full rerun claimed; remote CI must cover final state.
 - Existing integrated HTTPS/browser, worker, restore, npm audit and CI-only tests remain required, unmodified CI gates. No live DEV browser acceptance of Laravel 13 yet. #805 and #806 remain open. No normal roadmap progress claimed.
 
+## Follow-up CI 48595840392
+Full remote PHPUnit 566/31049 and both audits passed; HTTPS browser failed on fresh login after logo vote. Persistent stdClass cache regression reproduced and corrected; see [header cache handoff](2026-12-10-laravel13-header-cache.md). The final remote acceptance remains pending.
+
 ## Next gate / rollback
 1. Green full remote CI on this commit, including both audits and existing integrated browser/worker/restore tests. Fix any red run first.
 2. Before live DEV migration: verify runtime and environment isolation, snapshot previous app/vendor plus lock and DEV database using existing approved backup/restore procedure, verify backup and document rollback; prepare new vendor from exact audited lock in isolated location. Do not copy fixture env/data. Preserve storage, session/cookie names, feature flags, DB schema and proxy. Verify install and platform requirements; coordinate cutover only to DEV. If any smoke/role/locale/browser test fails, restore previous compatible code/vendor and caches, use DB restore only if needed under existing runbook. No production rollout or data writes as part of this candidate.

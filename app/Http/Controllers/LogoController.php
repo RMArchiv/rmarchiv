@@ -10,6 +10,7 @@ namespace App\Http\Controllers;
 use App\Events\Obyx;
 use App\Models\Logo;
 use App\Models\LogoVote;
+use App\Support\HeaderLogo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Storage;
@@ -53,7 +54,7 @@ class LogoController extends Controller
             return true;
         });
         if ($created) {
-            \Cache::forget('header.random_logo');
+            HeaderLogo::invalidate();
             event(new Obyx('logo-vote', \Auth::id()));
         }
 
@@ -74,7 +75,7 @@ class LogoController extends Controller
     public function delete($id){
         $logo = Logo::findOrFail($id);
         $logo->delete();
-        \Cache::forget('header.random_logo');
+        HeaderLogo::invalidate();
 
         return Redirect::action('LogoController@admin');
     }
