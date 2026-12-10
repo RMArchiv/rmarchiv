@@ -150,9 +150,9 @@ Route::post('games/{id}/credit', 'UserCreditsController@store')->name('gamecredi
 Route::post('games/{id}/credit/{credit_id}/delete', 'UserCreditsController@destroy')->name('gamecredits-delete')->middleware('permission:create-games');
 
 //Suchrouten
-Route::get('search', 'SearchController@index');
-Route::get('search/{orderby?}/{direction?}/{query?}', 'SearchController@index')->name('search.index.sorted');
-Route::post('search', 'SearchController@search');
+Route::get('search', 'SearchController@index')->middleware('throttle:120,1,global-search');
+Route::get('search/{orderby?}/{direction?}/{query?}', 'SearchController@index')->middleware('throttle:120,1,global-search')->name('search.index.sorted');
+Route::post('search', 'SearchController@search')->middleware('throttle:120,1,global-search');
 
 //Entwickler Routen
 Route::resource('developer', 'DeveloperController')->only(['index', 'show']);
@@ -306,8 +306,8 @@ Route::get('ac_award_cat/{term}', 'AutocompleteController@awardcat');
 Route::get('ac_award_subcat/{term}', 'AutocompleteController@awardsubcat');
 Route::get('ac_user/{term}', 'AutocompleteController@user');
 Route::get('ac_tag/{term}', 'AutocompleteController@tag');
-Route::get('ac_search/{term}', 'AutocompleteController@search');
-Route::get('ac_search_new/{term?}', 'AutocompleteController@searchNew');
+Route::get('ac_search/{term}', 'AutocompleteController@search')->middleware('throttle:240,1,global-search-suggestions');
+Route::get('ac_search_new/{term?}', 'AutocompleteController@searchNew')->middleware('throttle:240,1,global-search-suggestions');
 
 //Routen für Messageboxen
 Route::get('submit/logo/success', 'MsgBoxController@submit_logo')->name('submit.logo.success');

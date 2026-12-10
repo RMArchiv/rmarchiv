@@ -861,3 +861,5 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 | P03-03 | [#786](https://github.com/RMArchiv/rmarchiv/issues/786) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Feldgewichtete Tippfehler-Relevanz |
 
 | P03-03 | [#787](https://github.com/RMArchiv/rmarchiv/issues/787) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Ressourcen-Tag-Relevanz vor Beschreibungstreffern |
+
+| P03-03 | [#788](https://github.com/RMArchiv/rmarchiv/issues/788) | [#406](https://github.com/RMArchiv/rmarchiv/issues/406) | Gemeinsame Anfragegrenzen für globale Suchrouten und Suchvorschläge |

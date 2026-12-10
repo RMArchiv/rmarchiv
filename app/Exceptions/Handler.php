@@ -132,6 +132,12 @@ class Handler extends ExceptionHandler
             $response->headers->remove('Last-Modified');
         }
 
+        if ($request->is('search','search/*','ac_search/*','ac_search_new','ac_search_new/*')) {
+            $response->headers->set('Cache-Control', 'private, no-store');
+            $response->headers->remove('ETag');
+            $response->headers->remove('Last-Modified');
+        }
+
         if ($request->is('tags','tags/*','ac_tag/*','api/v3/meta/tags')) {
             $response->headers->set('Cache-Control', 'private, no-store');
             $response->headers->remove('ETag');
