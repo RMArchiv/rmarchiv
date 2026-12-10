@@ -61,6 +61,33 @@ final class SearchFuzzyRelevanceTest extends TestCase
             ->assertJsonPath('0.id',$canonical)->assertJsonPath('1.id',$tie);
     }
 
+    public function test_decomposed_input_keeps_field_ranking_and_literal_first(): void
+    {
+        $owner = ArchiveFixtures::account('unicode-rank-owner');
+        $canonical = ArchiveFixtures::game($owner)['game'];
+        $alias = ArchiveFixtures::game($owner)['game'];
+        $hidden = ArchiveFixtures::game($owner, true)['game'];
+        DB::table('games')->where('id', $canonical)->update(['title' => 'Märchenkrone', 'subtitle' => '', 'desc_md' => '']);
+        DB::table('games')->where('id', $alias)->update(['title' => 'A Unicode alias fixture', 'subtitle' => '', 'desc_md' => '']);
+        DB::table('games')->where('id', $hidden)->update(['title' => 'Märchenkrone geheim', 'subtitle' => '', 'desc_md' => '']);
+        DB::table('game_aliases')->insert(['game_id' => $alias, 'name' => 'Märchenkrone', 'published_at' => now()]);
+        $term = "Ma\u{0308}rchenkorne";
+        $url = '/search?'.http_build_query(['term' => $term, 'category' => 'games']);
+        $suggest = '/ac_search_new?'.http_build_query(['term' => $term, 'category' => 'games']);
+        $expected = [$canonical, $alias];
+        $this->get($url)->assertOk()->assertViewHas('term', $term)->assertSee('data-search-fuzzy', false)
+            ->assertViewHas('games', fn ($g) => $g->pluck('id')->all() === $expected);
+        $this->assertSame($expected, array_column($this->getJson($suggest)->assertOk()->json(), 'id'));
+
+        $literal = ArchiveFixtures::game($owner)['game'];
+        DB::table('games')->where('id', $literal)->update(['title' => $term, 'subtitle' => '', 'desc_md' => '']);
+        $this->get($url)->assertOk()->assertDontSee('data-search-fuzzy', false)
+            ->assertViewHas('games', fn ($g) => $g->pluck('id')->all() === [$literal]);
+        $this->getJson($suggest)->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $literal);
+        DB::table('games')->where('id', $literal)->update(['is_banned' => 1]);
+        $this->get($url)->assertOk()->assertViewHas('games', fn ($g) => $g->pluck('id')->all() === $expected);
+    }
+
     public function test_ci_ranking_fixture_does_not_create_related_or_year_2000_catalog_hits(): void
     {
         $owner=ArchiveFixtures::account('fuzzy-rank-browser-owner');

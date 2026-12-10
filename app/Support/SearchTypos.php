@@ -9,7 +9,11 @@ final class SearchTypos
 {
     public static function pattern(string $term): ?string
     {
-        if (mb_strlen($term) < 5 || mb_strlen($term) > 32
+        // Keep the original raw input bound, and compose only for the
+        // regex fallback. Literal matching and displayed URLs stay intact.
+        if (!mb_check_encoding($term, 'UTF-8') || mb_strlen($term) > 32) return null;
+        $term = \Normalizer::normalize($term, \Normalizer::FORM_C);
+        if ($term === false || mb_strlen($term) < 5 || mb_strlen($term) > 32
             || !preg_match('/\A[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*\z/u', $term)
             || !preg_match('/\p{L}/u', $term)) return null;
 
