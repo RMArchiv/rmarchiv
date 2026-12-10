@@ -45,6 +45,7 @@ class BoardController extends Controller
 
     public function search(Request $request)
     {
+        $page = \App\Support\SearchPagination::page($request);
         $raw = $request->query('term', '');
         $scope = $request->query('category_id');
         abort_unless(is_string($raw), 422);
@@ -64,7 +65,7 @@ class BoardController extends Controller
         $params = $referenceGame ? ['game_id' => $gameId] : array_filter(['term' => $term, 'category_id' => $scope], fn ($v) => $v !== null);
         $results = $searchTerm === '' ? null : \App\Support\ArchiveSearch::categoryQuery(
             $category, $searchTerm, \Auth::user(), $fuzzy, $cat ? (int) $cat->id : null, $referenceGame !== null
-        )->paginate(25)->appends($params);
+        )->paginate(25, ['*'], 'page', $page)->appends($params);
         return response()->view('board.search', compact('category', 'cat', 'term', 'results', 'fuzzy', 'referenceGame'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')
             ->header('Referrer-Policy', 'no-referrer');

@@ -128,3 +128,7 @@ ArchiveSearch::resultQuery is the public global result/suggestion query boundary
 ### Minimal game suggestion projection (P03-03 / #793)
 
 Modern category-aware game suggestions retain the shared ordered result query and SQL visibility/rank predicates but replace catalog eager loads with maker and public developer labels, select only id/title/subtitle/maker_id, and keep LIMIT 8. Legacy rich payloads and result pages retain full catalog rows. Description/tag/alias matching remains in SQL; not hydrating the description is not removing its matching capability. Isolated positive literal fixture has four service-level SQL queries with one and eight matches; not a whole-HTTP or general latency bound.
+
+### Search pagination validation (P03-03 / #794)
+
+SearchPagination validates explicit GET page values using the existing project integer range 1..1000000 before global or dedicated forum search queries (including game references); omitted page defaults to 1. Explicit validated integer is passed to the paginator. Malformed/out-of-bound inputs are private HTTP 422, valid pages beyond the result count retain empty HTTP 200. Existing sort, filters, links and page sizes unchanged. Bound avoids unbounded integer offsets, not a latency or concurrent load guarantee. Suggestion endpoints and other catalog pagination contracts unchanged.
