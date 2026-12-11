@@ -48,4 +48,8 @@ return [
     'creator' => 'Urheber',
     'metadata_unknown' => 'Unbekannt (nicht strukturiert erfasst)',
     'rights_hint' => 'Eine fehlende Lizenzangabe ist keine Nutzungserlaubnis. Der Beitragende ist das einreichende Konto, nicht automatisch der Urheber. Beachte vorhandene Hinweise in der Beschreibung und Originaldatei.',
+    'all_makers' => 'Alle Engines',
+    'license_exact' => 'Lizenz (genaue Angabe)',
+    'unknown_license_only' => 'Nur unbekannte Lizenz',
+    'metadata_filter_help' => 'Nur freigegebene Metadaten. Urheber: wörtliche Teilzeichenfolge. Für unbekannte Lizenzen das Lizenz-Textfeld leer lassen. Groß-/Kleinschreibung beachten.',
 ];

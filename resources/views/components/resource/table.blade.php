@@ -50,6 +50,33 @@
                 <label for="resource-contributor">{{ __('resource_ui.author') }}</label>
                 <input id="resource-contributor" name="contributor" type="search" class="form-control" maxlength="255" value="{{ $filters['contributor'] }}" aria-describedby="resource-contributor-help">
             </div>
+            @if(\App\Services\ResourceMetadataProjection::enabled())
+                @php
+                    $metadataFilters = request()->attributes->get('resource_metadata_filters');
+                @endphp
+                <div>
+                    <label for="resource-metadata-maker">{{ __('resource_ui.maker') }}</label>
+                    <select id="resource-metadata-maker" name="metadata_maker" class="form-select">
+                        <option value="">{{ __('resource_ui.all_makers') }}</option>
+                        @foreach(request()->attributes->get('resource_metadata_makers', []) as $maker)
+                            <option value="{{ $maker->id }}" @selected($metadataFilters['metadata_maker'] === (string)$maker->id)>{{ $maker->title }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="resource-metadata-license">{{ __('resource_ui.license_exact') }}</label>
+                    <input id="resource-metadata-license" name="metadata_license" type="search" class="form-control" maxlength="255" value="{{ $metadataFilters['metadata_license'] }}">
+                </div>
+                <div>
+                    <label for="resource-metadata-creator">{{ __('resource_ui.creator') }}</label>
+                    <input id="resource-metadata-creator" name="metadata_creator" type="search" class="form-control" maxlength="255" value="{{ $metadataFilters['metadata_creator'] }}">
+                </div>
+                <div class="form-check">
+                    <input id="resource-metadata-unknown" type="checkbox" class="form-check-input" name="metadata_unknown_license" value="1" @checked($metadataFilters['metadata_unknown_license'] === '1')>
+                    <label class="form-check-label" for="resource-metadata-unknown">{{ __('resource_ui.unknown_license_only') }}</label>
+                </div>
+                <small class="text-muted w-100">{{ __('resource_ui.metadata_filter_help') }}</small>
+            @endif
             <button type="submit" class="btn btn-secondary">{{ __('resource_ui.apply') }}</button>
             <a class="btn btn-secondary" data-resource-reset href="{{ url()->current() . '?' . http_build_query(['view' => $layout, 'sort' => $currentSort, 'direction' => $currentDirection], '', '&', PHP_QUERY_RFC3986) }}">{{ __('resource_ui.reset_filters') }}</a>
             <small id="resource-contributor-help" class="text-muted w-100">{{ __('resource_ui.contributor_help') }}</small>

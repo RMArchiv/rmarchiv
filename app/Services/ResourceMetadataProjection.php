@@ -12,6 +12,11 @@ final class ResourceMetadataProjection
     private const MAX_IDS = 25;
     private const MAX_ROWS = 1000;
 
+    public static function enabled(): bool
+    {
+        return config('resource_metadata.read_enabled') === true && HistoricalMediaBindings::isolatedTest();
+    }
+
     public static function unknown(): array
     {
         return ['makers'=>[], 'creator'=>null, 'license'=>null];
@@ -23,11 +28,24 @@ final class ResourceMetadataProjection
         if (count($ids)>self::MAX_IDS) {
             throw new \InvalidArgumentException('Resource metadata batch exceeds one listing page.');
         }
+        return $this->project($ids,false);
+    }
+
+    /** A filter must use the same reducer, never a partial set of matches. */
+    public function forFilterCandidates(array $ids): array
+    {
+        abort_unless(self::enabled(),404);
+        abort_if(count($ids)>1000,503);
+        return $this->project($ids,true);
+    }
+
+    private function project(array $ids,bool $strictBudget): array
+    {
         $result = array_fill_keys($ids,self::unknown());
 
         // Deliberately stronger than a deployment flag until publication is authorized.
         // Disabled mode does not touch the new table (safe before migration).
-        if (!$ids || config('resource_metadata.read_enabled') !== true || !app()->environment('testing')) {
+        if (!$ids || !self::enabled()) {
             return $result;
         }
 
@@ -49,7 +67,10 @@ final class ResourceMetadataProjection
             ->orderBy('claims.resource_id')->orderBy('claims.id')
             ->limit(self::MAX_ROWS+1)->get();
         // Never publish a partial set that could conceal a conflicting claim.
-        if ($rows->count()>self::MAX_ROWS) return $result;
+        if ($rows->count()>self::MAX_ROWS) {
+            abort_if($strictBudget,503);
+            return $result;
+        }
 
         $labels = [];
         foreach ($rows as $row) {

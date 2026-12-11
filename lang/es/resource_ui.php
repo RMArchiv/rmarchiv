@@ -48,4 +48,8 @@ return [
     'creator' => 'Autor original',
     'metadata_unknown' => 'Desconocido (sin metadatos estructurados)',
     'rights_hint' => 'La ausencia de una licencia no concede permiso de reutilización. El colaborador es la cuenta que aportó el recurso, no necesariamente su autor original. Consulta las indicaciones de la descripción y del archivo original.',
+    'all_makers' => 'Todos los motores',
+    'license_exact' => 'Licencia (nombre exacto)',
+    'unknown_license_only' => 'Solo licencia desconocida',
+    'metadata_filter_help' => 'Solo metadatos publicados. Autor: coincidencia literal parcial. Deja vacío el campo de licencia para licencias desconocidas. Distingue mayúsculas y minúsculas.',
 ];

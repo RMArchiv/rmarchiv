@@ -48,4 +48,8 @@ return [
     'creator' => 'Creator',
     'metadata_unknown' => 'Unknown (not recorded as structured metadata)',
     'rights_hint' => 'A missing license entry does not grant permission to reuse. The contributor is the submitting account, not necessarily the creator. Check any information in the description and original file.',
+    'all_makers' => 'All engines',
+    'license_exact' => 'License (exact label)',
+    'unknown_license_only' => 'Unknown license only',
+    'metadata_filter_help' => 'Published metadata only. Creator: literal substring. Leave the license text field empty for unknown licenses. Case-sensitive.',
 ];

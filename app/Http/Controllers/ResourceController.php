@@ -105,7 +105,11 @@ class ResourceController extends Controller
         abort_unless(is_string($contentType) && ($contentType === '' || in_array($contentType, self::CONTENT_TYPES, true))
             && is_string($contributor), 422);
         $contributor = \App\Support\GameSearch::term($contributor);
+        $metadataFilters = app(\App\Services\ResourceMetadataFilters::class);
+        $metadataParameters = $metadataFilters->parameters($parameters);
         $request->attributes->set('resource_listing_filters', ['content_type' => $contentType, 'contributor' => $contributor]);
+        $request->attributes->set('resource_metadata_filters', $metadataParameters);
+        $request->attributes->set('resource_metadata_makers', $metadataFilters->makerOptions());
 
         $sort = $parameters['sort'] ?? 'created_at';
         $sort = is_string($sort) ? $sort : 'created_at';
@@ -166,6 +170,7 @@ class ResourceController extends Controller
             $query->whereRaw('LOCATE(?, users.name) > 0', [$contributor]);
         }
 
+        $metadataSnapshot = $metadataFilters->apply($query, $metadataParameters);
         $query->orderBy($sortMap[$sort], $direction);
         if ($sort !== 'created_at') {
             $query->orderBy('resources.created_at', 'desc');
@@ -174,7 +179,7 @@ class ResourceController extends Controller
         $query->orderBy('resources.id', $direction);
 
         $page = $query->paginate(25)->withQueryString();
-        $metadata = app(\App\Services\ResourceMetadataProjection::class)->forIds(
+        $metadata = $metadataSnapshot ?? app(\App\Services\ResourceMetadataProjection::class)->forIds(
             $page->getCollection()->pluck('resid')->map(fn ($id) => (int)$id)->all()
         );
         foreach ($page as $row) {
