@@ -16,7 +16,7 @@ final class ResourceMetadataFilterTest extends TestCase
         return DB::table('resources')->insertGetId([
             'type'=>$type,'cat'=>$cat,'user_id'=>$owner,'title'=>'Synthetic filter title',
             'desc_md'=>'Unverified license','desc_html'=>'','content_type'=>'url',
-            'content_path'=>'https://example.invalid/fixture','created_at'=>now(),'updated_at'=>now(),
+            'content_path'=>'https://example.invalid/fixture','created_at'=>'2020-01-01 10:00:00','updated_at'=>'2020-01-01 10:00:00',
         ]);
     }
 
@@ -88,6 +88,15 @@ final class ResourceMetadataFilterTest extends TestCase
         $this->assertSame((string)$m1,$next['metadata_maker']);
         $this->assertSame('grid',$next['view']);
         $this->assertSame(array_slice($ids,25),$this->ids($this->get($path.'&view=grid&page=2')));
+        // Equal primary titles are ordered by created_at DESC, then ID ASC.
+        // Force different seconds and test the exact ordering across both pages.
+        $newer=array_slice($ids,14);
+        DB::table('resources')->whereIn('id',$newer)->update(['created_at'=>'2020-01-01 10:00:01']);
+        $expected=array_merge($newer,array_slice($ids,0,14));
+        foreach (['list','grid'] as $layout) {
+            $this->assertSame(array_slice($expected,0,25),$this->ids($this->get($path.'&view='.$layout)));
+            $this->assertSame(array_slice($expected,25),$this->ids($this->get($path.'&view='.$layout.'&page=2')));
+        }
         $this->assertSame(29,$this->get('/resources?'.$query)->assertOk()->viewData('resources')->total());
         $this->assertSame([$conflict,$private,$malformed],$this->ids($this->get('/resources/gfx/tiles?metadata_unknown_license=1&sort=title&direction=asc')));
         $this->assertSame([$case],$this->ids($this->get('/resources/gfx/tiles?metadata_license=fixture%20license')));
