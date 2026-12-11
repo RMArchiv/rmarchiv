@@ -247,6 +247,7 @@ jobs:
       - run: node --check scripts/dev-resource-preview-browser.cjs
       - run: node --check scripts/dev-resource-audio-browser.cjs
       - run: node --check scripts/dev-resource-source-browser.cjs
+      - run: node --check scripts/dev-resource-media-fixtures-browser.cjs
       - run: node --check scripts/dev-resource-rights-browser.cjs
       - run: node --check scripts/dev-resource-tileset-browser.cjs
       - run: node --check scripts/dev-resource-tool-metadata-browser.cjs

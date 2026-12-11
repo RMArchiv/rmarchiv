@@ -110,6 +110,13 @@ return [
             'visibility' => 'private',
         ],
 
+        'qa_resource_fixtures' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/qa-resource-fixtures'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         'local' => [
             'driver'     => 'local',
             'root'       => storage_path('app/public'),
