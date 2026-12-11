@@ -176,6 +176,15 @@ Route::middleware(['auth','throttle:60,1,private-library'])->prefix('library')->
     // Candidate resource favorites: hard-disabled outside the isolated test database.
     Route::get('resource-favorites', 'ResourceFavoriteController@index')->name('resource-favorites.index');
     Route::post('resource-favorites/{resource}', 'ResourceFavoriteController@replace')->whereNumber('resource')->middleware('throttle:30,1,resource-favorites-write')->name('resource-favorites.replace');
+    // Independently disabled private resource collections candidate.
+    Route::get('resource-collections', 'ResourceCollectionController@index')->name('resource-collections.index');
+    Route::get('resource-collections/{collection}', 'ResourceCollectionController@show')->whereNumber('collection')->name('resource-collections.show');
+    Route::middleware('throttle:30,1,resource-collections-write')->prefix('resource-collections')->group(function () {
+        Route::post('/', 'ResourceCollectionController@create')->name('resource-collections.create');
+        Route::post('{collection}/rename', 'ResourceCollectionController@rename')->whereNumber('collection')->name('resource-collections.rename');
+        Route::post('{collection}/remove', 'ResourceCollectionController@remove')->whereNumber('collection')->name('resource-collections.remove');
+        Route::post('{collection}/items/{resource}', 'ResourceCollectionController@replaceItem')->whereNumber(['collection','resource'])->name('resource-collections.replace-item');
+    });
 });
 
 // Private curation of historical alternate names, independent of public profile URLs.

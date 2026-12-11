@@ -69,7 +69,9 @@ class Handler extends ExceptionHandler
             if ($exception instanceof \Illuminate\Session\TokenMismatchException) $status=419;
             if ($exception instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) $status=404;
             if ($exception instanceof \Illuminate\Validation\ValidationException) $status=422;
-            $response=response()->json(['message'=>'Resource favorites request rejected.'],$status);
+            $message=$request->is('library/resource-collections','library/resource-collections/*')
+                ? 'Resource collections request rejected.' : 'Resource favorites request rejected.';
+            $response=response()->json(['message'=>$message],$status);
             if ($exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
                 foreach ($exception->getHeaders() as $name=>$value) {
                     if (in_array(strtolower($name),['retry-after','allow','x-ratelimit-limit','x-ratelimit-remaining','x-ratelimit-reset'],true)) {

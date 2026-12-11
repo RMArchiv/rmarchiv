@@ -29,6 +29,17 @@ final class ResourceCollections
         return config('resource_library.collections_enabled')===true && $this->isolated();
     }
 
+    public function requireEnabled(): void
+    {
+        abort_unless($this->enabled(),404);
+        abort_unless(ResourceCollectionSchema::available(DB::connection()),404);
+    }
+
+    public function metadata(User $actor,int $id): object
+    {
+        return $this->collection($this->actor($actor),$id);
+    }
+
     private function actor(User $actor,bool $enabled=true,bool $lock=false): User
     {
         abort_unless($this->isolated() && (!$enabled || $this->enabled()),404);

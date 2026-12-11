@@ -24,7 +24,7 @@ final class ResourceFavoriteVisibility
     /** Early privacy boundary, deliberately independent of session and DB. */
     public static function privateResponse(Request $request): bool
     {
-        return $request->is('library/resource-favorites','library/resource-favorites/*')
+        return $request->is('library/resource-favorites','library/resource-favorites/*','library/resource-collections','library/resource-collections/*')
             || (config('resource_library.enabled')===true
                 && $request->isMethodSafe() && $request->is('resources','resources/*'));
     }

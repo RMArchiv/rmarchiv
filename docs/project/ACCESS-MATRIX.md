@@ -568,6 +568,12 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `library/games/{game}/mark` | `LibraryController@mark` | web, auth, throttle | enabled; own visible game, CSRF, one explicit marker, safe catalog return |
 | GET\|HEAD | `library/resource-favorites` | `ResourceFavoriteController@index` | web, auth, throttle | isolated test database and flag only; own paginated IDs, private no-store |
 | POST | `library/resource-favorites/{resource}` | `ResourceFavoriteController@replace` | web, auth, throttle | isolated test database and flag only; CSRF, explicit state, current erasure generation, private no-store |
+| GET\|HEAD | `library/resource-collections` | `ResourceCollectionController@index` | web, auth, throttle | isolated candidate only; own paginated metadata, private no-store |
+| GET\|HEAD | `library/resource-collections/{collection}` | `ResourceCollectionController@show` | web, auth, throttle | isolated candidate only; owner-only metadata and paginated membership IDs |
+| POST | `library/resource-collections` | `ResourceCollectionController@create` | web, auth, throttle | isolated candidate only; CSRF, own title and generation |
+| POST | `library/resource-collections/{collection}/rename` | `ResourceCollectionController@rename` | web, auth, throttle | owner only; CSRF, title, revision and generation |
+| POST | `library/resource-collections/{collection}/remove` | `ResourceCollectionController@remove` | web, auth, throttle | owner only; CSRF, revision and generation |
+| POST | `library/resource-collections/{collection}/items/{resource}` | `ResourceCollectionController@replaceItem` | web, auth, throttle | owner only; CSRF, explicit state and generation, no file access grant |
 
 | GET\|HEAD | `lists/{listid}/edit` | `UserListController@edit` | web, auth | Owner only, private no-store, private foreign target 404 |
 | POST | `lists/{listid}/edit` | `UserListController@update` | web, auth, throttle | Owner only, CSRF, metadata validation and revision conflict check |
