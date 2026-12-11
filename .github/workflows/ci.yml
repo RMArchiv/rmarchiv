@@ -760,6 +760,24 @@ jobs:
             node "$RUNNER_TEMP/rm-browser/ci-resource-favorites-browser.cjs" "$RUNNER_TEMP/rm-resource-favorites.json"
             php scripts/ci-resource-favorites-fixture.php verify
           )
+          # Collections have their own final loopback phase and independent flag.
+          (
+            export APP_URL=http://127.0.0.1:8002 SESSION_SECURE_COOKIE=false SESSION_DOMAIN=null
+            export RMARCHIV_RESOURCE_LIBRARY_BROWSER_ENABLED=false RMARCHIV_RESOURCE_COLLECTIONS_BROWSER_ENABLED=true
+            php -l scripts/ci-resource-collections-fixture.php
+            node --check scripts/ci-resource-collections-browser.cjs
+            cp scripts/ci-resource-collections-browser.cjs "$RUNNER_TEMP/rm-browser/"
+            php scripts/ci-resource-collections-fixture.php setup
+            php -S 127.0.0.1:8002 -t public server.php >"$RUNNER_TEMP/resource-collections-web.log" 2>&1 &
+            collections_pid=$!
+            trap 'kill "$collections_pid" 2>/dev/null || true' EXIT
+            for i in {1..20}; do
+              if curl -fsS --noproxy '*' http://127.0.0.1:8002/login -o /dev/null; then break; fi
+              sleep 1
+            done
+            node "$RUNNER_TEMP/rm-browser/ci-resource-collections-browser.cjs" "$RUNNER_TEMP/rm-resource-collections.json"
+            php scripts/ci-resource-collections-fixture.php verify
+          )
           # The disposable runner database is discarded after this final probe.
       - name: Composer security audit
         if: always()
