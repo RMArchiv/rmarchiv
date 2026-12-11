@@ -1,0 +1,12 @@
+# P07-03 — #822 Isolated resource favorites HTTP contract
+
+11.12.2026. Base fc583600 (#821). Previous remote CI 48754802790 still running, three jobs green; verify running PHPUnit. Independent isolated HTTP development only, no release gates bypassed.
+
+## Implementation
+Authenticated web GET/HEAD /library/resource-favorites and POST /library/resource-favorites/{resource}, using session auth, native CSRF and private-library throttling plus 30 writes/minute per account. Both require the hard test-database guard and default-off flag. Bounded page size 25, strict canonical page, resource ID, state and generation strings, reject unknown fields and query on POST. No user ID accepted, no public API or marker. Explicit desired state, not toggle. POST generation validated inside the existing actor lock shared with P04 erasure; stale add and remove rejected, including after restore generation advance. The list reads generation before entries so a concurrent erase cannot yield a newer fence for a stale snapshot. Owner-only IDs and timestamps; error responses generic with no request reflection, private no-store, no-referrer, noindex, no cache validators. Debugbar and Nightwatch sampling disabled on this surface. Access matrix updated. Existing public detail visibility rule unchanged. No native UI yet.
+
+## Evidence
+Disposable Laravel 13 workspace, internal rmarchiv-local-test network contained only rmarchiv-local-test-db before launch; database healthcheck passed. ResourceFavoritesHttpTest, ResourceFavoritesTest, RouteInventoryTest: final 6 tests / 535 assertions PASS. Includes guest/disabled/non-testing/banned rejection, two-account state isolation, canonical input and boundary checks, actual same-origin missing CSRF 419, generation mismatch 409, 26-entry exact pages, actual 31st write 429 and independent account limit. Six PHP files lint clean, git diff check clean. Actual DEV HEAD private route 401 with private no-store/no-referrer/noindex and public /resources 200; no authenticated live writes or migration. All four resource migrations DEV Pending. PROD/proxy/credentials unchanged.
+
+## Next
+Check CI of #821 and #822, correct red first. Keep both open until evidence. Continue native accessible private favorites UI in isolated tests only, then full remaining privacy inventory/restricted delivery/visibility/browser gates. No activation authorized. The HTTP tests use a synthetic generation advance, while #821's CI-only P04 and actual older-backup tests cover real erasure and replay.

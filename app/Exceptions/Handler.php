@@ -59,6 +59,26 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $exception): SymfonyResponse
     {
+        if ($request->is('library/resource-favorites','library/resource-favorites/*')) {
+            // No reflected request values or debug traces on private candidate routes.
+            $status=$exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
+                ? $exception->getStatusCode() : 503;
+            if ($exception instanceof AuthenticationException) $status=401;
+            if ($exception instanceof \Illuminate\Auth\Access\AuthorizationException) $status=403;
+            if ($exception instanceof \Illuminate\Session\TokenMismatchException) $status=419;
+            if ($exception instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) $status=404;
+            if ($exception instanceof \Illuminate\Validation\ValidationException) $status=422;
+            $response=response()->json(['message'=>'Resource favorites request rejected.'],$status);
+            if ($exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+                foreach ($exception->getHeaders() as $name=>$value) {
+                    if (in_array(strtolower($name),['retry-after','allow','x-ratelimit-limit','x-ratelimit-remaining','x-ratelimit-reset'],true)) {
+                        $response->headers->set($name,$value);
+                    }
+                }
+            }
+            \App\Support\SearchResponsePrivacy::apply($response);
+            return $response;
+        }
         if ($request->is('tako/downlbla')) {
             $status=$exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
                 ? $exception->getStatusCode() : 503;

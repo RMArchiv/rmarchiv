@@ -21,6 +21,11 @@ final class ResourceFavorites
         if ($enabled) abort_unless(config('resource_library.enabled')===true,404);
     }
 
+    public function requireEnabled(): void
+    {
+        $this->guard(true);
+    }
+
     private function actor(User $actor,bool $enabled=true,bool $lock=false): User
     {
         $this->guard($enabled);
@@ -40,12 +45,13 @@ final class ResourceFavorites
     }
 
     /** Explicit desired state, not a toggle. Repeated add preserves the timestamp. */
-    public function add(User $actor,int $resource): void
+    public function add(User $actor,int $resource,?int $generation=null): void
     {
         $this->validId($resource);
         $this->guard(true);
-        DB::transaction(function() use($actor,$resource){
+        DB::transaction(function() use($actor,$resource,$generation){
             $fresh=$this->actor($actor,true,true);
+            if ($generation!==null) app(PlaytimeGeneration::class)->requireCurrent($fresh,$generation);
             // Existing resource detail is public. Revisit this rule before live activation.
             abort_unless(DB::table('resources')->where('id',$resource)->lockForUpdate()->first(['id']),404);
             $owned=$this->owned($fresh)->where('resource_id',$resource);
@@ -55,12 +61,13 @@ final class ResourceFavorites
     }
 
     /** Removal remains available in isolated privacy mode even if collection is disabled. */
-    public function remove(User $actor,int $resource): void
+    public function remove(User $actor,int $resource,?int $generation=null): void
     {
         $this->validId($resource);
         $this->guard(false);
-        DB::transaction(function() use($actor,$resource){
+        DB::transaction(function() use($actor,$resource,$generation){
             $fresh=$this->actor($actor,false,true);
+            if ($generation!==null) app(PlaytimeGeneration::class)->requireCurrent($fresh,$generation);
             $this->owned($fresh)->where('resource_id',$resource)->delete();
         },3);
     }

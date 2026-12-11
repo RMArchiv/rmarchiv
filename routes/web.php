@@ -173,6 +173,9 @@ Route::middleware(['auth','throttle:60,1,private-library'])->prefix('library')->
     Route::post('games/{game}', 'LibraryController@store')->whereNumber('game')->name('library.store');
     Route::post('games/{game}/remove', 'LibraryController@remove')->whereNumber('game')->name('library.remove');
     Route::post('games/{game}/mark', 'LibraryController@mark')->whereNumber('game')->name('library.mark');
+    // Candidate resource favorites: hard-disabled outside the isolated test database.
+    Route::get('resource-favorites', 'ResourceFavoriteController@index')->name('resource-favorites.index');
+    Route::post('resource-favorites/{resource}', 'ResourceFavoriteController@replace')->whereNumber('resource')->middleware('throttle:30,1,resource-favorites-write')->name('resource-favorites.replace');
 });
 
 // Private curation of historical alternate names, independent of public profile URLs.
