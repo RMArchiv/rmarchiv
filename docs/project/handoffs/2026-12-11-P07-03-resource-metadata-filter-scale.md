@@ -13,3 +13,7 @@ New scripts/ci-resource-metadata-fixture.php and scripts/ci-resource-metadata-br
 
 ## Remaining
 Remote CI must complete 4/4 before #840 closure. #843 likewise remains open until exact CI 48814041471 is fully green. Then prepare #837 QA runner offline/isolated only: guard, bounded fixture lifecycle and redacted receipt output. Do not mount/read actual ingress logs or write QA rows on DEV before operator response. All live gates remain blocked. Parent #430 stays IN_PROGRESS under ADR-0007.
+
+## CI correction
+
+First remote browser run 48818707982 reached the new metadata phase and correctly returned 30 unknown-license matches over two pages. The test incorrectly compared all 30 IDs against the first 25-row page. Corrected the browser assertion to expect the first 25 on page one and the remaining five on page two. No application behavior, pagination size or expected total changed. New CI after the correction commit is required before #840 closure.

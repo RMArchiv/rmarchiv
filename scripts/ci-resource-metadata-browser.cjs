@@ -94,7 +94,7 @@ let stage='setup',browser,layouts=0,journeys=0,noJs=0,writes=0,payloadGets=0,ext
     await page.goto(url(),{waitUntil:'domcontentloaded'});
     await page.locator('#resource-metadata-unknown').check();
     await submit(page,'metadata_unknown_license','1');
-    await read(page,'list',expectedFor('unknown'),30,locale);
+    await read(page,'list',expectedFor('unknown').slice(0,25),30,locale);
     await page.goto(url({metadata_unknown_license:'1',page:'2'}),{waitUntil:'domcontentloaded'});
     await read(page,'list',expectedFor('unknown').slice(25),30,locale);
     const reset=new URL(await page.locator('[data-resource-reset]').getAttribute('href'),origin);
