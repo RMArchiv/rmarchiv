@@ -1,0 +1,9 @@
+# P07-03 — #835 Native favorite error recovery parity
+
+11.12.2026. Base 2653ac63. #832 exact CI 48789038342 4/4 green, closed. #833 and #834 each 3/4 green, verify running. No activation.
+
+## Implementation
+Share the existing standalone native error layout between the private resource favorites and collections endpoints. Feature-specific localized DE/EN/ES messages and fixed recovery destinations, original HTTP statuses, allowlisted rate-limit and method headers and separate existing JSON contracts. Collection markers and behavior preserved. Catalog errors unchanged. No request values, private resource or collection identifiers, exception data, arbitrary return URL or old inputs rendered. Early locale negotiation and existing privacy/cache/log suppression unchanged. No changes to permissions, membership or public download routes.
+
+## Evidence and limits
+Local isolated Laravel 13 workspace, internal rmarchiv-local-test network contained only test DB, healthy MariaDB. ResourceFavoriteNativeErrorTest, ResourceCollectionNativeErrorTest, ResourceFavoritesUiTest, ResourceFavoritesHttpTest, ResourceFavoriteVisibilityTest, ResourceCollectionsUiTest, ResourceCollectionsHttpTest, RouteInventoryTest: 15 tests / 1830 assertions PASS. Five PHP files lint clean. Guest, stale generation, malformed inputs, unavailable resource, actual CSRF, method and throttle headers, generic failure without log payload, exact JSON and two-account preserved relation verified. Shared collection regression green. Dedicated collection browser matrix pending. Favorites error parity has not yet been visually re-tested. No live activation, migrations, production or proxy changes. Release remains gated by privacy/rights and operational evidence. GitHub default-branch vulnerability count reported on prior pushes is not an assessment of this dev commit; separate dependency audit remains necessary.

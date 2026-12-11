@@ -71,7 +71,8 @@ class Handler extends ExceptionHandler
             if ($exception instanceof \Illuminate\Validation\ValidationException) $status=422;
             $collection=$request->is('library/resource-collections','library/resource-collections/*');
             $message=$collection ? 'Resource collections request rejected.' : 'Resource favorites request rejected.';
-            if ($collection && !$request->expectsJson() && $request->acceptsHtml()) {
+            $favorite=$request->is('library/resource-favorites','library/resource-favorites/*');
+            if (($collection || $favorite) && !$request->expectsJson() && $request->acceptsHtml()) {
                 // CSRF and method errors may occur before the locale middleware.
                 // Do not load an account, session values or DB rows to render an error.
                 $previous=app()->getLocale();
@@ -81,7 +82,7 @@ class Handler extends ExceptionHandler
                 }
                 try {
                     app()->setLocale($locale);
-                    $response=response()->view('resources.collections.error',['status'=>$status],$status);
+                    $response=response()->view('resources.private-error',['status'=>$status,'collection'=>$collection],$status);
                 } finally {app()->setLocale($previous);}
             } else {
                 $response=response()->json(['message'=>$message],$status);
