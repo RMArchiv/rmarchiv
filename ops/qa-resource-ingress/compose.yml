@@ -1,6 +1,36 @@
 version: "3.8"
 
 services:
+  app:
+    # Exact local image already used by the disposable DEV clone.
+    image: sha256:55d90b30697884c05f8716c66873b7b37970fa1146b2c6791d554d1f582e7998
+    container_name: rmarchiv_qa_resource_ingress_app
+    hostname: rmarchiv-qa-resource-app
+    user: "33:33"
+    working_dir: /var/www
+    entrypoint: ["php-fpm", "-F"]
+    env_file:
+      - ../../../.qa-clone/app.env
+    environment:
+      RMARCHIV_QA_RESOURCE_INGRESS: "1"
+      RMARCHIV_QA_CLONE: "1"
+    volumes:
+      - ../..:/var/www:ro
+      - audit-storage:/var/www/storage
+    networks:
+      qa:
+        aliases:
+          - rmarchiv-qa-resource-app
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,uid=33,gid=33,mode=0700
+      - /var/www/bootstrap/cache:rw,noexec,nosuid,nodev,size=16m,uid=33,gid=33,mode=0700
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: "no"
+
   traefik:
     image: traefik@sha256:f4bb143d1135a579b630ed491e17ec50f6f7c9c6a30585ff3d385471d2a86f5a
     container_name: rmarchiv_qa_resource_ingress_traefik
@@ -32,6 +62,7 @@ services:
     container_name: rmarchiv_qa_resource_ingress_nginx
     depends_on:
       - traefik
+      - app
     user: "101:101"
     entrypoint: ["nginx", "-g", "daemon off;"]
     volumes:
@@ -56,6 +87,17 @@ services:
         max-size: "10m"
         max-file: "1"
     restart: "no"
+
+# A named local-driver tmpfs is shared across the disposable app and the
+# read-only audit runner. Container-local tmpfs cannot be bind-mounted.
+volumes:
+  audit-storage:
+    name: rmarchiv_qa_resource_ingress_storage
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=128m,uid=33,gid=33,mode=0700,noexec,nosuid,nodev"
 
 networks:
   qa:

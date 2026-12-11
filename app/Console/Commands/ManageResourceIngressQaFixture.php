@@ -24,7 +24,7 @@ final class ManageResourceIngressQaFixture extends Command
     protected $signature='qa:resource-ingress-fixture {operation : setup, verify, or cleanup}';
     protected $description='Create, verify or remove exact private resource ingress QA fixtures';
 
-    private const APP_HOSTNAME='887edd0bf863';
+    private const APP_HOSTNAME='rmarchiv-qa-resource-app';
     private const DB_HOSTNAME='45ff1ebff163';
 
     private function guard(): User
@@ -32,6 +32,7 @@ final class ManageResourceIngressQaFixture extends Command
         if (!app()->runningInConsole() || !app()->environment('testing')
             || getenv('APP_ENV')!=='testing' || getenv('GITHUB_ACTIONS')!=='true'
             || getenv('RMARCHIV_TEST_ISOLATED')!=='1' || getenv('RMARCHIV_QA_CLONE')!=='1'
+            || getenv('RMARCHIV_QA_RESOURCE_INGRESS')!=='1'
             || gethostname()!==self::APP_HOSTNAME
             || config('app.debug')!==false || config('app.url')!=='http://rmarchiv-test-app:8000'
             || config('database.default')!=='mysql'

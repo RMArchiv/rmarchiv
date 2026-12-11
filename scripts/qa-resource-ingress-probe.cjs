@@ -10,7 +10,8 @@ const {setTimeout:delay}=require('node:timers/promises');
 const HOST='rmarchiv-test-app:8080';
 const ORIGIN='http://'+HOST;
 const TARGET='rmarchiv-qa-resource-traefik';
-const RECEIPT='/audit/fixture/current.json';
+const STORAGE='/audit/storage';
+const RECEIPT=STORAGE+'/app/private/qa-resource-ingress/current.json';
 const LIMIT=8*1024*1024;
 const EXPECTED=[
  ['01','GET',200],['02','POST',303],['03','POST',303],['04','POST',303],
@@ -50,9 +51,10 @@ function dockerFile(dir){
  return path.join(dir,names[0]);
 }
 function sources(){
- const files={nginx:dockerFile('/audit/nginx'),traefik:dockerFile('/audit/traefik'),app:'/audit/app/laravel.log'};
- for(const name of fs.readdirSync('/audit/app')){
-  if(name==='php-deprecation-warnings.log')files.deprecations='/audit/app/'+name;
+ const logs=STORAGE+'/logs';
+ const files={nginx:dockerFile('/audit/nginx'),traefik:dockerFile('/audit/traefik'),app:logs+'/laravel.log'};
+ for(const name of fs.readdirSync(logs)){
+  if(name==='php-deprecation-warnings.log')files.deprecations=logs+'/'+name;
   else if(name!=='laravel.log')throw Error('unexpected_app_log_source');
  }
  return files;

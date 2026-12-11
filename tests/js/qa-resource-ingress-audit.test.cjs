@@ -64,7 +64,17 @@ test('compose contains only digest-pinned isolated proxies without published por
  assert.match(compose,/image: traefik@sha256:[a-f0-9]{64}/);
  assert.match(compose,/name: rmarchiv_qa_clone_net_20261211/);
  assert.doesNotMatch(compose,/^\s*ports\s*:|docker\.sock/m);
- assert.equal((compose.match(/read_only: true/g)||[]).length,2);
+ assert.equal((compose.match(/read_only: true/g)||[]).length,3);
+ assert.match(compose,/image: sha256:[a-f0-9]{64}/);
+ assert.match(compose,/hostname: rmarchiv-qa-resource-app/);
+ assert.match(compose,/audit-storage:\/var\/www\/storage/);
+ assert.match(compose,/type: tmpfs\s+device: tmpfs/);
+ assert.match(compose,/name: rmarchiv_qa_resource_ingress_storage/);
+ assert.match(nginx,/fastcgi_pass rmarchiv-qa-resource-app:9000;/);
+ assert.doesNotMatch(nginx,/fastcgi_pass rmarchiv-test-app:/);
+ const probe=fs.readFileSync(path.join(root,'scripts/qa-resource-ingress-probe.cjs'),'utf8');
+ assert.match(probe,/const STORAGE='\/audit\/storage'/);
+ assert.match(probe,/const RECEIPT=STORAGE\+'\/app\/private\/qa-resource-ingress\/current.json'/);
  assert.match(nginx,/\$http_x_rmarchiv_qa_probe/);
  assert.doesNotMatch(nginx,/\$request_uri|\$http_cookie|\$http_authorization|\$remote_addr/);
  assert.match(traefik,/defaultMode: drop/);
