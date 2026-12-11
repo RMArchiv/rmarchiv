@@ -159,6 +159,17 @@ final class ResourceCollections
         $this->owned($actor)->where('id',$id)->update(['revision'=>$revision+1,'updated_at'=>now()]);
     }
 
+    /** Bounded choices on the canonical resource detail, never a public aggregate. */
+    public function choices(User $actor,int $resource): array
+    {
+        $fresh=$this->actor($actor);
+        $rows=$this->owned($fresh)->orderBy('id')->select('id')->selectRaw('CAST(title AS BINARY) AS title')->limit(self::MAX_COLLECTIONS+1)->get();
+        abort_if($rows->count()>self::MAX_COLLECTIONS,409);
+        $selected=DB::table(ResourceCollectionSchema::ITEMS)->where('resource_id',$resource)
+            ->whereIn('collection_id',$this->owned($fresh)->select('id'))->pluck('collection_id')->map(fn($id)=>(int)$id)->all();
+        return $rows->map(fn($row)=>['id'=>(int)$row->id,'title'=>$row->title,'selected'=>in_array((int)$row->id,$selected,true)])->all();
+    }
+
     public function overview(User $actor,int $page=1): LengthAwarePaginator
     {
         $this->page($page);

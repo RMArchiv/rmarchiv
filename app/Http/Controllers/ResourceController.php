@@ -248,7 +248,17 @@ class ResourceController extends Controller
             $generation=app(\App\Services\PlaytimeGeneration::class)->current($actor);
             $favoriteState=['generation'=>$generation,'selected'=>$favorites->contains($actor,(int)$resource->id)];
         }
+        $collectionState=null;
+        $collections=app(\App\Services\ResourceCollections::class);
+        if ($collections->enabled() && \App\Support\ResourceFavoriteVisibility::linkable($resource)
+            && (string)$resource->type===(string)$type && (string)$resource->cat===(string)$cat
+            && (string)$resource->id===(string)$id
+            && ($actor=request()->user()) && !$actor->isBanned()) {
+            $generation=app(\App\Services\PlaytimeGeneration::class)->current($actor);
+            $collectionState=['generation'=>$generation,'choices'=>$collections->choices($actor,(int)$resource->id)];
+        }
         $view = view('resources.show', [
+            'collectionState'=>$collectionState,
             'favoriteState'=>$favoriteState,
             'resource' => $resource,
             'comments' => $comments,
@@ -261,7 +271,7 @@ class ResourceController extends Controller
             'resourceMetadata' => app(\App\Services\ResourceMetadataProjection::class)->forIds([(int)$resource->id])[(int)$resource->id]
                 ?? \App\Services\ResourceMetadataProjection::unknown(),
         ]);
-        return ($sourceRequested || $favoriteState!==null) ? response($view, 200, [
+        return ($sourceRequested || $favoriteState!==null || $collectionState!==null) ? response($view, 200, [
             'Cache-Control'=>'private, no-store', 'Referrer-Policy'=>'no-referrer',
             'X-Content-Type-Options'=>'nosniff',
         ]) : $view;

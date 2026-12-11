@@ -25,7 +25,7 @@ final class ResourceFavoriteVisibility
     public static function privateResponse(Request $request): bool
     {
         return $request->is('library/resource-favorites','library/resource-favorites/*','library/resource-collections','library/resource-collections/*')
-            || (config('resource_library.enabled')===true
+            || ((config('resource_library.enabled')===true || config('resource_library.collections_enabled')===true)
                 && $request->isMethodSafe() && $request->is('resources','resources/*'));
     }
 }

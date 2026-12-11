@@ -7,9 +7,15 @@ namespace App\Http\Controllers;
 use App\Services\PlaytimeGeneration;
 use App\Services\ResourceCollections;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 final class ResourceCollectionController extends Controller
 {
+    private function html(Request $request): bool
+    {
+        return !$request->expectsJson() && $request->acceptsHtml();
+    }
+
     private function number(mixed $value,int $min=0,int $max=PHP_INT_MAX): int
     {
         abort_unless(is_string($value) && preg_match('/\A(?:0|[1-9][0-9]{0,18})\z/D',$value)
@@ -43,6 +49,7 @@ final class ResourceCollectionController extends Controller
         $actor=$request->user();
         $generation=$generations->current($actor);
         $rows=$collections->overview($actor,$page);
+        if ($this->html($request)) return response()->view('resources.collections.index',compact('rows','generation'));
         return response()->json(['generation'=>(string)$generation,'page'=>$rows->currentPage(),
             'total'=>$rows->total(),'per_page'=>$rows->perPage(),
             'collections'=>$rows->getCollection()->map(fn($row)=>$this->metadata($row))->values()->all()]);
@@ -59,6 +66,11 @@ final class ResourceCollectionController extends Controller
         $generation=$generations->current($actor);
         $metadata=$collections->metadata($actor,$id);
         $rows=$collections->items($actor,$id,$page);
+        if ($this->html($request)) {
+            $resources=DB::table('resources')->whereIn('id',$rows->getCollection()->pluck('resource_id'))
+                ->get(['id','type','cat','title'])->keyBy('id');
+            return response()->view('resources.collections.show',compact('metadata','rows','generation','resources'));
+        }
         return response()->json(['generation'=>(string)$generation,'collection'=>$this->metadata($metadata),
             'page'=>$rows->currentPage(),'total'=>$rows->total(),'per_page'=>$rows->perPage(),
             'items'=>$rows->getCollection()->map(fn($row)=>[
@@ -71,6 +83,7 @@ final class ResourceCollectionController extends Controller
         $collections->requireEnabled();
         $this->body($request,['title','generation']);
         $id=$collections->create($request->user(),$request->input('title'),$this->number($request->input('generation')));
+        if ($this->html($request)) return redirect()->route('resource-collections.show',[$id],303)->with('resource_collection_saved',true);
         return response()->json(['id'=>(string)$id],201);
     }
 
@@ -81,6 +94,7 @@ final class ResourceCollectionController extends Controller
         $id=$this->number($collection,1);
         $collections->rename($request->user(),$id,$request->input('title'),
             $this->number($request->input('revision')),$this->number($request->input('generation')));
+        if ($this->html($request)) return redirect()->route('resource-collections.show',[$id],303)->with('resource_collection_saved',true);
         return response()->json(['id'=>(string)$id]);
     }
 
@@ -91,6 +105,7 @@ final class ResourceCollectionController extends Controller
         $id=$this->number($collection,1);
         $collections->delete($request->user(),$id,$this->number($request->input('revision')),
             $this->number($request->input('generation')));
+        if ($this->html($request)) return redirect()->route('resource-collections.index',[],303)->with('resource_collection_saved',true);
         return response()->json(['id'=>(string)$id,'deleted'=>true]);
     }
 
@@ -104,6 +119,7 @@ final class ResourceCollectionController extends Controller
         abort_unless(in_array($value,['0','1'],true),422);
         $collections->replaceItem($request->user(),$id,$resourceId,$value==='1',
             $this->number($request->input('generation')));
+        if ($this->html($request)) return redirect()->route('resource-collections.show',[$id],303)->with('resource_collection_saved',true);
         return response()->json(['id'=>(string)$id,'resource_id'=>$resourceId,'selected'=>$value==='1']);
     }
 }

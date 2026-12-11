@@ -6,4 +6,7 @@
     @if(auth()->check() && !auth()->user()->isBanned() && app(\App\Services\ResourceFavorites::class)->enabled())
         <a data-resource-favorites-nav href="{{ route('resource-favorites.index') }}">{{ __('resource_favorites.title') }}</a>
     @endif
+    @if(auth()->check() && !auth()->user()->isBanned() && app(\App\Services\ResourceCollections::class)->enabled())
+        <a data-resource-collections-nav href="{{ route('resource-collections.index') }}">{{ __('resource_collections.title') }}</a>
+    @endif
 </nav>

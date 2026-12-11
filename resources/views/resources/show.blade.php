@@ -23,6 +23,9 @@
         {{ Breadcrumbs::render('ressource', $resource) }}
     </x-common.page-heading>
     @include('resources._partials.nav')
+    @if($collectionState ?? null)
+        @include('resources.collections._resource-membership')
+    @endif
     <div class="rm-resource-detail-grid mt-3">
         <section class="card card-body rm-resource-main">
             @if($resourceFileUrl && in_array($resource->content_type, ['image','imagefile'], true))
