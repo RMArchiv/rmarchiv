@@ -60,8 +60,9 @@ final class P04PrivacyTest extends TestCase
         $b=ArchiveFixtures::account('p04-privacy-b','admin');
         $game=ArchiveFixtures::game($b);
         $disk=Storage::disk(ContentAttachments::DISK);
-        config(['resource_library.enabled'=>true]);
+        config(['resource_library.enabled'=>true,'resource_library.collections_enabled'=>true]);
         $resources=[];
+        $resourceCollections=[];
         foreach ([$a,$b] as $actor) {
             $resources[]=DB::table('resources')->insertGetId([
                 'type'=>'gfx','cat'=>'tiles','user_id'=>$b->id,'title'=>'Synthetic privacy favorite',
@@ -69,8 +70,11 @@ final class P04PrivacyTest extends TestCase
                 'content_path'=>'https://example.invalid/fixture','created_at'=>now(),'updated_at'=>now(),
             ]);
             app(\App\Services\ResourceFavorites::class)->add($actor,end($resources));
+            $collections=app(\App\Services\ResourceCollections::class);
+            $resourceCollections[]=$collections->create($actor,'Private assets 🎮 '.count($resourceCollections),0);
+            $collections->replaceItem($actor,end($resourceCollections),end($resources),true,0);
         }
-        config(['resource_library.enabled'=>false]);
+        config(['resource_library.enabled'=>false,'resource_library.collections_enabled'=>false]);
         $data=[];
         foreach ([$a,$b] as $i=>$actor) {
             app(PersonalLibrary::class)->save($actor,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'PRIVATE-P04-'.$i]);
@@ -120,6 +124,17 @@ final class P04PrivacyTest extends TestCase
             $this->assertCount(1,$favorites);
             $this->assertSame($resources[$i],$favorites[0]['resource_id']);
             $this->assertSame(['kind','resource_id','created_at'],array_keys($favorites[0]));
+            $collections=$rows->where('kind','resource_collection')->values()->all();
+            $this->assertCount(1,$collections);
+            $this->assertSame($resourceCollections[$i],$collections[0]['id']);
+            $this->assertSame('Private assets 🎮 '.$i,$collections[0]['title']);
+            $this->assertSame(['kind','id','title','revision','created_at','updated_at'],array_keys($collections[0]));
+            $this->assertSame(1,$collections[0]['revision']);
+            $items=$rows->where('kind','resource_collection_item')->values()->all();
+            $this->assertCount(1,$items);
+            $this->assertSame($resourceCollections[$i],$items[0]['collection_id']);
+            $this->assertSame($resources[$i],$items[0]['resource_id']);
+            $this->assertSame(['kind','collection_id','resource_id','created_at'],array_keys($items[0]));
             $this->assertSame('P04-list-'.$i,$rows->firstWhere('kind','collection')['title']);
             $this->assertSame($data[$i]['item'],$rows->firstWhere('kind','collection_item')['id']);
             $this->assertSame('Prior-'.$i,base64_decode($rows->firstWhere('kind','collection_revision')['old_base64'],true));
@@ -164,6 +179,13 @@ final class P04PrivacyTest extends TestCase
         $this->assertDatabaseMissing('user_resource_favorites',['user_id'=>$a->id]);
         $this->assertDatabaseHas('user_resource_favorites',['user_id'=>$b->id,'resource_id'=>$resources[1]]);
         $this->assertDatabaseCount('user_resource_favorites',1);
+        $this->assertDatabaseMissing('user_resource_collections',['user_id'=>$a->id]);
+        $this->assertDatabaseMissing('user_resource_collection_items',['collection_id'=>$resourceCollections[0]]);
+        $this->assertDatabaseHas('user_resource_collections',['id'=>$resourceCollections[1],'user_id'=>$b->id]);
+        $this->assertDatabaseHas('user_resource_collection_items',['collection_id'=>$resourceCollections[1],'resource_id'=>$resources[1]]);
+        $this->assertDatabaseCount('user_resource_collections',1);
+        $this->assertDatabaseCount('user_resource_collection_items',1);
+        foreach ($resources as $resource) $this->assertDatabaseHas('resources',['id'=>$resource]);
         $this->assertDatabaseCount('play_session_credits',1);
         $this->assertDatabaseHas('playtime_generations',['user_id'=>$a->id,'generation'=>1]);
         $this->assertDatabaseHas('playtime_community_consents',['user_id'=>$a->id,'enabled'=>false]);

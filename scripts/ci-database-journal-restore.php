@@ -33,6 +33,7 @@ use App\Services\DatabaseErasureJournal;
 use App\Services\DatabaseJournalSnapshot;
 use App\Services\PrivacyDatabaseInventory;
 use App\Services\ResourceFavoriteSchema;
+use App\Services\ResourceCollectionSchema;
 use Illuminate\Support\Facades\Artisan;
 use App\Support\JournalRestoreContext;
 use Illuminate\Support\Facades\DB;
@@ -179,15 +180,16 @@ if ($mode==='legacy-schema') {
     rejected(fn()=>$journal->reapply($context,$tampered,$head['sequence'],$head['digest']));
     rejected(fn()=>$journal->reapply($context,array_slice($latest,0,2),$head['sequence'],$head['digest']));
     Fixture::check(inventory($older)===$older);
-    if (ResourceFavoriteSchema::available(DB::connection())) {
+    foreach ([ResourceFavoriteSchema::class,ResourceCollectionSchema::class] as $schema) {
+        if (!$schema::available(DB::connection())) continue;
         // Missing ledger must fail before even the first playtime event, not
-        // only when the following P04 erasure tries to read favorites.
-        $entry=DB::table('migrations')->where('migration',ResourceFavoriteSchema::MIGRATION)->sole(['id']);
-        DB::table('migrations')->where('id',$entry->id)->update(['migration'=>ResourceFavoriteSchema::MIGRATION.'-fixture-mismatch']);
+        // only when the following P04 erasure tries to read resource data.
+        $entry=DB::table('migrations')->where('migration',$schema::MIGRATION)->sole(['id']);
+        DB::table('migrations')->where('id',$entry->id)->update(['migration'=>$schema::MIGRATION.'-fixture-mismatch']);
         try {
             rejected(fn()=>$journal->reapply($context,$latest,$head['sequence'],$head['digest']));
         } finally {
-            DB::table('migrations')->where('id',$entry->id)->update(['migration'=>ResourceFavoriteSchema::MIGRATION]);
+            DB::table('migrations')->where('id',$entry->id)->update(['migration'=>$schema::MIGRATION]);
         }
         Fixture::check(inventory($older)===$older);
     }

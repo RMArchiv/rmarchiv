@@ -52,6 +52,7 @@ final class SuspendedPrivacyProcedureTest extends TestCase
         $b=ArchiveFixtures::account('ci-suspended-privacy-b','admin');
         $game=ArchiveFixtures::game($b);
         $favorites=[];
+        $resourceCollections=[];
         foreach ([$a,$b] as $i=>$actor) {
             $favorites[]=DB::table('resources')->insertGetId([
                 'type'=>'gfx','cat'=>'tiles','user_id'=>$b->id,'title'=>'Synthetic suspended favorite '.$i,
@@ -59,6 +60,10 @@ final class SuspendedPrivacyProcedureTest extends TestCase
                 'created_at'=>now(),'updated_at'=>now(),
             ]);
             DB::table('user_resource_favorites')->insert(['user_id'=>$actor->id,'resource_id'=>$favorites[$i],'created_at'=>'2020-03-04 05:06:07']);
+            $resourceCollections[]=DB::table('user_resource_collections')->insertGetId([
+                'user_id'=>$actor->id,'title'=>'S1-resource-collection-'.$i,'revision'=>1,'created_at'=>'2020-03-04 05:06:07','updated_at'=>'2020-03-04 05:06:07',
+            ]);
+            DB::table('user_resource_collection_items')->insert(['collection_id'=>$resourceCollections[$i],'resource_id'=>$favorites[$i],'created_at'=>'2020-03-04 05:06:07']);
             app(PersonalLibrary::class)->save($actor,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'S1-private-'.$i]);
             app(ManualPlaytime::class)->replace($actor,$game['game'],['seconds'=>20+$i,'revision'=>0],0);
             $list=app(CollectionMetadata::class)->create($actor,['title'=>'S1-list-'.$i,'desc'=>'Fixture','visibility'=>'private']);
@@ -89,6 +94,10 @@ final class SuspendedPrivacyProcedureTest extends TestCase
         $this->assertSame('S1-private-0',$rows->firstWhere('kind','library')['note']);
         $this->assertSame([['kind'=>'resource_favorite','resource_id'=>$favorites[0],'created_at'=>'2020-03-04 05:06:07']],
             $rows->where('kind','resource_favorite')->values()->all());
+        $this->assertSame([['kind'=>'resource_collection','id'=>$resourceCollections[0],'title'=>'S1-resource-collection-0','revision'=>1,
+            'created_at'=>'2020-03-04 05:06:07','updated_at'=>'2020-03-04 05:06:07']],$rows->where('kind','resource_collection')->values()->all());
+        $this->assertSame([['kind'=>'resource_collection_item','collection_id'=>$resourceCollections[0],'resource_id'=>$favorites[0],'created_at'=>'2020-03-04 05:06:07']],
+            $rows->where('kind','resource_collection_item')->values()->all());
         $this->assertSame('S1-list-0',$rows->firstWhere('kind','collection')['title']);
         $this->assertSame(20,$rows->firstWhere('kind','manual')['seconds']);
         $this->assertSame('synthetic-save-data',base64_decode($rows->firstWhere('kind','savegame')['stored_base64'],true));
@@ -107,6 +116,11 @@ final class SuspendedPrivacyProcedureTest extends TestCase
         }
         $this->assertDatabaseCount('user_resource_favorites',1);
         $this->assertDatabaseHas('user_resource_favorites',['user_id'=>$b->id,'resource_id'=>$favorites[1],'created_at'=>'2020-03-04 05:06:07']);
+        $this->assertDatabaseMissing('user_resource_collections',['user_id'=>$a->id]);
+        $this->assertDatabaseMissing('user_resource_collection_items',['collection_id'=>$resourceCollections[0]]);
+        $this->assertDatabaseCount('user_resource_collections',1);
+        $this->assertDatabaseCount('user_resource_collection_items',1);
+        $this->assertDatabaseHas('user_resource_collection_items',['collection_id'=>$resourceCollections[1],'resource_id'=>$favorites[1],'created_at'=>'2020-03-04 05:06:07']);
         foreach ($favorites as $id) $this->assertDatabaseHas('resources',['id'=>$id]);
         Storage::disk(ContentAttachments::DISK)->assertMissing('images/00000000-0000-4000-8000-000000000700.png');
         Storage::disk(ContentAttachments::DISK)->assertExists('images/00000000-0000-4000-8000-000000000701.png');

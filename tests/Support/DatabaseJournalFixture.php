@@ -16,6 +16,7 @@ use App\Services\PersonalLibrary;
 use App\Services\PlaySessions;
 use App\Services\PlaytimePrivacy;
 use App\Services\ResourceFavoriteSchema;
+use App\Services\ResourceCollectionSchema;
 use App\Support\DevRestoreRehearsalTarget;
 use App\Support\JournalRestoreContext;
 use Illuminate\Support\Carbon;
@@ -97,6 +98,10 @@ final class DatabaseJournalFixture
         foreach (['board_threads_tracker'=>'id','board_read_states'=>'thread_id','board_read_posts'=>'post_id','board_post_reactions'=>'post_id','board_thread_subscriptions'=>'thread_id'] as $table=>$order) {
             $rows[$table]=DB::table($table)->where('user_id',$id)->orderBy($order)->get()->map(fn($row)=>(array)$row)->all();
         }
+        $owned=DB::table(ResourceCollectionSchema::COLLECTIONS)->where('user_id',$id);
+        $rows['resource_collections']=(clone $owned)->orderBy('id')->get()->map(fn($row)=>(array)$row)->all();
+        $rows['resource_collection_items']=DB::table(ResourceCollectionSchema::ITEMS)->whereIn('collection_id',$owned->select('id'))
+            ->orderBy('id')->get()->map(fn($row)=>(array)$row)->all();
         $rows['credits']=DB::table('play_session_credits')->whereIn('session_id',
             DB::table('play_sessions')->where('user_id',$id)->select('id'))
             ->orderBy('session_id')->orderBy('sequence')->get()->map(fn($row)=>(array)$row)->all();
@@ -124,6 +129,8 @@ final class DatabaseJournalFixture
         DB::table('users')->where('id',$ids['catalog'])->update(['banned_at'=>now()]);
         DB::table('user_settings')->where('user_id',$ids['catalog'])->update(['is_banned'=>1]);
         $files=[];
+        $resourceCollections=[];
+        self::check(ResourceCollectionSchema::available(DB::connection()));
         $forum=ArchiveFixtures::forumThread(User::findOrFail($ids['catalog']),3,now()->toDateTimeString());
         Carbon::setTestNow(now('UTC')->startOfSecond());
         try {
@@ -135,6 +142,10 @@ final class DatabaseJournalFixture
                 DB::table('board_thread_subscriptions')->insert(['user_id'=>$actor->id,'thread_id'=>$forum['thread'],'created_at'=>now()]);
                 // Synthetic data on the fenced restore target only, with the feature disabled.
                 if (!$preFavorites) DB::table(ResourceFavoriteSchema::TABLE)->insert(['user_id'=>$actor->id,'resource_id'=>$resource,'created_at'=>now()]);
+                $resourceCollections[$role]=DB::table(ResourceCollectionSchema::COLLECTIONS)->insertGetId([
+                    'user_id'=>$actor->id,'title'=>'Synthetic resource collection '.$role,'revision'=>1,'created_at'=>now(),'updated_at'=>now(),
+                ]);
+                DB::table(ResourceCollectionSchema::ITEMS)->insert(['collection_id'=>$resourceCollections[$role],'resource_id'=>$resource,'created_at'=>now()]);
                 app(PersonalLibrary::class)->save($actor,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'synthetic-'.$role]);
                 $list=app(CollectionMetadata::class)->create($actor,['title'=>'synthetic-'.$role,'desc'=>'Fixture','visibility'=>'private']);
                 $name=sprintf('00000000-0000-4000-8000-%012d.png',732+$i);
@@ -155,7 +166,7 @@ final class DatabaseJournalFixture
         } finally {Carbon::setTestNow();}
         $head=$journal->head($journal->snapshot());
         self::check($head['sequence']===1&&DB::table('play_session_credits')->count()===3);
-        self::write($directory,['ids'=>$ids,'game'=>$game,'resource'=>$resource,'favorites_at_backup'=>!$preFavorites,'files'=>$files,'baseline'=>$head,
+        self::write($directory,['ids'=>$ids,'game'=>$game,'resource'=>$resource,'favorites_at_backup'=>!$preFavorites,'resource_collections'=>$resourceCollections,'files'=>$files,'baseline'=>$head,
             'preserved'=>self::ownerDigest($ids['preserved'],$files['preserved']),
             'catalog_ban'=>(string)DB::table('users')->where('id',$ids['catalog'])->value('banned_at')]);
         return ['accounts'=>4,'baseline_sequence'=>1,'sessions'=>3,'attachments'=>3,'promotion_authorized'=>false];
@@ -173,6 +184,8 @@ final class DatabaseJournalFixture
                 if ($table===ResourceFavoriteSchema::TABLE && !$hasFavorites) continue;
                 self::check(!DB::table($table)->where('user_id',$id)->exists());
             }
+            self::check(!DB::table(ResourceCollectionSchema::COLLECTIONS)->where('user_id',$id)->exists()
+                && !DB::table(ResourceCollectionSchema::ITEMS)->where('collection_id',$f['resource_collections'][$role])->exists());
             self::check(!Storage::disk(ContentAttachments::DISK)->exists('images/'.$f['files'][$role]));
         }
         foreach (['board_threads_tracker','board_read_states','board_read_posts','board_post_reactions','board_thread_subscriptions'] as $table) {
@@ -180,6 +193,9 @@ final class DatabaseJournalFixture
             self::check(DB::table($table)->where('user_id',$f['ids']['erased'])->exists());
             self::check(DB::table($table)->where('user_id',$f['ids']['preserved'])->exists());
         }
+        self::check(DB::table(ResourceCollectionSchema::COLLECTIONS)->count()===1
+            && DB::table(ResourceCollectionSchema::ITEMS)->count()===1
+            && DB::table(ResourceCollectionSchema::ITEMS)->where('collection_id',$f['resource_collections']['preserved'])->where('resource_id',$f['resource'])->exists());
         if (isset($f['resource'])) self::check(DB::table('resources')->where('id',$f['resource'])->exists());
         self::check(DB::table('users')->where('id',$f['ids']['erased'])->exists()
             &&!DB::table('users')->where('id',$f['ids']['deleted'])->exists()
@@ -217,6 +233,8 @@ final class DatabaseJournalFixture
         self::check(DB::table('games_savegames')->where('user_id',$erased->id)->exists()
             &&DB::table('user_game_states')->where('user_id',$erased->id)->exists()
             &&DB::table('user_resource_favorites')->where('user_id',$erased->id)->exists()
+            &&DB::table(ResourceCollectionSchema::COLLECTIONS)->where('user_id',$erased->id)->exists()
+            &&DB::table(ResourceCollectionSchema::ITEMS)->where('collection_id',$f['resource_collections']['erased'])->exists()
             &&Storage::disk(ContentAttachments::DISK)->exists('images/'.$f['files']['erased']));
         self::check(app(P04Privacy::class)->erase($erased,2)===3);
         app(IsolatedAccountErasure::class)->eraseForJournalFixture(User::findOrFail($f['ids']['deleted']),0,$context);

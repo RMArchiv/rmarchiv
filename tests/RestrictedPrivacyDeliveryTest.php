@@ -26,6 +26,7 @@ final class RestrictedPrivacyDeliveryTest extends TestCase
     private User $b;
     private string $ownerPassword;
     private array $favoriteIds=[];
+    private array $collectionIds=[];
 
     protected function setUp(): void
     {
@@ -51,6 +52,10 @@ final class RestrictedPrivacyDeliveryTest extends TestCase
                 'created_at'=>now(),'updated_at'=>now(),
             ]);
             DB::table('user_resource_favorites')->insert(['user_id'=>$actor->id,'resource_id'=>$this->favoriteIds[$i],'created_at'=>'2020-03-04 05:06:07']);
+            $this->collectionIds[]=DB::table('user_resource_collections')->insertGetId([
+                'user_id'=>$actor->id,'title'=>'Restricted private collection '.$i,'revision'=>1,'created_at'=>'2020-03-04 05:06:07','updated_at'=>'2020-03-04 05:06:07',
+            ]);
+            DB::table('user_resource_collection_items')->insert(['collection_id'=>$this->collectionIds[$i],'resource_id'=>$this->favoriteIds[$i],'created_at'=>'2020-03-04 05:06:07']);
             DB::table('users')->where('id',$actor->id)->update(['banned_at'=>now()]);
             DB::table('user_settings')->where('user_id',$actor->id)->update(['is_banned'=>1]);
             $actor->refresh();
@@ -136,6 +141,12 @@ final class RestrictedPrivacyDeliveryTest extends TestCase
         $this->assertSame([['kind'=>'resource_favorite','resource_id'=>$this->favoriteIds[0],'created_at'=>'2020-03-04 05:06:07']],
             $records->where('kind','resource_favorite')->values()->all());
         $this->assertDatabaseCount('user_resource_favorites',2);
+        $this->assertSame([['kind'=>'resource_collection','id'=>$this->collectionIds[0],'title'=>'Restricted private collection 0','revision'=>1,
+            'created_at'=>'2020-03-04 05:06:07','updated_at'=>'2020-03-04 05:06:07']],$records->where('kind','resource_collection')->values()->all());
+        $this->assertSame([['kind'=>'resource_collection_item','collection_id'=>$this->collectionIds[0],'resource_id'=>$this->favoriteIds[0],'created_at'=>'2020-03-04 05:06:07']],
+            $records->where('kind','resource_collection_item')->values()->all());
+        $this->assertDatabaseCount('user_resource_collections',2);
+        $this->assertDatabaseCount('user_resource_collection_items',2);
         $this->assertStringEndsWith("{\"kind\":\"end\"}\n",$download->getContent());
         $this->assertGuest('web');
         $this->assertNotSame($sessionId,session()->getId());

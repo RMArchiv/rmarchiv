@@ -47,6 +47,7 @@ final class PrivacyDatabaseInventory
             throw new RuntimeException('Database table inventory differs from the independent pin.');
         }
         ResourceFavoriteSchema::available($db);
+        ResourceCollectionSchema::available($db);
         foreach (['ROUTINES'=>'ROUTINE_SCHEMA','TRIGGERS'=>'TRIGGER_SCHEMA','EVENTS'=>'EVENT_SCHEMA'] as $table => $column) {
             if ((int) $db->selectOne("SELECT COUNT(*) AS n FROM information_schema.$table WHERE $column=?", [$database])->n !== 0) {
                 throw new RuntimeException('Additional SQL objects require a separately reviewed backup contract.');

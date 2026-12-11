@@ -25,6 +25,7 @@ final class P04PrivacyController extends Controller
         abort_if($request->query()!==[],422);
         $actor=$privacy->actor($request->user());
         $privacy->favoriteTableAvailable(); // Refuse inconsistent schema before streaming headers.
+        $privacy->resourceCollectionTablesAvailable();
         $rows=$privacy->records($actor);
         return response()->streamDownload(function () use ($rows) {
             foreach ($rows as $record) echo json_encode($record,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";

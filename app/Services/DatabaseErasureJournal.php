@@ -205,6 +205,11 @@ final class DatabaseErasureJournal
         // An older schema may omit both migration and table; an inconsistent
         // table must not be discovered after a preceding playtime mutation.
         $hasFavorites=ResourceFavoriteSchema::available($db);
+        $hasCollections=ResourceCollectionSchema::available($db);
+        if ($hasCollections && $db->table(ResourceCollectionSchema::ITEMS)
+            ->whereNotIn('collection_id',$db->table(ResourceCollectionSchema::COLLECTIONS)->select('id'))->exists()) {
+            throw new RuntimeException('Unresolved orphan resource collection membership.');
+        }
         $older=$this->snapshot();
         $suffix=$this->plan($older,$latest,$sequence,$digest);
         $generations=[];
@@ -216,7 +221,8 @@ final class DatabaseErasureJournal
             if (!$row) {
                 foreach (['play_sessions','user_manual_playtimes','playtime_generations','playtime_community_consents',
                     'user_game_states','games_savegames','user_lists','user_list_items','content_attachments',
-                    ...($hasFavorites?[ResourceFavoriteSchema::TABLE]:[])] as $table) {
+                    ...($hasFavorites?[ResourceFavoriteSchema::TABLE]:[]),
+                    ...($hasCollections?[ResourceCollectionSchema::COLLECTIONS]:[])] as $table) {
                     if ($db->table($table)->where('user_id',$id)->exists()) {
                         throw new RuntimeException('Unresolved orphan restore ownership.');
                     }

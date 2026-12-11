@@ -172,11 +172,21 @@ final class P04Privacy
         }
     }
 
+    public function resourceCollectionTablesAvailable(): bool
+    {
+        try {
+            return ResourceCollectionSchema::available(DB::connection());
+        } catch (\RuntimeException $error) {
+            abort(409,'Resource collection schema requires review.');
+        }
+    }
+
     /** Streaming JSON records: raw bytes encoded in base64, not interpreted as saves or images. */
     public function records(User $actor,IsolatedSuspendedPrivacyGrant|RestrictedPrivacyExport|null $grant=null): iterable
     {
         $actor=$grant?$grant->actor($actor,'export'):$this->actor($actor);
         $hasFavorites=$this->favoriteTableAvailable();
+        $hasCollections=$this->resourceCollectionTablesAvailable();
         yield ['kind'=>'manifest','version'=>1,'scope'=>'P04','binary_encoding'=>'base64',
             'snapshot'=>false,'backup_copies_included'=>false];
         foreach ($this->ownershipConflicts($actor) as $scope) {
@@ -191,6 +201,18 @@ final class P04Privacy
             foreach (DB::table('user_resource_favorites')->where('user_id',$actor->id)
                 ->select('id','resource_id','created_at')->lazyById(100) as $row) {
                 yield ['kind'=>'resource_favorite','resource_id'=>(int)$row->resource_id,'created_at'=>$row->created_at];
+            }
+        }
+        if ($hasCollections) {
+            $owned=DB::table(ResourceCollectionSchema::COLLECTIONS)->where('user_id',$actor->id);
+            foreach ((clone $owned)->select('id','revision','created_at','updated_at')->selectRaw('CAST(title AS BINARY) AS title')->lazyById(100) as $row) {
+                yield ['kind'=>'resource_collection','id'=>(int)$row->id,'title'=>$row->title,
+                    'revision'=>(int)$row->revision,'created_at'=>$row->created_at,'updated_at'=>$row->updated_at];
+            }
+            foreach (DB::table(ResourceCollectionSchema::ITEMS)->whereIn('collection_id',$owned->select('id'))
+                ->select('id','collection_id','resource_id','created_at')->lazyById(100) as $row) {
+                yield ['kind'=>'resource_collection_item','collection_id'=>(int)$row->collection_id,
+                    'resource_id'=>(int)$row->resource_id,'created_at'=>$row->created_at];
             }
         }
         foreach (app(PersonalLibrary::class)->export($actor,$grant) as $record) yield ['kind'=>'library']+$record;
@@ -291,6 +313,7 @@ final class P04Privacy
             elseif ($grant) $grant->actor($fresh,'erase');
             else abort_if($fresh->isBanned(),403);
             $hasFavorites=$this->favoriteTableAvailable();
+            $hasCollections=$this->resourceCollectionTablesAvailable();
             // Lock the live parents before checking attribution and deleting.
             $this->lists($fresh)->orderBy('id')->lockForUpdate()->get(['id']);
             abort_if($this->ownershipConflicts($fresh)!==[],409);
@@ -308,6 +331,11 @@ final class P04Privacy
             DB::table('user_game_states')->where('user_id',$fresh->id)->delete();
             if ($hasFavorites) {
                 DB::table('user_resource_favorites')->where('user_id',$fresh->id)->delete();
+            }
+            if ($hasCollections) {
+                $owned=DB::table(ResourceCollectionSchema::COLLECTIONS)->where('user_id',$fresh->id);
+                DB::table(ResourceCollectionSchema::ITEMS)->whereIn('collection_id',(clone $owned)->select('id'))->delete();
+                $owned->delete();
             }
             DB::table('games_savegames')->where('user_id',$fresh->id)->delete();
             $this->revisions($fresh)->delete();
