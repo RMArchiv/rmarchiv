@@ -1,0 +1,63 @@
+version: "3.8"
+
+services:
+  traefik:
+    image: traefik@sha256:f4bb143d1135a579b630ed491e17ec50f6f7c9c6a30585ff3d385471d2a86f5a
+    container_name: rmarchiv_qa_resource_ingress_traefik
+    command:
+      - --configFile=/etc/traefik/traefik.yml
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./dynamic.yml:/etc/traefik/dynamic.yml:ro
+    networks:
+      qa:
+        aliases:
+          - rmarchiv-qa-resource-traefik
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "1"
+    restart: "no"
+
+  nginx:
+    image: nginx@sha256:060849a174666c53439dc7cecbf8f67e225c7cbfb1a44ca97915d9a172a81e6d
+    container_name: rmarchiv_qa_resource_ingress_nginx
+    depends_on:
+      - traefik
+    user: "101:101"
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../../public:/var/www/public:ro
+    networks:
+      qa:
+        aliases:
+          - rmarchiv-qa-resource-nginx
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:rw,noexec,nosuid,nodev,size=16m,uid=101,gid=101,mode=0700
+      - /var/run:rw,noexec,nosuid,nodev,size=1m,uid=101,gid=101,mode=0700
+      - /tmp:rw,noexec,nosuid,nodev,size=8m,uid=101,gid=101,mode=0700
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "1"
+    restart: "no"
+
+networks:
+  qa:
+    external: true
+    name: rmarchiv_qa_clone_net_20261211

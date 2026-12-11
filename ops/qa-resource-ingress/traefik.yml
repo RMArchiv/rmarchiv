@@ -1,0 +1,31 @@
+entryPoints:
+  web:
+    address: ":8080"
+    forwardedHeaders:
+      insecure: false
+
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: false
+
+api:
+  dashboard: false
+
+log:
+  level: INFO
+  format: json
+
+accessLog:
+  format: json
+  fields:
+    defaultMode: drop
+    names:
+      RequestMethod: keep
+      DownstreamStatus: keep
+      OriginStatus: keep
+    headers:
+      defaultMode: drop
+      names:
+        User-Agent: keep
+        X-RMArchiv-QA-Probe: keep

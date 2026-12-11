@@ -226,6 +226,8 @@ jobs:
           node --test tests/js/browser-network-ready.test.cjs
           node --check scripts/dev-resource-ingress-qa-runner.cjs
           node --test tests/js/dev-mv-ingress-logs.test.cjs tests/js/dev-resource-ingress-qa-runner.test.cjs
+          node --check scripts/qa-resource-ingress-probe.cjs
+          node --test tests/js/qa-resource-ingress-audit.test.cjs
       - run: node --check scripts/dev-mariadb-maintenance-browser.cjs
       - run: node --check scripts/dev-mv-live-browser.cjs
       - run: node --check scripts/dev-privacy-delivery-browser.cjs

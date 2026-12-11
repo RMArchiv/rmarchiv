@@ -1,0 +1,13 @@
+http:
+  routers:
+    rmarchiv-qa-resource-clone:
+      rule: "Host(`rmarchiv-test-app`)"
+      entryPoints:
+        - web
+      service: rmarchiv-qa-resource-nginx
+
+  services:
+    rmarchiv-qa-resource-nginx:
+      loadBalancer:
+        servers:
+          - url: "http://rmarchiv-qa-resource-nginx:8080"

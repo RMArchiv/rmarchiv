@@ -37,6 +37,7 @@ class Kernel extends ConsoleKernel
         Commands\AuditAccessDefaults::class,
         Commands\AuditResourceLibraryReadiness::class,
         Commands\ManageResourceMediaQaFixtures::class,
+        Commands\ManageResourceIngressQaFixture::class,
         Commands\ManageGameCreditQaFixture::class,
         Commands\IssueRegistrationInvitation::class,
         Commands\AuditBackupReadiness::class,
