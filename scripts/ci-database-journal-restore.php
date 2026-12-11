@@ -92,7 +92,49 @@ function dropEmptyFavorites(): void
     Fixture::check(DB::table('migrations')->where('migration',ResourceFavoriteSchema::MIGRATION)->delete()===1);
     Fixture::check(!ResourceFavoriteSchema::available(DB::connection()));
 }
-if ($mode==='legacy-schema') {
+function migrateCollections(): void
+{
+    Fixture::check(!ResourceCollectionSchema::available(DB::connection()));
+    Fixture::check(Artisan::call('migrate',['--force'=>true,'--path'=>'database/migrations/'.ResourceCollectionSchema::MIGRATION.'.php'])===0);
+    Fixture::check(ResourceCollectionSchema::available(DB::connection())
+        && !DB::table(ResourceCollectionSchema::COLLECTIONS)->exists() && !DB::table(ResourceCollectionSchema::ITEMS)->exists());
+}
+function dropEmptyCollections(): void
+{
+    Fixture::check(ResourceCollectionSchema::available(DB::connection())
+        && !DB::table(ResourceCollectionSchema::COLLECTIONS)->exists() && !DB::table(ResourceCollectionSchema::ITEMS)->exists());
+    $schema=DB::connection()->getSchemaBuilder();
+    $schema->drop(ResourceCollectionSchema::ITEMS);
+    $schema->drop(ResourceCollectionSchema::COLLECTIONS);
+    Fixture::check(DB::table('migrations')->where('migration',ResourceCollectionSchema::MIGRATION)->delete()===1);
+    Fixture::check(!ResourceCollectionSchema::available(DB::connection()));
+}
+if ($mode==='pre-collections-schema') {
+    Fixture::check(!DB::table('users')->exists() && !is_dir($root));
+    Fixture::check(ResourceFavoriteSchema::available(DB::connection()) && ResourceCollectionSchema::available(DB::connection())
+        && !DB::table(ResourceCollectionSchema::COLLECTIONS)->exists() && !DB::table(ResourceCollectionSchema::ITEMS)->exists());
+    $schema=DB::connection()->getSchemaBuilder();
+    $schema->drop(ResourceCollectionSchema::ITEMS);
+    rejected(fn()=>ResourceCollectionSchema::available(DB::connection()));
+    $schema->drop(ResourceCollectionSchema::COLLECTIONS);
+    rejected(fn()=>ResourceCollectionSchema::available(DB::connection()));
+    $schema->create(ResourceCollectionSchema::COLLECTIONS,function(\Illuminate\Database\Schema\Blueprint $table){
+        $table->engine='InnoDB';
+        $table->id();
+    });
+    $schema->create(ResourceCollectionSchema::ITEMS,function(\Illuminate\Database\Schema\Blueprint $table){
+        $table->engine='MyISAM';
+        $table->id();
+    });
+    Fixture::check(DB::table('information_schema.TABLES')->where('TABLE_SCHEMA',DB::connection()->getDatabaseName())
+        ->where('TABLE_NAME',ResourceCollectionSchema::ITEMS)->value('ENGINE')==='MyISAM');
+    rejected(fn()=>ResourceCollectionSchema::available(DB::connection()));
+    $schema->drop(ResourceCollectionSchema::ITEMS);
+    $schema->drop(ResourceCollectionSchema::COLLECTIONS);
+    Fixture::check(DB::table('migrations')->where('migration',ResourceCollectionSchema::MIGRATION)->delete()===1);
+    Fixture::check(!ResourceCollectionSchema::available(DB::connection()));
+    echo "Empty disposable pre-collections schema ready, partial and nontransactional tables rejected PASS.\n";
+} elseif ($mode==='legacy-schema') {
     Fixture::check(!DB::table('users')->exists() && !is_dir($root));
     // Deliberately break an EMPTY migrated table, only in disposable CI.
     Fixture::check(ResourceFavoriteSchema::available(DB::connection()) && !DB::table(ResourceFavoriteSchema::TABLE)->exists());
@@ -110,13 +152,58 @@ if ($mode==='legacy-schema') {
     Fixture::check(DB::table('migrations')->where('migration',ResourceFavoriteSchema::MIGRATION)->delete()===1);
     Fixture::check(!ResourceFavoriteSchema::available(DB::connection()));
     echo "Empty disposable pre-favorites schema ready, missing and nontransactional tables rejected PASS.\n";
-} elseif ($mode==='prepare' || $mode==='legacy-prepare') {
+} elseif (in_array($mode,['prepare','legacy-prepare','pre-collections-prepare'],true)) {
     $ids=Fixture::createAccounts('ci-db-journal-');
     $context=JournalRestoreContext::ci($root.'/storage');
-    Fixture::prepare($context,$root,$ids,$mode==='legacy-prepare');
+    Fixture::prepare($context,$root,$ids,$mode==='legacy-prepare',$mode==='pre-collections-prepare');
     writeEvidence($root.'/older-inventory.json',inventory());
-    echo $mode==='prepare' ? "Same-DB journal nonempty older backup fixture ready.\n"
-        : "Pre-favorites SQL backup fixture ready.\n";
+    echo match($mode) {
+        'prepare'=>"Same-DB journal nonempty older backup fixture ready.\n",
+        'legacy-prepare'=>"Pre-favorites SQL backup fixture ready.\n",
+        'pre-collections-prepare'=>"Pre-collections SQL backup fixture ready.\n",
+    };
+} elseif ($mode==='pre-collections-migrate-source') {
+    $context=JournalRestoreContext::ci($root.'/storage');
+    $older=json_decode(file_get_contents($root.'/older-inventory.json'),true,8,JSON_THROW_ON_ERROR);
+    Fixture::check(inventory($older)===$older);
+    $actor=\App\Models\User::where('name','ci-db-journal-erased')->firstOrFail();
+    config(['library.enabled'=>true,'playtime.enabled'=>true]);
+    $records=collect(iterator_to_array(app(\App\Services\P04Privacy::class)->records($actor),false));
+    Fixture::check($records->where('kind','resource_collection')->isEmpty()
+        && $records->where('kind','resource_collection_item')->isEmpty()
+        && $records->where('kind','resource_favorite')->count()===1 && $records->where('kind','library')->count()===1);
+    migrateCollections();
+    Fixture::seedPostBackupCollections($context,$root);
+    echo "Actual collections migration on source and two post-backup synthetic collections ready PASS.\n";
+} elseif ($mode==='pre-collections-drop-source') {
+    $context=JournalRestoreContext::ci($root.'/storage');
+    Fixture::check(is_file($root.'/independent-head.json') && $journal->head($journal->snapshot())['sequence']===5);
+    dropEmptyCollections();
+    echo "Empty post-erasure collection tables removed before pre-schema restore PASS.\n";
+} elseif ($mode==='pre-collections-migrate-restored') {
+    $context=JournalRestoreContext::ci($root.'/storage');
+    Fixture::check($journal->head($journal->snapshot())['sequence']===5);
+    Fixture::verify($context,$root);
+    migrateCollections();
+    Fixture::verify($context,$root);
+    $actor=\App\Models\User::where('name','ci-db-journal-erased')->firstOrFail();
+    $preserved=\App\Models\User::where('name','ci-db-journal-preserved')->firstOrFail();
+    foreach ([$actor,$preserved] as $user) {
+        $records=collect(iterator_to_array(app(\App\Services\P04Privacy::class)->records($user),false));
+        Fixture::check($records->where('kind','resource_collection')->isEmpty() && $records->where('kind','resource_collection_item')->isEmpty());
+    }
+    config(['resource_library.collections_enabled'=>true]);
+    $collections=app(\App\Services\ResourceCollections::class);
+    foreach ([0,1,2,3] as $generation) {
+        try {
+            $collections->create($actor,'Stale synthetic collection',$generation);
+            throw new RuntimeException('Stale collection write accepted after migration.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $error) {
+            Fixture::check($error->getStatusCode()===409);
+        }
+    }
+    Fixture::check(!DB::table(ResourceCollectionSchema::COLLECTIONS)->exists() && !DB::table(ResourceCollectionSchema::ITEMS)->exists());
+    echo "Replayed pre-collection restore migrated without resurrecting erased collections, foreign history preserved PASS.\n";
 } elseif ($mode==='legacy-migrate-source') {
     $context=JournalRestoreContext::ci($root.'/storage');
     $older=json_decode(file_get_contents($root.'/older-inventory.json'),true,8,JSON_THROW_ON_ERROR);

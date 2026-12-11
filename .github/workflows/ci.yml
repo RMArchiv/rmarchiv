@@ -409,6 +409,23 @@ jobs:
           import_test_db < "$dir/empty.sql"
           run_restore_phase scripts/ci-playtime-restore.php empty 'Isolated restore database empty PASS.'
           rm -rf "$dbjournal"
+          # Exact boundary before collections: favorites remain migrated.
+          run_restore_phase scripts/ci-database-journal-restore.php pre-collections-schema 'Empty disposable pre-collections schema ready, partial and nontransactional tables rejected PASS.'
+          mkdir -m 700 "$dbjournal" "$dbjournal/storage" "$dbjournal/storage/images" "$dbjournal/current"
+          run_restore_phase scripts/ci-database-journal-restore.php pre-collections-prepare 'Pre-collections SQL backup fixture ready.'
+          dump_test_db > "$dbjournal/older.sql"
+          cp -a "$dbjournal/storage" "$dbjournal/older-storage"
+          run_restore_phase scripts/ci-database-journal-restore.php pre-collections-migrate-source 'Actual collections migration on source and two post-backup synthetic collections ready PASS.'
+          run_restore_phase scripts/ci-database-journal-restore.php erase 'Actual playtime, P04, attachment and physical-account erasure journal committed; current encrypted journal retained separately.'
+          run_restore_phase scripts/ci-database-journal-restore.php pre-collections-drop-source 'Empty post-erasure collection tables removed before pre-schema restore PASS.'
+          import_test_db < "$dbjournal/older.sql"
+          mv "$dbjournal/storage" "$dbjournal/erased-storage"
+          mv "$dbjournal/older-storage" "$dbjournal/storage"
+          run_restore_phase scripts/ci-database-journal-restore.php reconcile 'Actual older DB and storage restored, exact current same-DB journal suffix reapplied, removed account absent, foreign history and files preserved, stale/tampered/unrelated/repeated evidence rejected PASS.'
+          run_restore_phase scripts/ci-database-journal-restore.php pre-collections-migrate-restored 'Replayed pre-collection restore migrated without resurrecting erased collections, foreign history preserved PASS.'
+          import_test_db < "$dir/empty.sql"
+          run_restore_phase scripts/ci-playtime-restore.php empty 'Isolated restore database empty PASS.'
+          rm -rf "$dbjournal"
       - run: vendor/bin/phpunit
       - name: Build pinned redistributable B1 MV fixture
         run: |

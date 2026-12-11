@@ -98,10 +98,14 @@ final class DatabaseJournalFixture
         foreach (['board_threads_tracker'=>'id','board_read_states'=>'thread_id','board_read_posts'=>'post_id','board_post_reactions'=>'post_id','board_thread_subscriptions'=>'thread_id'] as $table=>$order) {
             $rows[$table]=DB::table($table)->where('user_id',$id)->orderBy($order)->get()->map(fn($row)=>(array)$row)->all();
         }
-        $owned=DB::table(ResourceCollectionSchema::COLLECTIONS)->where('user_id',$id);
-        $rows['resource_collections']=(clone $owned)->orderBy('id')->get()->map(fn($row)=>(array)$row)->all();
-        $rows['resource_collection_items']=DB::table(ResourceCollectionSchema::ITEMS)->whereIn('collection_id',$owned->select('id'))
-            ->orderBy('id')->get()->map(fn($row)=>(array)$row)->all();
+        $rows['resource_collections']=[];
+        $rows['resource_collection_items']=[];
+        if (ResourceCollectionSchema::available(DB::connection())) {
+            $owned=DB::table(ResourceCollectionSchema::COLLECTIONS)->where('user_id',$id);
+            $rows['resource_collections']=(clone $owned)->orderBy('id')->get()->map(fn($row)=>(array)$row)->all();
+            $rows['resource_collection_items']=DB::table(ResourceCollectionSchema::ITEMS)->whereIn('collection_id',$owned->select('id'))
+                ->orderBy('id')->get()->map(fn($row)=>(array)$row)->all();
+        }
         $rows['credits']=DB::table('play_session_credits')->whereIn('session_id',
             DB::table('play_sessions')->where('user_id',$id)->select('id'))
             ->orderBy('session_id')->orderBy('sequence')->get()->map(fn($row)=>(array)$row)->all();
@@ -109,7 +113,7 @@ final class DatabaseJournalFixture
         return hash('sha256',serialize($rows));
     }
 
-    public static function prepare(JournalRestoreContext $context,string $directory,array $ids,bool $preFavorites=false): array
+    public static function prepare(JournalRestoreContext $context,string $directory,array $ids,bool $preFavorites=false,bool $preCollections=false): array
     {
         self::configure($context);
         self::check(ResourceFavoriteSchema::available(DB::connection())===!$preFavorites);
@@ -130,7 +134,7 @@ final class DatabaseJournalFixture
         DB::table('user_settings')->where('user_id',$ids['catalog'])->update(['is_banned'=>1]);
         $files=[];
         $resourceCollections=[];
-        self::check(ResourceCollectionSchema::available(DB::connection()));
+        self::check(ResourceCollectionSchema::available(DB::connection())===!$preCollections);
         $forum=ArchiveFixtures::forumThread(User::findOrFail($ids['catalog']),3,now()->toDateTimeString());
         Carbon::setTestNow(now('UTC')->startOfSecond());
         try {
@@ -142,10 +146,7 @@ final class DatabaseJournalFixture
                 DB::table('board_thread_subscriptions')->insert(['user_id'=>$actor->id,'thread_id'=>$forum['thread'],'created_at'=>now()]);
                 // Synthetic data on the fenced restore target only, with the feature disabled.
                 if (!$preFavorites) DB::table(ResourceFavoriteSchema::TABLE)->insert(['user_id'=>$actor->id,'resource_id'=>$resource,'created_at'=>now()]);
-                $resourceCollections[$role]=DB::table(ResourceCollectionSchema::COLLECTIONS)->insertGetId([
-                    'user_id'=>$actor->id,'title'=>'Synthetic resource collection '.$role,'revision'=>1,'created_at'=>now(),'updated_at'=>now(),
-                ]);
-                DB::table(ResourceCollectionSchema::ITEMS)->insert(['collection_id'=>$resourceCollections[$role],'resource_id'=>$resource,'created_at'=>now()]);
+                if (!$preCollections) $resourceCollections[$role]=self::seedCollection($actor->id,$resource,$role);
                 app(PersonalLibrary::class)->save($actor,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'synthetic-'.$role]);
                 $list=app(CollectionMetadata::class)->create($actor,['title'=>'synthetic-'.$role,'desc'=>'Fixture','visibility'=>'private']);
                 $name=sprintf('00000000-0000-4000-8000-%012d.png',732+$i);
@@ -166,7 +167,7 @@ final class DatabaseJournalFixture
         } finally {Carbon::setTestNow();}
         $head=$journal->head($journal->snapshot());
         self::check($head['sequence']===1&&DB::table('play_session_credits')->count()===3);
-        self::write($directory,['ids'=>$ids,'game'=>$game,'resource'=>$resource,'favorites_at_backup'=>!$preFavorites,'resource_collections'=>$resourceCollections,'files'=>$files,'baseline'=>$head,
+        self::write($directory,['ids'=>$ids,'game'=>$game,'resource'=>$resource,'favorites_at_backup'=>!$preFavorites,'collections_at_backup'=>!$preCollections,'resource_collections'=>$resourceCollections,'files'=>$files,'baseline'=>$head,
             'preserved'=>self::ownerDigest($ids['preserved'],$files['preserved']),
             'catalog_ban'=>(string)DB::table('users')->where('id',$ids['catalog'])->value('banned_at')]);
         return ['accounts'=>4,'baseline_sequence'=>1,'sessions'=>3,'attachments'=>3,'promotion_authorized'=>false];
@@ -177,6 +178,9 @@ final class DatabaseJournalFixture
         $hasFavorites=ResourceFavoriteSchema::available(DB::connection());
         $favoritesAtBackup=$f['favorites_at_backup']??true;
         self::check(!$favoritesAtBackup || $hasFavorites);
+        $hasCollections=ResourceCollectionSchema::available(DB::connection());
+        $collectionsAtBackup=$f['collections_at_backup']??true;
+        self::check(!$collectionsAtBackup || $hasCollections);
         foreach (['erased','deleted'] as $role) {
             $id=$f['ids'][$role];
             foreach (['user_game_states','games_savegames','user_lists','user_list_items','content_attachments',
@@ -184,8 +188,10 @@ final class DatabaseJournalFixture
                 if ($table===ResourceFavoriteSchema::TABLE && !$hasFavorites) continue;
                 self::check(!DB::table($table)->where('user_id',$id)->exists());
             }
-            self::check(!DB::table(ResourceCollectionSchema::COLLECTIONS)->where('user_id',$id)->exists()
-                && !DB::table(ResourceCollectionSchema::ITEMS)->where('collection_id',$f['resource_collections'][$role])->exists());
+            if ($hasCollections) {
+                self::check(!DB::table(ResourceCollectionSchema::COLLECTIONS)->where('user_id',$id)->exists());
+                if ($collectionsAtBackup) self::check(!DB::table(ResourceCollectionSchema::ITEMS)->where('collection_id',$f['resource_collections'][$role])->exists());
+            }
             self::check(!Storage::disk(ContentAttachments::DISK)->exists('images/'.$f['files'][$role]));
         }
         foreach (['board_threads_tracker','board_read_states','board_read_posts','board_post_reactions','board_thread_subscriptions'] as $table) {
@@ -193,9 +199,11 @@ final class DatabaseJournalFixture
             self::check(DB::table($table)->where('user_id',$f['ids']['erased'])->exists());
             self::check(DB::table($table)->where('user_id',$f['ids']['preserved'])->exists());
         }
-        self::check(DB::table(ResourceCollectionSchema::COLLECTIONS)->count()===1
-            && DB::table(ResourceCollectionSchema::ITEMS)->count()===1
-            && DB::table(ResourceCollectionSchema::ITEMS)->where('collection_id',$f['resource_collections']['preserved'])->where('resource_id',$f['resource'])->exists());
+        if ($hasCollections) {
+            self::check(DB::table(ResourceCollectionSchema::COLLECTIONS)->count()===($collectionsAtBackup?1:0)
+                && DB::table(ResourceCollectionSchema::ITEMS)->count()===($collectionsAtBackup?1:0));
+            if ($collectionsAtBackup) self::check(DB::table(ResourceCollectionSchema::ITEMS)->where('collection_id',$f['resource_collections']['preserved'])->where('resource_id',$f['resource'])->exists());
+        }
         if (isset($f['resource'])) self::check(DB::table('resources')->where('id',$f['resource'])->exists());
         self::check(DB::table('users')->where('id',$f['ids']['erased'])->exists()
             &&!DB::table('users')->where('id',$f['ids']['deleted'])->exists()
@@ -221,6 +229,28 @@ final class DatabaseJournalFixture
         self::check(DB::table(ResourceFavoriteSchema::TABLE)->count()===2);
     }
 
+    private static function seedCollection(int $user,int $resource,string $role): int
+    {
+        $id=DB::table(ResourceCollectionSchema::COLLECTIONS)->insertGetId([
+            'user_id'=>$user,'title'=>'Synthetic resource collection '.$role,'revision'=>1,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        DB::table(ResourceCollectionSchema::ITEMS)->insert(['collection_id'=>$id,'resource_id'=>$resource,'created_at'=>now()]);
+        return (int)$id;
+    }
+
+    public static function seedPostBackupCollections(JournalRestoreContext $context,string $directory): void
+    {
+        $context->connection();
+        $f=self::read($directory);
+        self::check(($f['collections_at_backup']??true)===false
+            && ResourceCollectionSchema::available(DB::connection())
+            && !DB::table(ResourceCollectionSchema::COLLECTIONS)->exists()
+            && !DB::table(ResourceCollectionSchema::ITEMS)->exists()
+            && app(DatabaseErasureJournal::class)->head(app(DatabaseErasureJournal::class)->snapshot())===$f['baseline']);
+        foreach (['erased','deleted'] as $role) self::seedCollection($f['ids'][$role],$f['resource'],$role);
+        self::check(DB::table(ResourceCollectionSchema::COLLECTIONS)->count()===2 && DB::table(ResourceCollectionSchema::ITEMS)->count()===2);
+    }
+
     public static function erase(JournalRestoreContext $context,string $directory): array
     {
         self::configure($context);
@@ -234,7 +264,7 @@ final class DatabaseJournalFixture
             &&DB::table('user_game_states')->where('user_id',$erased->id)->exists()
             &&DB::table('user_resource_favorites')->where('user_id',$erased->id)->exists()
             &&DB::table(ResourceCollectionSchema::COLLECTIONS)->where('user_id',$erased->id)->exists()
-            &&DB::table(ResourceCollectionSchema::ITEMS)->where('collection_id',$f['resource_collections']['erased'])->exists()
+            &&DB::table(ResourceCollectionSchema::ITEMS)->whereIn('collection_id',DB::table(ResourceCollectionSchema::COLLECTIONS)->where('user_id',$erased->id)->select('id'))->exists()
             &&Storage::disk(ContentAttachments::DISK)->exists('images/'.$f['files']['erased']));
         self::check(app(P04Privacy::class)->erase($erased,2)===3);
         app(IsolatedAccountErasure::class)->eraseForJournalFixture(User::findOrFail($f['ids']['deleted']),0,$context);
