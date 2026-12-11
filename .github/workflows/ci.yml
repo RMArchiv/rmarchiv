@@ -224,6 +224,8 @@ jobs:
           node --test tests/js/legacy-editor-assets.test.cjs
           node --check scripts/dev-legacy-editor-assets-browser.cjs
           node --test tests/js/browser-network-ready.test.cjs
+          node --check scripts/dev-resource-ingress-qa-runner.cjs
+          node --test tests/js/dev-mv-ingress-logs.test.cjs tests/js/dev-resource-ingress-qa-runner.test.cjs
       - run: node --check scripts/dev-mariadb-maintenance-browser.cjs
       - run: node --check scripts/dev-mv-live-browser.cjs
       - run: node --check scripts/dev-privacy-delivery-browser.cjs

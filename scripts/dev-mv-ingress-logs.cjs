@@ -49,10 +49,10 @@ function audit(before,{secrets,agent,expected}){
  const increment=(map,k)=>map.set(k,(map.get(k)||0)+1);
  let leaked=false;
  for(const [name,start] of Object.entries(before)){
-  const fd=fs.openSync(start.file,'r');
+  const fd=fs.openSync(start.file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0));
   try{
    const end=fs.fstatSync(fd);
-   assert.ok(end.isFile()&&end.dev===start.dev&&end.ino===start.ino&&end.size>=start.size,'Log rotated or truncated: '+name);
+   assert.ok(end.isFile()&&end.nlink===1&&end.dev===start.dev&&end.ino===start.ino&&end.size>=start.size,'Log rotated, linked or truncated: '+name);
    const length=end.size-start.size;
    assert.ok(length<=128*1024*1024,'Log window exceeds bounded audit: '+name);
    const buffer=Buffer.alloc(64*1024);
@@ -88,8 +88,9 @@ function audit(before,{secrets,agent,expected}){
    }
    // A log append can end with an incomplete line. Secrets were still scanned;
    // do not count a partial line as a positive access receipt.
-   const after=fs.statSync(start.file);
-   assert.ok(after.ino===start.ino&&after.dev===start.dev&&after.size>=end.size,'Log changed identity: '+name);
+   const after=fs.lstatSync(start.file);
+   assert.ok(after.isFile()&&!after.isSymbolicLink()&&after.nlink===1
+    &&after.ino===start.ino&&after.dev===start.dev&&after.size>=end.size,'Log changed identity: '+name);
    counters[name]={bytes:length,lines,errorLines,secretHits};
   }finally{fs.closeSync(fd);}
  }

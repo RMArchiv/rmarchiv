@@ -67,3 +67,18 @@ test('resource receipts redact private paths and require exact DEV access eviden
   assert.throws(()=>audit(before,{secrets,agent,expected}),/Log rotated/);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('ingress audit refuses a log path replaced by a symlink after snapshot',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rm-resource-audit-link-'));
+ try{
+  const files=Object.fromEntries(['nginx','traefikAccess','laravel','phpDocker'].map(n=>[n,path.join(dir,n)]));
+  for(const p of Object.values(files))fs.writeFileSync(p,'old unrelated bytes\\n');
+  const before=snapshot(files),agent='RMArchiv-DEV-RESOURCE-QA-0123456789abcdef';
+  const secrets=new Set(['a'.repeat(32),'b'.repeat(32)]);
+  const expected=[{method:'GET',url:'/library/resource-collections/987654321',status:200}];
+  const target=files.phpDocker+'.target';
+  fs.renameSync(files.phpDocker,target);
+  fs.symlinkSync(target,files.phpDocker);
+  assert.throws(()=>audit(before,{secrets,agent,expected}),/ELOOP|symbolic link|too many levels/i);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
