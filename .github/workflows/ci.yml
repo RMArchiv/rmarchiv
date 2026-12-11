@@ -281,8 +281,19 @@ jobs:
           test "$DB_HOST" = 127.0.0.1
           test "$DB_DATABASE" = rmarchiv_test
           test "$DB_USERNAME" = rmarchiv_test
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends mariadb-client
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$ubuntu_sources"
+          # Ignore the runner's unrelated Microsoft feed, which can return 403.
+          # Keep package signatures and install only from the official Ubuntu archive.
+          sudo apt-get update -qq \
+            -o Dir::Etc::sourcelist="$ubuntu_sources" \
+            -o Dir::Etc::sourceparts=- \
+            -o APT::Get::List-Cleanup=0
+          sudo apt-get install -y --no-install-recommends \
+            -o Dir::Etc::sourcelist="$ubuntu_sources" \
+            -o Dir::Etc::sourceparts=- \
+            mariadb-client
+          test -x /usr/bin/mariadb-dump && test -x /usr/bin/mariadb && test -x /usr/bin/gzip
           export MARIADB_USER="$DB_USERNAME"
           export MARIADB_PASSWORD="$DB_PASSWORD"
           clone=$(docker run --rm -d --name rmarchiv-db-backup-restore-ci \
