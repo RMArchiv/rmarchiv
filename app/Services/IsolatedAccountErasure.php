@@ -38,6 +38,7 @@ final class IsolatedAccountErasure
     /** Block all recognized non-P04 account dependencies, including non-FK legacy rows. */
     private function dependencies(Connection $db,User $actor,bool $after): void
     {
+        $metadata=app(ResourceMetadataActorPrivacy::class)->available($db);
         $columns=$db->table('information_schema.COLUMNS')->where('TABLE_SCHEMA',$db->getDatabaseName())
             ->select('TABLE_NAME','COLUMN_NAME')->get();
         foreach ($columns as $column) {
@@ -46,7 +47,10 @@ final class IsolatedAccountErasure
             if ($table==='users') continue;
             // These exact audit references are anonymized before account removal.
             if (!$after && $table==='backup_permission_audit' && in_array($name,['actor_id','target_user_id'],true)) continue;
-            if (!preg_match('/\A(?:.*_user_id|user_id|actor_id|causer_id|bannable_id|created_by_id|subject_id|recorded_by|reviewed_by|withdrawn_by|owner_id|created_by|updated_by|deleted_by|author_id)\z/',$name)) continue;
+            if (!$after && $table==='resource_metadata_claims'
+                && $metadata
+                && in_array($name,['recorded_by','reviewed_by','published_by','withdrawn_by'],true)) continue;
+            if (!preg_match('/\A(?:.*_user_id|user_id|actor_id|causer_id|bannable_id|created_by_id|subject_id|recorded_by|reviewed_by|published_by|withdrawn_by|owner_id|created_by|updated_by|deleted_by|author_id)\z/',$name)) continue;
             if ($name==='user_id' && in_array($table,self::ACCOUNT,true)) continue;
             if (!$after && $name==='user_id' && in_array($table,self::P04,true)) continue;
             $query=$db->table($table)->where($name,$actor->id);
@@ -71,6 +75,9 @@ final class IsolatedAccountErasure
             if ($column->COLUMN_NAME==='user_id' && in_array($column->TABLE_NAME,self::ACCOUNT,true)) continue;
             if (!$after && $column->TABLE_NAME==='backup_permission_audit'
                 && in_array($column->COLUMN_NAME,['actor_id','target_user_id'],true)) continue;
+            if (!$after && $column->TABLE_NAME==='resource_metadata_claims'
+                && $metadata
+                && in_array($column->COLUMN_NAME,['recorded_by','reviewed_by','published_by','withdrawn_by'],true)) continue;
             if (!$after && $column->COLUMN_NAME==='user_id'
                 && in_array($column->TABLE_NAME,[...self::P04,'content_attachments'],true)) continue;
             abort_if($db->table($column->TABLE_NAME)->where($column->COLUMN_NAME,$actor->id)->exists(),409);
@@ -96,7 +103,7 @@ final class IsolatedAccountErasure
     private function eraseScoped(User $actor,int $generation,?\App\Support\JournalRestoreContext $context,bool $replay): void
     {
         $db=$this->database($context);
-        app(DatabaseErasureJournal::class)->requireTransactionalScope('account');
+        app(DatabaseErasureJournal::class)->requireTransactionalScope('account',$db);
         $fresh=$db->transaction(function () use ($db,$actor,$context) {
             $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
             // Restrict to explicitly named synthetic rehearsal accounts, not arbitrary users.
@@ -128,6 +135,7 @@ final class IsolatedAccountErasure
             foreach (['actor_id','target_user_id'] as $column) {
                 $db->table('backup_permission_audit')->where($column,$fresh->id)->update([$column=>null]);
             }
+            app(ResourceMetadataActorPrivacy::class)->pseudonymize((int)$fresh->id,$db);
             $this->dependencies($db,$fresh,true);
             foreach (self::ACCOUNT as $table) {
                 $db->table($table)->where('user_id',$fresh->id)->delete();

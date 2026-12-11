@@ -19,6 +19,7 @@ final class ResourceMetadataReview
             && DB::connection()->getDatabaseName()==='rmarchiv_test'
             && DB::connection()->getConfig('username')==='rmarchiv_test'
             && in_array(DB::connection()->getConfig('host'),['127.0.0.1','rmarchiv-test-db'],true),403);
+        abort_unless(app(ResourceMetadataActorPrivacy::class)->available(DB::connection()),409);
     }
 
     private function actor(User $actor): int
@@ -147,7 +148,7 @@ final class ResourceMetadataReview
     {
         $this->transaction($actor,$resource,function (int $id) use ($resource,$claim,$revision) {
             $row=$this->current($resource,$claim,$revision);
-            abort_unless($row->status==='accepted' && $row->published_at===null && $row->reviewed_at!==null
+            abort_unless($row->status==='accepted' && $row->published_at===null && $row->publication_verified_at===null && $row->reviewed_at!==null
                 && $row->reviewed_at<=now()->toDateTimeString(),409);
             abort_unless($row->recorded_by!==null && $row->reviewed_by!==null
                 && (int)$row->recorded_by!==(int)$row->reviewed_by && (int)$row->recorded_by!==$id,403);
@@ -162,7 +163,15 @@ final class ResourceMetadataReview
                     ->whereNull('withdrawn_at')->where('id','!=',$claim)->lockForUpdate()->pluck('label');
                 abort_if($existing->contains(fn($label)=>$label!==$row->label),409);
             }
-            $this->change($row,['published_by'=>$id,'published_at'=>now()]);
+            // Revalidate stored evidence rather than treating an old accepted row as proof.
+            try {
+                $this->input(array_intersect_key((array)$row,array_flip(['kind','maker_id','label','source_label','source_url','evidence'])));
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $error) {
+                if ($error->getStatusCode()!==422) throw $error;
+                abort(409);
+            }
+            $stamp=now();
+            $this->change($row,['published_by'=>$id,'published_at'=>$stamp,'publication_verified_at'=>$stamp]);
         });
     }
 

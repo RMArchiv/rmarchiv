@@ -18,7 +18,8 @@ final class ResourceMetadataScaleTest extends TestCase
     private function seedScale(): array
     {
         config(['resource_metadata.read_enabled'=>true]);
-        $owner=ArchiveFixtures::account('metadata-scale-owner');
+        $owner=ArchiveFixtures::account('metadata-scale-owner','owner');
+        $reviewer=ArchiveFixtures::account('metadata-scale-reviewer','admin');
         DB::table('user_settings')->where('user_id',$owner->id)->update(['language'=>'']);
         $makers=[];
         for($i=1;$i<=250;$i++){
@@ -48,10 +49,11 @@ final class ResourceMetadataScaleTest extends TestCase
         $ids=$rows->pluck('id')->map(fn($id)=>(int)$id)->all();
 
         $claims=[];
+        $stamp=now();
         $base=[
             'source_label'=>'PRIVATE_SCALE_SOURCE','source_url'=>'https://example.invalid/private-source',
-            'evidence'=>'PRIVATE_SCALE_EVIDENCE','recorded_by'=>$owner->id,'reviewed_by'=>$owner->id,
-            'status'=>'accepted','reviewed_at'=>now()->subMinute(),'published_at'=>now(),
+            'evidence'=>'PRIVATE_SCALE_EVIDENCE','recorded_by'=>$owner->id,'reviewed_by'=>$reviewer->id,'published_by'=>$reviewer->id,
+            'status'=>'accepted','reviewed_at'=>now()->subMinute(),'published_at'=>$stamp,'publication_verified_at'=>$stamp,
             'revision'=>1,'created_at'=>now(),'updated_at'=>now(),
         ];
         for($i=0;$i<250;$i++){

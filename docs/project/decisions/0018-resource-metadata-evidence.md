@@ -1,0 +1,17 @@
+# ADR-0018 — Resource metadata evidence and actor attribution
+Status: Accepted by operator for DEV design and isolated implementation on 11.12.2026. No active schema, projection, write or production release.
+Date: 2026-12-11
+Issues: #841, #430, #415, #427.
+
+## Binding decision
+- Unknown license and creator remain unknown. No inference from contributor, filename, free-text description, engine, archive availability or absence of restrictions. No automated backfill or retrospective rights grant.
+- Public structured claims require evidenced, independent verified review. An authenticated current staff actor submits, a distinct current staff actor reviews, and a non-submitting current staff actor explicitly publishes. Review and publication are distinct operations. Reviewer and publisher may be the same independent actor, as in the existing reviewed service contract.
+- Evidence, source labels/URLs, actor identities and private history never enter the public projection. Conflicts, withdrawal and invalid states remain fail closed. No rights or file access extension.
+- On actual physical account deletion, preserve necessary structured editorial attribution as private pseudonyms, never retain that deleted account ID in the four resource-metadata actor columns. Scoped personal-library/playtime erasure is not physical deletion and does not silently rewrite editorial attribution.
+
+## Implementation and boundary
+Forward-only migration adds four nullable actor pseudonym fields and a nullable server-issued publication verification timestamp. Old accepted/published claims are not verified automatically. Revalidate persisted evidence before publication; only the reviewed service sets the verification timestamp together with publication. Read projection requires the exact matching verification timestamp, still excludes unreviewed/future/withdrawn/conflicting claims and does not select private evidence or actor fields. No new public writer, no activation. Existing direct database maintenance must not forge verification markers; this is a service-issued assertion of human review, not automatic license verification or a cryptographic signature against arbitrary database tampering.
+
+Physical account rehearsal pseudonymizes only matching structured actor references within the existing deletion transaction. Domain-separated HMAC binds actor ID and account creation time using the existing secret key; no raw identity in the pseudonym, but it is pseudonymous rather than anonymous, stable only under the retained key and identity. Preserve revision, timestamps, evidence, publication proof, foreign attribution and other account data. Exact metadata migration ledger and transactional schema required before account erasure or journal replay. Entirely pre-metadata schema is allowed; an older/partial claims schema must be reviewed and migrated on the fenced restore target before replay. Restore never silently loses attribution via a nullable FK.
+
+No retention duration, free-text personal-data redaction policy, expanded P04 export scope or tool-version revalidation period has been invented. These remain separate governance/release questions if required. Existing correction/withdrawal and tool compatibility rules remain. Physical deletion is still guarded CI/offline only. No active DEV metadata migration, public staff workflow, live claims, rights clearance or production authorization.

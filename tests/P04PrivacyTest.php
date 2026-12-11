@@ -447,6 +447,29 @@ final class P04PrivacyTest extends TestCase
         $audit1=DB::table('backup_permission_audit')->insertGetId(['actor_id'=>$b->id,'target_user_id'=>$a->id,'granted'=>true,'created_at'=>now()]);
         $audit2=DB::table('backup_permission_audit')->insertGetId(['actor_id'=>$a->id,'target_user_id'=>$b->id,'granted'=>false,'created_at'=>now()]);
         $audit3=DB::table('backup_permission_audit')->insertGetId(['actor_id'=>$b->id,'target_user_id'=>$b->id,'granted'=>true,'created_at'=>now()]);
+        $metadataResource=DB::table('resources')->insertGetId([
+            'type'=>'gfx','cat'=>'tiles','user_id'=>$b->id,'title'=>'Synthetic metadata pseudonym fixture',
+            'desc_md'=>'','desc_html'=>'','content_type'=>'url','content_path'=>'https://example.invalid/fixture',
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $stamp=now()->subMinute();
+        $metadataClaim=DB::table('resource_metadata_claims')->insertGetId([
+            'resource_id'=>$metadataResource,'kind'=>'license','label'=>'Private reviewed license',
+            'source_label'=>'PRIVATE_P04_METADATA_SOURCE','source_url'=>'https://example.invalid/private-source',
+            'evidence'=>'PRIVATE_P04_METADATA_EVIDENCE','recorded_by'=>$a->id,'reviewed_by'=>$b->id,
+            'published_by'=>$b->id,'withdrawn_by'=>$a->id,'status'=>'withdrawn','reviewed_at'=>now()->subMinute(),
+            'published_at'=>$stamp,'publication_verified_at'=>$stamp,'withdrawn_at'=>now(),'withdrawn_from_status'=>'accepted',
+            'withdrawal_reason'=>'Synthetic correction','revision'=>2,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $stamp=now();
+        $metadataClaim2=DB::table('resource_metadata_claims')->insertGetId([
+            'resource_id'=>$metadataResource,'kind'=>'creator','label'=>'Verified synthetic creator',
+            'source_label'=>'PRIVATE_P04_CREATOR_SOURCE','source_url'=>'https://example.invalid/private-creator',
+            'evidence'=>'PRIVATE_P04_CREATOR_EVIDENCE','recorded_by'=>$b->id,'reviewed_by'=>$a->id,
+            'published_by'=>$a->id,'withdrawn_by'=>null,'status'=>'accepted','reviewed_at'=>now()->subMinute(),
+            'published_at'=>$stamp,'publication_verified_at'=>$stamp,'revision'=>1,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $metadataPseudonym=app(\App\Services\ResourceMetadataActorPrivacy::class)->pseudonym((int)$a->id);
         app(\App\Services\IsolatedAccountErasure::class)->erase($a,0);
         $this->assertDatabaseMissing('users',['id'=>$a->id]);
         foreach (['board_threads_tracker','board_read_states','board_read_posts','board_post_reactions','board_thread_subscriptions'] as $table) {
@@ -460,6 +483,24 @@ final class P04PrivacyTest extends TestCase
         $this->assertDatabaseMissing('backup_permission_audit',['actor_id'=>$a->id]);
         $this->assertDatabaseMissing('backup_permission_audit',['target_user_id'=>$a->id]);
         $this->assertDatabaseMissing('permission_user',['user_id'=>$a->id]);
+        $this->assertDatabaseHas('resource_metadata_claims',[
+            'id'=>$metadataClaim,'recorded_by'=>null,'recorded_by_pseudonym'=>$metadataPseudonym,
+            'reviewed_by'=>$b->id,'reviewed_by_pseudonym'=>null,'published_by'=>$b->id,
+            'published_by_pseudonym'=>null,'withdrawn_by'=>null,'withdrawn_by_pseudonym'=>$metadataPseudonym,
+            'evidence'=>'PRIVATE_P04_METADATA_EVIDENCE',
+        ]);
+        $this->assertDatabaseHas('resource_metadata_claims',[
+            'id'=>$metadataClaim2,'recorded_by'=>$b->id,'recorded_by_pseudonym'=>null,
+            'reviewed_by'=>null,'reviewed_by_pseudonym'=>$metadataPseudonym,
+            'published_by'=>null,'published_by_pseudonym'=>$metadataPseudonym,
+        ]);
+        $this->assertDatabaseHas('resources',['id'=>$metadataResource,'user_id'=>$b->id]);
+        config(['resource_metadata.read_enabled'=>true]);
+        $this->get('/resources/gfx/tiles/'.$metadataResource)->assertOk()
+            ->assertSee('data-resource-license="unknown"',false)->assertSee('Verified synthetic creator')
+            ->assertDontSee('PRIVATE_P04_METADATA_SOURCE')->assertDontSee('PRIVATE_P04_METADATA_EVIDENCE')
+            ->assertDontSee('PRIVATE_P04_CREATOR_SOURCE')->assertDontSee('PRIVATE_P04_CREATOR_EVIDENCE')
+            ->assertDontSee($metadataPseudonym);
         $this->assertTrue(hash_equals($foreignHash,$b->fresh()->backup_token_hash));
         foreach (['user_settings','user_role_user','sessions','user_game_states','user_manual_playtimes','play_sessions',
             'playtime_generations','playtime_community_consents','user_lists','games_savegames','content_attachments'] as $table) {

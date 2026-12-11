@@ -11,6 +11,8 @@ final class ResourceMetadataFilterTest extends TestCase
 {
     use RefreshDatabase;
 
+    private array $publication=[];
+
     private function resource(int $owner,string $type='gfx',string $cat='tiles'): int
     {
         return DB::table('resources')->insertGetId([
@@ -22,12 +24,18 @@ final class ResourceMetadataFilterTest extends TestCase
 
     private function claim(int $resource,array $fields=[]): int
     {
+        if (!$this->publication) {
+            $recorder=ArchiveFixtures::account('metadata-fixture-recorder','owner');
+            $reviewer=ArchiveFixtures::account('metadata-fixture-reviewer','admin');
+            $this->publication=['recorded_by'=>$recorder->id,'reviewed_by'=>$reviewer->id,'published_by'=>$reviewer->id];
+        }
+        $stamp=now();
         return DB::table('resource_metadata_claims')->insertGetId(array_replace([
             'resource_id'=>$resource,'kind'=>'license','label'=>'Fixture License',
             'source_label'=>'PRIVATE_FILTER_SOURCE','evidence'=>'PRIVATE_FILTER_EVIDENCE',
-            'status'=>'accepted','reviewed_at'=>now()->subMinute(),'published_at'=>now(),
+            'status'=>'accepted','reviewed_at'=>now()->subMinute(),'published_at'=>$stamp,'publication_verified_at'=>$stamp,
             'created_at'=>now(),'updated_at'=>now(),
-        ],$fields));
+        ],$this->publication,$fields));
     }
 
     private function ids($response): array

@@ -101,15 +101,18 @@ final class DatabaseErasureJournal
     }
 
     /** Check the real schema before any destructive operation, not after deleting rows. */
-    public function requireTransactionalScope(string $scope): void
+    public function requireTransactionalScope(string $scope,?\Illuminate\Database\Connection $connection=null): void
     {
+        $db=$connection ?? DB::connection('mysql');
         $tables=[self::TABLE,'users','play_sessions','play_session_credits','user_manual_playtimes',
             'playtime_generations','playtime_community_consents'];
         if (in_array($scope,['p04','account'],true)) {
             array_push($tables,'user_game_states','games_savegames','revisions','content_attachments','user_list_items','user_lists');
         }
-        if ($scope==='account') array_push($tables,'user_settings','user_role_user','permission_user','sessions','user_online','password_resets','backup_permission_audit');
-        $db=DB::connection('mysql');
+        if ($scope==='account') {
+            array_push($tables,'user_settings','user_role_user','permission_user','sessions','user_online','password_resets','backup_permission_audit');
+            if (app(ResourceMetadataActorPrivacy::class)->available($db)) $tables[]='resource_metadata_claims';
+        }
         $engines=$db->table('information_schema.TABLES')->where('TABLE_SCHEMA',$db->getDatabaseName())
             ->whereIn('TABLE_NAME',$tables)->pluck('ENGINE','TABLE_NAME')->all();
         foreach ($tables as $table) {
@@ -200,7 +203,7 @@ final class DatabaseErasureJournal
         $db=$context->connection();
         $context->configureStorage();
         if ($db->transactionLevel()!==0) throw new RuntimeException('Dedicated restore connection required.');
-        $this->requireTransactionalScope('account');
+        $this->requireTransactionalScope('account',$db);
         // Preflight optional favorite storage before applying any journal event.
         // An older schema may omit both migration and table; an inconsistent
         // table must not be discovered after a preceding playtime mutation.
@@ -227,6 +230,7 @@ final class DatabaseErasureJournal
                         throw new RuntimeException('Unresolved orphan restore ownership.');
                     }
                 }
+                app(ResourceMetadataActorPrivacy::class)->requireNoRawActor($db,$id);
                 $missing[$id]=true;
                 continue;
             }

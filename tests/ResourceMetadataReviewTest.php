@@ -161,7 +161,8 @@ final class ResourceMetadataReviewTest extends TestCase
         $service->review($admin,$tool,$conflict,1,true);
         $this->denied(409,fn()=>$service->publish($admin,$tool,$conflict,2));
         // Even a directly inserted conflicting historical claim cannot be projected as a fact.
-        DB::table('resource_metadata_claims')->where('id',$conflict)->update(['published_at'=>now()]);
+        $stamp=now();
+        DB::table('resource_metadata_claims')->where('id',$conflict)->update(['published_at'=>$stamp,'publication_verified_at'=>$stamp,'published_by'=>$admin->id]);
         $this->assertNull($projection->forIds([$tool])[$tool]['tool_version']);
         $this->assertSame('Documented Windows fixture',$projection->forIds([$tool])[$tool]['tool_compatibility']);
         $service->withdraw($admin,$tool,$conflict,2,'Conflicting evidence');
@@ -192,6 +193,7 @@ final class ResourceMetadataReviewTest extends TestCase
         $service=app(ResourceMetadataReview::class);
         foreach ([
             ['status'=>'accepted'],['published_at'=>now()],['recorded_by'=>$admin->id],
+            ['publication_verified_at'=>now()],['recorded_by_pseudonym'=>str_repeat('a',64)],
             ['kind'=>'unknown'],['label'=>null],['label'=>'  '],['label'=>['array']],
             ['label'=>"\0bad"],['label'=>"hidden\u{202e}"],['label'=>str_repeat('x',256)],
             ['evidence'=>''],['evidence'=>str_repeat('x',4001)],['source_label'=>' '],

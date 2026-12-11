@@ -17,6 +17,7 @@ use App\Services\PlaySessions;
 use App\Services\PlaytimePrivacy;
 use App\Services\ResourceFavoriteSchema;
 use App\Services\ResourceCollectionSchema;
+use App\Services\ResourceMetadataActorPrivacy;
 use App\Support\DevRestoreRehearsalTarget;
 use App\Support\JournalRestoreContext;
 use Illuminate\Support\Carbon;
@@ -132,6 +133,28 @@ final class DatabaseJournalFixture
         ]);
         DB::table('users')->where('id',$ids['catalog'])->update(['banned_at'=>now()]);
         DB::table('user_settings')->where('user_id',$ids['catalog'])->update(['is_banned'=>1]);
+        // The real SQL restore must reproduce pseudonymized actor attribution while
+        // retaining an ordinary scoped-erasure actor's private review history.
+        $metadata=[];
+        $privacy=app(ResourceMetadataActorPrivacy::class);
+        if ($privacy->available(DB::connection())) {
+            $stamp=now()->toDateTimeString();
+            foreach (['deleted','erased'] as $role) {
+                $id=DB::table('resource_metadata_claims')->insertGetId([
+                    'resource_id'=>$resource,'kind'=>$role==='deleted'?'license':'creator','label'=>'Synthetic reviewed '.$role,
+                    'source_label'=>'Private synthetic source','evidence'=>'Private synthetic evidence',
+                    'recorded_by'=>$ids[$role],'reviewed_by'=>$ids['preserved'],'published_by'=>$ids['preserved'],
+                    'status'=>'accepted','reviewed_at'=>now()->subMinute(),'published_at'=>$stamp,
+                    'publication_verified_at'=>$stamp,'created_at'=>$stamp,'updated_at'=>$stamp,
+                ]);
+                $expected=(array)DB::table('resource_metadata_claims')->find($id);
+                if ($role==='deleted') {
+                    $expected['recorded_by']=null;
+                    $expected['recorded_by_pseudonym']=$privacy->pseudonym($ids[$role]);
+                }
+                $metadata[]=['id'=>$id,'digest'=>hash('sha256',serialize($expected))];
+            }
+        }
         $files=[];
         $resourceCollections=[];
         self::check(ResourceCollectionSchema::available(DB::connection())===!$preCollections);
@@ -168,7 +191,7 @@ final class DatabaseJournalFixture
         $head=$journal->head($journal->snapshot());
         self::check($head['sequence']===1&&DB::table('play_session_credits')->count()===3);
         self::write($directory,['ids'=>$ids,'game'=>$game,'resource'=>$resource,'favorites_at_backup'=>!$preFavorites,'collections_at_backup'=>!$preCollections,'resource_collections'=>$resourceCollections,'files'=>$files,'baseline'=>$head,
-            'preserved'=>self::ownerDigest($ids['preserved'],$files['preserved']),
+            'metadata'=>$metadata,'preserved'=>self::ownerDigest($ids['preserved'],$files['preserved']),
             'catalog_ban'=>(string)DB::table('users')->where('id',$ids['catalog'])->value('banned_at')]);
         return ['accounts'=>4,'baseline_sequence'=>1,'sessions'=>3,'attachments'=>3,'promotion_authorized'=>false];
     }
@@ -205,6 +228,15 @@ final class DatabaseJournalFixture
             if ($collectionsAtBackup) self::check(DB::table(ResourceCollectionSchema::ITEMS)->where('collection_id',$f['resource_collections']['preserved'])->where('resource_id',$f['resource'])->exists());
         }
         if (isset($f['resource'])) self::check(DB::table('resources')->where('id',$f['resource'])->exists());
+        if (!empty($f['metadata'])) {
+            self::check(app(ResourceMetadataActorPrivacy::class)->available(DB::connection())
+                && DB::table('resource_metadata_claims')->where('resource_id',$f['resource'])->count()===2);
+            foreach ($f['metadata'] as $claim) {
+                $row=DB::table('resource_metadata_claims')->find($claim['id']);
+                self::check($row!==null && hash_equals($claim['digest'],hash('sha256',serialize((array)$row))));
+            }
+            app(ResourceMetadataActorPrivacy::class)->requireNoRawActor(DB::connection(),$f['ids']['deleted']);
+        }
         self::check(DB::table('users')->where('id',$f['ids']['erased'])->exists()
             &&!DB::table('users')->where('id',$f['ids']['deleted'])->exists()
             &&DB::table('play_session_credits')->count()===1

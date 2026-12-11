@@ -898,3 +898,25 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 | Security | [#805](https://github.com/RMArchiv/rmarchiv/issues/805) | #803, #804, #409 | Upstream-Advisory korrigiert, isolierter Laravel-13-Lock auditgrün; CI/DEV-Abnahme offen |
 
 | Priority | [#806](https://github.com/RMArchiv/rmarchiv/issues/806) | #805, #803, #804 | Owner: vollständige Migration auf neuestes stabiles Laravel vor normaler Roadmap, ADR-0017 |
+
+
+## 11.12.2026 — P07-03 Ressourcenbibliothek: Teilaufgaben und aktuelle Zuordnung
+
+| Paket | Issue | Parent/Bezug | Umfang |
+|---|---|---|---|
+| P07-03 | [#818](https://github.com/RMArchiv/rmarchiv/issues/818) | [#430](https://github.com/RMArchiv/rmarchiv/issues/430) | Optionale Charset-Animation und positive synthetische DEV-Vorschauabnahme |
+| P07-03 | [#820](https://github.com/RMArchiv/rmarchiv/issues/820) | [#430](https://github.com/RMArchiv/rmarchiv/issues/430) | Isoliertes Fundament privater Ressourcenfavoriten |
+| P07-03 | [#827](https://github.com/RMArchiv/rmarchiv/issues/827) | [#430](https://github.com/RMArchiv/rmarchiv/issues/430) | Isoliertes Fundament privater Ressourcensammlungen |
+| P07-03 | [#837](https://github.com/RMArchiv/rmarchiv/issues/837) | [#430](https://github.com/RMArchiv/rmarchiv/issues/430) | Geschützter Ressourcen-Ingress-Audit-Runner |
+| P07-03 | [#838](https://github.com/RMArchiv/rmarchiv/issues/838) | [#430](https://github.com/RMArchiv/rmarchiv/issues/430) | Read-only Readiness-Inventar |
+| P07-03 | [#839](https://github.com/RMArchiv/rmarchiv/issues/839) | [#838](https://github.com/RMArchiv/rmarchiv/issues/838) | Lokale Ressourcen-Dateimetadaten klassifizieren |
+| P07-03 | [#840](https://github.com/RMArchiv/rmarchiv/issues/840) | [#430](https://github.com/RMArchiv/rmarchiv/issues/430) | Metadatenfilter-Skalierung und Browserparität |
+| P07-03 | [#841](https://github.com/RMArchiv/rmarchiv/issues/841) | [#430](https://github.com/RMArchiv/rmarchiv/issues/430), [#415](https://github.com/RMArchiv/rmarchiv/issues/415), [#427](https://github.com/RMArchiv/rmarchiv/issues/427) | Rechte-/Evidence-Policy, unabhängige Veröffentlichung, private Akteursattribution und Erasure/Restore |
+| P07-03 | [#842](https://github.com/RMArchiv/rmarchiv/issues/842) | [#818](https://github.com/RMArchiv/rmarchiv/issues/818) | Positive synthetische Audio-/Skriptvorschau auf DEV |
+| P07-03 | [#843](https://github.com/RMArchiv/rmarchiv/issues/843) | [#838](https://github.com/RMArchiv/rmarchiv/issues/838) | Exakte 100000/100001 Readiness-Grenze |
+| P07-03 | [#844](https://github.com/RMArchiv/rmarchiv/issues/844) | [#837](https://github.com/RMArchiv/rmarchiv/issues/837) | CI-Paketquellenisolierung |
+| P07-03 | [#845](https://github.com/RMArchiv/rmarchiv/issues/845) | [#837](https://github.com/RMArchiv/rmarchiv/issues/837) | Autorisierter DEV-Ingress-/Log-Audit |
+| P07-03 | [#846](https://github.com/RMArchiv/rmarchiv/issues/846) | [#430](https://github.com/RMArchiv/rmarchiv/issues/430) | Explizite Audio-Preview-Response-Header |
+| P07-03 | [#847](https://github.com/RMArchiv/rmarchiv/issues/847) | [#837](https://github.com/RMArchiv/rmarchiv/issues/837) | Tatsächliche DEV-Ingress-Baseline und isoliertes QA-Clone-Gate |
+
+Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten. Die geschlossenen Teilaufgaben #837–#840 und #843–#844 sind keine Freigabe für die offenen Live-/Owner-Gates. #818/#842, #820/#827, #841, #845–#847 bleiben getrennte Abnahmen. Parent #430 bleibt offen.

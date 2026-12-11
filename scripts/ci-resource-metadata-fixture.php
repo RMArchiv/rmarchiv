@@ -39,6 +39,7 @@ if (($argv[1]??'')==='setup') {
         && DB::table('makers')->whereNull('deleted_at')->count()<=250);
     $fixture=DB::transaction(function () use ($category,$ownerName) {
         $owner=ArchiveFixtures::account($ownerName,'owner');
+        $reviewer=ArchiveFixtures::account('ci-resource-metadata-reviewer','admin');
         DB::table('user_settings')->where('user_id',$owner->id)->update(['language'=>'']);
         $maker=DB::table('makers')->whereNull('deleted_at')->orderBy('id')->value('id');
         if ($maker===null) {
@@ -60,10 +61,11 @@ if (($argv[1]??'')==='setup') {
         DB::table('resources')->insert($resources);
         $ids=DB::table('resources')->where('cat',$category)->orderBy('title')->pluck('id')->map(fn($id)=>(int)$id)->all();
         check(count($ids)===40);
+        $stamp=now();
         $base=[
             'source_label'=>'PRIVATE_BROWSER_SOURCE','source_url'=>'https://example.invalid/private-source',
-            'evidence'=>'PRIVATE_BROWSER_EVIDENCE','recorded_by'=>$owner->id,'reviewed_by'=>$owner->id,
-            'status'=>'accepted','reviewed_at'=>now()->subMinute(),'published_at'=>now(),
+            'evidence'=>'PRIVATE_BROWSER_EVIDENCE','recorded_by'=>$owner->id,'reviewed_by'=>$reviewer->id,'published_by'=>$reviewer->id,
+            'status'=>'accepted','reviewed_at'=>now()->subMinute(),'published_at'=>$stamp,'publication_verified_at'=>$stamp,
             'revision'=>1,'created_at'=>now(),'updated_at'=>now(),
         ];
         $claims=[];

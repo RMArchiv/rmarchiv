@@ -12,6 +12,8 @@ final class ResourceMetadataProjectionTest extends TestCase
 {
     use RefreshDatabase;
 
+    private array $publication=[];
+
     private function resource(int $owner): int
     {
         return DB::table('resources')->insertGetId([
@@ -23,13 +25,19 @@ final class ResourceMetadataProjectionTest extends TestCase
 
     private function claim(int $resource,array $fields): int
     {
+        if (!$this->publication) {
+            $recorder=ArchiveFixtures::account('metadata-fixture-recorder','owner');
+            $reviewer=ArchiveFixtures::account('metadata-fixture-reviewer','admin');
+            $this->publication=['recorded_by'=>$recorder->id,'reviewed_by'=>$reviewer->id,'published_by'=>$reviewer->id];
+        }
+        $stamp=now();
         return DB::table('resource_metadata_claims')->insertGetId(array_replace([
             'resource_id'=>$resource,'kind'=>'license','label'=>'Reviewed license fixture',
             'source_label'=>'PRIVATE_SOURCE_LABEL','evidence'=>'PRIVATE_EVIDENCE',
             'source_url'=>'https://example.invalid/private-source',
-            'status'=>'accepted','reviewed_at'=>now()->subMinute(),'published_at'=>now(),
+            'status'=>'accepted','reviewed_at'=>now()->subMinute(),'published_at'=>$stamp,'publication_verified_at'=>$stamp,
             'created_at'=>now(),'updated_at'=>now(),
-        ],$fields));
+        ],$this->publication,$fields));
     }
 
     public function test_default_off_never_reads_claims_and_legacy_resources_remain_unknown(): void
@@ -77,13 +85,14 @@ final class ResourceMetadataProjectionTest extends TestCase
             'deleted_at'=>$deleted,'created_at'=>now(),'updated_at'=>now(),
         ]);
         $m1=$maker('Engine A');$m2=$maker('Engine B');$deleted=$maker('Hidden engine',now());
-        $license=$this->claim($a,['recorded_by'=>$owner->id,'reviewed_by'=>$reviewer->id]);
+        $this->publication=['recorded_by'=>$owner->id,'reviewed_by'=>$reviewer->id,'published_by'=>$reviewer->id];
+        $license=$this->claim($a,[]);
         $this->claim($a,['kind'=>'creator','label'=>'Credit <img src=x onerror=alert(1)>']);
         foreach([$m2,$m1,$m1,$deleted] as $id)$this->claim($a,['kind'=>'maker','maker_id'=>$id,'label'=>null]);
         foreach([
             ['status'=>'pending'],['status'=>'rejected'],['status'=>'withdrawn'],
             ['published_at'=>null],['reviewed_at'=>null],['published_at'=>now()->addDay()],
-            ['reviewed_at'=>now()->addDay()],['withdrawn_at'=>now()],
+            ['reviewed_at'=>now()->addDay()],['withdrawn_at'=>now()],['publication_verified_at'=>null],
         ] as $fields) $this->claim($a,array_replace(['label'=>'PRIVATE_CONFLICT'], $fields));
         $this->claim($b,['label'=>'License A']);$this->claim($b,['label'=>'License B']);
         $this->claim($b,['kind'=>'creator','label'=>'1']);$this->claim($b,['kind'=>'creator','label'=>'01']);

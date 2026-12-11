@@ -49,7 +49,8 @@ final class ResourceMetadataProjection
             return $result;
         }
 
-        $rows = DB::table('resource_metadata_claims as claims')
+        try {
+            $rows = DB::table('resource_metadata_claims as claims')
             ->join('resources','resources.id','=','claims.resource_id')
             ->leftJoin('makers',function($join){
                 $join->on('makers.id','=','claims.maker_id')->whereNull('makers.deleted_at');
@@ -58,6 +59,8 @@ final class ResourceMetadataProjection
             ->where('claims.status','accepted')
             ->whereNotNull('claims.reviewed_at')
             ->where('claims.reviewed_at','<=',now())
+            ->whereNotNull('claims.publication_verified_at')
+            ->whereColumn('claims.publication_verified_at','=','claims.published_at')
             ->whereNotNull('claims.published_at')
             ->where('claims.published_at','<=',now())
             ->whereColumn('claims.published_at','>=','claims.reviewed_at')
@@ -66,6 +69,13 @@ final class ResourceMetadataProjection
                 'makers.id as active_maker_id','makers.title as maker_title','resources.type as resource_type'])
             ->orderBy('claims.resource_id')->orderBy('claims.id')
             ->limit(self::MAX_ROWS+1)->get();
+        } catch (\Illuminate\Database\QueryException $error) {
+            // Older schemas cannot prove verified publication. Never silently
+            // produce filter results from a partial or unavailable projection.
+            if (!in_array($error->errorInfo[0]??null,['42S02','42S22'],true)) throw $error;
+            abort_if($strictBudget,503);
+            return $result;
+        }
         // Never publish a partial set that could conceal a conflicting claim.
         if ($rows->count()>self::MAX_ROWS) {
             abort_if($strictBudget,503);
