@@ -34,7 +34,16 @@ function snapshot(sources){
 }
 function audit(before,{secrets,agent,expected}){
  assert.ok(secrets instanceof Set&&secrets.size>=2&&[...secrets].every(x=>typeof x==='string'&&x.length>=24));
- assert.match(agent,/^RMArchiv-DEV-(?:MV|PRIVACY)-QA-[a-f0-9]{16}$/);
+ assert.match(agent,/^RMArchiv-DEV-(?:MV|PRIVACY|RESOURCE)-QA-[a-f0-9]{16}$/);
+ const resource=agent.startsWith('RMArchiv-DEV-RESOURCE-QA-');
+ if(resource){
+  // Only literal canonical resource QA paths, never a query containing private values.
+  assert.ok(expected.length>0&&expected.every(({method='POST',url,status})=>
+   ['GET','HEAD','POST'].includes(method)&&typeof url==='string'&&
+   /^\/(?:library\/resource-favorites(?:\/[1-9][0-9]{0,9})?|library\/resource-collections(?:\/[1-9][0-9]{0,18}(?:\/(?:rename|remove|items\/[1-9][0-9]{0,9}))?)?|resources(?:\/(?:gfx|sfx|scripts|tools)\/[a-zA-Z0-9_-]+\/[1-9][0-9]{0,9})?)$/.test(url)&&
+   Number.isInteger(status)&&status>=200&&status<=599),'Invalid resource QA receipt');
+  assert.ok([...secrets].every(x=>/^[A-Za-z0-9_-]{24,256}$/.test(x)),'Resource QA canaries must be ASCII URL-safe');
+ }
  const counters={},nginx=new Map(),traefik=new Map();
  const key=(method,url,status)=>method+' '+url+' '+status;
  const increment=(map,k)=>map.set(k,(map.get(k)||0)+1);
@@ -86,6 +95,10 @@ function audit(before,{secrets,agent,expected}){
  }
  const controls=expected.map(({method='POST',url,status})=>({method,url,status,nginx:nginx.get(key(method,url,status))||0,traefik:traefik.get(key(method,url,status))||0}));
  const complete=controls.length>0&&controls.every(x=>x.nginx>0&&x.traefik>0);
- return {pass:!leaked&&complete,leaked,complete,counters,controls};
+ // Collection and resource IDs are intentionally not copied into a resource
+ // audit report. Access logs can still contain these paths: this is a
+ // bounded payload-leak probe, not proof of path redaction at ingress.
+ const receipts=resource?controls.map(({method,status,nginx,traefik},i)=>({probe:i+1,method,status,nginx,traefik})):controls;
+ return {pass:!leaked&&complete,leaked,complete,counters,controls:receipts};
 }
 module.exports={liveSources,snapshot,audit};
