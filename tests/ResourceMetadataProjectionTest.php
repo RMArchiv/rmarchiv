@@ -101,7 +101,7 @@ final class ResourceMetadataProjectionTest extends TestCase
         foreach(['source_label','source_url','evidence','recorded_by','reviewed_by'] as $private)
             $this->assertStringNotContainsString($private,$queries[0]['query']);
         $this->assertSame(['makers'=>[['id'=>$m1,'title'=>'Engine A'],['id'=>$m2,'title'=>'Engine B']],
-            'creator'=>'Credit <img src=x onerror=alert(1)>','license'=>'Reviewed license fixture'],$result[$a]);
+            'creator'=>'Credit <img src=x onerror=alert(1)>','license'=>'Reviewed license fixture','tool_version'=>null,'tool_compatibility'=>null],$result[$a]);
         $this->assertSame(ResourceMetadataProjection::unknown(),$result[$b]);
         $this->assertSame(ResourceMetadataProjection::unknown(),$result[999999]);
         $list=$this->get('/resources?view=list')->assertOk()->assertSee('Reviewed license fixture');

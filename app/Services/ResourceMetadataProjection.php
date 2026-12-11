@@ -19,7 +19,7 @@ final class ResourceMetadataProjection
 
     public static function unknown(): array
     {
-        return ['makers'=>[], 'creator'=>null, 'license'=>null];
+        return ['makers'=>[], 'creator'=>null, 'license'=>null, 'tool_version'=>null, 'tool_compatibility'=>null];
     }
 
     public function forIds(array $ids): array
@@ -63,7 +63,7 @@ final class ResourceMetadataProjection
             ->whereColumn('claims.published_at','>=','claims.reviewed_at')
             ->whereNull('claims.withdrawn_at')
             ->select(['claims.resource_id','claims.kind','claims.label','claims.maker_id',
-                'makers.id as active_maker_id','makers.title as maker_title'])
+                'makers.id as active_maker_id','makers.title as maker_title','resources.type as resource_type'])
             ->orderBy('claims.resource_id')->orderBy('claims.id')
             ->limit(self::MAX_ROWS+1)->get();
         // Never publish a partial set that could conceal a conflicting claim.
@@ -81,7 +81,8 @@ final class ResourceMetadataProjection
                         'id'=>(int)$row->active_maker_id,'title'=>$row->maker_title,
                     ];
                 }
-            } elseif (in_array($row->kind,['creator','license'],true)) {
+            } elseif (in_array($row->kind,['creator','license'],true)
+                || ($row->resource_type==='tools' && in_array($row->kind,['tool_version','tool_compatibility'],true))) {
                 // A malformed accepted claim is a conflict too, not silently ignored.
                 $labels[$id][$row->kind][] = $row->maker_id===null && self::valid($row->label) ? $row->label : null;
             }
@@ -89,7 +90,7 @@ final class ResourceMetadataProjection
         foreach ($result as $id=>&$metadata) {
             ksort($metadata['makers'],SORT_NUMERIC);
             $metadata['makers']=array_values($metadata['makers']);
-            foreach (['creator','license'] as $kind) {
+            foreach (['creator','license','tool_version','tool_compatibility'] as $kind) {
                 $values=$labels[$id][$kind]??[];
                 if ($values && $values[0]!==null && !array_filter($values,fn($value)=>$value!==$values[0])) {
                     $metadata[$kind]=$values[0];

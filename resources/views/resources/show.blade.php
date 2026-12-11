@@ -76,8 +76,17 @@
                 <dt class="col-sm-4">{{ __('resource_ui.maker') }}</dt><dd class="col-sm-8" data-resource-maker="{{ $resourceMetadata['makers'] ? 'recorded' : 'unknown' }}">{{ $resourceMetadata['makers'] ? implode(', ', array_column($resourceMetadata['makers'], 'title')) : __('resource_ui.metadata_unknown') }}</dd>
                 <dt class="col-sm-4">{{ __('resource_ui.creator') }}</dt><dd class="col-sm-8" data-resource-creator="{{ $resourceMetadata['creator'] === null ? 'unknown' : 'recorded' }}">{{ $resourceMetadata['creator'] ?? __('resource_ui.metadata_unknown') }}</dd>
                 <dt class="col-sm-4">{{ __('resource_ui.license') }}</dt><dd class="col-sm-8" data-resource-license="{{ $resourceMetadata['license'] === null ? 'unknown' : 'recorded' }}">{{ $resourceMetadata['license'] ?? __('resource_ui.metadata_unknown') }}</dd>
+                @if($resource->type === 'tools')
+                    @foreach(['tool_version','tool_compatibility'] as $field)
+                        <dt class="col-sm-4">{{ __('resource_ui.'.$field) }}</dt>
+                        <dd class="col-sm-8" data-resource-{{ str_replace('_','-',$field) }}="{{ $resourceMetadata[$field] === null ? 'unknown' : 'recorded' }}">{{ $resourceMetadata[$field] ?? __('resource_ui.metadata_unknown') }}</dd>
+                    @endforeach
+                @endif
             </dl>
             <div class="rm-editorial-prose">{!! \App\Helpers\InlineBoxHelper::markdownHtml($resource->desc_md, $resource->desc_html) !!}</div>
+            @if($resource->type === 'tools')
+                <p class="small text-muted" data-resource-tool-hint>{{ __('resource_ui.tool_metadata_hint') }}</p>
+            @endif
             <p class="small text-muted" data-resource-rights-hint>{{ __('resource_ui.rights_hint') }}</p>
             <p class="text-muted mt-3">{{ __('app.created_at') }} <time datetime="{{ $resource->created_at }}">{{ \Carbon\Carbon::parse($resource->created_at)->diffForHumans() }}</time> · {{ __('resource_ui.author') }}:
                 @if($resource->userid && $resource->username)

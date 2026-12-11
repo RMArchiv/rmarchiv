@@ -56,7 +56,7 @@ final class ResourceMetadataReview
     private function input(array $input): array
     {
         $rules=[
-            'kind'=>['required','in:maker,creator,license'],
+            'kind'=>['required','in:maker,creator,license,tool_version,tool_compatibility'],
             'maker_id'=>['nullable','integer','min:1','max:4294967295'],
             'label'=>['nullable','string','max:255'],
             'source_label'=>['required','string','max:255'],
@@ -81,6 +81,13 @@ final class ResourceMetadataReview
             'source_label'=>$this->text($data['source_label'],255),
             'source_url'=>$url,'evidence'=>$this->text($data['evidence'],4000,true),
         ];
+    }
+
+    private function scope(int $resource,string $kind,int $code): void
+    {
+        if (in_array($kind,['tool_version','tool_compatibility'],true)) {
+            abort_unless(DB::table('resources')->where('id',$resource)->lockForUpdate()->first(['type'])?->type==='tools',$code);
+        }
     }
 
     private function activeMaker(?int $maker,int $code): void
@@ -115,6 +122,7 @@ final class ResourceMetadataReview
     {
         return $this->transaction($actor,$resource,function (int $id) use ($resource,$input) {
             $data=$this->input($input);
+            $this->scope($resource,$data['kind'],422);
             $this->activeMaker($data['maker_id'],422);
             return $this->insert($id,$resource,$data);
         });
@@ -126,6 +134,7 @@ final class ResourceMetadataReview
             $row=$this->current($resource,$claim,$revision);
             abort_unless($row->status==='pending',409);
             abort_unless($row->recorded_by!==null && (int)$row->recorded_by!==$id,403);
+            if ($accept) $this->scope($resource,$row->kind,409);
             if ($accept && $row->kind==='maker') {
                 abort_unless($row->maker_id!==null,409);
                 $this->activeMaker((int)$row->maker_id,409);
@@ -142,6 +151,7 @@ final class ResourceMetadataReview
                 && $row->reviewed_at<=now()->toDateTimeString(),409);
             abort_unless($row->recorded_by!==null && $row->reviewed_by!==null
                 && (int)$row->recorded_by!==(int)$row->reviewed_by && (int)$row->recorded_by!==$id,403);
+            $this->scope($resource,$row->kind,409);
             if ($row->kind==='maker') {
                 abort_unless($row->maker_id!==null,409);
                 $this->activeMaker((int)$row->maker_id,409);
@@ -175,6 +185,7 @@ final class ResourceMetadataReview
             $row=$this->current($resource,$claim,$revision);
             $data=$this->input($input);
             abort_unless($data['kind']===$row->kind,422);
+            $this->scope($resource,$data['kind'],422);
             $this->activeMaker($data['maker_id'],422);
             // Withdraw questionable public data immediately; corrected values start private.
             $this->withdrawRow($row,$id,$this->text($reason,500));

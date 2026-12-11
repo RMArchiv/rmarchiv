@@ -75,4 +75,7 @@ return [
     'charset_invalid' => 'The grid does not match the available preview.',
     'charset_reduced' => 'Reduced motion: advance frames manually.',
     'charset_nojs' => 'Without JavaScript the static preview remains available.',
+    'tool_version' => 'Tool version',
+    'tool_compatibility' => 'Documented compatibility',
+    'tool_metadata_hint' => 'These claims are reviewed separately. They do not certify successful execution or compatibility of a particular version. Consult the original notes.',
 ];

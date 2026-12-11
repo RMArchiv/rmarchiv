@@ -75,4 +75,7 @@ return [
     'charset_invalid' => 'La cuadrícula no coincide con la vista previa disponible.',
     'charset_reduced' => 'Movimiento reducido: avanza los fotogramas manualmente.',
     'charset_nojs' => 'Sin JavaScript sigue disponible la vista previa estática.',
+    'tool_version' => 'Versión de la herramienta',
+    'tool_compatibility' => 'Compatibilidad documentada',
+    'tool_metadata_hint' => 'Estas afirmaciones se revisan por separado. No certifican la ejecución correcta ni la compatibilidad de una versión concreta. Consulta las notas originales.',
 ];

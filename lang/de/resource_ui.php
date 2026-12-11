@@ -75,4 +75,7 @@ return [
     'charset_invalid' => 'Das Raster passt nicht zur verfügbaren Vorschau.',
     'charset_reduced' => 'Reduzierte Bewegung: Einzelbilder manuell weiterschalten.',
     'charset_nojs' => 'Ohne JavaScript bleibt die statische Vorschau verfügbar.',
+    'tool_version' => 'Tool-Version',
+    'tool_compatibility' => 'Dokumentierte Kompatibilität',
+    'tool_metadata_hint' => 'Diese Angaben werden getrennt geprüft. Sie bestätigen weder eine erfolgreiche Ausführung noch die Kompatibilität einer bestimmten Version. Beachte die Originalhinweise.',
 ];

@@ -119,6 +119,70 @@ final class ResourceMetadataReviewTest extends TestCase
         $this->assertDatabaseCount('resource_metadata_claims',4);
     }
 
+    public function test_tool_claims_are_scoped_reviewed_and_independently_revocable(): void
+    {
+        $owner=ArchiveFixtures::account('tool-claims-owner','owner');
+        $admin=ArchiveFixtures::account('tool-claims-admin','admin');
+        $tool=$this->resource($owner->id);
+        $other=$this->resource($owner->id);
+        DB::table('resources')->where('id',$tool)->update(['type'=>'tools','cat'=>'fixture','title'=>'Unverified tool v9']);
+        $service=app(ResourceMetadataReview::class);
+        $projection=app(ResourceMetadataProjection::class);
+        $url='/resources/tools/fixture/'.$tool;
+        $version=$this->input(['kind'=>'tool_version','label'=>'1.2 <img src=x onerror=alert(1)>']);
+        $compat=$this->input(['kind'=>'tool_compatibility','label'=>'Documented Windows fixture']);
+        $this->get($url)->assertOk()->assertSee('data-resource-tool-version="unknown"',false)
+            ->assertSee('data-resource-tool-compatibility="unknown"',false);
+        config(['resource_metadata.write_enabled'=>true,'resource_metadata.read_enabled'=>true]);
+        foreach([$version,$compat] as $input)
+            $this->denied(422,fn()=>$service->submit($owner,$other,$input));
+        $v=$service->submit($owner,$tool,$version);
+        $c=$service->submit($owner,$tool,$compat);
+        $this->assertSame(ResourceMetadataProjection::unknown(),$projection->forIds([$tool])[$tool]);
+        $this->denied(403,fn()=>$service->review($owner,$tool,$v,1,true));
+        DB::table('resources')->where('id',$tool)->update(['type'=>'gfx']);
+        $this->denied(409,fn()=>$service->review($admin,$tool,$v,1,true));
+        DB::table('resources')->where('id',$tool)->update(['type'=>'tools']);
+        $service->review($admin,$tool,$v,1,true);
+        $service->review($admin,$tool,$c,1,true);
+        $this->assertNull($projection->forIds([$tool])[$tool]['tool_version']);
+        DB::table('resources')->where('id',$tool)->update(['type'=>'gfx']);
+        $this->denied(409,fn()=>$service->publish($admin,$tool,$v,2));
+        DB::table('resources')->where('id',$tool)->update(['type'=>'tools']);
+        $service->publish($admin,$tool,$v,2);
+        $service->publish($admin,$tool,$c,2);
+        $this->get($url)->assertOk()
+            ->assertSee('data-resource-tool-version="recorded"',false)
+            ->assertSee('data-resource-tool-compatibility="recorded"',false)
+            ->assertSee('1.2 &lt;img src=x onerror=alert(1)&gt;',false)
+            ->assertDontSee('<img src=x onerror=alert(1)>',false)
+            ->assertSee('Documented Windows fixture')->assertDontSee('PRIVATE_REVIEW_EVIDENCE');
+        $conflict=$service->submit($owner,$tool,$this->input(['kind'=>'tool_version','label'=>'2.0']));
+        $service->review($admin,$tool,$conflict,1,true);
+        $this->denied(409,fn()=>$service->publish($admin,$tool,$conflict,2));
+        // Even a directly inserted conflicting historical claim cannot be projected as a fact.
+        DB::table('resource_metadata_claims')->where('id',$conflict)->update(['published_at'=>now()]);
+        $this->assertNull($projection->forIds([$tool])[$tool]['tool_version']);
+        $this->assertSame('Documented Windows fixture',$projection->forIds([$tool])[$tool]['tool_compatibility']);
+        $service->withdraw($admin,$tool,$conflict,2,'Conflicting evidence');
+        DB::table('resources')->where('id',$tool)->update(['type'=>'gfx']);
+        $this->assertSame(ResourceMetadataProjection::unknown(),$projection->forIds([$tool])[$tool]);
+        $this->get('/resources/gfx/fixture/'.$tool)->assertOk()->assertDontSee('data-resource-tool-version',false)
+            ->assertDontSee('Documented Windows fixture');
+        $this->denied(422,fn()=>$service->correct($owner,$tool,$v,3,$version,'Correction'));
+        DB::table('resources')->where('id',$tool)->update(['type'=>'tools']);
+        $replacement=$service->correct($owner,$tool,$v,3,$this->input(['kind'=>'tool_version','label'=>'1.3']),'Corrected version');
+        $this->assertNull($projection->forIds([$tool])[$tool]['tool_version']);
+        $service->review($admin,$tool,$replacement,1,true);
+        $service->publish($admin,$tool,$replacement,2);
+        $this->assertSame('1.3',$projection->forIds([$tool])[$tool]['tool_version']);
+        $service->withdraw($admin,$tool,$c,3,'Compatibility disputed');
+        $this->get($url)->assertOk()->assertSee('data-resource-tool-version="recorded"',false)
+            ->assertSee('data-resource-tool-compatibility="unknown"',false)->assertDontSee('Documented Windows fixture');
+        config(['resource_metadata.read_enabled'=>false]);
+        $this->get($url)->assertOk()->assertSee('data-resource-tool-version="unknown"',false);
+    }
+
     public function test_validation_and_maker_rechecks(): void
     {
         config(['resource_metadata.write_enabled'=>true,'resource_metadata.read_enabled'=>true]);
