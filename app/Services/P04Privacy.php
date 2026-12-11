@@ -176,6 +176,13 @@ final class P04Privacy
         foreach (\App\Support\BoardUnread::records($actor) as $record) yield $record;
         foreach (\App\Support\BoardReactions::records($actor) as $record) yield $record;
         foreach (\App\Support\BoardSubscriptions::records($actor) as $record) yield $record;
+        // Additive migration may still be pending. Privacy scope is independent of the feature flag.
+        if (DB::connection()->getSchemaBuilder()->hasTable('user_resource_favorites')) {
+            foreach (DB::table('user_resource_favorites')->where('user_id',$actor->id)
+                ->select('id','resource_id','created_at')->lazyById(100) as $row) {
+                yield ['kind'=>'resource_favorite','resource_id'=>(int)$row->resource_id,'created_at'=>$row->created_at];
+            }
+        }
         foreach (app(PersonalLibrary::class)->export($actor,$grant) as $record) yield ['kind'=>'library']+$record;
         foreach ($this->lists($actor)->select('id','is_public','created_at','updated_at')
             ->selectRaw('CAST(title AS BINARY) AS title, CAST(desc_md AS BINARY) AS description, CAST(desc_html AS BINARY) AS description_html')
@@ -288,6 +295,9 @@ final class P04Privacy
             DB::table('play_sessions')->where('user_id',$fresh->id)->delete();
             DB::table('user_manual_playtimes')->where('user_id',$fresh->id)->delete();
             DB::table('user_game_states')->where('user_id',$fresh->id)->delete();
+            if (DB::connection()->getSchemaBuilder()->hasTable('user_resource_favorites')) {
+                DB::table('user_resource_favorites')->where('user_id',$fresh->id)->delete();
+            }
             DB::table('games_savegames')->where('user_id',$fresh->id)->delete();
             $this->revisions($fresh)->delete();
             $this->media($fresh)->update(['list_id'=>null,'bound_at'=>now(),'updated_at'=>now()]);

@@ -80,7 +80,7 @@ final class DatabaseJournalFixture
     {
         $rows=[];
         foreach (['users','user_settings','user_game_states','games_savegames','user_lists','user_list_items',
-            'revisions','content_attachments','user_manual_playtimes','play_sessions'] as $table) {
+            'revisions','content_attachments','user_manual_playtimes','play_sessions','user_resource_favorites'] as $table) {
             $data=DB::table($table)->where($table==='users'?'id':'user_id',$id)
                 ->orderBy($table==='content_attachments'?'filename':'id')->get()->map(fn($row)=>(array)$row)->all();
             if ($table==='play_sessions') {
@@ -110,6 +110,11 @@ final class DatabaseJournalFixture
         $erased=User::findOrFail($ids['erased']);
         self::check(app(PlaytimePrivacy::class)->erase($erased,0)===1);
         $game=ArchiveFixtures::game(User::findOrFail($ids['catalog']));
+        $resource=DB::table('resources')->insertGetId([
+            'type'=>'gfx','cat'=>'tiles','user_id'=>$ids['catalog'],'title'=>'Synthetic restore favorite',
+            'desc_md'=>'','desc_html'=>'','content_type'=>'url',
+            'content_path'=>'https://example.invalid/fixture','created_at'=>now(),'updated_at'=>now(),
+        ]);
         DB::table('users')->where('id',$ids['catalog'])->update(['banned_at'=>now()]);
         DB::table('user_settings')->where('user_id',$ids['catalog'])->update(['is_banned'=>1]);
         $files=[];
@@ -122,6 +127,8 @@ final class DatabaseJournalFixture
                 \App\Support\BoardUnread::markPage($actor->id,$forum['thread'],[$forum['posts'][$i]]);
                 DB::table('board_post_reactions')->insert(['user_id'=>$actor->id,'post_id'=>$forum['posts'][$i],'created_at'=>now()]);
                 DB::table('board_thread_subscriptions')->insert(['user_id'=>$actor->id,'thread_id'=>$forum['thread'],'created_at'=>now()]);
+                // Synthetic data on the fenced restore target only, with the feature disabled.
+                DB::table('user_resource_favorites')->insert(['user_id'=>$actor->id,'resource_id'=>$resource,'created_at'=>now()]);
                 app(PersonalLibrary::class)->save($actor,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'synthetic-'.$role]);
                 $list=app(CollectionMetadata::class)->create($actor,['title'=>'synthetic-'.$role,'desc'=>'Fixture','visibility'=>'private']);
                 $name=sprintf('00000000-0000-4000-8000-%012d.png',732+$i);
@@ -153,7 +160,7 @@ final class DatabaseJournalFixture
         foreach (['erased','deleted'] as $role) {
             $id=$f['ids'][$role];
             foreach (['user_game_states','games_savegames','user_lists','user_list_items','content_attachments',
-                'play_sessions','user_manual_playtimes'] as $table) {
+                'play_sessions','user_manual_playtimes','user_resource_favorites'] as $table) {
                 self::check(!DB::table($table)->where('user_id',$id)->exists());
             }
             self::check(!Storage::disk(ContentAttachments::DISK)->exists('images/'.$f['files'][$role]));
@@ -166,6 +173,7 @@ final class DatabaseJournalFixture
         self::check(DB::table('users')->where('id',$f['ids']['erased'])->exists()
             &&!DB::table('users')->where('id',$f['ids']['deleted'])->exists()
             &&DB::table('play_session_credits')->count()===1
+            &&DB::table('user_resource_favorites')->where('user_id',$f['ids']['preserved'])->count()===1
             &&self::ownerDigest($f['ids']['preserved'],$f['files']['preserved'])===$f['preserved']
             &&(string)DB::table('users')->where('id',$f['ids']['catalog'])->value('banned_at')===$f['catalog_ban']);
     }
@@ -181,6 +189,7 @@ final class DatabaseJournalFixture
         // The narrow erasure must leave P04 data untouched.
         self::check(DB::table('games_savegames')->where('user_id',$erased->id)->exists()
             &&DB::table('user_game_states')->where('user_id',$erased->id)->exists()
+            &&DB::table('user_resource_favorites')->where('user_id',$erased->id)->exists()
             &&Storage::disk(ContentAttachments::DISK)->exists('images/'.$f['files']['erased']));
         self::check(app(P04Privacy::class)->erase($erased,2)===3);
         app(IsolatedAccountErasure::class)->eraseForJournalFixture(User::findOrFail($f['ids']['deleted']),0,$context);

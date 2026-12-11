@@ -78,6 +78,13 @@ final class ResourceFavoritesTest extends TestCase
         $this->denied(404,fn()=>$f->add($a,$shared));
         $this->denied(404,fn()=>$f->overview($a));
         $this->assertCount(26,iterator_to_array($f->export($a)));
+        $privacy=app(\App\Services\P04Privacy::class);
+        $records=fn($actor)=>collect(iterator_to_array($privacy->records($actor)))
+            ->where('kind','resource_favorite')->values()->all();
+        $owned=$records($a);
+        $this->assertSame(array_slice($ids,1),array_column($owned,'resource_id'));
+        $this->assertSame(['kind','resource_id','created_at'],array_keys($owned[0]));
+        $this->assertSame([$shared,$onlyB],array_column($records($b),'resource_id'));
         $f->clear($a);
         $f->clear($a);
         $this->assertSame([],iterator_to_array($f->export($a)));
