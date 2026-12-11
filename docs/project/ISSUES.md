@@ -918,5 +918,6 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 | P07-03 | [#845](https://github.com/RMArchiv/rmarchiv/issues/845) | [#837](https://github.com/RMArchiv/rmarchiv/issues/837) | Autorisierter DEV-Ingress-/Log-Audit |
 | P07-03 | [#846](https://github.com/RMArchiv/rmarchiv/issues/846) | [#430](https://github.com/RMArchiv/rmarchiv/issues/430) | Explizite Audio-Preview-Response-Header |
 | P07-03 | [#847](https://github.com/RMArchiv/rmarchiv/issues/847) | [#837](https://github.com/RMArchiv/rmarchiv/issues/837) | Tatsächliche DEV-Ingress-Baseline und isoliertes QA-Clone-Gate |
+| P07-03 | [#848](https://github.com/RMArchiv/rmarchiv/issues/848) | [#430](https://github.com/RMArchiv/rmarchiv/issues/430) | Regression für Legacy-Detail-URLs und weiterhin erlaubte Ressourcendownloads über alle lokalen Inhaltstypen |
 
-Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten. Die geschlossenen Teilaufgaben #837–#840 und #843–#844 sind keine Freigabe für die offenen Live-/Owner-Gates. #818/#842, #820/#827, #841, #845–#847 bleiben getrennte Abnahmen. Parent #430 bleibt offen.
+Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten. #818, #820, #827, #841, #842 und #846 sind nach dokumentierter ADR-0007-Abnahme und grüner CI geschlossen. #845 und #847 bleiben getrennte offene Ingress-Abnahmen. #848 ist die laufende Legacy-URL-/Download-Regression. Parent #430 bleibt offen.

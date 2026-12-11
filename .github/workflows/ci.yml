@@ -245,6 +245,7 @@ jobs:
       - run: node --check scripts/dev-resource-listing-browser.cjs
       - run: node --check scripts/dev-resource-filter-browser.cjs
       - run: node --check scripts/dev-resource-preview-browser.cjs
+      - run: node --check scripts/dev-resource-legacy-download-browser.cjs
       - run: node --check scripts/dev-resource-audio-browser.cjs
       - run: node --check scripts/dev-resource-source-browser.cjs
       - run: node --check scripts/dev-resource-media-fixtures-browser.cjs
