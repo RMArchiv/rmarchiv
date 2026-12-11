@@ -778,6 +778,25 @@ jobs:
             node "$RUNNER_TEMP/rm-browser/ci-resource-collections-browser.cjs" "$RUNNER_TEMP/rm-resource-collections.json"
             php scripts/ci-resource-collections-fixture.php verify
           )
+          # Positive metadata filters are exercised only in a separate disposable loopback phase.
+          (
+            export APP_URL=http://127.0.0.1:8003 SESSION_SECURE_COOKIE=false SESSION_DOMAIN=null
+            export RMARCHIV_RESOURCE_LIBRARY_BROWSER_ENABLED=false RMARCHIV_RESOURCE_COLLECTIONS_BROWSER_ENABLED=false
+            export RMARCHIV_RESOURCE_METADATA_READ_ENABLED=true RMARCHIV_RESOURCE_METADATA_WRITE_ENABLED=false
+            php -l scripts/ci-resource-metadata-fixture.php
+            node --check scripts/ci-resource-metadata-browser.cjs
+            cp scripts/ci-resource-metadata-browser.cjs "$RUNNER_TEMP/rm-browser/"
+            php scripts/ci-resource-metadata-fixture.php setup
+            php -S 127.0.0.1:8003 -t public server.php >"$RUNNER_TEMP/resource-metadata-web.log" 2>&1 &
+            metadata_pid=$!
+            trap 'kill "$metadata_pid" 2>/dev/null || true' EXIT
+            for i in {1..20}; do
+              if curl -fsS --noproxy '*' http://127.0.0.1:8003/login -o /dev/null; then break; fi
+              sleep 1
+            done
+            node "$RUNNER_TEMP/rm-browser/ci-resource-metadata-browser.cjs" "$RUNNER_TEMP/rm-resource-metadata.json"
+            php scripts/ci-resource-metadata-fixture.php verify
+          )
           # The disposable runner database is discarded after this final probe.
       - name: Composer security audit
         if: always()
