@@ -66,6 +66,53 @@ final class LibraryHttpTest extends TestCase
         $this->assertDatabaseHas('games',['id'=>$game]);
     }
 
+    public function test_overview_sort_is_deterministic_and_preserves_filters_and_pagination(): void
+    {
+        config(['library.enabled'=>true]);
+        $owner=ArchiveFixtures::account('library-sort-owner');
+        $baseId=ArchiveFixtures::game($owner)['game'];
+        $base=(array)DB::table('games')->where('id',$baseId)->first();
+        unset($base['id']);
+        $ids=[];
+        for($i=0;$i<21;$i++){
+            $id=$i===0?$baseId:DB::table('games')->insertGetId(array_replace($base,[
+                'title'=>'Library sort fixture '.str_pad((string)$i,2,'0',STR_PAD_LEFT),
+                'subtitle'=>'Deterministic private library sort',
+            ]));
+            if($i===0) DB::table('games')->where('id',$id)->update([
+                'title'=>'Library sort fixture 00','subtitle'=>'Deterministic private library sort',
+            ]);
+            $ids[]=$id;
+            app(PersonalLibrary::class)->save($owner,$id,[
+                'status'=>'playing','favorite'=>true,'note'=>null,
+            ]);
+            $stamp=$i<3?'2026-03-03 12:00:00':($i<8?'2026-02-02 12:00:00':'2026-01-01 12:00:00');
+            DB::table('user_game_states')->where('user_id',$owner->id)->where('game_id',$id)
+                ->update(['updated_at'=>$stamp]);
+        }
+
+        $filters='status=playing&favorite=1&q='.urlencode('Library sort fixture');
+        $recent=$this->actingAs($owner)->get('/library?'.$filters)->assertOk()
+            ->assertViewHas('entries',fn($p)=>$p->total()===21&&$p->count()===20);
+        $recentIds=$recent->viewData('entries')->getCollection()->pluck('game_id')->all();
+        $expectedRecent=array_merge(array_slice($ids,0,3),array_slice($ids,3,5),array_slice($ids,8));
+        $this->assertSame(array_slice($expectedRecent,0,20),$recentIds);
+
+        $oldest=$this->get('/library?'.$filters.'&sort=oldest')->assertOk()
+            ->assertViewHas('entries',fn($p)=>$p->total()===21&&$p->count()===20);
+        $expectedOldest=array_merge(array_slice($ids,8),array_slice($ids,3,5),array_slice($ids,0,3));
+        $this->assertSame(array_slice($expectedOldest,0,20),
+            $oldest->viewData('entries')->getCollection()->pluck('game_id')->all());
+        $pageTwo=$this->get('/library?'.$filters.'&sort=oldest&page=2')->assertOk()
+            ->assertViewHas('entries',fn($p)=>$p->total()===21&&$p->count()===1);
+        $this->assertSame([$expectedOldest[20]],$pageTwo->viewData('entries')->getCollection()->pluck('game_id')->all());
+        $this->assertStringContainsString('status=playing',$pageTwo->viewData('entries')->url(1));
+        $this->assertStringContainsString('favorite=1',$pageTwo->viewData('entries')->url(1));
+        $this->assertStringContainsString('sort=oldest',$pageTwo->viewData('entries')->url(1));
+        $this->getJson('/library?'.$filters.'&sort=unknown')->assertUnprocessable();
+        $this->assertDatabaseCount('user_game_states',21);
+    }
+
     public function test_mutations_require_real_csrf_and_explicit_confirmation(): void
     {
         config(['library.enabled'=>true]);
