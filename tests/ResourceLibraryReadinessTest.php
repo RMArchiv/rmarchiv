@@ -10,6 +10,7 @@ use App\Services\ResourceFavorites;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\ArchiveFixtures;
 
 final class ResourceLibraryReadinessTest extends TestCase
@@ -78,6 +79,55 @@ final class ResourceLibraryReadinessTest extends TestCase
         $this->assertFalse($off['collections']['empty']);
         $this->assertSame($report['catalog'],$off['catalog']);
         $this->assertSame($stored,$snapshot());
+    }
+
+    public function test_opt_in_file_metadata_check_counts_actual_files_without_opening_or_modifying_them(): void
+    {
+        $owner=ArchiveFixtures::account('readiness-files');
+        $disk=Storage::disk('local');
+        $prefix=self::MARKER;
+        $disk->put('resources/'.$prefix.'.png','synthetic bytes, not a valid image');
+        $disk->put('resources/empty.png','');
+        $disk->put('games/outside.png','synthetic outside bytes');
+        $disk->makeDirectory('resources/directory.png');
+        symlink($disk->path('games/outside.png'),$disk->path('resources/link.png'));
+        $baseline=$this->report();
+        $this->assertArrayNotHasKey('local_file_metadata',$baseline);
+        foreach ([
+            ['image','resources/'.$prefix.'.png'],
+            ['image','resources/empty.png'],
+            ['image','resources/missing.png'],
+            ['image','resources/link.png'],
+            ['image','resources/directory.png'],
+            ['image','games/outside.png'],
+            ['url','https://example.invalid/'.$prefix],
+        ] as [$kind,$path]) {
+            DB::table('resources')->insert([
+                'type'=>'gfx','cat'=>'tiles','user_id'=>$owner->id,'title'=>$prefix,
+                'desc_md'=>'','desc_html'=>'','content_type'=>$kind,'content_path'=>$path,
+                'created_at'=>now(),'updated_at'=>now(),
+            ]);
+        }
+        $rows=DB::table('resources')->orderBy('id')->get()->toJson();
+        $default=$this->report();
+        $this->assertArrayNotHasKey('local_file_metadata',$default);
+        $this->assertSame(0,Artisan::call(self::COMMAND,['--check-local-files'=>true]));
+        $output=Artisan::output();
+        foreach ([$prefix,'example.invalid','missing.png','link.png','outside.png','synthetic bytes'] as $private) {
+            $this->assertStringNotContainsString($private,$output);
+        }
+        $report=json_decode($output,true,8,JSON_THROW_ON_ERROR);
+        $this->assertSame($default['catalog'],$report['catalog']);
+        $this->assertSame(['readable_nonempty'=>1,'empty'=>1,'unresolved'=>3,'unreadable'=>0,'checked'=>5],
+            $report['local_file_metadata']);
+        $this->assertFalse($report['file_bytes_checked']);
+        $this->assertFalse($report['release_authorized']);
+        $this->assertTrue($report['rights_review_required']);
+        $this->assertSame($rows,DB::table('resources')->orderBy('id')->get()->toJson());
+        $this->assertSame('synthetic bytes, not a valid image',$disk->get('resources/'.$prefix.'.png'));
+        $this->assertSame('',$disk->get('resources/empty.png'));
+        $this->assertSame('synthetic outside bytes',$disk->get('games/outside.png'));
+        $this->assertTrue(is_link($disk->path('resources/link.png')));
     }
 
     public function test_schema_mismatch_and_unsupported_context_fail_without_partial_report(): void

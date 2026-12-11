@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Services\ArchiveDownload;
 use App\Services\HistoricalMediaBindings;
 use App\Services\ResourceCollectionSchema;
 use App\Services\ResourceCollections;
@@ -16,11 +17,12 @@ use App\Support\ResourceFavoriteVisibility;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /** Bounded, aggregate-only inventory. Never grants rights or enables a feature. */
 final class AuditResourceLibraryReadiness extends Command
 {
-    protected $signature='qa:resource-library-readiness';
+    protected $signature='qa:resource-library-readiness {--check-local-files : Check canonical local file metadata without opening content}';
     protected $description='Read-only resource library inventory, no activation or rights approval';
     private const MAX_ROWS=100000;
 
@@ -40,6 +42,20 @@ final class AuditResourceLibraryReadiness extends Command
             return true;
         }
         return app()->environment('dev','development','local') && config('app.url')==='https://dev.rmarchiv.de';
+    }
+
+    private function localAvailability(?string $relative): string
+    {
+        try {
+            $path=app(ArchiveDownload::class)->path($relative,'resources');
+        } catch (HttpExceptionInterface $error) {
+            if ($error->getStatusCode()!==404) throw $error;
+            return 'unresolved';
+        }
+        clearstatcache(true,$path);
+        $size=@filesize($path);
+        if (!is_int($size) || !is_readable($path)) return 'unreadable';
+        return $size>0?'readable_nonempty':'empty';
     }
 
     public function handle(): int
@@ -71,6 +87,8 @@ final class AuditResourceLibraryReadiness extends Command
             $counts=['total'=>0,'linkable'=>0,'unaddressable'=>0,'external_http'=>0,
                 'external_invalid'=>0,'local_canonical_path'=>0,'local_invalid_path'=>0,
                 'unknown_content_type'=>0];
+            $checkFiles=(bool)$this->option('check-local-files');
+            $files=['readable_nonempty'=>0,'empty'=>0,'unresolved'=>0,'unreadable'=>0];
             foreach ($db->table('resources')->select('id','type','cat','content_type','content_path')
                 ->lazyById(250) as $row) {
                 if (++$counts['total']>self::MAX_ROWS) throw new RuntimeException('Inventory budget exceeded.');
@@ -80,13 +98,19 @@ final class AuditResourceLibraryReadiness extends Command
                         && in_array(strtolower(parse_url($row->content_path,PHP_URL_SCHEME)??''),['http','https'],true);
                     $counts[$valid?'external_http':'external_invalid']++;
                 } elseif (in_array($row->content_type,['image','imagefile','audio','video','archive'],true)) {
-                    $counts[ResourceRasterPreview::filename($row->content_path)!==null?'local_canonical_path':'local_invalid_path']++;
+                    $canonical=ResourceRasterPreview::filename($row->content_path)!==null;
+                    $counts[$canonical?'local_canonical_path':'local_invalid_path']++;
+                    if ($checkFiles && $canonical) $files[$this->localAvailability($row->content_path)]++;
                 } else {
                     $counts['unknown_content_type']++;
                 }
             }
             $report['catalog']=$counts;
-            // Do not confuse catalog addressability with a rights, file or backup audit.
+            if ($checkFiles) {
+                $report['local_file_metadata']=$files;
+                $report['local_file_metadata']['checked']=array_sum($files);
+            }
+            // File metadata is not content integrity, a preview, or a rights audit.
             $report['file_bytes_checked']=false;
             $this->line(json_encode($report,JSON_THROW_ON_ERROR));
             return self::SUCCESS;
