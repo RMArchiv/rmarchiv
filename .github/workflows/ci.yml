@@ -239,6 +239,7 @@ jobs:
       - run: node --check scripts/dev-legacy-player-hint-browser.cjs
       - run: node --check scripts/dev-archive-download-headers.cjs
       - run: node --check scripts/dev-game-contributions-browser.cjs
+      - run: node --check scripts/qa-game-credit-fallback-browser.cjs
       - run: node --check scripts/dev-share-raster-browser.cjs
       - run: node --check scripts/dev-history-projection-browser.cjs
       - run: node --check scripts/dev-discovery-guest-regression.cjs

@@ -120,6 +120,39 @@ final class GameContextTest extends TestCase
         $this->assertSame($credits,DB::table('user_credits')->where('game_id',$game)->orderBy('id')->get()->toJson());
     }
 
+    public function test_orphaned_credits_render_both_localized_fallbacks_without_leaking_ids(): void
+    {
+        $owner = ArchiveFixtures::account('credit-fallback-owner');
+        $entry = ArchiveFixtures::game($owner);
+        DB::table('user_credits')->insert([
+            ['game_id' => $entry['game'], 'user_id' => 2147483000, 'credit_type_id' => 1,
+                'created_at' => now(), 'updated_at' => now()],
+            ['game_id' => $entry['game'], 'user_id' => $owner->id, 'credit_type_id' => 2147483000,
+                'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $previousLanguage = $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? null;
+        try {
+            foreach (['de', 'en', 'es'] as $locale) {
+                $_SERVER['HTTP_ACCEPT_LANGUAGE'] = $locale;
+                $response = $this->get('/games/'.$entry['game'])->assertOk()
+                ->assertSee(__('game_context.contributor_unknown'))
+                ->assertSee(__('game_context.credit_type_unknown'))
+                ->assertDontSee('2147483000');
+            $dom = new \DOMDocument();
+            @$dom->loadHTML($response->getContent());
+            $xpath = new \DOMXPath($dom);
+            $this->assertSame(2, $xpath->query('//*[@data-context-credit]')->length);
+            $this->assertSame(0, $xpath->query('//*[@data-context-credit][.//span[@data-context-credit-unknown]]//a|//*[@data-context-credit][.//span[@data-context-credit-unknown]]//img')->length);
+            $this->assertSame(1, $xpath->query('//*[@data-context-credit][.//span[@data-context-credit-unknown]]')->length);
+                $this->assertSame(1, $xpath->query('//*[@data-context-credit]//a')->length);
+            }
+        } finally {
+            if ($previousLanguage === null) unset($_SERVER['HTTP_ACCEPT_LANGUAGE']);
+            else $_SERVER['HTTP_ACCEPT_LANGUAGE'] = $previousLanguage;
+        }
+    }
+
     public function test_empty_and_legacy_history_have_safe_fallbacks(): void
     {
         $owner=ArchiveFixtures::account('context-empty-owner');
