@@ -15,6 +15,10 @@
     <x-common.page-heading :title="$resource->title" :eyebrow="__('app.resources_overview')" icon="fa-folder-open">
         <x-slot:actions>
             <a class="btn btn-secondary" href="#resource-comments">{{ __('app.comments') }} ({{ $resource->commentcount }})</a>
+            @if($favoriteState ?? null)
+                @include('resources._partials.favorite-form',['favoriteId'=>$resource->id,'favoriteTitle'=>$resource->title,'favoriteSelected'=>$favoriteState['selected'],'favoriteGeneration'=>$favoriteState['generation']])
+                <a class="btn btn-secondary" data-resource-favorites-link href="{{ route('resource-favorites.index') }}">{{ __('resource_favorites.title') }}</a>
+            @endif
         </x-slot:actions>
         {{ Breadcrumbs::render('ressource', $resource) }}
     </x-common.page-heading>

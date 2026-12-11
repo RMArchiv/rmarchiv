@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Services\PlaytimeGeneration;
 use App\Services\ResourceFavorites;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 final class ResourceFavoriteController extends Controller
 {
@@ -21,6 +22,12 @@ final class ResourceFavoriteController extends Controller
         // older generation is rejected while holding the common actor lock.
         $generation=$generations->current($actor);
         $rows=$favorites->overview($actor,(int)$page);
+        if (!$request->expectsJson() && $request->acceptsHtml()) {
+            // Bounded public metadata projection for this owner's page only.
+            $resources=DB::table('resources')->whereIn('id',$rows->getCollection()->pluck('resource_id'))
+                ->get(['id','type','cat','title'])->keyBy('id');
+            return response()->view('resources.favorites',compact('rows','resources','generation'));
+        }
         return response()->json([
             'generation'=>(string)$generation,
             'page'=>$rows->currentPage(),'total'=>$rows->total(),'per_page'=>$rows->perPage(),
@@ -42,6 +49,9 @@ final class ResourceFavoriteController extends Controller
             && (string)(int)$generation===$generation,422);
         if ($value==='1') $favorites->add($request->user(),(int)$resource,(int)$generation);
         else $favorites->remove($request->user(),(int)$resource,(int)$generation);
+        if (!$request->expectsJson() && $request->acceptsHtml()) {
+            return redirect()->route('resource-favorites.index',[],303)->with('resource_favorite_saved',true);
+        }
         return response()->json(['resource_id'=>(int)$resource,'favorite'=>$value==='1']);
     }
 }

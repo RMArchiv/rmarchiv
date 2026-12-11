@@ -706,6 +706,25 @@ jobs:
           cp scripts/ci-search-fuzzy-relevance-browser.cjs "$RUNNER_TEMP/rm-browser/"
           php scripts/ci-search-fuzzy-relevance-fixture.php
           node "$RUNNER_TEMP/rm-browser/ci-search-fuzzy-relevance-browser.cjs"
+          # Native resource favorites are a separate final probe. No deployed
+          # configuration or proxy change and no state inherited by earlier tests.
+          (
+            export APP_URL=http://127.0.0.1:8001 SESSION_SECURE_COOKIE=false SESSION_DOMAIN=null
+            export RMARCHIV_RESOURCE_LIBRARY_BROWSER_ENABLED=true
+            php -l scripts/ci-resource-favorites-fixture.php
+            node --check scripts/ci-resource-favorites-browser.cjs
+            cp scripts/ci-resource-favorites-browser.cjs "$RUNNER_TEMP/rm-browser/"
+            php scripts/ci-resource-favorites-fixture.php setup
+            php -S 127.0.0.1:8001 -t public server.php >"$RUNNER_TEMP/resource-favorites-web.log" 2>&1 &
+            favorites_pid=$!
+            trap 'kill "$favorites_pid" 2>/dev/null || true' EXIT
+            for i in {1..20}; do
+              if curl -fsS --noproxy '*' http://127.0.0.1:8001/login -o /dev/null; then break; fi
+              sleep 1
+            done
+            node "$RUNNER_TEMP/rm-browser/ci-resource-favorites-browser.cjs" "$RUNNER_TEMP/rm-resource-favorites.json"
+            php scripts/ci-resource-favorites-fixture.php verify
+          )
           # The disposable runner database is discarded after this final probe.
       - name: Composer security audit
         if: always()

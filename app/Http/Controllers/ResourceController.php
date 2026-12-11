@@ -239,7 +239,14 @@ class ResourceController extends Controller
         $sourcePreview = $sourceRequested && $sourceCandidate
             ? app(\App\Services\ResourceSourcePreview::class)->preview((string) $resource->id) : null;
 
+        $favoriteState=null;
+        $favorites=app(\App\Services\ResourceFavorites::class);
+        if ($favorites->enabled() && ($actor=request()->user()) && !$actor->isBanned()) {
+            $generation=app(\App\Services\PlaytimeGeneration::class)->current($actor);
+            $favoriteState=['generation'=>$generation,'selected'=>$favorites->contains($actor,(int)$resource->id)];
+        }
         $view = view('resources.show', [
+            'favoriteState'=>$favoriteState,
             'resource' => $resource,
             'comments' => $comments,
             'audioRequested' => $audioRequested,
@@ -251,7 +258,7 @@ class ResourceController extends Controller
             'resourceMetadata' => app(\App\Services\ResourceMetadataProjection::class)->forIds([(int)$resource->id])[(int)$resource->id]
                 ?? \App\Services\ResourceMetadataProjection::unknown(),
         ]);
-        return $sourceRequested ? response($view, 200, [
+        return ($sourceRequested || $favoriteState!==null) ? response($view, 200, [
             'Cache-Control'=>'private, no-store', 'Referrer-Policy'=>'no-referrer',
             'X-Content-Type-Options'=>'nosniff',
         ]) : $view;

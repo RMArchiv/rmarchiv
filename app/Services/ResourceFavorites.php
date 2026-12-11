@@ -12,13 +12,23 @@ use Illuminate\Support\Facades\DB;
 /** Private foundation only. Actor comes from trusted authentication context. */
 final class ResourceFavorites
 {
-    private function guard(bool $enabled): void
+    private function isolated(): bool
     {
-        abort_unless(HistoricalMediaBindings::isolatedTest()
+        return HistoricalMediaBindings::isolatedTest()
             && DB::connection()->getDatabaseName()==='rmarchiv_test'
             && DB::connection()->getConfig('username')==='rmarchiv_test'
-            && in_array(DB::connection()->getConfig('host'),['127.0.0.1','rmarchiv-test-db'],true),404);
-        if ($enabled) abort_unless(config('resource_library.enabled')===true,404);
+            && in_array(DB::connection()->getConfig('host'),['127.0.0.1','rmarchiv-test-db'],true);
+    }
+
+    public function enabled(): bool
+    {
+        return config('resource_library.enabled')===true && $this->isolated();
+    }
+
+    private function guard(bool $enabled): void
+    {
+        abort_unless($this->isolated(),404);
+        if ($enabled) abort_unless($this->enabled(),404);
     }
 
     public function requireEnabled(): void
