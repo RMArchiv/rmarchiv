@@ -247,7 +247,7 @@ jobs:
       - run: node --check scripts/dev-resource-source-browser.cjs
       - run: node --check scripts/dev-resource-rights-browser.cjs
       - run: node --check scripts/dev-resource-tileset-browser.cjs
-      - run: node --test tests/js/playtime-client.test.js tests/js/year-share.test.js tests/js/dev-mv-ingress-logs.test.cjs tests/js/forum-quotes.test.js tests/js/forum-permalinks.test.js tests/js/forum-drafts.test.js
+      - run: node --test tests/js/playtime-client.test.js tests/js/year-share.test.js tests/js/dev-mv-ingress-logs.test.cjs tests/js/forum-quotes.test.js tests/js/forum-permalinks.test.js tests/js/forum-drafts.test.js tests/js/charset-preview.test.js
       - run: node --test tests/js/dev-backup-transfer.test.cjs tests/js/dev-staged-upload-probe.test.cjs
       - run: npm run build
       - name: Compile and lint Blade views
@@ -425,6 +425,10 @@ jobs:
           test "$fixture_output" = 'Isolated browser fixture ready'
           npm install --prefix "$RUNNER_TEMP/rm-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/rm-browser/node_modules/.bin/playwright" install chromium --with-deps
+          php -l scripts/resource-charset-browser-fixture.php
+          node --check scripts/resource-charset-browser.cjs
+          APP_URL=http://fixture.invalid php scripts/resource-charset-browser-fixture.php > "$RUNNER_TEMP/resource-charset-fixture.json"
+          NODE_PATH="$RUNNER_TEMP/rm-browser/node_modules" node scripts/resource-charset-browser.cjs "$RUNNER_TEMP/resource-charset-fixture.json"
           node --check scripts/search-composition-browser.cjs
           node --check scripts/dev-search-composition-browser.cjs
           cp scripts/browser-session-ci.cjs scripts/search-composition-browser.cjs "$RUNNER_TEMP/rm-browser/"

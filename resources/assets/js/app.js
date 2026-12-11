@@ -27,3 +27,5 @@ import "./forumQuotes";
 
 import "./forumPermalinks";
 import "./forumDrafts";
+
+import "./charsetPreview";

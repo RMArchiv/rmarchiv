@@ -25,6 +25,8 @@
                 <figure class="mb-3">
                     @if($resource->type === 'gfx' && in_array($resource->cat, ['tiles','chipset','autotiles'], true))
                         @include('resources._partials.tileset-preview')
+                    @elseif($resource->type === 'gfx' && $resource->cat === 'charset')
+                        @include('resources._partials.charset-preview')
                     @else
                         <img data-resource-preview src="{{ route('storage.resource.preview', [$resource->id, 480]) }}" class="img-fluid align-self-start" style="max-height:400px" alt="{{ __('resource_ui.preview_alt', ['title' => $resource->title]) }}" decoding="async" />
                     @endif

@@ -101,6 +101,37 @@ final class ResourceRasterPreviewTest extends TestCase
         $this->assertSame($bytes, $disk->get('resources/tiles.png'));
     }
 
+    public function test_charset_animation_controls_require_public_raster_category_and_explicit_client_start(): void
+    {
+        $owner = ArchiveFixtures::account('asset-charset-preview');
+        $disk = Storage::disk('local');
+        $file = UploadedFile::fake()->image('charset.png', 288, 256);
+        $bytes = file_get_contents($file->getRealPath());
+        $disk->put('resources/charset.png', $bytes);
+        $id = $this->resource($owner->id, 'resources/charset.png');
+        DB::table('resources')->where('id', $id)->update(['cat'=>'charset']);
+        $url = '/resources/gfx/charset/'.$id;
+        $r = $this->get($url)->assertOk()
+            ->assertSee('data-charset-preview', false)->assertSee('data-charset-controls hidden', false)
+            ->assertSee('data-charset-frame hidden', false)->assertSee('data-charset-play disabled', false)
+            ->assertSee('data-charset-next disabled', false)->assertSee('data-charset-pause disabled', false)
+            ->assertSee('value="single3"', false)->assertSee('value="sheet8"', false)->assertSee('value="single4"', false)
+            ->assertSee('/storage/resource-preview/'.$id.'/480')->assertSee('/storage/resources/charset.png')
+            ->assertDontSee('src="http://localhost/storage/resources/charset.png"', false);
+        $dom = new \DOMDocument();
+        @$dom->loadHTML('<?xml encoding="UTF-8">'.$r->getContent());
+        $xp = new \DOMXPath($dom);
+        $this->assertSame(1,$xp->query('//*[@data-charset-preview]//img')->length);
+        $this->assertSame(0,$xp->query('//*[@data-charset-preview]//script')->length);
+        $this->assertSame(0,$xp->query('//*[@data-charset-preview]//*[@autoplay]')->length);
+        $this->get('/storage/resource-preview/'.$id.'/480')->assertOk()->assertHeader('Content-Type','image/png');
+        DB::table('resources')->where('id', $id)->update(['cat'=>'chipset']);
+        $this->get('/resources/gfx/chipset/'.$id)->assertOk()->assertDontSee('data-charset-preview',false);
+        DB::table('resources')->where('id', $id)->update(['cat'=>'charset','content_type'=>'archive']);
+        $this->get($url)->assertOk()->assertDontSee('data-charset-preview',false);
+        $this->assertSame($bytes,$disk->get('resources/charset.png'));
+    }
+
     public function test_supported_raster_formats_preserve_transparency_and_throttle_is_scoped(): void
     {
         $owner=ArchiveFixtures::account('asset-preview-formats');
