@@ -114,6 +114,7 @@
                             @if($canGames)<x-common.nav-link path="/awards/create" :label="__('app.add_award')" />@endif
                             @if($canReports)<x-common.nav-link path="/reported/comments" :label="__('app.reported_comments')" />@endif
                             @if($viewer->hasPermission('admin-games'))<x-common.nav-link path="/logo/admin" :label="__('navigation.manage_logos')" />@endif
+                            @can('manage-genre-taxonomy')<x-common.nav-link path="/admin/genre-taxonomy" :label="__('genre_taxonomy.title')" />@endcan
                         </div>
                     </details></li>
                     @endif

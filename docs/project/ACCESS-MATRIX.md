@@ -291,6 +291,8 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `submit/logo` | `SubmitController@logo_index` | web, auth | auth |
 | POST | `submit/logo` | `SubmitController@logo_add` | web, auth, throttle:30,1,image-upload | auth; bounded decoded raster; title; DB persistence and failure compensation |
 | GET\|HEAD | `submit/logo/success` | `MsgBoxController@submit_logo` | web | public static success view/redirect; no mutation; target validation P01-06 |
+| GET\|HEAD | `admin/genre-taxonomy` | `GenreTaxonomyController@index` | web, auth | non-banned admin-games; private bounded taxonomy overview; no writes |
+| POST | `admin/genre-taxonomy` | `GenreTaxonomyController@store` | web, auth, throttle:30,1,genre-taxonomy | same gate; CSRF; explicit confirmation, schema/revision lock and cycle/depth checks |
 | GET\|HEAD | `tags` | `TaggingController@index` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | POST | `tags/create` | `TaggingController@store` | web, permission:create-games | create-games; allowlisted type and existing target; unpublished news denied; dedup normal requests |
 | POST | `tags/delete/game/{gameid}/{tagid}` | `TaggingController@delete_gametag` | web, permission:create-games | create-games; existing game+tag relation; POST + CSRF; GET/HEAD 405 |

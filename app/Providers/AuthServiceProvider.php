@@ -46,6 +46,9 @@ class AuthServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Gate::define('manage-aliases',
             fn (\App\Models\User $user) => !$user->isBanned() && $user->hasPermission('admin-games'));
 
+        \Illuminate\Support\Facades\Gate::define('manage-genre-taxonomy',
+            fn (\App\Models\User $user) => !$user->isBanned() && $user->hasPermission('admin-games'));
+
         // Keep the public guard alias (web) while separating the underlying
         // remember-me cookie and session key on the development installation.
         \Illuminate\Support\Facades\Auth::extend('isolated-session',

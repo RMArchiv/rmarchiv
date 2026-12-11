@@ -41,6 +41,18 @@ class Tag extends Model
 
     protected $guarded = [];
 
+    protected $casts = ['parent_id' => 'integer'];
+
+    public function parent()
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    public function children()
+    {
+        return $this->hasMany(self::class, 'parent_id');
+    }
+
     public function tag_relations()
     {
         return $this->hasMany('App\Models\TagRelation', 'tag_id', 'id');

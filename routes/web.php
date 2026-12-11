@@ -353,6 +353,8 @@ Route::get('stats', 'StatisticsController@show');
 //Routen für Tags
 Route::post('tags/create', 'TaggingController@store')->middleware('permission:create-games');
 Route::get('tags/game/{id}/{orderby?}/{direction?}', 'TaggingController@showGames');
+Route::get('admin/genre-taxonomy', 'GenreTaxonomyController@index')->middleware('auth')->name('genre-taxonomy.index');
+Route::post('admin/genre-taxonomy', 'GenreTaxonomyController@store')->middleware(['auth','throttle:30,1,genre-taxonomy'])->name('genre-taxonomy.store');
 Route::get('tags', 'TaggingController@index');
 Route::get('tags/{orderby?}/{direction?}', 'TaggingController@index')->name('tags.index.sorted');
 Route::post('tags/delete/game/{gameid}/{tagid}', 'TaggingController@delete_gametag')->middleware('permission:create-games');
