@@ -201,6 +201,10 @@ final class DatabaseErasureJournal
         $context->configureStorage();
         if ($db->transactionLevel()!==0) throw new RuntimeException('Dedicated restore connection required.');
         $this->requireTransactionalScope('account');
+        // Preflight optional favorite storage before applying any journal event.
+        // An older schema may omit both migration and table; an inconsistent
+        // table must not be discovered after a preceding playtime mutation.
+        $hasFavorites=ResourceFavoriteSchema::available($db);
         $older=$this->snapshot();
         $suffix=$this->plan($older,$latest,$sequence,$digest);
         $generations=[];
@@ -211,7 +215,8 @@ final class DatabaseErasureJournal
             $row=$db->table('users')->where('id',$id)->first(['id','created_at']);
             if (!$row) {
                 foreach (['play_sessions','user_manual_playtimes','playtime_generations','playtime_community_consents',
-                    'user_game_states','games_savegames','user_lists','user_list_items','content_attachments'] as $table) {
+                    'user_game_states','games_savegames','user_lists','user_list_items','content_attachments',
+                    ...($hasFavorites?[ResourceFavoriteSchema::TABLE]:[])] as $table) {
                     if ($db->table($table)->where('user_id',$id)->exists()) {
                         throw new RuntimeException('Unresolved orphan restore ownership.');
                     }

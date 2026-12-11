@@ -32,6 +32,8 @@ set_exception_handler(static function (\Throwable $error): void {
 use App\Services\DatabaseErasureJournal;
 use App\Services\DatabaseJournalSnapshot;
 use App\Services\PrivacyDatabaseInventory;
+use App\Services\ResourceFavoriteSchema;
+use Illuminate\Support\Facades\Artisan;
 use App\Support\JournalRestoreContext;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\DatabaseJournalFixture as Fixture;
@@ -76,12 +78,86 @@ function rejected(callable $fn): void
     try {$fn();} catch (RuntimeException $error) {return;}
     throw new RuntimeException('Invalid journal evidence accepted.');
 }
-if ($mode==='prepare') {
+function migrateFavorites(): void
+{
+    Fixture::check(!ResourceFavoriteSchema::available(DB::connection()));
+    Fixture::check(Artisan::call('migrate',['--force'=>true,'--path'=>'database/migrations/'.ResourceFavoriteSchema::MIGRATION.'.php'])===0);
+    Fixture::check(ResourceFavoriteSchema::available(DB::connection()) && !DB::table(ResourceFavoriteSchema::TABLE)->exists());
+}
+function dropEmptyFavorites(): void
+{
+    Fixture::check(ResourceFavoriteSchema::available(DB::connection()) && !DB::table(ResourceFavoriteSchema::TABLE)->exists());
+    DB::connection()->getSchemaBuilder()->drop(ResourceFavoriteSchema::TABLE);
+    Fixture::check(DB::table('migrations')->where('migration',ResourceFavoriteSchema::MIGRATION)->delete()===1);
+    Fixture::check(!ResourceFavoriteSchema::available(DB::connection()));
+}
+if ($mode==='legacy-schema') {
+    Fixture::check(!DB::table('users')->exists() && !is_dir($root));
+    // Deliberately break an EMPTY migrated table, only in disposable CI.
+    Fixture::check(ResourceFavoriteSchema::available(DB::connection()) && !DB::table(ResourceFavoriteSchema::TABLE)->exists());
+    $schema=DB::connection()->getSchemaBuilder();
+    $schema->drop(ResourceFavoriteSchema::TABLE);
+    rejected(fn()=>ResourceFavoriteSchema::available(DB::connection()));
+    $schema->create(ResourceFavoriteSchema::TABLE,function(\Illuminate\Database\Schema\Blueprint $table){
+        $table->engine='MyISAM';
+        $table->id();
+    });
+    Fixture::check(DB::table('information_schema.TABLES')->where('TABLE_SCHEMA',DB::connection()->getDatabaseName())
+        ->where('TABLE_NAME',ResourceFavoriteSchema::TABLE)->value('ENGINE')==='MyISAM');
+    rejected(fn()=>ResourceFavoriteSchema::available(DB::connection()));
+    $schema->drop(ResourceFavoriteSchema::TABLE);
+    Fixture::check(DB::table('migrations')->where('migration',ResourceFavoriteSchema::MIGRATION)->delete()===1);
+    Fixture::check(!ResourceFavoriteSchema::available(DB::connection()));
+    echo "Empty disposable pre-favorites schema ready, missing and nontransactional tables rejected PASS.\n";
+} elseif ($mode==='prepare' || $mode==='legacy-prepare') {
     $ids=Fixture::createAccounts('ci-db-journal-');
     $context=JournalRestoreContext::ci($root.'/storage');
-    Fixture::prepare($context,$root,$ids);
+    Fixture::prepare($context,$root,$ids,$mode==='legacy-prepare');
     writeEvidence($root.'/older-inventory.json',inventory());
-    echo "Same-DB journal nonempty older backup fixture ready.\n";
+    echo $mode==='prepare' ? "Same-DB journal nonempty older backup fixture ready.\n"
+        : "Pre-favorites SQL backup fixture ready.\n";
+} elseif ($mode==='legacy-migrate-source') {
+    $context=JournalRestoreContext::ci($root.'/storage');
+    $older=json_decode(file_get_contents($root.'/older-inventory.json'),true,8,JSON_THROW_ON_ERROR);
+    Fixture::check(inventory($older)===$older);
+    // On the pre-migration source a normal export must remain complete for
+    // existing P04 data without pretending the not-yet-created table exists.
+    $actor=\App\Models\User::where('name','ci-db-journal-erased')->firstOrFail();
+    config(['library.enabled'=>true,'playtime.enabled'=>true]);
+    $records=collect(iterator_to_array(app(\App\Services\P04Privacy::class)->records($actor),false));
+    Fixture::check($records->where('kind','resource_favorite')->isEmpty() && $records->where('kind','library')->count()===1);
+    migrateFavorites();
+    Fixture::seedPostBackupFavorites($context,$root);
+    echo "Actual favorites migration on source and two post-backup synthetic favorites ready PASS.\n";
+} elseif ($mode==='legacy-drop-source') {
+    $context=JournalRestoreContext::ci($root.'/storage');
+    Fixture::check(is_file($root.'/independent-head.json') && $journal->head($journal->snapshot())['sequence']===5);
+    // An import cannot remove a table absent from the older dump. Remove only
+    // the already-erased empty synthetic table before the older SQL import.
+    dropEmptyFavorites();
+    echo "Empty post-erasure table removed before pre-schema restore PASS.\n";
+} elseif ($mode==='legacy-migrate-restored') {
+    $context=JournalRestoreContext::ci($root.'/storage');
+    Fixture::check($journal->head($journal->snapshot())['sequence']===5);
+    Fixture::verify($context,$root);
+    migrateFavorites();
+    Fixture::verify($context,$root);
+    $actor=\App\Models\User::where('name','ci-db-journal-erased')->firstOrFail();
+    $records=collect(iterator_to_array(app(\App\Services\P04Privacy::class)->records($actor),false));
+    Fixture::check($records->where('kind','resource_favorite')->isEmpty() && !DB::table(ResourceFavoriteSchema::TABLE)->exists());
+    $resource=DB::table('resources')->where('title','Synthetic restore favorite')->sole(['id']);
+    config(['resource_library.enabled'=>true]); // only this disposable CLI process
+    $favorites=app(\App\Services\ResourceFavorites::class);
+    foreach ([0,1,2,3] as $generation) {
+        try {
+            $favorites->add($actor,(int)$resource->id,$generation);
+            throw new RuntimeException('Stale favorite write accepted after migration.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $error) {
+            Fixture::check($error->getStatusCode()===409);
+        }
+    }
+    Fixture::check(!DB::table(ResourceFavoriteSchema::TABLE)->exists());
+    echo "Replayed pre-schema restore migrated without resurrecting erased favorites, foreign history preserved PASS.\n";
 } elseif ($mode==='erase') {
     $context=JournalRestoreContext::ci($root.'/storage');
     Fixture::erase($context,$root);
@@ -103,6 +179,18 @@ if ($mode==='prepare') {
     rejected(fn()=>$journal->reapply($context,$tampered,$head['sequence'],$head['digest']));
     rejected(fn()=>$journal->reapply($context,array_slice($latest,0,2),$head['sequence'],$head['digest']));
     Fixture::check(inventory($older)===$older);
+    if (ResourceFavoriteSchema::available(DB::connection())) {
+        // Missing ledger must fail before even the first playtime event, not
+        // only when the following P04 erasure tries to read favorites.
+        $entry=DB::table('migrations')->where('migration',ResourceFavoriteSchema::MIGRATION)->sole(['id']);
+        DB::table('migrations')->where('id',$entry->id)->update(['migration'=>ResourceFavoriteSchema::MIGRATION.'-fixture-mismatch']);
+        try {
+            rejected(fn()=>$journal->reapply($context,$latest,$head['sequence'],$head['digest']));
+        } finally {
+            DB::table('migrations')->where('id',$entry->id)->update(['migration'=>ResourceFavoriteSchema::MIGRATION]);
+        }
+        Fixture::check(inventory($older)===$older);
+    }
     $receipt=$journal->reapply($context,$latest,$head['sequence'],$head['digest']);
     Fixture::check($receipt===['journal_events'=>4,'playtime'=>1,'p04'=>2,'accounts'=>1,'absent'=>0,'promotion_authorized'=>false]);
     Fixture::verify($context,$root);

@@ -15,6 +15,7 @@ use App\Services\P04Privacy;
 use App\Services\PersonalLibrary;
 use App\Services\PlaySessions;
 use App\Services\PlaytimePrivacy;
+use App\Services\ResourceFavoriteSchema;
 use App\Support\DevRestoreRehearsalTarget;
 use App\Support\JournalRestoreContext;
 use Illuminate\Support\Carbon;
@@ -81,6 +82,10 @@ final class DatabaseJournalFixture
         $rows=[];
         foreach (['users','user_settings','user_game_states','games_savegames','user_lists','user_list_items',
             'revisions','content_attachments','user_manual_playtimes','play_sessions','user_resource_favorites'] as $table) {
+            if ($table===ResourceFavoriteSchema::TABLE && !ResourceFavoriteSchema::available(DB::connection())) {
+                $rows[$table]=[];
+                continue;
+            }
             $data=DB::table($table)->where($table==='users'?'id':'user_id',$id)
                 ->orderBy($table==='content_attachments'?'filename':'id')->get()->map(fn($row)=>(array)$row)->all();
             if ($table==='play_sessions') {
@@ -99,9 +104,10 @@ final class DatabaseJournalFixture
         return hash('sha256',serialize($rows));
     }
 
-    public static function prepare(JournalRestoreContext $context,string $directory,array $ids): array
+    public static function prepare(JournalRestoreContext $context,string $directory,array $ids,bool $preFavorites=false): array
     {
         self::configure($context);
+        self::check(ResourceFavoriteSchema::available(DB::connection())===!$preFavorites);
         self::check(!file_exists(self::file($directory)));
         $journal=app(DatabaseErasureJournal::class);
         self::check($journal->head($journal->snapshot())['sequence']===0);
@@ -128,7 +134,7 @@ final class DatabaseJournalFixture
                 DB::table('board_post_reactions')->insert(['user_id'=>$actor->id,'post_id'=>$forum['posts'][$i],'created_at'=>now()]);
                 DB::table('board_thread_subscriptions')->insert(['user_id'=>$actor->id,'thread_id'=>$forum['thread'],'created_at'=>now()]);
                 // Synthetic data on the fenced restore target only, with the feature disabled.
-                DB::table('user_resource_favorites')->insert(['user_id'=>$actor->id,'resource_id'=>$resource,'created_at'=>now()]);
+                if (!$preFavorites) DB::table(ResourceFavoriteSchema::TABLE)->insert(['user_id'=>$actor->id,'resource_id'=>$resource,'created_at'=>now()]);
                 app(PersonalLibrary::class)->save($actor,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'synthetic-'.$role]);
                 $list=app(CollectionMetadata::class)->create($actor,['title'=>'synthetic-'.$role,'desc'=>'Fixture','visibility'=>'private']);
                 $name=sprintf('00000000-0000-4000-8000-%012d.png',732+$i);
@@ -149,7 +155,7 @@ final class DatabaseJournalFixture
         } finally {Carbon::setTestNow();}
         $head=$journal->head($journal->snapshot());
         self::check($head['sequence']===1&&DB::table('play_session_credits')->count()===3);
-        self::write($directory,['ids'=>$ids,'game'=>$game,'files'=>$files,'baseline'=>$head,
+        self::write($directory,['ids'=>$ids,'game'=>$game,'resource'=>$resource,'favorites_at_backup'=>!$preFavorites,'files'=>$files,'baseline'=>$head,
             'preserved'=>self::ownerDigest($ids['preserved'],$files['preserved']),
             'catalog_ban'=>(string)DB::table('users')->where('id',$ids['catalog'])->value('banned_at')]);
         return ['accounts'=>4,'baseline_sequence'=>1,'sessions'=>3,'attachments'=>3,'promotion_authorized'=>false];
@@ -157,10 +163,14 @@ final class DatabaseJournalFixture
 
     private static function verifyErased(array $f): void
     {
+        $hasFavorites=ResourceFavoriteSchema::available(DB::connection());
+        $favoritesAtBackup=$f['favorites_at_backup']??true;
+        self::check(!$favoritesAtBackup || $hasFavorites);
         foreach (['erased','deleted'] as $role) {
             $id=$f['ids'][$role];
             foreach (['user_game_states','games_savegames','user_lists','user_list_items','content_attachments',
                 'play_sessions','user_manual_playtimes','user_resource_favorites'] as $table) {
+                if ($table===ResourceFavoriteSchema::TABLE && !$hasFavorites) continue;
                 self::check(!DB::table($table)->where('user_id',$id)->exists());
             }
             self::check(!Storage::disk(ContentAttachments::DISK)->exists('images/'.$f['files'][$role]));
@@ -170,12 +180,29 @@ final class DatabaseJournalFixture
             self::check(DB::table($table)->where('user_id',$f['ids']['erased'])->exists());
             self::check(DB::table($table)->where('user_id',$f['ids']['preserved'])->exists());
         }
+        if (isset($f['resource'])) self::check(DB::table('resources')->where('id',$f['resource'])->exists());
         self::check(DB::table('users')->where('id',$f['ids']['erased'])->exists()
             &&!DB::table('users')->where('id',$f['ids']['deleted'])->exists()
             &&DB::table('play_session_credits')->count()===1
-            &&DB::table('user_resource_favorites')->where('user_id',$f['ids']['preserved'])->count()===1
+            &&(!$hasFavorites || DB::table(ResourceFavoriteSchema::TABLE)->where('user_id',$f['ids']['preserved'])->count()===($favoritesAtBackup?1:0))
             &&self::ownerDigest($f['ids']['preserved'],$f['files']['preserved'])===$f['preserved']
             &&(string)DB::table('users')->where('id',$f['ids']['catalog'])->value('banned_at')===$f['catalog_ban']);
+    }
+
+    /** Only the separately guarded CI legacy source, after its real migration. */
+    public static function seedPostBackupFavorites(JournalRestoreContext $context,string $directory): void
+    {
+        $context->connection();
+        $f=self::read($directory);
+        self::check(($f['favorites_at_backup']??true)===false
+            && ResourceFavoriteSchema::available(DB::connection())
+            && !DB::table(ResourceFavoriteSchema::TABLE)->exists()
+            && app(DatabaseErasureJournal::class)->head(app(DatabaseErasureJournal::class)->snapshot())===$f['baseline']);
+        foreach (['erased','deleted'] as $role) {
+            DB::table(ResourceFavoriteSchema::TABLE)->insert(['user_id'=>$f['ids'][$role],
+                'resource_id'=>$f['resource'],'created_at'=>now()]);
+        }
+        self::check(DB::table(ResourceFavoriteSchema::TABLE)->count()===2);
     }
 
     public static function erase(JournalRestoreContext $context,string $directory): array
