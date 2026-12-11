@@ -271,7 +271,7 @@ class ResourceController extends Controller
             'resourceMetadata' => app(\App\Services\ResourceMetadataProjection::class)->forIds([(int)$resource->id])[(int)$resource->id]
                 ?? \App\Services\ResourceMetadataProjection::unknown(),
         ]);
-        return ($sourceRequested || $favoriteState!==null || $collectionState!==null) ? response($view, 200, [
+        return ($audioRequested || $sourceRequested || $favoriteState!==null || $collectionState!==null) ? response($view, 200, [
             'Cache-Control'=>'private, no-store', 'Referrer-Policy'=>'no-referrer',
             'X-Content-Type-Options'=>'nosniff',
         ]) : $view;

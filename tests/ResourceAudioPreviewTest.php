@@ -50,7 +50,9 @@ final class ResourceAudioPreviewTest extends TestCase
         $detail='/resources/sfx/music/'.$id;
         $this->get($detail)->assertOk()->assertSee('data-resource-audio-enable',false)->assertDontSee('<audio ',false)->assertDontSee($url);
         $this->get($detail.'?audio_preview[]=1')->assertOk()->assertDontSee('<audio ',false);
-        $this->get($detail.'?audio_preview=1')->assertOk()->assertSee('data-resource-audio controls preload="none"',false)
+        $this->get($detail.'?audio_preview=1')->assertOk()->assertHeader('Cache-Control','no-store, private')
+            ->assertHeader('Referrer-Policy','no-referrer')->assertHeader('X-Content-Type-Options','nosniff')
+            ->assertHeaderMissing('ETag')->assertHeaderMissing('Last-Modified')->assertSee('data-resource-audio controls preload="none"',false)
             ->assertSee($url)->assertDontSee('autoplay=',false)->assertSee('/storage/resources/audio.wav');
         $r=$this->get($url)->assertOk()->assertHeader('Content-Type','audio/wav')
             ->assertHeader('Cache-Control','no-store, private')->assertHeader('X-Content-Type-Options','nosniff')
@@ -66,7 +68,8 @@ final class ResourceAudioPreviewTest extends TestCase
         $this->assertCount(1,$disk->files('resources'));
         DB::table('resources')->where('id',$id)->update(['content_type'=>'archive']);
         $this->get($url)->assertNotFound();
-        $this->get($detail.'?audio_preview=1')->assertOk()->assertDontSee('<audio ',false);
+        $this->get($detail.'?audio_preview=1')->assertOk()->assertHeader('Cache-Control','no-store, private')
+            ->assertHeader('Referrer-Policy','no-referrer')->assertDontSee('<audio ',false);
         DB::table('resources')->where('id',$id)->delete();
         $this->get($url,['If-None-Match'=>'*'])->assertNotFound()->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('ETag');
     }
