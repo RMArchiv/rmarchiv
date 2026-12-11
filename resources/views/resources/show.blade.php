@@ -23,7 +23,11 @@
         <section class="card card-body rm-resource-main">
             @if($resourceFileUrl && in_array($resource->content_type, ['image','imagefile'], true))
                 <figure class="mb-3">
-                    <img data-resource-preview src="{{ route('storage.resource.preview', [$resource->id, 480]) }}" class="img-fluid align-self-start" style="max-height:400px" alt="{{ __('resource_ui.preview_alt', ['title' => $resource->title]) }}" decoding="async" />
+                    @if($resource->type === 'gfx' && in_array($resource->cat, ['tiles','chipset','autotiles'], true))
+                        @include('resources._partials.tileset-preview')
+                    @else
+                        <img data-resource-preview src="{{ route('storage.resource.preview', [$resource->id, 480]) }}" class="img-fluid align-self-start" style="max-height:400px" alt="{{ __('resource_ui.preview_alt', ['title' => $resource->title]) }}" decoding="async" />
+                    @endif
                     <figcaption class="small text-muted">{{ __('resource_ui.preview_hint') }}</figcaption>
                     <a href="{{ route('storage.resource.preview', [$resource->id, 960]) }}" rel="noreferrer">{{ __('resource_ui.larger_preview') }}</a>
                 </figure>

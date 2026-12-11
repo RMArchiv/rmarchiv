@@ -52,4 +52,11 @@ return [
     'license_exact' => 'Licencia (nombre exacto)',
     'unknown_license_only' => 'Solo licencia desconocida',
     'metadata_filter_help' => 'Solo metadatos publicados. Autor: coincidencia literal parcial. Deja vacío el campo de licencia para licencias desconocidas. Distingue mayúsculas y minúsculas.',
+    'preview_zoom' => 'Zoom',
+    'preview_background' => 'Fondo',
+    'preview_background_light' => 'Claro',
+    'preview_background_dark' => 'Oscuro',
+    'preview_background_checker' => 'Cuadriculado',
+    'tileset_hint' => 'El zoom se aplica a la vista previa limitada, no al original. Desplázate dentro del área de imagen si es necesario.',
+    'tileset_region' => 'Vista previa del tileset',
 ];

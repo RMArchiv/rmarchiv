@@ -52,4 +52,11 @@ return [
     'license_exact' => 'License (exact label)',
     'unknown_license_only' => 'Unknown license only',
     'metadata_filter_help' => 'Published metadata only. Creator: literal substring. Leave the license text field empty for unknown licenses. Case-sensitive.',
+    'preview_zoom' => 'Zoom',
+    'preview_background' => 'Background',
+    'preview_background_light' => 'Light',
+    'preview_background_dark' => 'Dark',
+    'preview_background_checker' => 'Checkered',
+    'tileset_hint' => 'Zoom applies to the bounded preview, not the original. Scroll within the image area as needed.',
+    'tileset_region' => 'Tileset preview',
 ];

@@ -52,4 +52,11 @@ return [
     'license_exact' => 'Lizenz (genaue Angabe)',
     'unknown_license_only' => 'Nur unbekannte Lizenz',
     'metadata_filter_help' => 'Nur freigegebene Metadaten. Urheber: wörtliche Teilzeichenfolge. Für unbekannte Lizenzen das Lizenz-Textfeld leer lassen. Groß-/Kleinschreibung beachten.',
+    'preview_zoom' => 'Zoom',
+    'preview_background' => 'Hintergrund',
+    'preview_background_light' => 'Hell',
+    'preview_background_dark' => 'Dunkel',
+    'preview_background_checker' => 'Kariert',
+    'tileset_hint' => 'Zoom bezieht sich auf die begrenzte Vorschau, nicht das Original. Bei Bedarf im Bildbereich scrollen.',
+    'tileset_region' => 'Tileset-Vorschau',
 ];

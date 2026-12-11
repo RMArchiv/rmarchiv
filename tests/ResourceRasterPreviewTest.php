@@ -57,6 +57,50 @@ final class ResourceRasterPreviewTest extends TestCase
             ->assertHeader('Cache-Control','no-store, private')->assertHeaderMissing('ETag');
     }
 
+    public function test_tileset_display_controls_are_bounded_and_do_not_change_the_preview_or_download(): void
+    {
+        $owner = ArchiveFixtures::account('asset-tileset-controls');
+        $disk = Storage::disk('local');
+        $file = UploadedFile::fake()->image('tiles.png', 480, 320);
+        $bytes = file_get_contents($file->getRealPath());
+        $disk->put('resources/tiles.png', $bytes);
+        $id = $this->resource($owner->id, 'resources/tiles.png');
+        foreach (['tiles','chipset','autotiles'] as $category) {
+            DB::table('resources')->where('id', $id)->update(['cat'=>$category]);
+            $url = '/resources/gfx/'.$category.'/'.$id;
+            $this->get($url)->assertOk()
+                ->assertSee('data-tileset-zoom="1"', false)
+                ->assertSee('data-tileset-background="checker"', false)
+                ->assertSee('image-rendering:pixelated', false)
+                ->assertSee('name="preview_zoom"', false)
+                ->assertSee('name="preview_background"', false);
+            foreach (['1','2','4'] as $zoom) {
+                foreach (['light','dark','checker'] as $background) {
+                    $this->get($url.'?preview_zoom='.$zoom.'&preview_background='.$background)->assertOk()
+                        ->assertSee('data-tileset-zoom="'.$zoom.'"', false)
+                        ->assertSee('data-tileset-background="'.$background.'"', false)
+                        ->assertSee('/storage/resource-preview/'.$id.'/480')
+                        ->assertSee('/storage/resource-preview/'.$id.'/960')
+                        ->assertSee('/storage/resources/tiles.png');
+                }
+            }
+            foreach (['preview_zoom=99&preview_background=invalid','preview_zoom[]=4&preview_background[]=dark','preview_zoom=2.5&preview_background=%3Cscript%3E'] as $invalid) {
+                $this->get($url.'?'.$invalid)->assertOk()
+                    ->assertSee('data-tileset-zoom="1"', false)
+                    ->assertSee('data-tileset-background="checker"', false)
+                    ->assertDontSee('zoom:99', false)
+                    ->assertDontSee('background:<script>', false);
+            }
+        }
+        DB::table('resources')->where('id', $id)->update(['cat'=>'charset']);
+        $this->get('/resources/gfx/charset/'.$id.'?preview_zoom=4&preview_background=dark')->assertOk()
+            ->assertDontSee('data-tileset-controls', false)->assertSee('data-resource-preview', false);
+        DB::table('resources')->where('id', $id)->update(['cat'=>'chipset','content_type'=>'archive']);
+        $this->get('/resources/gfx/chipset/'.$id)->assertOk()
+            ->assertDontSee('data-tileset-controls', false)->assertSee('/storage/resources/tiles.png');
+        $this->assertSame($bytes, $disk->get('resources/tiles.png'));
+    }
+
     public function test_supported_raster_formats_preserve_transparency_and_throttle_is_scoped(): void
     {
         $owner=ArchiveFixtures::account('asset-preview-formats');
