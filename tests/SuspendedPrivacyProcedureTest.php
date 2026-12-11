@@ -51,7 +51,14 @@ final class SuspendedPrivacyProcedureTest extends TestCase
         $a=ArchiveFixtures::account('ci-suspended-privacy-a');
         $b=ArchiveFixtures::account('ci-suspended-privacy-b','admin');
         $game=ArchiveFixtures::game($b);
+        $favorites=[];
         foreach ([$a,$b] as $i=>$actor) {
+            $favorites[]=DB::table('resources')->insertGetId([
+                'type'=>'gfx','cat'=>'tiles','user_id'=>$b->id,'title'=>'Synthetic suspended favorite '.$i,
+                'desc_md'=>'','desc_html'=>'','content_type'=>'url','content_path'=>'https://example.invalid/fixture',
+                'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            DB::table('user_resource_favorites')->insert(['user_id'=>$actor->id,'resource_id'=>$favorites[$i],'created_at'=>'2020-03-04 05:06:07']);
             app(PersonalLibrary::class)->save($actor,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'S1-private-'.$i]);
             app(ManualPlaytime::class)->replace($actor,$game['game'],['seconds'=>20+$i,'revision'=>0],0);
             $list=app(CollectionMetadata::class)->create($actor,['title'=>'S1-list-'.$i,'desc'=>'Fixture','visibility'=>'private']);
@@ -80,6 +87,8 @@ final class SuspendedPrivacyProcedureTest extends TestCase
         $this->reject(fn()=>$grant->erase($a,0));
         $rows=collect($grant->export($a));
         $this->assertSame('S1-private-0',$rows->firstWhere('kind','library')['note']);
+        $this->assertSame([['kind'=>'resource_favorite','resource_id'=>$favorites[0],'created_at'=>'2020-03-04 05:06:07']],
+            $rows->where('kind','resource_favorite')->values()->all());
         $this->assertSame('S1-list-0',$rows->firstWhere('kind','collection')['title']);
         $this->assertSame(20,$rows->firstWhere('kind','manual')['seconds']);
         $this->assertSame('synthetic-save-data',base64_decode($rows->firstWhere('kind','savegame')['stored_base64'],true));
@@ -92,10 +101,13 @@ final class SuspendedPrivacyProcedureTest extends TestCase
         $this->assertSame(1,$erase->erase($a,0));
         $this->assertSame('completed',$erase->receipt()['outcome']);
         $this->reject(fn()=>$erase->erase($a,1));
-        foreach (['user_game_states','user_manual_playtimes','games_savegames','user_lists','content_attachments'] as $table) {
+        foreach (['user_game_states','user_manual_playtimes','games_savegames','user_lists','content_attachments','user_resource_favorites'] as $table) {
             $this->assertDatabaseMissing($table,['user_id'=>$a->id]);
             $this->assertDatabaseHas($table,['user_id'=>$b->id]);
         }
+        $this->assertDatabaseCount('user_resource_favorites',1);
+        $this->assertDatabaseHas('user_resource_favorites',['user_id'=>$b->id,'resource_id'=>$favorites[1],'created_at'=>'2020-03-04 05:06:07']);
+        foreach ($favorites as $id) $this->assertDatabaseHas('resources',['id'=>$id]);
         Storage::disk(ContentAttachments::DISK)->assertMissing('images/00000000-0000-4000-8000-000000000700.png');
         Storage::disk(ContentAttachments::DISK)->assertExists('images/00000000-0000-4000-8000-000000000701.png');
         $this->assertTrue($a->refresh()->isBanned());

@@ -163,10 +163,20 @@ final class P04Privacy
         return $path;
     }
 
+    public function favoriteTableAvailable(): bool
+    {
+        try {
+            return ResourceFavoriteSchema::available(DB::connection());
+        } catch (\RuntimeException $error) {
+            abort(409,'Resource favorites schema requires review.');
+        }
+    }
+
     /** Streaming JSON records: raw bytes encoded in base64, not interpreted as saves or images. */
     public function records(User $actor,IsolatedSuspendedPrivacyGrant|RestrictedPrivacyExport|null $grant=null): iterable
     {
         $actor=$grant?$grant->actor($actor,'export'):$this->actor($actor);
+        $hasFavorites=$this->favoriteTableAvailable();
         yield ['kind'=>'manifest','version'=>1,'scope'=>'P04','binary_encoding'=>'base64',
             'snapshot'=>false,'backup_copies_included'=>false];
         foreach ($this->ownershipConflicts($actor) as $scope) {
@@ -177,7 +187,7 @@ final class P04Privacy
         foreach (\App\Support\BoardReactions::records($actor) as $record) yield $record;
         foreach (\App\Support\BoardSubscriptions::records($actor) as $record) yield $record;
         // Additive migration may still be pending. Privacy scope is independent of the feature flag.
-        if (DB::connection()->getSchemaBuilder()->hasTable('user_resource_favorites')) {
+        if ($hasFavorites) {
             foreach (DB::table('user_resource_favorites')->where('user_id',$actor->id)
                 ->select('id','resource_id','created_at')->lazyById(100) as $row) {
                 yield ['kind'=>'resource_favorite','resource_id'=>(int)$row->resource_id,'created_at'=>$row->created_at];
@@ -280,6 +290,7 @@ final class P04Privacy
             if ($context) $context->actor($fresh);
             elseif ($grant) $grant->actor($fresh,'erase');
             else abort_if($fresh->isBanned(),403);
+            $hasFavorites=$this->favoriteTableAvailable();
             // Lock the live parents before checking attribution and deleting.
             $this->lists($fresh)->orderBy('id')->lockForUpdate()->get(['id']);
             abort_if($this->ownershipConflicts($fresh)!==[],409);
@@ -295,7 +306,7 @@ final class P04Privacy
             DB::table('play_sessions')->where('user_id',$fresh->id)->delete();
             DB::table('user_manual_playtimes')->where('user_id',$fresh->id)->delete();
             DB::table('user_game_states')->where('user_id',$fresh->id)->delete();
-            if (DB::connection()->getSchemaBuilder()->hasTable('user_resource_favorites')) {
+            if ($hasFavorites) {
                 DB::table('user_resource_favorites')->where('user_id',$fresh->id)->delete();
             }
             DB::table('games_savegames')->where('user_id',$fresh->id)->delete();

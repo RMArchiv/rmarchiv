@@ -6,6 +6,7 @@ return [
     'export' => 'Export P04 data',
     'format' => 'The NDJSON file contains one record per line. Binary data is losslessly encoded as Base64; missing or unreadable attachments are identified. The export is not an atomic snapshot. Keep it private.',
     'backup' => 'Deletion affects active server data. Older backups, already downloaded copies and local browser saves may still exist. Restoration must respect deletions; immediate removal from every backup is not guaranteed.',
+    'resource_favorites' => 'Where present, the export includes your private resource favorites with resource ID and saved date. P04 erasure also removes these favorites; the resources themselves remain.',
     'erase' => 'Delete all P04 data',
     'warning' => 'This also removes your public collections, their contents, your stored attachments and all server saves. Stop running players and close other editing windows first. Community playtime consent is revoked.',
     'retry' => 'On failure, database records may already be deleted while individual files still need cleanup. Reload this page and retry deletion. Contact the operator if errors persist.',

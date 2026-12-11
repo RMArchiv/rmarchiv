@@ -23,7 +23,9 @@ final class P04PrivacyController extends Controller
     public function export(Request $request,P04Privacy $privacy)
     {
         abort_if($request->query()!==[],422);
-        $rows=$privacy->records($privacy->actor($request->user()));
+        $actor=$privacy->actor($request->user());
+        $privacy->favoriteTableAvailable(); // Refuse inconsistent schema before streaming headers.
+        $rows=$privacy->records($actor);
         return response()->streamDownload(function () use ($rows) {
             foreach ($rows as $record) echo json_encode($record,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";
             // A truncated stream must never look like a complete export.

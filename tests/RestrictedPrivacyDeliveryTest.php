@@ -25,6 +25,7 @@ final class RestrictedPrivacyDeliveryTest extends TestCase
     private User $a;
     private User $b;
     private string $ownerPassword;
+    private array $favoriteIds=[];
 
     protected function setUp(): void
     {
@@ -44,6 +45,12 @@ final class RestrictedPrivacyDeliveryTest extends TestCase
             app(PersonalLibrary::class)->save($actor,$game['game'],['status'=>'playing','favorite'=>true,'note'=>'synthetic-delivery-'.$i]);
             app(ManualPlaytime::class)->replace($actor,$game['game'],['seconds'=>101+$i,'revision'=>0],0);
             ArchiveFixtures::savegame($actor,$game['file']);
+            $this->favoriteIds[]=DB::table('resources')->insertGetId([
+                'type'=>'gfx','cat'=>'tiles','user_id'=>$this->owner->id,'title'=>'Synthetic restricted favorite '.$i,
+                'desc_md'=>'','desc_html'=>'','content_type'=>'url','content_path'=>'https://example.invalid/fixture',
+                'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            DB::table('user_resource_favorites')->insert(['user_id'=>$actor->id,'resource_id'=>$this->favoriteIds[$i],'created_at'=>'2020-03-04 05:06:07']);
             DB::table('users')->where('id',$actor->id)->update(['banned_at'=>now()]);
             DB::table('user_settings')->where('user_id',$actor->id)->update(['is_banned'=>1]);
             $actor->refresh();
@@ -109,6 +116,9 @@ final class RestrictedPrivacyDeliveryTest extends TestCase
         $this->get('/privacy-delivery/download')->assertOk()->assertSee('data-privacy-download',false);
         $this->get('/library/privacy/all')->assertRedirect('/login');
         $this->get('/user_settings')->assertRedirect('/login');
+        $this->get('/library/resource-favorites')->assertUnauthorized();
+        $this->post('/library/resource-favorites/'.$this->favoriteIds[0],['value'=>'0','generation'=>'0'])->assertUnauthorized();
+        $this->assertDatabaseCount('user_resource_favorites',2);
         $this->post('/library/privacy/all/erase',['generation'=>0,'confirm'=>1])->assertRedirect('/login');
         $this->get('/privacy-delivery/download?subject='.$this->b->id)->assertStatus(422);
         $download=$this->post('/privacy-delivery/download');
@@ -123,6 +133,9 @@ final class RestrictedPrivacyDeliveryTest extends TestCase
             'affected_me'=>true,'action'=>'granted','created_at'=>'2020-01-02 03:04:05']],
             $records->where('kind','backup_permission_event')->values()->all());
         $this->assertStringNotContainsString('2020-02-03 04:05:06',$download->getContent());
+        $this->assertSame([['kind'=>'resource_favorite','resource_id'=>$this->favoriteIds[0],'created_at'=>'2020-03-04 05:06:07']],
+            $records->where('kind','resource_favorite')->values()->all());
+        $this->assertDatabaseCount('user_resource_favorites',2);
         $this->assertStringEndsWith("{\"kind\":\"end\"}\n",$download->getContent());
         $this->assertGuest('web');
         $this->assertNotSame($sessionId,session()->getId());
