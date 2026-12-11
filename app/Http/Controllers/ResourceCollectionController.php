@@ -101,7 +101,12 @@ final class ResourceCollectionController extends Controller
     public function remove(Request $request,string $collection,ResourceCollections $collections)
     {
         $collections->requireEnabled();
-        $this->body($request,['revision','generation']);
+        if ($this->html($request)) {
+            $this->body($request,['revision','generation','confirm']);
+            abort_unless($request->input('confirm')==='1',422);
+        } else {
+            $this->body($request,['revision','generation']);
+        }
         $id=$this->number($collection,1);
         $collections->delete($request->user(),$id,$this->number($request->input('revision')),
             $this->number($request->input('generation')));

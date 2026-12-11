@@ -83,7 +83,14 @@ final class ResourceCollectionsUiTest extends TestCase
             $this->get($detail)->assertOk()->assertSee(__('resource_collections.rename',[],$locale))
                 ->assertSee(__('resource_collections.delete_hint',[],$locale));
         }
-        $this->post($detail.'/remove',$form+['revision'=>'3'])->assertStatus(303)->assertRedirect(self::PAGE);
+        $this->get($detail)->assertOk()->assertSee('name="confirm" value="1" required',false)
+            ->assertSee('for="collection-delete-confirm"',false);
+        foreach ([[],['confirm'=>'0'],['confirm'=>1],['confirm'=>['1']]] as $confirmation) {
+            $this->privateResponse($this->post($detail.'/remove',$form+['revision'=>'3']+$confirmation))
+                ->assertUnprocessable()->assertSee('data-resource-collection-error="422"',false);
+            $this->assertDatabaseHas('user_resource_collections',['id'=>$id,'user_id'=>$a->id]);
+        }
+        $this->post($detail.'/remove',$form+['revision'=>'3','confirm'=>'1'])->assertStatus(303)->assertRedirect(self::PAGE);
         $this->assertDatabaseMissing('user_resource_collections',['id'=>$id]);
         $this->assertDatabaseHas('user_resource_collections',['id'=>$foreign,'user_id'=>$b->id]);
         $this->assertDatabaseHas('resources',['id'=>$r]);

@@ -69,9 +69,23 @@ class Handler extends ExceptionHandler
             if ($exception instanceof \Illuminate\Session\TokenMismatchException) $status=419;
             if ($exception instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) $status=404;
             if ($exception instanceof \Illuminate\Validation\ValidationException) $status=422;
-            $message=$request->is('library/resource-collections','library/resource-collections/*')
-                ? 'Resource collections request rejected.' : 'Resource favorites request rejected.';
-            $response=response()->json(['message'=>$message],$status);
+            $collection=$request->is('library/resource-collections','library/resource-collections/*');
+            $message=$collection ? 'Resource collections request rejected.' : 'Resource favorites request rejected.';
+            if ($collection && !$request->expectsJson() && $request->acceptsHtml()) {
+                // CSRF and method errors may occur before the locale middleware.
+                // Do not load an account, session values or DB rows to render an error.
+                $previous=app()->getLocale();
+                $locale=in_array($previous,['de','en','es'],true)?$previous:'en';
+                if (in_array($status,[401,405,419,429],true) && $request->headers->has('Accept-Language')) {
+                    $locale=$request->getPreferredLanguage(['de','en','es'])??$locale;
+                }
+                try {
+                    app()->setLocale($locale);
+                    $response=response()->view('resources.collections.error',['status'=>$status],$status);
+                } finally {app()->setLocale($previous);}
+            } else {
+                $response=response()->json(['message'=>$message],$status);
+            }
             if ($exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
                 foreach ($exception->getHeaders() as $name=>$value) {
                     if (in_array(strtolower($name),['retry-after','allow','x-ratelimit-limit','x-ratelimit-remaining','x-ratelimit-reset'],true)) {

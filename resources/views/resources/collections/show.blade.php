@@ -54,6 +54,10 @@
             @csrf
             <input type="hidden" name="generation" value="{{ $generation }}">
             <input type="hidden" name="revision" value="{{ $metadata->revision }}">
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="collection-delete-confirm" name="confirm" value="1" required>
+                <label class="form-check-label" for="collection-delete-confirm">{{ __('resource_collections.confirm_delete') }}</label>
+            </div>
             <button type="submit" class="btn btn-danger">{{ __('resource_collections.delete') }}</button>
         </form>
     </section>

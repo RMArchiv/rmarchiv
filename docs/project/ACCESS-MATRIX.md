@@ -572,7 +572,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `library/resource-collections/{collection}` | `ResourceCollectionController@show` | web, auth, throttle | isolated candidate only; owner-only metadata and paginated membership IDs |
 | POST | `library/resource-collections` | `ResourceCollectionController@create` | web, auth, throttle | isolated candidate only; CSRF, own title and generation |
 | POST | `library/resource-collections/{collection}/rename` | `ResourceCollectionController@rename` | web, auth, throttle | owner only; CSRF, title, revision and generation |
-| POST | `library/resource-collections/{collection}/remove` | `ResourceCollectionController@remove` | web, auth, throttle | owner only; CSRF, revision and generation |
+| POST | `library/resource-collections/{collection}/remove` | `ResourceCollectionController@remove` | web, auth, throttle | owner only; CSRF, revision and generation; native HTML requires explicit confirmation, JSON contract unchanged |
 | POST | `library/resource-collections/{collection}/items/{resource}` | `ResourceCollectionController@replaceItem` | web, auth, throttle | owner only; CSRF, explicit state and generation, no file access grant |
 
 | GET\|HEAD | `lists/{listid}/edit` | `UserListController@edit` | web, auth | Owner only, private no-store, private foreign target 404 |
