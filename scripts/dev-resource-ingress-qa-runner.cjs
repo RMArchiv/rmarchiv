@@ -5,7 +5,9 @@ const os=require('node:os');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const assert=require('node:assert/strict');
-const {snapshot,audit}=require('./dev-mv-ingress-logs.cjs');
+const {liveSources,snapshot,audit}=require('./dev-mv-ingress-logs.cjs');
+const https=require('node:https');
+const {setTimeout:delay}=require('node:timers/promises');
 
 const probes=[
  {probe:1,action:'owner-collection-read',method:'GET',status:200},
@@ -115,7 +117,57 @@ function synthetic(){
  }
 }
 
-function main(){
+// This is an actual DEV baseline, not the eight authenticated probes.
+// The live application has no connection to the separately isolated QA clone.
+async function baseline(ip){
+ assert.equal(process.env.RMARCHIV_DEV_RESOURCE_INGRESS_BASELINE,'1');
+ assert.notEqual(process.env.GITHUB_ACTIONS,'true');
+ assert.notEqual(process.env.RMARCHIV_TEST_ISOLATED,'1');
+ assert.ok(/^\d{1,3}(\.\d{1,3}){3}$/.test(ip??'')&&ip.split('.').every(n=>Number(n)<=255),'Expected confirmed DEV ingress IPv4.');
+ const before=snapshot(liveSources());
+ const agent='RMArchiv-DEV-RESOURCE-QA-'+crypto.randomBytes(8).toString('hex');
+ const canaries=[crypto.randomBytes(24).toString('base64url'),crypto.randomBytes(24).toString('base64url')];
+ const expected=[
+  {method:'GET',url:'/library/resource-favorites',status:401},
+  {method:'GET',url:'/library/resource-collections',status:401},
+  {method:'HEAD',url:'/resources',status:200},
+ ];
+ for(const {method,url,status} of expected){
+  await new Promise((resolve,reject)=>{
+   const req=https.request({hostname:ip,port:443,servername:'dev.rmarchiv.de',path:url,method,
+    agent:false,rejectUnauthorized:true,headers:{Host:'dev.rmarchiv.de','User-Agent':agent,
+     'X-RMArchiv-QA-Canary-A':canaries[0],'X-RMArchiv-QA-Canary-B':canaries[1]}},res=>{
+    try{
+     assert.equal(res.statusCode,status);
+     if(status===401){
+      assert.match(res.headers['cache-control']??'',/no-store/);
+      assert.equal(res.headers['referrer-policy'],'no-referrer');
+      assert.match(res.headers['x-robots-tag']??'',/noindex/);
+      assert.equal(res.headers.etag,undefined);
+      assert.equal(res.headers['last-modified'],undefined);
+     }
+    }catch(error){res.destroy();reject(error);return;}
+    let bytes=0;
+    res.on('data',chunk=>{bytes+=chunk.length;if(bytes>1048576)res.destroy(new Error('Response limit'));});
+    res.once('end',resolve);res.once('error',reject);res.once('aborted',()=>reject(Error('Response incomplete')));
+   });
+   req.setTimeout(8000,()=>req.destroy(Error('DEV request timeout')));
+   req.once('error',reject);req.end();
+  });
+ }
+ let report;
+ for(let attempt=0;attempt<10;attempt++){
+  await delay(500);
+  report=audit(before,{secrets:new Set(canaries),agent,expected});
+  if(report.leaked||report.complete)break;
+ }
+ return {mode:'live-read-only-baseline',pass:report.pass,complete:report.complete,leaked:report.leaked,
+  controls:report.controls,counters:report.counters,authenticated_probes:0,
+  header_canaries_only:true,private_payloads_sent:false,full_qa_audit_complete:false,
+  feature_flags_changed:false,proxy_changed:false};
+}
+
+async function main(){
  const mode=process.argv[2]??'plan';
  if(mode==='plan'){
   process.stdout.write(JSON.stringify(plan())+'\n');
@@ -125,15 +177,21 @@ function main(){
   process.stdout.write(JSON.stringify(synthetic())+'\n');
   return;
  }
+ if(mode==='baseline'){
+  const report=await baseline(process.argv[3]);
+  process.stdout.write(JSON.stringify(report)+'\n');
+  if(!report.pass)process.exitCode=1;
+  return;
+ }
  if(mode==='live'){
   process.stderr.write('Live DEV ingress QA is disabled pending explicit operator approval. No request or log access was attempted.\n');
   process.exitCode=2;
   return;
  }
- throw new Error('Expected plan, synthetic or live mode.');
+ throw new Error('Expected plan, synthetic, baseline or live mode.');
 }
 
-try{main();}catch(error){
- process.stderr.write('Resource ingress QA runner refused or failed. No live access was attempted.\n');
+main().catch(()=>{
+ process.stderr.write(process.argv[2]==='baseline'?'Resource ingress baseline refused or failed. No raw log data emitted.\n':'Resource ingress QA runner refused or failed. No live access was attempted.\n');
  process.exitCode=1;
-}
+});

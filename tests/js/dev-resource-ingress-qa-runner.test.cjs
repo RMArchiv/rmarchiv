@@ -56,3 +56,17 @@ test('synthetic runner refuses non-loopback or non-isolated execution',()=>{
  assert.match(result.stderr,/No live access was attempted/);
  assert.doesNotMatch(result.stderr,/production|dev\.rmarchiv\.de|\/audit/);
 });
+
+test('live baseline refuses without explicit opt-in, in CI and for malformed ingress address',()=>{
+ const base={...process.env,GITHUB_ACTIONS:'false',RMARCHIV_TEST_ISOLATED:'0',RMARCHIV_DEV_RESOURCE_INGRESS_BASELINE:'0'};
+ for(const [env,ip] of [[base,'127.0.0.1'],
+  [{...base,RMARCHIV_DEV_RESOURCE_INGRESS_BASELINE:'1',GITHUB_ACTIONS:'true'},'127.0.0.1'],
+  [{...base,RMARCHIV_DEV_RESOURCE_INGRESS_BASELINE:'1',RMARCHIV_TEST_ISOLATED:'1'},'127.0.0.1'],
+  [{...base,RMARCHIV_DEV_RESOURCE_INGRESS_BASELINE:'1'},'invalid.example.invalid']]){
+  const result=spawnSync(process.execPath,[script,'baseline',ip],{encoding:'utf8',env});
+  assert.equal(result.status,1);
+  assert.equal(result.stdout,'');
+  assert.match(result.stderr,/No raw log data emitted/);
+  assert.doesNotMatch(result.stderr,/\/audit|dev\.rmarchiv\.de|invalid\.example\.invalid/);
+ }
+});

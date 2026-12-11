@@ -1,0 +1,9 @@
+# P07-03 — #847 actual DEV ingress baseline / #837 follow-up
+
+Operator authorized read-only aggregate DEV ingress/log audit. #837 closed preparation only. The QA private-library activation is confined to the internal DEV clone without published ports, while actual DEV ingress reaches the active DEV application, with personal schemas pending and flags off. No approved path from public ingress to the QA clone. Do not connect that clone to the proxy or activate the active database.
+
+The versioned runner adds explicit opt-in baseline mode, refuses CI or isolated test environment and malformed destination, requires TLS validation for the exact DEV hostname, snapshots seven existing log sources through read-only mounts, uses only two guest GET and one public HEAD request. No authentication, redirects, write requests, credentials, private payloads or original media. Two transient synthetic header canaries are scanned across appended bytes; output contains ordinal receipt counts and aggregate counters only. Existing full live mode remains refused. Offline Node 8/8 PASS.
+
+Actual baseline: 3/3 expected HTTP status responses, 401/401/200, private no-store/no-referrer/noindex and missing validators confirmed for both guest denials. 3/3 exact matching Nginx receipts and 3/3 Traefik receipts; seven sources scanned, 0 canary hits, stable log file identity. The auditor's historical errorLines field for non-access sources counts scanned lines rather than classified errors. No raw log data retained or emitted. Read-only mounts removed with disposable runner. No proxy or feature changes.
+
+Full authenticated eight-probe acceptance still blocked by topology. This baseline does not prove that collection titles or authenticated form/session values cannot leak. No waiver of #415 or release gates. Keep #847 open until an operator-approved isolated ingress topology and positive authenticated audit are available, even after green CI.
