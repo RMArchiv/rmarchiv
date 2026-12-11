@@ -15,7 +15,7 @@
     @forelse($rows as $row)
         @php
             $entry=$resources->get($row->resource_id);
-            $linkable=$entry && in_array($entry->type,['gfx','sfx','scripts','tools'],true) && is_string($entry->cat) && preg_match('/\A[a-zA-Z0-9_-]+\z/D',$entry->cat);
+            $linkable=\App\Support\ResourceFavoriteVisibility::linkable($entry);
             $favoriteTitle=$linkable ? $entry->title : __('resource_favorites.unavailable',['id'=>$row->resource_id]);
         @endphp
         <article class="card card-body mb-3" data-resource-favorite-row="{{ $row->resource_id }}">

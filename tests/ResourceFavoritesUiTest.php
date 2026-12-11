@@ -62,7 +62,9 @@ final class ResourceFavoritesUiTest extends TestCase
             ->assertDontSee('Unique foreign favorite')->assertSee('href="'.url($detail).'"',false);
         $this->get($detail)->assertOk()->assertSee('data-resource-favorite-state="saved"',false);
         app(ResourceFavorites::class)->add($b,$other,0);
-        app(ResourceFavorites::class)->add($a,$invalid,0);
+        $this->postJson(self::PAGE.'/'.$invalid,$form)->assertNotFound();
+        // Historical relationship from before the canonical identity gate.
+        DB::table('user_resource_favorites')->insert(['user_id'=>$a->id,'resource_id'=>$invalid,'created_at'=>now()]);
         $this->get(self::PAGE)->assertOk()->assertSee('Resource #'.$invalid.' unavailable')->assertDontSee('Unsafe category title')
             ->assertSee('data-resource-favorite-form="'.$invalid.'"',false);
         $this->actingAs($b)->get(self::PAGE)->assertOk()->assertSee('Unique foreign favorite')

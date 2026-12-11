@@ -241,7 +241,10 @@ class ResourceController extends Controller
 
         $favoriteState=null;
         $favorites=app(\App\Services\ResourceFavorites::class);
-        if ($favorites->enabled() && ($actor=request()->user()) && !$actor->isBanned()) {
+        if ($favorites->enabled() && \App\Support\ResourceFavoriteVisibility::linkable($resource)
+            && (string)$resource->type===(string)$type && (string)$resource->cat===(string)$cat
+            && (string)$resource->id===(string)$id
+            && ($actor=request()->user()) && !$actor->isBanned()) {
             $generation=app(\App\Services\PlaytimeGeneration::class)->current($actor);
             $favoriteState=['generation'=>$generation,'selected'=>$favorites->contains($actor,(int)$resource->id)];
         }

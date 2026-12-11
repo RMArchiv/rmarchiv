@@ -45,7 +45,8 @@ class Handler extends ExceptionHandler
     {
         // Restricted delivery may carry an access code or operator password.
         // Never send request context or exception arguments to log/APM sinks.
-        if (app()->bound('request') && request()->is('privacy-delivery','privacy-delivery/*','user_settings/backup','user_settings/backup/*','tako/downlbla')) return;
+        if (app()->bound('request') && (request()->is('privacy-delivery','privacy-delivery/*','user_settings/backup','user_settings/backup/*','tako/downlbla')
+            || \App\Support\ResourceFavoriteVisibility::privateResponse(request()))) return;
         parent::report($exception);
     }
 
@@ -59,7 +60,7 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $exception): SymfonyResponse
     {
-        if ($request->is('library/resource-favorites','library/resource-favorites/*')) {
+        if (\App\Support\ResourceFavoriteVisibility::privateResponse($request)) {
             // No reflected request values or debug traces on private candidate routes.
             $status=$exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
                 ? $exception->getStatusCode() : 503;

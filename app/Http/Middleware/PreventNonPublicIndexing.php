@@ -17,7 +17,7 @@ final class PreventNonPublicIndexing
             \Debugbar::disable();
         }
         if ($request->is('player/*','playermv/*','mv-runtime/*','mv-player/*','savegames/*','savegame/*','preservation','preservation/*','library/privacy','library/privacy/*','library/export','lists/export')) \Debugbar::disable();
-        $resourceFavorites=$request->is('library/resource-favorites','library/resource-favorites/*');
+        $resourceFavorites=\App\Support\ResourceFavoriteVisibility::privateResponse($request);
         if ($resourceFavorites) {
             \Debugbar::disable();
             \Laravel\Nightwatch\Facades\Nightwatch::dontSample();

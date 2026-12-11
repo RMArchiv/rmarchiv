@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\ResourceFavoriteVisibility;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,7 @@ final class ResourceFavorites
     {
         abort_unless($this->isolated(),404);
         if ($enabled) abort_unless($this->enabled(),404);
+        abort_unless(ResourceFavoriteSchema::available(DB::connection()),404);
     }
 
     public function requireEnabled(): void
@@ -62,8 +64,9 @@ final class ResourceFavorites
         DB::transaction(function() use($actor,$resource,$generation){
             $fresh=$this->actor($actor,true,true);
             if ($generation!==null) app(PlaytimeGeneration::class)->requireCurrent($fresh,$generation);
-            // Existing resource detail is public. Revisit this rule before live activation.
-            abort_unless(DB::table('resources')->where('id',$resource)->lockForUpdate()->first(['id']),404);
+            // Only current canonical catalog identities; no file access is granted.
+            $entry=DB::table('resources')->where('id',$resource)->lockForUpdate()->first(['id','type','cat']);
+            abort_unless(ResourceFavoriteVisibility::linkable($entry),404);
             $owned=$this->owned($fresh)->where('resource_id',$resource);
             if ($owned->lockForUpdate()->first(['id'])) return;
             DB::table('user_resource_favorites')->insert(['user_id'=>$fresh->id,'resource_id'=>$resource,'created_at'=>now()]);
