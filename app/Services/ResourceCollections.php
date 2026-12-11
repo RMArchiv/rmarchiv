@@ -29,10 +29,21 @@ final class ResourceCollections
         return config('resource_library.collections_enabled')===true && $this->isolated();
     }
 
+    public function enabledFor(?User $actor): bool
+    {
+        return $this->enabled() && app(ResourceLibraryQaAccess::class)->allows($actor);
+    }
+
     public function requireEnabled(): void
     {
         abort_unless($this->enabled(),404);
         abort_unless(ResourceCollectionSchema::available(DB::connection()),404);
+    }
+
+    public function requireEnabledFor(User $actor): void
+    {
+        $this->requireEnabled();
+        abort_unless(app(ResourceLibraryQaAccess::class)->allows($actor),404);
     }
 
     public function metadata(User $actor,int $id): object
@@ -46,6 +57,7 @@ final class ResourceCollections
         abort_unless(ResourceCollectionSchema::available(DB::connection()),404);
         $fresh=User::query()->when($lock,fn($q)=>$q->lockForUpdate())->findOrFail($actor->id);
         abort_if($fresh->isBanned(),403);
+        abort_unless(app(ResourceLibraryQaAccess::class)->allows($fresh),404);
         return $fresh;
     }
 

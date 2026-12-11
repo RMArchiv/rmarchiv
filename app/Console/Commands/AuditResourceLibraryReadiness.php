@@ -69,6 +69,10 @@ final class AuditResourceLibraryReadiness extends Command
             $report=[
                 'release_authorized'=>false,
                 'rights_review_required'=>true,
+                'activation_scope'=>[
+                    'qa_only'=>config('resource_library.qa_only')===true,
+                    'allowlisted_accounts'=>count(config('resource_library.qa_user_ids',[])),
+                ],
                 'favorites'=>[
                     'schema'=>$favorites?'available':'pending',
                     'flag_requested'=>config('resource_library.enabled')===true,

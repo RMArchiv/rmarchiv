@@ -13,7 +13,7 @@ final class ResourceFavoriteController extends Controller
 {
     public function index(Request $request,ResourceFavorites $favorites,PlaytimeGeneration $generations)
     {
-        $favorites->requireEnabled();
+        $favorites->requireEnabledFor($request->user());
         abort_if(array_diff(array_keys($request->query()),['page']),422);
         $page=$request->query('page','1');
         abort_unless(is_string($page) && preg_match('/\A[1-9][0-9]{0,5}\z/D',$page) && (int)$page<=100000,422);
@@ -39,7 +39,7 @@ final class ResourceFavoriteController extends Controller
 
     public function replace(Request $request,string $resource,ResourceFavorites $favorites)
     {
-        $favorites->requireEnabled();
+        $favorites->requireEnabledFor($request->user());
         abort_if($request->query()!==[] || array_diff(array_keys($request->all()),['_token','value','generation']),422);
         $value=$request->input('value');
         $generation=$request->input('generation');

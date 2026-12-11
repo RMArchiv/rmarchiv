@@ -44,7 +44,7 @@ final class ResourceCollectionController extends Controller
 
     public function index(Request $request,ResourceCollections $collections,PlaytimeGeneration $generations)
     {
-        $collections->requireEnabled();
+        $collections->requireEnabledFor($request->user());
         $page=$this->page($request);
         $actor=$request->user();
         $generation=$generations->current($actor);
@@ -57,7 +57,7 @@ final class ResourceCollectionController extends Controller
 
     public function show(Request $request,string $collection,ResourceCollections $collections,PlaytimeGeneration $generations)
     {
-        $collections->requireEnabled();
+        $collections->requireEnabledFor($request->user());
         $id=$this->number($collection,1);
         $page=$this->page($request);
         $actor=$request->user();
@@ -80,7 +80,7 @@ final class ResourceCollectionController extends Controller
 
     public function create(Request $request,ResourceCollections $collections)
     {
-        $collections->requireEnabled();
+        $collections->requireEnabledFor($request->user());
         $this->body($request,['title','generation']);
         $id=$collections->create($request->user(),$request->input('title'),$this->number($request->input('generation')));
         if ($this->html($request)) return redirect()->route('resource-collections.show',[$id],303)->with('resource_collection_saved',true);
@@ -89,7 +89,7 @@ final class ResourceCollectionController extends Controller
 
     public function rename(Request $request,string $collection,ResourceCollections $collections)
     {
-        $collections->requireEnabled();
+        $collections->requireEnabledFor($request->user());
         $this->body($request,['title','revision','generation']);
         $id=$this->number($collection,1);
         $collections->rename($request->user(),$id,$request->input('title'),
@@ -100,7 +100,7 @@ final class ResourceCollectionController extends Controller
 
     public function remove(Request $request,string $collection,ResourceCollections $collections)
     {
-        $collections->requireEnabled();
+        $collections->requireEnabledFor($request->user());
         if ($this->html($request)) {
             $this->body($request,['revision','generation','confirm']);
             abort_unless($request->input('confirm')==='1',422);
@@ -116,7 +116,7 @@ final class ResourceCollectionController extends Controller
 
     public function replaceItem(Request $request,string $collection,string $resource,ResourceCollections $collections)
     {
-        $collections->requireEnabled();
+        $collections->requireEnabledFor($request->user());
         $this->body($request,['value','generation']);
         $id=$this->number($collection,1);
         $resourceId=$this->number($resource,1,4294967295);

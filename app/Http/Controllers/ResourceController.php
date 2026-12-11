@@ -241,19 +241,19 @@ class ResourceController extends Controller
 
         $favoriteState=null;
         $favorites=app(\App\Services\ResourceFavorites::class);
-        if ($favorites->enabled() && \App\Support\ResourceFavoriteVisibility::linkable($resource)
+        if (($actor=request()->user()) && $favorites->enabledFor($actor) && \App\Support\ResourceFavoriteVisibility::linkable($resource)
             && (string)$resource->type===(string)$type && (string)$resource->cat===(string)$cat
             && (string)$resource->id===(string)$id
-            && ($actor=request()->user()) && !$actor->isBanned()) {
+            && !$actor->isBanned()) {
             $generation=app(\App\Services\PlaytimeGeneration::class)->current($actor);
             $favoriteState=['generation'=>$generation,'selected'=>$favorites->contains($actor,(int)$resource->id)];
         }
         $collectionState=null;
         $collections=app(\App\Services\ResourceCollections::class);
-        if ($collections->enabled() && \App\Support\ResourceFavoriteVisibility::linkable($resource)
+        if (($actor=request()->user()) && $collections->enabledFor($actor) && \App\Support\ResourceFavoriteVisibility::linkable($resource)
             && (string)$resource->type===(string)$type && (string)$resource->cat===(string)$cat
             && (string)$resource->id===(string)$id
-            && ($actor=request()->user()) && !$actor->isBanned()) {
+            && !$actor->isBanned()) {
             $generation=app(\App\Services\PlaytimeGeneration::class)->current($actor);
             $collectionState=['generation'=>$generation,'choices'=>$collections->choices($actor,(int)$resource->id)];
         }

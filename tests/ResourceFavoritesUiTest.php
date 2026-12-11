@@ -31,6 +31,13 @@ final class ResourceFavoritesUiTest extends TestCase
             ->assertHeaderMissing('Last-Modified');
     }
 
+    public function test_guest_catalog_page_remains_available_without_private_navigation(): void
+    {
+        $this->get('/resources')->assertOk()
+            ->assertDontSee('data-resource-favorites-nav',false)
+            ->assertDontSee('data-resource-collections-nav',false);
+    }
+
     public function test_native_forms_and_private_list_are_owner_scoped_and_flag_guarded(): void
     {
         $a=ArchiveFixtures::account('resource-ui-a');
@@ -85,6 +92,28 @@ final class ResourceFavoritesUiTest extends TestCase
         config(['resource_library.enabled'=>false]);
         $this->get($detail)->assertOk()->assertDontSee($marker,false);
         $this->get('/resources')->assertOk()->assertDontSee('data-resource-favorites-nav',false);
+        $this->get(self::PAGE)->assertNotFound();
+    }
+
+    public function test_qa_only_activation_is_visible_and_usable_only_by_allowlisted_account(): void
+    {
+        $qa=ArchiveFixtures::account('RMArchiv-QA');
+        $other=ArchiveFixtures::account('resource-ui-not-qa');
+        $resource=$this->resource($qa,'Synthetic QA-only favorite');
+        config(['resource_library.enabled'=>true,'resource_library.qa_only'=>true,
+            'resource_library.qa_user_ids'=>[(int)$qa->id,(int)$other->id]]);
+
+        $this->actingAs($qa)->get('/resources')->assertOk()->assertSee('data-resource-favorites-nav',false);
+        $this->get(self::PAGE)->assertOk();
+        $this->get('/resources/gfx/tiles/'.$resource)->assertOk()->assertSee('data-resource-favorite-form',false);
+
+        $this->actingAs($other)->get('/resources')->assertOk()->assertDontSee('data-resource-favorites-nav',false);
+        $this->get(self::PAGE)->assertNotFound();
+        $this->postJson(self::PAGE.'/'.$resource,['value'=>'1','generation'=>'0'])->assertNotFound();
+        $this->assertDatabaseCount('user_resource_favorites',0);
+
+        config(['resource_library.qa_user_ids'=>[]]);
+        $this->actingAs($qa)->get('/resources')->assertOk()->assertDontSee('data-resource-favorites-nav',false);
         $this->get(self::PAGE)->assertNotFound();
     }
 }

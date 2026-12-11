@@ -35,10 +35,11 @@ final class ResourceLibraryReadinessTest extends TestCase
         $before=$this->report();
         $this->assertFalse($before['release_authorized']);
         $this->assertTrue($before['rights_review_required']);
+        $this->assertSame(['qa_only'=>false,'allowlisted_accounts'=>0],$before['activation_scope']);
         $this->assertFalse($before['file_bytes_checked']);
         $this->assertSame(['schema'=>'available','flag_requested'=>false,'effective'=>false,'empty'=>true],$before['favorites']);
         $this->assertSame($before['favorites'],$before['collections']);
-        $a=ArchiveFixtures::account('readiness-a');
+        $a=ArchiveFixtures::account('RMArchiv-QA');
         $b=ArchiveFixtures::account('readiness-b','owner');
         $ids=[];
         foreach ([
@@ -54,7 +55,10 @@ final class ResourceLibraryReadinessTest extends TestCase
                 'created_at'=>now(),'updated_at'=>now(),
             ]);
         }
-        config(['resource_library.enabled'=>true,'resource_library.collections_enabled'=>true]);
+        config(['resource_library.enabled'=>true,'resource_library.collections_enabled'=>true,
+            'resource_library.qa_only'=>true,'resource_library.qa_user_ids'=>[(int)$a->id,(int)$b->id]]);
+        $this->assertTrue(app(\App\Services\ResourceLibraryQaAccess::class)->allows($a));
+        $this->assertFalse(app(\App\Services\ResourceLibraryQaAccess::class)->allows($b));
         app(ResourceFavorites::class)->add($a,$ids[0],0);
         $collection=app(ResourceCollections::class)->create($a,self::MARKER,0);
         app(ResourceCollections::class)->replaceItem($a,$collection,$ids[0],true,0);
@@ -65,6 +69,7 @@ final class ResourceLibraryReadinessTest extends TestCase
         foreach (['favorites','collections'] as $kind) {
             $this->assertSame(['schema'=>'available','flag_requested'=>true,'effective'=>true,'empty'=>false],$report[$kind]);
         }
+        $this->assertSame(['qa_only'=>true,'allowlisted_accounts'=>2],$report['activation_scope']);
         $this->assertFalse($report['release_authorized']);
         $this->assertSame([
             'total'=>5,'linkable'=>3,'unaddressable'=>2,'external_http'=>1,'external_invalid'=>1,

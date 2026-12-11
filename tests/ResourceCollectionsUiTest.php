@@ -98,4 +98,31 @@ final class ResourceCollectionsUiTest extends TestCase
         $this->get('/resources')->assertOk()->assertDontSee('data-resource-collections-nav',false);
         $this->get(self::PAGE)->assertNotFound();
     }
+
+    public function test_qa_only_activation_is_visible_and_usable_only_by_allowlisted_account(): void
+    {
+        $qa=ArchiveFixtures::account('RMArchiv-QA');
+        $other=ArchiveFixtures::account('resource-collections-not-qa');
+        $resource=DB::table('resources')->insertGetId([
+            'type'=>'gfx','cat'=>'tiles','user_id'=>$qa->id,'title'=>'Synthetic QA-only collection resource',
+            'desc_md'=>'','desc_html'=>'','content_type'=>'url','content_path'=>'https://example.invalid/fixture',
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        config(['resource_library.collections_enabled'=>true,'resource_library.qa_only'=>true,
+            'resource_library.qa_user_ids'=>[(int)$qa->id,(int)$other->id]]);
+
+        $this->actingAs($qa)->get('/resources')->assertOk()->assertSee('data-resource-collections-nav',false);
+        $this->get(self::PAGE)->assertOk();
+        $this->get('/resources/gfx/tiles/'.$resource)->assertOk()->assertSee('data-resource-collection-memberships',false);
+
+        $this->actingAs($other)->get('/resources')->assertOk()->assertDontSee('data-resource-collections-nav',false);
+        $this->get(self::PAGE)->assertNotFound();
+        $this->postJson(self::PAGE,['title'=>'Must stay unavailable','generation'=>'0'])->assertNotFound();
+        $this->assertDatabaseCount('user_resource_collections',0);
+        $this->assertDatabaseCount('user_resource_collection_items',0);
+
+        config(['resource_library.qa_user_ids'=>[]]);
+        $this->actingAs($qa)->get('/resources')->assertOk()->assertDontSee('data-resource-collections-nav',false);
+        $this->get(self::PAGE)->assertNotFound();
+    }
 }

@@ -26,6 +26,11 @@ final class ResourceFavorites
         return config('resource_library.enabled')===true && $this->isolated();
     }
 
+    public function enabledFor(?User $actor): bool
+    {
+        return $this->enabled() && app(ResourceLibraryQaAccess::class)->allows($actor);
+    }
+
     private function guard(bool $enabled): void
     {
         abort_unless($this->isolated(),404);
@@ -38,11 +43,18 @@ final class ResourceFavorites
         $this->guard(true);
     }
 
+    public function requireEnabledFor(User $actor): void
+    {
+        $this->guard(true);
+        abort_unless(app(ResourceLibraryQaAccess::class)->allows($actor),404);
+    }
+
     private function actor(User $actor,bool $enabled=true,bool $lock=false): User
     {
         $this->guard($enabled);
         $fresh=User::query()->when($lock,fn($q)=>$q->lockForUpdate())->findOrFail($actor->id);
         abort_if($fresh->isBanned(),403);
+        abort_unless(app(ResourceLibraryQaAccess::class)->allows($fresh),404);
         return $fresh;
     }
 
