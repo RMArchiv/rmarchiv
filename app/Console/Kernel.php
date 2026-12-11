@@ -35,6 +35,7 @@ class Kernel extends ConsoleKernel
         Commands\GetMissingGameFilesCommand::class,
         Commands\AssessArchiveAvailability::class,
         Commands\AuditAccessDefaults::class,
+        Commands\AuditResourceLibraryReadiness::class,
         Commands\IssueRegistrationInvitation::class,
         Commands\AuditBackupReadiness::class,
         Commands\PruneBackupPermissionAudit::class,
