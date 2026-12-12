@@ -93,6 +93,9 @@ Route::post('games/{id}/visibility', 'GameController@change_visibility')->name('
 Route::delete('games/{id}/delete', 'GameController@destroy')->name('games.destroy');
 
 //Gamefiles routen
+Route::get('preservation/lost-games/{game}/hint', 'LostGameRecoveryHintController@create')->whereNumber('game')->middleware(['auth','throttle:30,1,lost-game-hint-read'])->name('preservation.lost-games.hint');
+Route::post('preservation/lost-games/{game}/hint', 'LostGameRecoveryHintController@store')->whereNumber('game')->middleware(['auth','throttle:5,1,lost-game-hint-write'])->name('preservation.lost-games.hint.store');
+Route::get('preservation/lost-games/{game}/hints', 'LostGameRecoveryHintController@index')->whereNumber('game')->middleware(['auth','throttle:30,1,lost-game-hint-review'])->name('preservation.lost-games.hints');
 Route::get('preservation/lost-games', 'LostGameModerationController@index')->middleware(['auth','throttle:30,1,lost-game-moderation-read'])->name('preservation.lost-games');
 Route::get('preservation/lost-games/{game}', 'LostGameModerationController@show')->whereNumber('game')->middleware(['auth','throttle:30,1,lost-game-moderation-read'])->name('preservation.lost-games.show');
 Route::post('preservation/lost-games/{game}', 'LostGameModerationController@transition')->whereNumber('game')->middleware(['auth','throttle:10,1,lost-game-moderation-write'])->name('preservation.lost-games.transition');
