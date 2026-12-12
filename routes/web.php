@@ -334,6 +334,7 @@ Route::get('missing/gamescreens/{orderby?}/{direction?}', 'MissingController@ind
 Route::get('missing/gamefiles/{orderby?}/{direction?}', 'MissingController@index_gamefiles');
 Route::get('missing/gamedesc/{orderby?}/{direction?}', 'MissingController@index_gamedesc');
 Route::get('missing/notags/{orderby?}/{direction?}', 'MissingController@index_notags');
+Route::get('missing/lost-games', 'LostGameRegisterController@index')->middleware('throttle:60,1,lost-games')->name('missing.lost-games');
 Route::get('missing/{orderby?}/{direction?}', 'MissingController@index')->name('missing.index');
 
 

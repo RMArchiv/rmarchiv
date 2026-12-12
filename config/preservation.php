@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'lost_game_register_enabled'=>env('RMARCHIV_LOST_GAME_REGISTER_ENABLED',false),
     'fixity_enabled'=>env('RMARCHIV_FIXITY_ENABLED',false),
     'public_checksums_enabled'=>env('RMARCHIV_PUBLIC_CHECKSUMS_ENABLED',true),
     'fixity_batch_size'=>env('RMARCHIV_FIXITY_BATCH_SIZE',5),

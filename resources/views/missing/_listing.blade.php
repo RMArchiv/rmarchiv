@@ -11,6 +11,9 @@
             <a href="{{ $key === 'all' ? route('missing.index') : url('missing/'.$key) }}" @if($key === $kind) aria-current="page" @endif>{{ __($label) }} @if(isset($counts[$key])) ({{ $counts[$key] }}) @endif</a>
         @endforeach
     </nav>
+    @if(config('preservation.lost_game_register_enabled') === true)
+        <p><a class="btn btn-secondary" href="{{ route('missing.lost-games') }}">{{ __('lost_games.title') }}</a></p>
+    @endif
     @if($kind === 'all')
         <p class="text-muted">{{ __('contribute.gap_count_help') }}</p>
     @endif

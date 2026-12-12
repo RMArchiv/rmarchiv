@@ -921,3 +921,13 @@ At 04:42 CET the requested last-run check returned no-receipt and exit 1 after t
 | P07-03 | [#848](https://github.com/RMArchiv/rmarchiv/issues/848) | [#430](https://github.com/RMArchiv/rmarchiv/issues/430) | Regression für Legacy-Detail-URLs und weiterhin erlaubte Ressourcendownloads über alle lokalen Inhaltstypen |
 
 Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten. #818, #820, #827, #841, #842 und #846 sind nach dokumentierter ADR-0007-Abnahme und grüner CI geschlossen. #845 und #847 bleiben getrennte offene Ingress-Abnahmen. #848 ist die laufende Legacy-URL-/Download-Regression. Parent #430 bleibt offen.
+
+## 12.12.2026 — P05-05 Archivierungs-Dashboard
+
+| Paket | Issue | Parent/Bezug | Umfang |
+|---|---|---|---|
+| P05-05 | [#851](https://github.com/RMArchiv/rmarchiv/issues/851) | #420 | Gemeinsame öffentliche Archivlückenübersicht |
+| P05-05 | [#852](https://github.com/RMArchiv/rmarchiv/issues/852) | #420 | Lückenkategorien je Spiel |
+| P05-05 | [#853](https://github.com/RMArchiv/rmarchiv/issues/853) | #420 | Detail-Checkliste |
+| P05-05 | [#854](https://github.com/RMArchiv/rmarchiv/issues/854) | #420 | Interne Prüfliste |
+| P05-05 | [#855](https://github.com/RMArchiv/rmarchiv/issues/855) | #420 | Default-off moderierte Suchregister-Grundlage |
