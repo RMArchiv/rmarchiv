@@ -52,6 +52,7 @@ final class LostGameSearchRegister
                 abort_unless($current->actor_id !== null && (int) $current->actor_id !== (int) $actor->id, 403);
             }
             if ($next === 'pending') {
+                app(LostGameFileGuard::class)->release($gameId);
                 $this->visibility->acquire($gameId);
             } elseif ($next === 'searching') {
                 abort_unless($this->visibility->held($gameId),409);
@@ -97,6 +98,9 @@ final class LostGameSearchRegister
                     ->from('lost_game_recovery_reviews as recovery')
                     ->join('archive_sources as source', 'source.id', '=', 'recovery.source_id')
                     ->join('games_files as file', 'file.id', '=', 'source.gamefile_id')
+                    ->join('lost_game_file_guards as file_guard', 'file_guard.recovered_event_id', '=', 'recovery.recovered_event_id')
+                    ->whereColumn('file_guard.game_id', 'event.game_id')
+                    ->whereColumn('file_guard.gamefile_id', 'file.id')->where('file_guard.available_key',1)
                     ->join('archive_file_checks as bound', 'bound.id', '=', 'source.original_check_id')
                     ->join('archive_file_checks as approved', 'approved.id', '=', 'recovery.approval_check_id')
                     ->join('archive_file_checks as receipt', 'receipt.gamefile_id', '=', 'file.id')

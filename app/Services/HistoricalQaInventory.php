@@ -56,10 +56,10 @@ final class HistoricalQaInventory
         $teams = $this->exact('developers', DB::table('developer')->whereIn('id',$developers),$developers,$lock);
         // The unreleased register schema is optional on the current DEV
         // deployment. When present, reject any dependent register history.
-        foreach (['lost_game_search_events','lost_game_visibility_guards'] as $table) {
+        foreach (['lost_game_search_events','lost_game_visibility_guards','lost_game_file_guards'] as $table) {
             if (Schema::hasTable($table)) {
                 $this->exact($table, DB::table($table)->whereIn('game_id',$games), [], $lock,
-                    $table === 'lost_game_visibility_guards' ? 'game_id' : 'id');
+                    $table === 'lost_game_search_events' ? 'id' : 'game_id');
             }
         }
         foreach ($parents as $row) {

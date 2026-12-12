@@ -95,9 +95,14 @@ final class LostGameRecoveryReviewTest extends TestCase
             ->assertDontSee('actor_id')->assertDontSee($receipt['sha256'])
             ->assertHeader('Cache-Control','no-store, private');
         $this->denied(fn()=>$review->review($owner,$id,2,$proposal,true),409);
-        DB::table('games_files')->where('id',$file)->update(['forbidden'=>1]);
-        $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
-        DB::table('games_files')->where('id',$file)->update(['forbidden'=>0]);
+        // Direct file restriction must not bypass the approval guard.
+        try {
+            DB::table('games_files')->where('id',$file)->update(['forbidden'=>1]);
+            $this->fail('Guarded restriction succeeded');
+        } catch (\Illuminate\Database\QueryException $error) {
+            $this->assertSame(1451,(int)$error->errorInfo[1]);
+        }
+        $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
         DB::table('archive_file_checks')->insert($receipt+['request_key'=>(string)Str::uuid(),'status'=>'matched']);
         $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
         DB::table('archive_file_checks')->insert($receipt+['request_key'=>(string)Str::uuid(),'status'=>'mismatch']);
@@ -110,6 +115,77 @@ final class LostGameRecoveryReviewTest extends TestCase
         $register->transition($owner,$id,4,'searching');
         $this->get('/missing/lost-games')->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
         $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+    }
+
+    public function test_file_restriction_and_withdrawal_require_new_recovery_even_with_flag_off(): void
+    {
+        extract($this->fixture());
+        foreach (['admin-games','create-games'] as $name) {
+            $permission=DB::table('user_permissions')->where('name',$name)->value('id')
+                ?: DB::table('user_permissions')->insertGetId(['name'=>$name]);
+            DB::table('user_permission_role')->insertOrIgnore(['role_id'=>DB::table('user_roles')->where('name','admin')->value('id'),'permission_id'=>$permission]);
+        }
+        $review=app(LostGameRecoveryReview::class);
+        $path='/missing/lost-games?state=recovered';
+        $base='/games/'.$id.'/gamefiles';
+        $update=$base.'/edit/'.$file.'/update';
+        $fields=['version'=>'1.0','releasedate_day'=>1,'releasedate_month'=>1,'releasedate_year'=>2000,'filetype'=>1,'language'=>null,'notes'=>'synthetic'];
+        $other=ArchiveFixtures::game($admin);
+        $revision=2;
+        foreach (['restriction','withdrawal'] as $kind) {
+            $proposal=$review->propose($admin,$id,$revision,$hint,$source,2);
+            $review->review($owner,$id,$revision,$proposal,true);
+            $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+            $this->assertDatabaseHas('lost_game_file_guards',['game_id'=>$id,'gamefile_id'=>$file]);
+            foreach ([['forbidden'=>1],['deleted_at'=>now()],['game_id'=>$other['game']]] as $change) {
+                try {
+                    DB::table('games_files')->where('id',$file)->update($change);
+                    $this->fail('Direct file visibility loss bypassed guard');
+                } catch (\Illuminate\Database\QueryException $error) {
+                    $this->assertSame(1451,(int)$error->errorInfo[1]);
+                }
+            }
+            config(['preservation.lost_game_register_enabled'=>false]);
+            $this->actingAs($member)->postJson($base.'/delete/'.$file)->assertForbidden();
+            $this->actingAs($admin);
+            // Ordinary metadata edits and unrelated restrictions are harmless.
+            $this->post($update,$fields)->assertRedirect($base);
+            DB::table('games_files')->where('id',$other['file'])->update(['forbidden'=>1]);
+            $this->assertDatabaseHas('lost_game_file_guards',['game_id'=>$id,'gamefile_id'=>$file]);
+            // The archive mutation and register withdrawal share one transaction.
+            DB::beginTransaction();
+            try {
+                app(\App\Services\ArchiveLifecycle::class)->withdraw($admin,$id,$file);
+                $this->assertDatabaseMissing('lost_game_file_guards',['game_id'=>$id]);
+                $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$id,'revision'=>$revision+2,'state'=>'withdrawn']);
+            } finally {
+                DB::rollBack();
+            }
+            $this->assertNotSoftDeleted('games_files',['id'=>$file]);
+            $this->assertDatabaseHas('lost_game_file_guards',['game_id'=>$id,'gamefile_id'=>$file]);
+            $this->assertDatabaseMissing('lost_game_search_events',['game_id'=>$id,'revision'=>$revision+2]);
+            if ($kind==='restriction') {
+                $this->post($update,$fields+['forbidden'=>'Synthetic restriction'])->assertRedirect($base);
+                $this->assertDatabaseHas('games_files',['id'=>$file,'forbidden'=>1]);
+                $this->post($update,$fields+['forbidden'=>''])->assertRedirect($base);
+            } else {
+                $this->post($base.'/delete/'.$file)->assertRedirect($base);
+                $this->assertSoftDeleted('games_files',['id'=>$file]);
+                $this->post($base.'/restore/'.$file)->assertRedirect($base);
+            }
+            $this->assertDatabaseMissing('lost_game_file_guards',['game_id'=>$id]);
+            $this->assertDatabaseMissing('lost_game_visibility_guards',['game_id'=>$id]);
+            $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$id,'revision'=>$revision+2,'state'=>'withdrawn','actor_id'=>$admin->id]);
+            $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$proposal,'state'=>'approved']);
+            config(['preservation.lost_game_register_enabled'=>true]);
+            $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+            $this->assertDatabaseHas('games_files',['id'=>$file,'forbidden'=>0,'deleted_at'=>null]);
+            $register->transition($admin,$id,$revision+2,'pending');
+            $register->transition($owner,$id,$revision+3,'searching');
+            $revision+=4;
+            app(LostGameRecoveryHints::class)->submit($member,$id,$revision,'Fresh hint');
+            $hint=(int)DB::table('lost_game_recovery_hints')->orderByDesc('id')->value('id');
+        }
     }
 
     public function test_adverse_receipt_history_requires_a_new_independent_approval(): void

@@ -286,9 +286,12 @@ class GameFileController extends Controller
         if ($request->filled('uuid')) {
             // Keep the previous archive file and commit the replacement relation
             // before consuming the private staged upload.
-            app(\App\Services\StagedUpload::class)->publish($request, (int) $id, function ($upload) use ($gamefile, $id) {
+            app(\App\Services\StagedUpload::class)->publish($request, (int) $id, function ($upload) use ($gamefile, $id, $request) {
+                \App\Models\Game::lockForUpdate()->findOrFail($id);
                 $active = GamesFile::whereGameId($id)->lockForUpdate()->findOrFail($gamefile->id);
                 $this->authorize('update', $active);
+                if ($request->has('forbidden')) $this->authorize('moderate',$active);
+                app(\App\Services\LostGameFileGuard::class)->beforeLoss($request->user(),$active);
                 $active->forceFill($gamefile->getDirty());
                 $active->filesize = $upload['size'];
                 $active->extension = $upload['extension'];
@@ -303,9 +306,16 @@ class GameFileController extends Controller
                 return true;
             });
         } else {
-            \DB::transaction(function () use ($gamefile, $id) {
+            \DB::transaction(function () use ($gamefile, $id, $request) {
+                \App\Models\Game::lockForUpdate()->findOrFail($id);
                 $active = GamesFile::whereGameId($id)->lockForUpdate()->findOrFail($gamefile->id);
                 $this->authorize('update', $active);
+                if ($request->has('forbidden')) {
+                    $this->authorize('moderate',$active);
+                    if ($gamefile->isDirty('forbidden') && (int)$gamefile->forbidden !== 0) {
+                        app(\App\Services\LostGameFileGuard::class)->beforeLoss($request->user(),$active);
+                    }
+                }
                 $active->forceFill($gamefile->getDirty());
                 if (!$active->save()) {
                     throw new \RuntimeException('Archive metadata could not be persisted.');

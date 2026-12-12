@@ -28,6 +28,7 @@ final class LostGameVisibilityGuard
     /** Caller holds the game row lock and has recorded the terminal revision. */
     public function release(int $gameId): void
     {
+        app(LostGameFileGuard::class)->release($gameId);
         DB::table('lost_game_visibility_guards')->where('game_id',$gameId)->delete();
     }
 

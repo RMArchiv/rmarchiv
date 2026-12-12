@@ -97,10 +97,12 @@ final class LostGameRecoveryReview
                 abort_unless($hint->submitted_by !== null, 409);
                 abort_if((int) $hint->submitted_by === (int) $actor->id, 403);
                 $approvalCheck = $this->evidence($gameId, (int) $review->source_id, (int) $review->source_revision);
+                $fileId = (int) DB::table('archive_file_checks')->where('id',$approvalCheck)->value('gamefile_id');
                 $recovered = DB::table('lost_game_search_events')->insertGetId([
                     'game_id' => $gameId, 'revision' => $searchRevision + 1,
                     'state' => 'recovered', 'actor_id' => $actor->id, 'created_at' => now(),
                 ]);
+                app(LostGameFileGuard::class)->acquire($gameId,$fileId,(int)$recovered);
             }
             DB::table('lost_game_recovery_reviews')->where('id', $reviewId)->update([
                 'state' => $approve ? 'approved' : 'rejected', 'reviewed_by' => $actor->id,

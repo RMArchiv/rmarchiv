@@ -23,6 +23,7 @@ final class ArchiveLifecycle
             Game::lockForUpdate()->findOrFail($gameId);
             $file = GamesFile::whereGameId($gameId)->lockForUpdate()->findOrFail($fileId);
             Gate::forUser($actor)->authorize('delete', $file);
+            app(LostGameFileGuard::class)->beforeLoss($actor,$file);
             if (!$file->delete()) {
                 throw new RuntimeException('Archive withdrawal could not be persisted.');
             }
