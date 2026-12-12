@@ -10,6 +10,12 @@ if (getenv('GITHUB_ACTIONS') !== 'true' || getenv('APP_URL') !== 'https://dev.rm
 }
 $app = require dirname(__DIR__).'/bootstrap/app.php';
 $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+// Laravel's console renderer can otherwise return exit 0 for an uncaught
+// exception in this standalone entrypoint. Fail closed without row values.
+set_exception_handler(static function (\Throwable $error): void {
+    fwrite(STDERR,'Historical fixture failed at '.basename($error->getFile()).':'.$error->getLine()."\n");
+    exit(1);
+});
 
 use App\Services\HistoricalQaInventory;
 use Illuminate\Support\Facades\Artisan;

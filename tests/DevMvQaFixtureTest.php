@@ -25,7 +25,10 @@ final class DevMvQaFixtureTest extends TestCase
         $parent['id']=3794;
         $parent['title']='RMArchiv-QA-TEST-570 GAME';
         $parent['internal_qa']=1;
+        // Invisible generated key must not appear in legacy row copies.
+        $this->assertArrayNotHasKey('lost_register_public',$parent);
         DB::table('games')->insert($parent);
+        $this->assertSame(0,(int)DB::table('games')->where('id',3794)->value('lost_register_public'));
         $disk=Storage::disk('local');
         $disk->makeDirectory('games');
         $dir=storage_path('app/private');

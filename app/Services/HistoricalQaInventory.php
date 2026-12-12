@@ -8,6 +8,7 @@ use App\Models\Game;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use DomainException;
 
 final class HistoricalQaInventory
@@ -47,8 +48,28 @@ final class HistoricalQaInventory
         $developers = array_keys(self::DEVELOPERS);
         $actor = User::query()->find($owner);
         $this->check($actor && !$actor->isBanned() && $actor->hasRole('owner'), 'QA owner');
-        $parents = $this->exact('games', DB::table('games')->whereIn('id',$games), $games,$lock);
+        $parentQuery = DB::table('games')->whereIn('id',$games)->select('games.*');
+        if (Schema::hasColumn('games','lost_register_public')) {
+            $parentQuery->addSelect('games.lost_register_public');
+        }
+        $parents = $this->exact('games', $parentQuery, $games,$lock);
         $teams = $this->exact('developers', DB::table('developer')->whereIn('id',$developers),$developers,$lock);
+        // The unreleased register schema is optional on the current DEV
+        // deployment. When present, reject any dependent register history.
+        foreach (['lost_game_search_events','lost_game_visibility_guards'] as $table) {
+            if (Schema::hasTable($table)) {
+                $this->exact($table, DB::table($table)->whereIn('game_id',$games), [], $lock,
+                    $table === 'lost_game_visibility_guards' ? 'game_id' : 'id');
+            }
+        }
+        foreach ($parents as $row) {
+            if (property_exists($row,'lost_register_public')) {
+                $expected = $row->deleted_at === null && (string)$row->is_banned === '0'
+                    && (string)$row->internal_qa === '0' && (string)$row->nsfw === '0';
+                $this->check((string)$row->lost_register_public === ($expected ? '1' : '0'),
+                    'derived register visibility '.$row->id);
+            }
+        }
         foreach ([$parents,$teams] as $i=>$rows) {
             foreach ($rows as $row) {
                 $label = ($i===0?self::GAMES:self::DEVELOPERS)[$row->id];
@@ -138,9 +159,12 @@ final class HistoricalQaInventory
         $digest=hash('sha256',serialize([$owner,$this->rows,$auditState]));
         $preserved=$this->rows;
         foreach (['games','developers'] as $name) {
-            $preserved[$name]=array_map(function ($row) {
+            $preserved[$name]=array_map(function ($row) use ($name) {
                 $values=(array)$row;
                 unset($values['internal_qa'],$values['updated_at']);
+                // Only the verified derived value changes with classification.
+                // Full preview digest still binds it and every original field.
+                if ($name === 'games') unset($values['lost_register_public']);
                 return $values;
             },$preserved[$name]);
         }

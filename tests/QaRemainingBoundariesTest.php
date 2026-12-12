@@ -60,6 +60,7 @@ final class QaRemainingBoundariesTest extends TestCase
             return json_decode(\Artisan::output(),true,512,JSON_THROW_ON_ERROR);
         };
         $before=$preview();
+        $this->assertSame(2,DB::table('games')->whereIn('id',[3794,3795])->where('lost_register_public',1)->count());
         $this->assertSame(['games'=>2,'developers'=>2],$before['changes']);
         $this->assertSame(0,DB::table('games')->whereIn('id',[3794,3795])->where('internal_qa',1)->count());
         $this->artisan('qa:historical-fixtures',$args+['--force'=>true])->assertExitCode(2);
@@ -77,6 +78,8 @@ final class QaRemainingBoundariesTest extends TestCase
         $this->artisan('qa:historical-fixtures',$args+['--force'=>true,'--expect'=>$before['digest']])->assertSuccessful();
         $after=$preview();
         $this->assertSame($before['preserved_digest'],$after['preserved_digest']);
+        $this->assertNotSame($before['digest'],$after['digest']);
+        $this->assertSame(2,DB::table('games')->whereIn('id',[3794,3795])->where('lost_register_public',0)->count());
         $this->assertSame(['games'=>0,'developers'=>0],$after['changes']);
         $this->artisan('qa:historical-fixtures',$args+['--force'=>true,'--expect'=>$after['digest']])->assertSuccessful();
         $this->assertSame(2,DB::table('games')->whereIn('id',[3794,3795])->where('internal_qa',1)->count());
@@ -121,6 +124,27 @@ final class QaRemainingBoundariesTest extends TestCase
         }
         $this->assertSame(0,\Artisan::call('qa:historical-fixtures',$args));
         $this->assertSame($preview,json_decode(\Artisan::output(),true,512,JSON_THROW_ON_ERROR));
+    }
+
+    public function test_historical_preflight_refuses_lost_register_dependencies(): void
+    {
+        $owner=ArchiveFixtures::account('qa-register-dependency-owner','owner');
+        \Tests\Support\HistoricalQaFixtures::seed($owner);
+        $args=['owner'=>(string)$owner->id];
+        $this->assertSame(0,\Artisan::call('qa:historical-fixtures',$args));
+        $preview=json_decode(\Artisan::output(),true,512,JSON_THROW_ON_ERROR);
+        $apply=$args+['--force'=>true,'--expect'=>$preview['digest']];
+        DB::table('lost_game_visibility_guards')->insert(['game_id'=>3794,'public_key'=>1]);
+        $this->artisan('qa:historical-fixtures',$args)->expectsOutput('Historical inventory drift: lost_game_visibility_guards. Reconcile the inventory before any transfer.')->assertFailed();
+        $this->artisan('qa:historical-fixtures',$apply)->assertFailed();
+        DB::table('lost_game_visibility_guards')->where('game_id',3794)->delete();
+        DB::table('lost_game_search_events')->insert(['game_id'=>3794,'revision'=>1,'state'=>'withdrawn','actor_id'=>$owner->id,'created_at'=>now()]);
+        $this->artisan('qa:historical-fixtures',$args)->expectsOutput('Historical inventory drift: lost_game_search_events. Reconcile the inventory before any transfer.')->assertFailed();
+        $this->artisan('qa:historical-fixtures',$apply)->assertFailed();
+        $this->assertDatabaseCount('internal_qa_audit',0);
+        $this->assertDatabaseCount('internal_qa_developer_audit',0);
+        $this->assertDatabaseHas('games',['id'=>3794,'internal_qa'=>0,'lost_register_public'=>1]);
+        $this->assertDatabaseHas('lost_game_search_events',['game_id'=>3794,'revision'=>1,'state'=>'withdrawn']);
     }
 
     public function test_historical_preflight_refuses_mixed_or_unrelated_classification_audit(): void

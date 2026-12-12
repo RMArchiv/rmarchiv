@@ -936,4 +936,6 @@ Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten.
 | P05-05 | [#858](https://github.com/RMArchiv/rmarchiv/issues/858) | #420, #855–857 | Default-off quellengebundene Wiederfundfreigabe und öffentliche Statusprojektion |
 | P05-05 | [#859](https://github.com/RMArchiv/rmarchiv/issues/859) | #420, #858 | Default-off Wiederfundprüfungsoberfläche |
 | P05-05 | [#860](https://github.com/RMArchiv/rmarchiv/issues/860) | #420, #855–859 | Dauerhafter Widerruf bei Verlust der Spielsichtbarkeit (CI rot, Korrektur #861) |
-| P05-05 | [#861](https://github.com/RMArchiv/rmarchiv/issues/861) | #420, #860 | Triggerfreie Sichtbarkeitsbarriere und atomarer Widerruf |
+| P05-05 | [#861](https://github.com/RMArchiv/rmarchiv/issues/861) | #420, #860 | Triggerfreie Sichtbarkeitsbarriere und atomarer Widerruf (CI rot, Korrektur #862) |
+| P05-05 | [#862](https://github.com/RMArchiv/rmarchiv/issues/862) | #420, #861 | Historische QA mit validierter generierter Sichtbarkeit |
+| P05-05 | [#863](https://github.com/RMArchiv/rmarchiv/issues/863) | #420, #861, #862 | Unsichtbarer generierter Guard-Key und Legacy-Projektionen |

@@ -922,6 +922,14 @@ jobs:
           trap 'kill "${web_pid:-}" "$proxy_pid" 2>/dev/null || true' EXIT
           php scripts/ci-historical-qa.php setup
           test -s "$RUNNER_TEMP/rm-historical-qa.json"
+          # A standalone fixture exception must terminate the job, not just print an error.
+          if output=$(php scripts/ci-historical-qa.php invalid-phase 2>&1); then
+            echo 'Historical fixture exception did not propagate' >&2
+            exit 1
+          else
+            test "$?" -eq 1
+            grep -Eq '^Historical fixture failed at ci-historical-qa.php:[0-9]+$' <<< "$output"
+          fi
           for phase in before after; do
             php -S 127.0.0.1:8000 -t public server.php >"$RUNNER_TEMP/historical-qa-web.log" 2>&1 &
             web_pid=$!

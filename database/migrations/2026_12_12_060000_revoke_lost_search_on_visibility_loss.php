@@ -17,7 +17,7 @@ return new class extends Migration
         Schema::table('games', function (Blueprint $table) {
             $table->unsignedTinyInteger('lost_register_public')->storedAs(
                 'IF(deleted_at IS NULL AND is_banned = 0 AND internal_qa = 0 AND nsfw = 0, 1, 0)'
-            );
+            )->invisible();
             $table->unique(['id','lost_register_public'], 'lost_register_visibility_key');
         });
         Schema::create('lost_game_visibility_guards', function (Blueprint $table) {
