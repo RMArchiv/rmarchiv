@@ -42,7 +42,7 @@ final class LostGameRecoveryReview
         return $hint;
     }
 
-    private function evidence(int $gameId, int $sourceId, int $revision): void
+    private function evidence(int $gameId, int $sourceId, int $revision): int
     {
         $source = DB::table('archive_sources')->where('game_id', $gameId)
             ->where('id', $sourceId)->lockForUpdate()->first();
@@ -57,7 +57,9 @@ final class LostGameRecoveryReview
             ->lockForUpdate()->find($source->gamefile_id);
         abort_unless($file, 409);
         $bound = DB::table('archive_file_checks')->where('id', $source->original_check_id)->first();
-        abort_unless($this->original->matches($file, $bound, $this->original->currentMatch($file)), 409);
+        $latest = $this->original->currentMatch($file);
+        abort_unless($this->original->matches($file, $bound, $latest), 409);
+        return (int) $latest->id;
     }
 
     public function propose(User $actor, int $gameId, int $searchRevision, int $hintId, int $sourceId, int $sourceRevision): int
@@ -89,12 +91,12 @@ final class LostGameRecoveryReview
             abort_unless($review, 404);
             abort_unless($review->state === 'pending', 409);
             abort_unless($review->proposed_by !== null && (int) $review->proposed_by !== (int) $actor->id, 403);
-            $recovered = null;
+            $recovered = $approvalCheck = null;
             if ($approve) {
                 $hint = $this->hint($event, (int) $review->hint_id);
                 abort_unless($hint->submitted_by !== null, 409);
                 abort_if((int) $hint->submitted_by === (int) $actor->id, 403);
-                $this->evidence($gameId, (int) $review->source_id, (int) $review->source_revision);
+                $approvalCheck = $this->evidence($gameId, (int) $review->source_id, (int) $review->source_revision);
                 $recovered = DB::table('lost_game_search_events')->insertGetId([
                     'game_id' => $gameId, 'revision' => $searchRevision + 1,
                     'state' => 'recovered', 'actor_id' => $actor->id, 'created_at' => now(),
@@ -103,6 +105,7 @@ final class LostGameRecoveryReview
             DB::table('lost_game_recovery_reviews')->where('id', $reviewId)->update([
                 'state' => $approve ? 'approved' : 'rejected', 'reviewed_by' => $actor->id,
                 'reviewed_at' => now(), 'recovered_event_id' => $recovered,
+                'approval_check_id' => $approvalCheck,
             ]);
         }, 3);
     }

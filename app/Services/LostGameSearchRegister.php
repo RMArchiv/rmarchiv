@@ -98,6 +98,7 @@ final class LostGameSearchRegister
                     ->join('archive_sources as source', 'source.id', '=', 'recovery.source_id')
                     ->join('games_files as file', 'file.id', '=', 'source.gamefile_id')
                     ->join('archive_file_checks as bound', 'bound.id', '=', 'source.original_check_id')
+                    ->join('archive_file_checks as approved', 'approved.id', '=', 'recovery.approval_check_id')
                     ->join('archive_file_checks as receipt', 'receipt.gamefile_id', '=', 'file.id')
                     ->whereColumn('recovery.recovered_event_id', 'event.id')
                     ->where('recovery.state', 'approved')
@@ -109,6 +110,19 @@ final class LostGameSearchRegister
                     ->whereNull('file.deleted_at')->where('file.forbidden', 0)
                     ->whereColumn('bound.gamefile_id', 'file.id')->where('bound.status', 'matched')
                     ->where('bound.byte_size', '>', 0)
+                    ->whereColumn('approved.gamefile_id', 'file.id')
+                    ->where('approved.status', 'matched')
+                    ->whereColumn('approved.id', '>=', 'bound.id')
+                    ->whereColumn('approved.sha256', 'bound.sha256')
+                    ->whereColumn('approved.byte_size', 'bound.byte_size')
+                    ->whereColumn('approved.snapshot', 'bound.snapshot')
+                    // A later matching observation cannot undo an intervening
+                    // adverse or incompatible observation after this approval.
+                    ->whereNotExists(fn (QueryBuilder $adverse) => $adverse->selectRaw('1')
+                        ->from('archive_file_checks as adverse')
+                        ->whereColumn('adverse.gamefile_id', 'file.id')
+                        ->whereColumn('adverse.id', '>', 'approved.id')
+                        ->whereRaw("NOT (adverse.status = 'matched' AND adverse.sha256 <=> approved.sha256 AND adverse.byte_size <=> approved.byte_size AND adverse.snapshot <=> approved.snapshot)"))
                     ->where('receipt.id', '=', fn (QueryBuilder $latest) =>
                         $latest->from('archive_file_checks')->whereColumn('gamefile_id', 'file.id')->selectRaw('MAX(id)'))
                     ->where('receipt.status', 'matched')

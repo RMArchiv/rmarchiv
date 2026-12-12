@@ -20,6 +20,7 @@ return new class extends Migration
             $table->unsignedBigInteger('proposed_by')->nullable();
             $table->unsignedBigInteger('reviewed_by')->nullable();
             $table->unsignedBigInteger('recovered_event_id')->nullable()->unique();
+            $table->unsignedBigInteger('approval_check_id')->nullable();
             $table->enum('state', ['pending', 'approved', 'rejected'])->default('pending');
             $table->timestamp('created_at');
             $table->timestamp('reviewed_at')->nullable();
@@ -30,6 +31,7 @@ return new class extends Migration
             $table->foreign('proposed_by')->references('id')->on('users')->nullOnDelete();
             $table->foreign('reviewed_by')->references('id')->on('users')->nullOnDelete();
             $table->foreign('recovered_event_id')->references('id')->on('lost_game_search_events')->restrictOnDelete();
+            $table->foreign('approval_check_id')->references('id')->on('archive_file_checks')->restrictOnDelete();
         });
     }
 

@@ -85,8 +85,9 @@ final class LostGameRecoveryReviewTest extends TestCase
         $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$proposal,'state'=>'rejected','recovered_event_id'=>null]);
         $this->get('/missing/lost-games')->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
         $proposal=$review->propose($admin,$id,2,$hint,$source,2);
+        $approvalCheck=DB::table('archive_file_checks')->insertGetId($receipt+['request_key'=>(string)Str::uuid(),'status'=>'matched']);
         $review->review($owner,$id,2,$proposal,true);
-        $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$proposal,'state'=>'approved','reviewed_by'=>$owner->id]);
+        $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$proposal,'state'=>'approved','reviewed_by'=>$owner->id,'approval_check_id'=>$approvalCheck]);
         $this->assertSame(['pending','searching','recovered'],DB::table('lost_game_search_events')->orderBy('revision')->pluck('state')->all());
         $this->get('/missing/lost-games')->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
         $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false)
@@ -97,16 +98,57 @@ final class LostGameRecoveryReviewTest extends TestCase
         DB::table('games_files')->where('id',$file)->update(['forbidden'=>1]);
         $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
         DB::table('games_files')->where('id',$file)->update(['forbidden'=>0]);
+        DB::table('archive_file_checks')->insert($receipt+['request_key'=>(string)Str::uuid(),'status'=>'matched']);
+        $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
         DB::table('archive_file_checks')->insert($receipt+['request_key'=>(string)Str::uuid(),'status'=>'mismatch']);
         $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
         DB::table('archive_file_checks')->insert($receipt+['request_key'=>(string)Str::uuid(),'status'=>'matched']);
-        $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+        $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
         $sources->withdraw($admin,$id,$source,2,'Synthetic source withdrawal');
         $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
         $register->transition($admin,$id,3,'pending');
         $register->transition($owner,$id,4,'searching');
         $this->get('/missing/lost-games')->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
         $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+    }
+
+    public function test_adverse_receipt_history_requires_a_new_independent_approval(): void
+    {
+        extract($this->fixture());
+        $review=app(LostGameRecoveryReview::class);
+        $path='/missing/lost-games?state=recovered';
+        $proposal=$review->propose($admin,$id,2,$hint,$source,2);
+        $review->review($owner,$id,2,$proposal,true);
+        $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+        // Unrelated observations do not invalidate this game.
+        $other=ArchiveFixtures::game($admin)['file'];
+        DB::table('archive_file_checks')->insert(array_replace($receipt,['gamefile_id'=>$other,'status'=>'missing','sha256'=>null,'snapshot'=>null,'byte_size'=>null,'request_key'=>(string)Str::uuid()]));
+        $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+        $revision=3;
+        foreach ([
+            ['status'=>'missing','sha256'=>null,'snapshot'=>null,'byte_size'=>null],
+            ['status'=>'unreadable','sha256'=>null,'snapshot'=>null,'byte_size'=>null],
+            ['status'=>'changed','sha256'=>null,'snapshot'=>null,'byte_size'=>null],
+            ['status'=>'limit','sha256'=>null,'snapshot'=>null,'byte_size'=>null],
+            ['status'=>'reference'],
+            ['status'=>'matched','sha256'=>str_repeat('f',64)],
+            ['status'=>'matched','byte_size'=>$receipt['byte_size']+1],
+            ['status'=>'matched','snapshot'=>str_repeat('e',64)],
+        ] as $adverse) {
+            DB::table('archive_file_checks')->insert(array_replace($receipt,$adverse,['request_key'=>(string)Str::uuid()]));
+            $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+            $fresh=DB::table('archive_file_checks')->insertGetId($receipt+['request_key'=>(string)Str::uuid(),'status'=>'matched']);
+            $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+            $register->transition($admin,$id,$revision,'pending');
+            $register->transition($owner,$id,$revision+1,'searching');
+            app(LostGameRecoveryHints::class)->submit($member,$id,$revision+2,'Fresh synthetic hint');
+            $hint=(int)DB::table('lost_game_recovery_hints')->orderByDesc('id')->value('id');
+            $proposal=$review->propose($admin,$id,$revision+2,$hint,$source,2);
+            $review->review($owner,$id,$revision+2,$proposal,true);
+            $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$proposal,'approval_check_id'=>$fresh,'state'=>'approved']);
+            $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false)->assertDontSee($receipt['sha256']);
+            $revision+=3;
+        }
     }
 
     public function test_staff_http_forms_with_forced_csrf_and_independent_decision(): void
