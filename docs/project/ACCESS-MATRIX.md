@@ -144,6 +144,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `games/{id}/developer/delete` | `GameController@destroy_developer` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{id}/edit` | `GameController@edit` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{id}/gamefiles` | `GameFileController@create` | web | GamePolicy update; validated date/version/filetype/language; owner+game+extension-bound staging for POST |
+| GET\|HEAD | `preservation/lost-games/{game}/reviews` | `LostGameRecoveryReviewController@index` | web, auth, throttle | default-off, fresh admin/owner, public game scope, private bounded candidates/history, no-store |
+| POST | `preservation/lost-games/{game}/reviews` | `LostGameRecoveryReviewController@propose` | web, auth, throttle | default-off, CSRF, explicit confirmation, active revision and exact hint/source binding, fresh staff |
+| POST | `preservation/lost-games/{game}/reviews/{review}` | `LostGameRecoveryReviewController@review` | web, auth, throttle | default-off, CSRF, independent approval or rejection, evidence recheck, atomic state transition |
 | GET\|HEAD | `preservation/lost-games/{game}/hint` | `LostGameRecoveryHintController@create` | web, auth, throttle | default-off, non-banned member, active public search only, own submission existence, private no-store |
 | POST | `preservation/lost-games/{game}/hint` | `LostGameRecoveryHintController@store` | web, auth, throttle | default-off, CSRF, explicit confirmation, active revision, bounded plain text, one per account/search, no status change |
 | GET\|HEAD | `preservation/lost-games/{game}/hints` | `LostGameRecoveryHintController@index` | web, auth, throttle | default-off, fresh admin/owner, public game scope, private bounded hint list, no-store |

@@ -109,6 +109,56 @@ final class LostGameRecoveryReviewTest extends TestCase
         $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
     }
 
+    public function test_staff_http_forms_with_forced_csrf_and_independent_decision(): void
+    {
+        extract($this->fixture());
+        $path='/preservation/lost-games/'.$id.'/reviews';
+        $input=['revision'=>2,'hint_id'=>$hint,'source'=>$source.':2','confirm'=>'1'];
+        $this->get($path)->assertRedirect(route('login'));
+        config(['preservation.lost_game_register_enabled'=>false]);
+        $this->actingAs($admin)->get($path)->assertNotFound();
+        $this->post($path,$input)->assertNotFound();
+        config(['preservation.lost_game_register_enabled'=>true]);
+        foreach ([$member,$banned] as $actor) {
+            $this->actingAs($actor)->get($path)->assertForbidden();
+            $this->post($path,$input)->assertForbidden();
+        }
+        $this->actingAs($admin)->get($path)->assertOk()
+            ->assertHeader('Cache-Control','no-store, private')
+            ->assertHeader('X-Robots-Tag','noindex, nofollow')
+            ->assertHeader('Referrer-Policy','no-referrer')
+            ->assertSee('value="'.$source.':2"',false)
+            ->assertSee('PRIVATE-RECOVERY-HINT')->assertSee('PRIVATE-RECOVERY-SOURCE')
+            ->assertDontSee('PRIVATE-RECOVERY-EVIDENCE')->assertDontSee($receipt['sha256']);
+        $this->get($path.'?source_page[]=1')->assertUnprocessable();
+        $this->get($path.'?source_id=1')->assertUnprocessable();
+        $this->app->instance(\App\Http\Middleware\VerifyCsrfToken::class,new class($this->app,$this->app['encrypter']) extends \App\Http\Middleware\VerifyCsrfToken {
+            protected function runningUnitTests() {return false;}
+        });
+        $this->withSession(['_token'=>'fixture-recovery']);
+        $this->post($path,$input)->assertStatus(419);
+        $input['_token']='fixture-recovery';
+        $this->post($path,array_diff_key($input,['confirm'=>true]))->assertUnprocessable();
+        $this->post($path,$input+['proposed_by'=>$owner->id])->assertUnprocessable();
+        $this->post($path,array_replace($input,['source'=>$source.':1']))->assertConflict();
+        $this->post($path,array_replace($input,['source'=>'9999999999999999999:2']))->assertUnprocessable();
+        $this->post($path,$input)->assertRedirect($path);
+        $proposal=(int) DB::table('lost_game_recovery_reviews')->value('id');
+        $decision=['_token'=>'fixture-recovery','revision'=>2,'decision'=>'approve','confirm'=>'1'];
+        $this->get($path)->assertOk()->assertSee('data-recovery-review="'.$proposal.'"',false)->assertDontSee('value="approve"',false);
+        $this->post($path.'/'.$proposal,$decision)->assertForbidden();
+        $this->actingAs($owner)->get($path)->assertOk()->assertSee('value="approve"',false);
+        $this->post($path.'/'.$proposal,array_diff_key($decision,['_token'=>true]))->assertStatus(419);
+        $this->post($path.'/'.$proposal,array_replace($decision,['revision'=>1]))->assertConflict();
+        $this->post($path.'/'.$proposal,$decision)->assertRedirect($path);
+        $this->get($path)->assertOk()->assertDontSee('value="approve"',false)->assertSee(__('lost_games.review_approved'));
+        $this->get('/missing/lost-games?state=recovered')->assertOk()->assertSee('data-lost-game="'.$id.'"',false)->assertDontSee('PRIVATE-RECOVERY');
+        $this->assertDatabaseCount('lost_game_recovery_reviews',1);
+        $this->assertDatabaseCount('lost_game_search_events',3);
+        DB::table('games')->where('id',$id)->update(['internal_qa'=>1]);
+        $this->get($path)->assertNotFound();
+    }
+
     public function test_approval_rechecks_evidence_and_never_uses_stale_or_withdrawn_source(): void
     {
         extract($this->fixture());

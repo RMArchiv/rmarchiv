@@ -4,6 +4,7 @@
 <div class="container" data-lost-game-moderation>
     <x-common.page-heading :title="__('lost_games.moderation_title')" :description="$entry->title" icon="fa-search">
         <x-slot:actions>
+            <a class="btn btn-secondary" href="{{ route('preservation.lost-games.reviews', $entry->id) }}">{{ __('lost_games.reviews_title') }}</a>
             <a class="btn btn-secondary" href="{{ route('preservation.lost-games') }}">{{ __('lost_games.moderation_title') }}</a>
             <a class="btn btn-secondary" href="{{ route('preservation.lost-games.hints', $entry->id) }}">{{ __('lost_games.hints_title') }}</a>
             <a class="btn btn-secondary" href="{{ route('preservation.status', $entry->id) }}">{{ __('preservation.title') }}</a>

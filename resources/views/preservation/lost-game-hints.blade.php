@@ -3,7 +3,8 @@
 @section('content')
 <div class="container" data-lost-game-hints>
     <x-common.page-heading :title="__('lost_games.hints_title')" :description="$entry->title" icon="fa-search">
-        <x-slot:actions><a class="btn btn-secondary" href="{{ route('preservation.lost-games.show', $entry->id) }}">{{ __('lost_games.moderation_title') }}</a></x-slot:actions>
+        <x-slot:actions>
+            <a class="btn btn-secondary" href="{{ route('preservation.lost-games.reviews', $entry->id) }}">{{ __('lost_games.reviews_title') }}</a><a class="btn btn-secondary" href="{{ route('preservation.lost-games.show', $entry->id) }}">{{ __('lost_games.moderation_title') }}</a></x-slot:actions>
     </x-common.page-heading>
     <p>{{ __('lost_games.hints_help') }}</p>
     @forelse($hints as $hint)
