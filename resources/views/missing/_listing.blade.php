@@ -3,7 +3,7 @@
 @section('content')
 <div class="container">
     <x-common.page-heading :title="__($heading)" :eyebrow="__('contribute.gaps')" :description="__('contribute.'.$kind.'_desc')" icon="fa-archive">
-        <x-slot:actions>@auth<a class="btn btn-secondary" href="{{ url('submit') }}">{{ __('contribute.title') }}</a>@endauth</x-slot:actions>
+        <x-slot:actions>@auth<a class="btn btn-secondary" href="{{ url('submit') }}">{{ __('contribute.title') }}</a>@if(\App\Support\GameVisibility::allowsInternalQa(Auth::user())) <a class="btn btn-secondary" href="{{ route('preservation.queue') }}">{{ __('preservation_queue.title') }}</a>@endif @endauth</x-slot:actions>
         {!! Breadcrumbs::render($breadcrumb) !!}
     </x-common.page-heading>
     <nav class="rm-gap-navigation" aria-label="{{ __('contribute.gaps') }}">

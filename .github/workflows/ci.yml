@@ -247,6 +247,7 @@ jobs:
       - run: node --check scripts/dev-discovery-guest-regression.cjs
       - run: node --check scripts/browser-gaps-editorial.cjs
       - run: node --check scripts/dev-archive-checklist-browser.cjs
+      - run: node --check scripts/dev-archive-review-queue-browser.cjs
       - run: node --check scripts/dev-resource-listing-browser.cjs
       - run: node --check scripts/dev-resource-filter-browser.cjs
       - run: node --check scripts/dev-resource-preview-browser.cjs
