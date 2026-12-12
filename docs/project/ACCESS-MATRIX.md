@@ -144,6 +144,9 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | POST | `games/{id}/developer/delete` | `GameController@destroy_developer` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{id}/edit` | `GameController@edit` | web, permission:create-games | GamePolicy (create/update/delete/changeVisibility); public index/show |
 | GET\|HEAD | `games/{id}/gamefiles` | `GameFileController@create` | web | GamePolicy update; validated date/version/filetype/language; owner+game+extension-bound staging for POST |
+| GET\|HEAD | `preservation/lost-games` | `LostGameModerationController@index` | web, auth, throttle | default-off, fresh admin/owner, public game scope, private current-state queue, no-store |
+| GET\|HEAD | `preservation/lost-games/{game}` | `LostGameModerationController@show` | web, auth, throttle | default-off, fresh admin/owner, public game scope, bounded private history, no-store |
+| POST | `preservation/lost-games/{game}` | `LostGameModerationController@transition` | web, auth, throttle | default-off, CSRF, explicit confirmation, fresh admin/owner, revision lock, independent review, no-store |
 | GET\|HEAD | `preservation/review-queue` | `ArchiveReviewQueueController@index` | web, auth, throttle | fresh admin/owner, catalog visibility, fixed filters, private receipt/evidence presence only, no-store |
 | GET\|HEAD | `preservation/duplicates` | `ArchiveDuplicatesController@index` | web, auth, throttle | admin/owner, visible games, fresh receipts, private paginated review, no-store, no public hashes |
 | POST | `preservation/duplicates/{left}/{right}/review` | `ArchiveDuplicatesController@review` | web, auth, throttle | admin/owner, fresh evidence, revision and explicit confirmation, append-only audit, CSRF, no deletion/merging |

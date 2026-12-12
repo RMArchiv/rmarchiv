@@ -23,7 +23,7 @@ final class LostGameSearchRegister
     }
 
     /**
-     * No HTTP mutation endpoint until the full moderation and privacy gates
+     * Candidate endpoints remain disabled until moderation and privacy gates
      * are accepted. Each transition appends one event under the game row lock.
      */
     public function transition(User $actor, int $gameId, int $revision, string $next): int

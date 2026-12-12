@@ -4,6 +4,9 @@
 <div class="container" data-archive-status>
     <x-common.page-heading :title="__('preservation.title')" :description="$title" icon="fa-archive">
         <x-slot:actions>
+            @if($lost_game_moderation_available ?? false)
+                <a class="btn btn-secondary" href="{{ route('preservation.lost-games.show', $game_id) }}">{{ __('lost_games.moderation_title') }}</a>
+            @endif
             <a class="btn btn-secondary" href="{{ route('preservation.queue') }}">{{ __('preservation_queue.title') }}</a>
             <a class="btn btn-secondary" href="{{ route('preservation.duplicates') }}">{{ __('preservation.duplicates_title') }}</a>
             <a class="btn btn-primary" data-provenance-link href="{{ route('preservation.sources',$game_id) }}">{{ __('preservation.provenance') }}</a>

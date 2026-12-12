@@ -50,6 +50,7 @@ final class ArchiveStatus
         $applicable=count(array_filter($criteria,fn($state)=>$state!=='not_applicable'));
         $fulfilled=count(array_filter($criteria,fn($state)=>$state==='fulfilled'));
         return ['criteria'=>$criteria,'fulfilled'=>$fulfilled,'applicable'=>$applicable,
-            'available_files'=>$available,'checks'=>$checks,'assessed_at'=>now()->toIso8601String(),'title'=>$game->title,'game_id'=>$gameId];
+            'available_files'=>$available,'checks'=>$checks,'assessed_at'=>now()->toIso8601String(),'title'=>$game->title,'game_id'=>$gameId,
+            'lost_game_moderation_available'=>config('preservation.lost_game_register_enabled') === true && !(bool) $game->nsfw && !(bool) $game->internal_qa];
     }
 }

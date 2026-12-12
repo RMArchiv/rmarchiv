@@ -3,7 +3,12 @@
 @section('content')
 <div class="container" data-preservation-queue>
     <x-common.page-heading :title="__('preservation_queue.title')" :description="__('preservation_queue.help')" icon="fa-archive">
-        <x-slot:actions><a class="btn btn-secondary" href="{{ route('missing.index') }}">{{ __('contribute.all_gaps') }}</a></x-slot:actions>
+        <x-slot:actions>
+            <a class="btn btn-secondary" href="{{ route('missing.index') }}">{{ __('contribute.all_gaps') }}</a>
+            @if(config('preservation.lost_game_register_enabled') === true)
+                <a class="btn btn-secondary" href="{{ route('preservation.lost-games') }}">{{ __('lost_games.moderation_title') }}</a>
+            @endif
+        </x-slot:actions>
     </x-common.page-heading>
     <p>{{ __('preservation_queue.scope') }}</p>
     <form method="GET" action="{{ route('preservation.queue') }}" class="card card-body mb-3">

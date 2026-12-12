@@ -931,3 +931,4 @@ Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten.
 | P05-05 | [#853](https://github.com/RMArchiv/rmarchiv/issues/853) | #420 | Detail-Checkliste |
 | P05-05 | [#854](https://github.com/RMArchiv/rmarchiv/issues/854) | #420 | Interne Prüfliste |
 | P05-05 | [#855](https://github.com/RMArchiv/rmarchiv/issues/855) | #420 | Default-off moderierte Suchregister-Grundlage |
+| P05-05 | [#856](https://github.com/RMArchiv/rmarchiv/issues/856) | #420, #855 | Default-off geschützte Suchaufrufmoderation |
