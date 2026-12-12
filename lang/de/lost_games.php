@@ -33,4 +33,7 @@ return [
     'hint_number' => 'Hinweis #:id',
     'hint_revision' => 'Suchrevision :revision',
     'hints_empty' => 'Keine Hinweise vorhanden.',
+    'recovered' => 'Wiederfund bestätigt',
+    'recovered_help' => 'Die Bestätigung bezieht sich auf den geprüften Wiederfund und die gespeicherten Nachweise. Sie garantiert weder aktuelle Dateiintegrität noch Downloadrechte.',
+    'recovered_empty' => 'Keine freigegebenen Wiederfunde vorhanden.',
 ];

@@ -31,7 +31,7 @@ final class LostGameModerationController extends Controller
         $this->actor($request, $provenance);
         abort_if(array_diff(array_keys($request->query()), ['state', 'page']), 422);
         $validator = Validator::make($request->query(), [
-            'state' => ['sometimes', 'required', 'string', 'in:pending,searching,rejected,withdrawn'],
+            'state' => ['sometimes', 'required', 'string', 'in:pending,searching,rejected,withdrawn,recovered'],
             'page' => ['sometimes', 'required', 'integer', 'min:1', 'max:1000000'],
         ]);
         abort_if($validator->fails(), 422);
@@ -62,6 +62,7 @@ final class LostGameModerationController extends Controller
             'pending' => $current->actor_id !== null && (int) $current->actor_id !== (int) $actor->id
                 ? ['searching', 'rejected', 'withdrawn'] : ['withdrawn'],
             'searching' => ['withdrawn'],
+            'recovered' => ['pending', 'withdrawn'],
         };
         $history = $events->paginate(25, ['revision', 'state', 'created_at'], 'page', (int) ($validator->validated()['page'] ?? 1));
         return response()->view('preservation.lost-game-moderation', compact('entry', 'history', 'revision', 'state', 'actions'));

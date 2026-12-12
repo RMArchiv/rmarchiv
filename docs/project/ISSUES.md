@@ -933,3 +933,4 @@ Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten.
 | P05-05 | [#855](https://github.com/RMArchiv/rmarchiv/issues/855) | #420 | Default-off moderierte Suchregister-Grundlage |
 | P05-05 | [#856](https://github.com/RMArchiv/rmarchiv/issues/856) | #420, #855 | Default-off geschützte Suchaufrufmoderation |
 | P05-05 | [#857](https://github.com/RMArchiv/rmarchiv/issues/857) | #420, #855, #856 | Default-off private Community-Wiederfundhinweise |
+| P05-05 | [#858](https://github.com/RMArchiv/rmarchiv/issues/858) | #420, #855–857 | Default-off quellengebundene Wiederfundfreigabe und öffentliche Statusprojektion |

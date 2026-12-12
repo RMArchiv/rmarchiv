@@ -9,7 +9,7 @@
         <label class="form-label" for="lost-game-state">{{ __('lost_games.state') }}</label>
         <div class="d-flex flex-wrap gap-2">
             <select class="form-select" name="state" id="lost-game-state">
-                @foreach(['pending','searching','rejected','withdrawn'] as $option)
+                @foreach(['pending','searching','rejected','withdrawn','recovered'] as $option)
                     <option value="{{ $option }}" @selected($state === $option)>{{ __('lost_games.'.$option) }}</option>
                 @endforeach
             </select>

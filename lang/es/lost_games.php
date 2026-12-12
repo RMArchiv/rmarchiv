@@ -33,4 +33,7 @@ return [
     'hint_number' => 'Pista #:id',
     'hint_revision' => 'Revisión de búsqueda :revision',
     'hints_empty' => 'No hay pistas.',
+    'recovered' => 'Recuperación confirmada',
+    'recovered_help' => 'La confirmación se refiere a la recuperación revisada y las pruebas guardadas. No garantiza la integridad actual del archivo ni los derechos de descarga.',
+    'recovered_empty' => 'No hay recuperaciones aprobadas.',
 ];

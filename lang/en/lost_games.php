@@ -33,4 +33,7 @@ return [
     'hint_number' => 'Hint #:id',
     'hint_revision' => 'Search revision :revision',
     'hints_empty' => 'No hints received.',
+    'recovered' => 'Recovery confirmed',
+    'recovered_help' => 'Confirmation refers to the reviewed recovery and stored evidence. It does not guarantee current file integrity or download rights.',
+    'recovered_empty' => 'No approved recoveries at present.',
 ];

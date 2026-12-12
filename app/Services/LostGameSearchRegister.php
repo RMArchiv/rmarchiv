@@ -42,9 +42,9 @@ final class LostGameSearchRegister
             abort_unless((int) ($current->revision ?? 0) === $revision, 409);
             $from = $current->state ?? null;
             $allowed = match ($next) {
-                'pending' => in_array($from, [null, 'rejected', 'withdrawn'], true),
+                'pending' => in_array($from, [null, 'rejected', 'withdrawn', 'recovered'], true),
                 'searching', 'rejected' => $from === 'pending',
-                'withdrawn' => in_array($from, ['pending', 'searching'], true),
+                'withdrawn' => in_array($from, ['pending', 'searching', 'recovered'], true),
             };
             abort_unless($allowed, 409);
             if (in_array($next, ['searching', 'rejected'], true)) {
@@ -62,14 +62,50 @@ final class LostGameSearchRegister
     /** Public projection selects only ordinary game fields, never an audit row. */
     public function searchingGames(): Builder
     {
-        self::requireEnabled();
+        return $this->publicGames('searching');
+    }
 
-        return Game::catalogVisible(false)->whereExists(fn (QueryBuilder $events) =>
+    public function recoveredGames(): Builder
+    {
+        return $this->publicGames('recovered');
+    }
+
+    private function publicGames(string $state): Builder
+    {
+        self::requireEnabled();
+        return Game::catalogVisible(false)->whereExists(function (QueryBuilder $events) use ($state) {
             $events->selectRaw('1')->from('lost_game_search_events as event')
                 ->whereColumn('event.game_id', 'games.id')
                 ->where('event.revision', '=', fn (QueryBuilder $latest) =>
                     $latest->from('lost_game_search_events')->whereColumn('game_id', 'games.id')
                         ->selectRaw('MAX(revision)'))
-                ->where('event.state', 'searching'));
+                ->where('event.state', $state);
+            if ($state === 'recovered') {
+                // Stored evidence guard only; no filesystem reads or fresh hash
+                // computation on a public listing. Revoked sources never qualify.
+                $events->whereExists(fn (QueryBuilder $review) => $review->selectRaw('1')
+                    ->from('lost_game_recovery_reviews as recovery')
+                    ->join('archive_sources as source', 'source.id', '=', 'recovery.source_id')
+                    ->join('games_files as file', 'file.id', '=', 'source.gamefile_id')
+                    ->join('archive_file_checks as bound', 'bound.id', '=', 'source.original_check_id')
+                    ->join('archive_file_checks as receipt', 'receipt.gamefile_id', '=', 'file.id')
+                    ->whereColumn('recovery.recovered_event_id', 'event.id')
+                    ->where('recovery.state', 'approved')
+                    ->whereColumn('source.game_id', 'event.game_id')
+                    ->whereColumn('source.revision', 'recovery.source_revision')
+                    ->where('source.status', 'approved')->whereNull('source.withdrawn_at')
+                    ->where('source.kind', 'original_file')
+                    ->whereColumn('file.game_id', 'event.game_id')
+                    ->whereNull('file.deleted_at')->where('file.forbidden', 0)
+                    ->whereColumn('bound.gamefile_id', 'file.id')->where('bound.status', 'matched')
+                    ->where('bound.byte_size', '>', 0)
+                    ->where('receipt.id', '=', fn (QueryBuilder $latest) =>
+                        $latest->from('archive_file_checks')->whereColumn('gamefile_id', 'file.id')->selectRaw('MAX(id)'))
+                    ->where('receipt.status', 'matched')
+                    ->whereColumn('receipt.sha256', 'bound.sha256')
+                    ->whereColumn('receipt.byte_size', 'bound.byte_size')
+                    ->whereColumn('receipt.snapshot', 'bound.snapshot'));
+            }
+        });
     }
 }
