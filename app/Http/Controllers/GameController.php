@@ -250,13 +250,13 @@ class GameController extends Controller
      */
     public function show($id)
     {
-        $game = Game::with([
+        $game = \App\Support\ArchiveMetadataGaps::project(Game::with([
             'maker', 'gamefiles.language', 'license', 'tags.tag',
             'user:id,name', 'awards' => fn ($q) => $q->whereNull('games_awards.deleted_at'),
             'awards.cat' => fn ($q) => $q->whereNull('award_cats.deleted_at'),
             'awards.page' => fn ($q) => $q->whereNull('award_pages.deleted_at'), 'awards.subcat',
             'credits.user:id,name', 'credits.type',
-        ])->visibleTo(\Auth::user())->findOrFail($id);
+        ])->visibleTo(\Auth::user()))->findOrFail($id);
         $game->setRelation('catalogDevelopers', $game->visibleCatalogDevelopers($game->internal_qa ? request()->user() : null));
         $visibleComments = $game->comments()->where('deleted', 0)->get();
         $gameVotes = Game::votesFromVisibleComments($visibleComments);
@@ -292,6 +292,7 @@ class GameController extends Controller
             'releaseOverview' => $releaseOverview,
             'relatedGames' => $relatedGames,
             'historyPreview' => $historyPreview,
+            'archiveMetadataGaps' => \App\Support\ArchiveMetadataGaps::missing($game),
             'gameShare' => $gameShare,
             'historicalLinks' => $historicalLinks,
             'maxScreenshotCount' => $this->maxScreenshotCount,

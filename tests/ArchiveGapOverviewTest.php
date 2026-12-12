@@ -118,6 +118,41 @@ final class ArchiveGapOverviewTest extends TestCase
             ->assertViewHas('games', fn ($games) => $games->total() === 3);
     }
 
+    public function test_detail_checklist_matches_list_projection_and_respects_visibility(): void
+    {
+        $owner = ArchiveFixtures::account('gap-detail-owner');
+        $complete = ArchiveFixtures::game($owner);
+        $withdrawn = ArchiveFixtures::game($owner);
+        $restricted = ArchiveFixtures::game($owner, true);
+        $internal = ArchiveFixtures::game($owner);
+        $banned = ArchiveFixtures::game($owner);
+        $deleted = ArchiveFixtures::game($owner);
+        $this->addMetadata($complete['game'], $owner->id);
+        $this->addMetadata($withdrawn['game'], $owner->id);
+        DB::table('games_files')->where('id', $withdrawn['file'])->update(['deleted_at' => now()]);
+        DB::table('games')->where('id', $internal['game'])->update(['internal_qa' => 1]);
+        DB::table('games')->where('id', $banned['game'])->update(['is_banned' => 1]);
+        DB::table('games')->where('id', $deleted['game'])->update(['deleted_at' => now()]);
+        $list = $this->get('/missing')->assertOk()->viewData('gapKinds');
+        $this->get('/games/'.$complete['game'])->assertOk()
+            ->assertViewHas('archiveMetadataGaps', [])
+            ->assertSee(__('contribute.checklist_help'))
+            ->assertSee('id="game-archive-checklist"', false)
+            ->assertSee('data-checklist-kind="gamefiles" data-checklist-state="recorded"', false)
+            ->assertDontSee('data-checklist-state="missing"', false);
+        $this->get('/games/'.$withdrawn['game'])->assertOk()
+            ->assertViewHas('archiveMetadataGaps', $list[$withdrawn['game']])
+            ->assertSee('data-checklist-kind="gamefiles" data-checklist-state="missing"', false)
+            ->assertSee(route('missing.index'));
+        foreach ([$restricted, $internal, $banned, $deleted] as $entry) {
+            $this->get('/games/'.$entry['game'])->assertNotFound();
+        }
+        $this->actingAs($owner)->post('/user_settings/nsfw', ['show_nsfw' => 1])->assertRedirect();
+        $this->get('/games/'.$restricted['game'])->assertOk()
+            ->assertViewHas('archiveMetadataGaps', ['gamescreens', 'notags']);
+        $this->get('/games/'.$internal['game'])->assertNotFound();
+    }
+
     public function test_stable_pagination_sort_links_and_normalization(): void
     {
         $owner = ArchiveFixtures::account('gap-sort-owner');

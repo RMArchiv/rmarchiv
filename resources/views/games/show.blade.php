@@ -51,6 +51,7 @@
                 <a href="#game-downloads">{{ __('app.downloads') }}</a>
                 <a href="#game-description">{{ __('app.description') }}</a>
                 <a href="#game-contributions">{{ __('game_context.contributions') }}</a>
+                <a href="#game-archive-checklist">{{ __('contribute.checklist_title') }}</a>
                 <a href="#game-compatibility">{{ __('game_context.compatibility') }}</a>
                 <a href="#game-related">{{ __('related_games.title') }}</a>
                 <a href="#game-history">{{ __('history_ui.eyebrow') }}</a>
@@ -113,6 +114,7 @@
                             <x-games.contributions :game="$game" />
                         </div>
                     </div>
+                    <x-games.archive-checklist :gaps="$archiveMetadataGaps" />
                     <x-games.compatibility :game="$game" />
                     <x-games.related :games="$relatedGames" />
                     <x-games.history-preview :game="$game" :entries="$historyPreview" />
