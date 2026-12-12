@@ -38,7 +38,7 @@ final class LostGameSearchRegister
             // No NSFW or staff-fixture exception, even for an Owner.
             Game::catalogVisible(false)->lockForUpdate()->findOrFail($gameId);
             $current = DB::table('lost_game_search_events')->where('game_id', $gameId)
-                ->orderByDesc('revision')->first();
+                ->orderByDesc('revision')->lockForUpdate()->first();
             abort_unless((int) ($current->revision ?? 0) === $revision, 409);
             $from = $current->state ?? null;
             $allowed = match ($next) {

@@ -159,6 +159,25 @@ final class LostGameRecoveryReviewTest extends TestCase
         $this->get($path)->assertNotFound();
     }
 
+    public function test_recovered_visibility_loss_permanently_revokes_confirmation(): void
+    {
+        extract($this->fixture());
+        $service=app(LostGameRecoveryReview::class);
+        $proposal=$service->propose($admin,$id,2,$hint,$source,2);
+        $service->review($owner,$id,2,$proposal,true);
+        $path='/missing/lost-games?state=recovered';
+        $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+        DB::table('games')->where('id',$id)->update(['nsfw'=>1]);
+        $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$id,'revision'=>4,'state'=>'withdrawn','actor_id'=>null]);
+        DB::table('games')->where('id',$id)->update(['nsfw'=>0]);
+        $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+        $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$proposal,'state'=>'approved']);
+        $register->transition($admin,$id,4,'pending');
+        $register->transition($owner,$id,5,'searching');
+        $this->get('/missing/lost-games')->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+        $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+    }
+
     public function test_approval_rechecks_evidence_and_never_uses_stale_or_withdrawn_source(): void
     {
         extract($this->fixture());

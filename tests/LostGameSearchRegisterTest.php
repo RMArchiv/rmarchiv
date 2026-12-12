@@ -77,6 +77,44 @@ final class LostGameSearchRegisterTest extends TestCase
         $this->get('/missing/lost-games')->assertNotFound();
     }
 
+    public function test_visibility_revocation_is_atomic_and_works_while_disabled(): void
+    {
+        config(['preservation.lost_game_register_enabled'=>true]);
+        $admin=ArchiveFixtures::account('visibility-revoke-admin','admin');
+        $owner=ArchiveFixtures::account('visibility-revoke-owner','owner');
+        $register=app(LostGameSearchRegister::class);
+        $pending=ArchiveFixtures::game($admin)['game'];
+        $searching=ArchiveFixtures::game($admin)['game'];
+        $ordinary=ArchiveFixtures::game($admin)['game'];
+        $register->transition($admin,$pending,0,'pending');
+        $register->transition($admin,$searching,0,'pending');
+        $register->transition($owner,$searching,1,'searching');
+        config(['preservation.lost_game_register_enabled'=>false]);
+        $ids=[$pending,$searching,$ordinary];
+        DB::transaction(function () use ($ids) {
+            DB::table('games')->whereIn('id',$ids)->update(['is_banned'=>1]);
+        });
+        $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$pending,'revision'=>2,'state'=>'withdrawn','actor_id'=>null]);
+        $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$searching,'revision'=>3,'state'=>'withdrawn','actor_id'=>null]);
+        DB::table('games')->whereIn('id',$ids)->update(['nsfw'=>1]);
+        DB::table('games')->whereIn('id',$ids)->update(['is_banned'=>0,'nsfw'=>0]);
+        $this->assertDatabaseCount('lost_game_search_events',5);
+        $this->assertDatabaseMissing('lost_game_search_events',['game_id'=>$ordinary]);
+        config(['preservation.lost_game_register_enabled'=>true]);
+        $this->assertSame([], $this->ids());
+        $register->transition($admin,$searching,3,'pending');
+        $register->transition($owner,$searching,4,'searching');
+        DB::beginTransaction();
+        try {
+            DB::table('games')->where('id',$searching)->update(['deleted_at'=>now()]);
+            $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$searching,'revision'=>6,'state'=>'withdrawn']);
+        } finally {
+            DB::rollBack();
+        }
+        $this->assertDatabaseMissing('lost_game_search_events',['game_id'=>$searching,'revision'=>6]);
+        $this->assertSame([$searching],$this->ids());
+    }
+
     public function test_latest_state_is_filtered_by_current_public_visibility(): void
     {
         config(['preservation.lost_game_register_enabled'=>true]);
@@ -102,6 +140,17 @@ final class LostGameSearchRegisterTest extends TestCase
         $this->assertSame([$ids['public']],$this->ids());
         $this->actingAs($owner)->post('/user_settings/nsfw',['show_nsfw'=>1])->assertRedirect();
         $this->assertSame([$ids['public']],$this->ids());
+        // Restoring visibility must not resurrect the earlier approval.
+        foreach (['deleted_at','is_banned','internal_qa','nsfw'] as $field) {
+            $id=$ids[$field];
+            $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$id,'revision'=>3,'state'=>'withdrawn','actor_id'=>null]);
+            DB::table('games')->where('id',$id)->update([$field=>$field==='deleted_at'?null:0]);
+            $this->denied(fn () => $register->transition($owner,$id,2,'withdrawn'),409);
+        }
+        $this->assertSame([$ids['public']],$this->ids());
+        $register->transition($admin,$ids['nsfw'],3,'pending');
+        $register->transition($owner,$ids['nsfw'],4,'searching');
+        $this->assertContains($ids['nsfw'],$this->ids());
         // A deleted proposer must not be bypassed as an independent approval.
         $pending=ArchiveFixtures::game($admin)['game'];
         $register->transition($admin,$pending,0,'pending');

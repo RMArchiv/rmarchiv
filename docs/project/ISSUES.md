@@ -935,3 +935,4 @@ Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten.
 | P05-05 | [#857](https://github.com/RMArchiv/rmarchiv/issues/857) | #420, #855, #856 | Default-off private Community-Wiederfundhinweise |
 | P05-05 | [#858](https://github.com/RMArchiv/rmarchiv/issues/858) | #420, #855–857 | Default-off quellengebundene Wiederfundfreigabe und öffentliche Statusprojektion |
 | P05-05 | [#859](https://github.com/RMArchiv/rmarchiv/issues/859) | #420, #858 | Default-off Wiederfundprüfungsoberfläche |
+| P05-05 | [#860](https://github.com/RMArchiv/rmarchiv/issues/860) | #420, #855–859 | Dauerhafter Widerruf bei Verlust der Spielsichtbarkeit |
