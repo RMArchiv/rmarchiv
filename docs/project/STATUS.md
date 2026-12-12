@@ -1,6 +1,8 @@
 # Projektstatus — operative Wahrheit
 
-**#860 (12.12.2026), P05-05:** Dauerhafter Widerruf bei Verlust der Spielsichtbarkeit durch MariaDB-Trigger und aktuellen Locking Read, auch bei Bulk-Updates und Flag-off. Isoliert 30/1001 grün. Keine Live-Migration oder Aktivierung. Dateievidenzwiderruf, Hard-Delete/Privacy/Restore, Trigger-Betriebsprüfung und positive Browserabnahme offen. [Handoff #860](handoffs/2026-12-12-P05-05-lost-game-visibility-revocation.md).
+**#861 (12.12.2026), P05-05 / CI-Korrektur #860:** CI 48918621663 rot (verify und historical-qa), da Trigger ausdrücklich mit dem Backup-Sicherheitsvertrag unvereinbar. Noch nicht angewandte Migration durch triggerfreien restriktiven FK-Guard ersetzt. Direkte Sichtbarkeitsverluste bei aktiver Freigabe werden blockiert; autorisierter transaktionaler Widerruf auch bei Flag-off. Fehlender Guard führt zu Ablehnung, keine Wiederveröffentlichung nach Sichtbarkeitsrestore. Isoliert 30/1014 grün, Remote-CI ausstehend. Keine Live-Migration; alle vier Registermigrationen auf DEV Pending. Schreibpfad-/Betriebsabnahme, Dateievidenzwiderruf, Datenschutz und Restore offen. [Handoff #861](handoffs/2026-12-12-P05-05-lost-game-visibility-guard-correction.md).
+
+**#860 (12.12.2026), P05-05:** Ursprünglicher Triggerkandidat isoliert 30/1001 grün, Remote-CI wegen Backup-Vertrag rot; durch #861 ersetzt. [Historischer Handoff #860](handoffs/2026-12-12-P05-05-lost-game-visibility-revocation.md).
 
 **#859 (12.12.2026), P05-05:** Geschützte Wiederfundprüfungsoberfläche als default-off Kandidat, paginierte Hinweis-/Originalquellenkandidaten, Historie, revisionsgebundene Vorschläge und unabhängige Entscheidung. Isoliert 28/948 grün inkl. erzwungener CSRF, DEV Gast 302 / öffentliches Register 404 / Übersicht 200. Keine Migration oder Aktivierung. Datenschutz/Restore, Sichtbarkeitswiderruf und positive Browserabnahme offen. [Handoff #859](handoffs/2026-12-12-P05-05-lost-game-review-ui.md).
 

@@ -69,7 +69,7 @@ final class LostGameRecoveryHintHttpTest extends TestCase
         $this->post($path,array_replace($data,['revision'=>5]))->assertRedirect($path);
         $this->assertDatabaseCount('lost_game_recovery_hints',2);
         $this->assertDatabaseCount('lost_game_search_events',5);
-        DB::table('games')->where('id',$game)->update(['internal_qa'=>1]);
+        app(\App\Services\LostGameVisibilityGuard::class)->change($owner,$game,['internal_qa'=>1]);
         $this->get($path)->assertNotFound();
         $this->actingAs($owner)->get($queue)->assertNotFound();
     }

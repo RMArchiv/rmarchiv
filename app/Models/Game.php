@@ -138,6 +138,7 @@ class Game extends Model
     ];
     protected $hidden = [
         'votes',
+        'lost_register_public',
     ];
 
     protected $guarded = ['internal_qa'];

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 /** Explicitly moderated search calls, not an automatic missing-file verdict. */
 final class LostGameSearchRegister
 {
-    public function __construct(private ArchiveProvenance $provenance)
+    public function __construct(private ArchiveProvenance $provenance, private LostGameVisibilityGuard $visibility)
     {
     }
 
@@ -51,10 +51,18 @@ final class LostGameSearchRegister
                 // A deleted/unknown proposer cannot be independently reviewed.
                 abort_unless($current->actor_id !== null && (int) $current->actor_id !== (int) $actor->id, 403);
             }
+            if ($next === 'pending') {
+                $this->visibility->acquire($gameId);
+            } elseif ($next === 'searching') {
+                abort_unless($this->visibility->held($gameId),409);
+            }
             DB::table('lost_game_search_events')->insert([
                 'game_id' => $gameId, 'revision' => $revision + 1,
                 'state' => $next, 'actor_id' => $actor->id, 'created_at' => now(),
             ]);
+            if (in_array($next, ['rejected','withdrawn'], true)) {
+                $this->visibility->release($gameId);
+            }
             return $revision + 1;
         }, 3);
     }
@@ -73,7 +81,9 @@ final class LostGameSearchRegister
     private function publicGames(string $state): Builder
     {
         self::requireEnabled();
-        return Game::catalogVisible(false)->whereExists(function (QueryBuilder $events) use ($state) {
+        return Game::catalogVisible(false)->whereExists(fn (QueryBuilder $guard) =>
+            $guard->selectRaw('1')->from('lost_game_visibility_guards')->whereColumn('game_id','games.id')->where('public_key',1))
+            ->whereExists(function (QueryBuilder $events) use ($state) {
             $events->selectRaw('1')->from('lost_game_search_events as event')
                 ->whereColumn('event.game_id', 'games.id')
                 ->where('event.revision', '=', fn (QueryBuilder $latest) =>

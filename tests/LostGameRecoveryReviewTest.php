@@ -155,7 +155,7 @@ final class LostGameRecoveryReviewTest extends TestCase
         $this->get('/missing/lost-games?state=recovered')->assertOk()->assertSee('data-lost-game="'.$id.'"',false)->assertDontSee('PRIVATE-RECOVERY');
         $this->assertDatabaseCount('lost_game_recovery_reviews',1);
         $this->assertDatabaseCount('lost_game_search_events',3);
-        DB::table('games')->where('id',$id)->update(['internal_qa'=>1]);
+        app(\App\Services\LostGameVisibilityGuard::class)->change($owner,$id,['internal_qa'=>1]);
         $this->get($path)->assertNotFound();
     }
 
@@ -164,11 +164,17 @@ final class LostGameRecoveryReviewTest extends TestCase
         extract($this->fixture());
         $service=app(LostGameRecoveryReview::class);
         $proposal=$service->propose($admin,$id,2,$hint,$source,2);
+        // A missing guard blocks approval even if all evidence is otherwise valid.
+        DB::table('lost_game_visibility_guards')->where('game_id',$id)->delete();
+        $this->denied(fn()=>$service->review($owner,$id,2,$proposal,true),409);
+        $this->get('/missing/lost-games')->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+        // Simulate restoration of the matching guard in this disposable fixture only.
+        DB::table('lost_game_visibility_guards')->insert(['game_id'=>$id,'public_key'=>1]);
         $service->review($owner,$id,2,$proposal,true);
         $path='/missing/lost-games?state=recovered';
         $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
-        DB::table('games')->where('id',$id)->update(['nsfw'=>1]);
-        $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$id,'revision'=>4,'state'=>'withdrawn','actor_id'=>null]);
+        app(\App\Services\LostGameVisibilityGuard::class)->change($owner,$id,['nsfw'=>1]);
+        $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$id,'revision'=>4,'state'=>'withdrawn','actor_id'=>$owner->id]);
         DB::table('games')->where('id',$id)->update(['nsfw'=>0]);
         $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
         $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$proposal,'state'=>'approved']);

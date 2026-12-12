@@ -14,6 +14,7 @@ final class LostGameRecoveryReview
     public function __construct(
         private ArchiveProvenance $provenance,
         private ArchiveOriginalEvidence $original,
+        private LostGameVisibilityGuard $visibility,
     ) {
     }
 
@@ -28,7 +29,7 @@ final class LostGameRecoveryReview
         Game::catalogVisible(false)->lockForUpdate()->findOrFail($gameId);
         $event = DB::table('lost_game_search_events')->where('game_id', $gameId)
             ->orderByDesc('revision')->lockForUpdate()->first();
-        abort_unless($event && $event->state === 'searching'
+        abort_unless($this->visibility->held($gameId) && $event && $event->state === 'searching'
             && (int) $event->revision === $revision && $revision < 4294967295, 409);
         return $event;
     }

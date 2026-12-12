@@ -22,7 +22,7 @@ final class LostGameRecoveryHints
     {
         $event = DB::table('lost_game_search_events')->where('game_id', $gameId)
             ->orderByDesc('revision')->first(['id', 'revision', 'state']);
-        abort_unless($event && $event->state === 'searching', 404);
+        abort_unless(app(LostGameVisibilityGuard::class)->held($gameId) && $event && $event->state === 'searching', 404);
         return $event;
     }
 

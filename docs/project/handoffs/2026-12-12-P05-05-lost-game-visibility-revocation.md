@@ -1,5 +1,7 @@
 # P05-05 — #860 dauerhafter Widerruf bei Verlust der Spielsichtbarkeit
 
+**Überholt durch #861:** Die Remote-CI 48918621663 hat den Trigger wegen des bestehenden Backup-Sicherheitsvertrags abgelehnt. Die nicht auf DEV angewandte Migration wird durch eine triggerfreie, restriktive Sichtbarkeitsbarriere ersetzt. Siehe [Korrektur](2026-12-12-P05-05-lost-game-visibility-guard-correction.md). Der nachfolgende ursprüngliche Implementierungsnachweis ist historisch und keine Aktivierungsfreigabe.
+
 12.12.2026. Parent #420 und #855–859. Default-off Kandidat nach ADR-0007.
 
 - Additive MariaDB-Trigger-Migration auf games AFTER UPDATE. Wenn die normale öffentliche Katalogsichtbarkeit verloren geht (deleted_at, is_banned, internal_qa, nsfw einschließlich unerwarteter NULL-Werte), wird eine aktuelle pending/searching/recovered-Revision durch eine neue withdrawn-Revision ohne menschlichen Actor abgelöst. Die Datenbankänderung und der Widerruf sind atomar, auch bei Bulk-Updates und deaktiviertem Featureflag. Kein Event für Spiele ohne Registerhistorie oder bereits zurückgezogene/abgelehnte Revision. Sichtbarkeitserholung allein veröffentlicht nichts; ein neuer Suchaufruf erfordert neue unabhängige Freigabe. Bereits freigegebene Wiederfundhistorie bleibt unverändert erhalten. Suchstatus-Transition verwendet einen aktuellen Locking Read unter bestehendem Game-Row-Lock.
