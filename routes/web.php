@@ -333,6 +333,7 @@ Route::get('missing/gamescreens/{orderby?}/{direction?}', 'MissingController@ind
 Route::get('missing/gamefiles/{orderby?}/{direction?}', 'MissingController@index_gamefiles');
 Route::get('missing/gamedesc/{orderby?}/{direction?}', 'MissingController@index_gamedesc');
 Route::get('missing/notags/{orderby?}/{direction?}', 'MissingController@index_notags');
+Route::get('missing/{orderby?}/{direction?}', 'MissingController@index')->name('missing.index');
 
 
 Route::get('/gratz', function () {

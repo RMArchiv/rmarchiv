@@ -193,6 +193,7 @@ Gebannte Benutzer werden jetzt global im Web-Middleware-Stack nach Session/Local
 | GET\|HEAD | `messages/create` | `MessagesController@create` | web, auth | auth; validated recipients/preselect; private no-store |
 | GET\|HEAD | `messages/{id}` | `MessagesController@show` | web, auth | auth; active participant only, 404 otherwise; private no-store; own read marker only on displayed nonempty GET page |
 | PUT | `messages/{id}` | `MessagesController@update` | web, auth | auth; active participant only, 404 otherwise; reply/recipient validation; transaction; existing invitation semantics |
+| GET\|HEAD | `missing/{orderby?}/{direction?}` | `MissingController@index` | web | public catalog gap overview; scoped visibility and fixed predicates; no domain mutation |
 | GET\|HEAD | `missing/gamedesc/{orderby?}/{direction?}` | `MissingController@index_gamedesc` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | GET\|HEAD | `missing/gamefiles/{orderby?}/{direction?}` | `MissingController@index_gamefiles` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |
 | GET\|HEAD | `missing/gamescreens/{orderby?}/{direction?}` | `MissingController@index_gamescreens` | web | public catalog listing; visibility/parameter validation P01-05/P01-06; no domain mutation |

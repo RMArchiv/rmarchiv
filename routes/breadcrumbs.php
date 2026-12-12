@@ -329,6 +329,10 @@ Breadcrumbs::for('statistics', function (BreadcrumbTrail $breadcrumbs) {
 });
 
 //----------------- Page Statistics ---------------------------------------------------------------------------------//
+Breadcrumbs::for('missing.all', function (BreadcrumbTrail $breadcrumbs) {
+    $breadcrumbs->parent('home');
+    $breadcrumbs->push(trans('contribute.gaps'), route('missing.index'));
+});
 // Home -> Missing Titlescreens
 Breadcrumbs::for('missing.titles', function (BreadcrumbTrail $breadcrumbs) {
     $breadcrumbs->parent('home');

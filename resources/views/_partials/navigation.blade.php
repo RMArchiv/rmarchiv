@@ -79,6 +79,7 @@
                             @can('create', \App\Models\News::class)<x-common.nav-link path="/news/create" :label="__('app.submit_news')" />@endcan
                             <x-common.nav-link path="/submit/logo" :label="__('app.submit_logo')" />
                             <x-common.nav-link path="/logo/vote" :label="__('app.rate_logos')" />
+                            <x-common.nav-link path="/missing" :label="__('contribute.all_gaps')" />
                             <x-common.nav-link path="/missing/gamescreens" :label="__('app.missing_screenshots')" />
                             <x-common.nav-link path="/missing/gamefiles" :label="__('app.missing_gamefiles')" />
                             <x-common.nav-link path="/missing/gamedesc" :label="__('app.missing_gamedescriptions')" />

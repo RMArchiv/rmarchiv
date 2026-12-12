@@ -21,7 +21,7 @@
     </section>
     <section class="rm-contribute-section" aria-labelledby="rm-contribute-gaps">
         <h2 id="rm-contribute-gaps">{{ __('contribute.gaps') }}</h2>
-        <p class="text-muted">{{ __('contribute.gaps_intro') }}</p>
+        <p class="text-muted">{{ __('contribute.gaps_intro') }} <a href="{{ route('missing.index') }}">{{ __('contribute.all_gaps') }}</a></p>
         <div class="rm-contribute-grid">
             @foreach(['gamescreens'=>['app.missing_screenshots','fa-image'],'gamefiles'=>['app.missing_gamefiles','fa-file-archive'],'gamedesc'=>['app.missing_gamedescriptions','fa-align-left'],'notags'=>['app.games_without_tags','fa-tags']] as $kind=>$item)
                 @include('submit._action', ['path'=>'missing/'.$kind,'label'=>__($item[0]),'description'=>__('contribute.'.$kind.'_desc'),'icon'=>$item[1]])
