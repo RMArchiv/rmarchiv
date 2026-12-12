@@ -8,6 +8,11 @@ const ip=process.argv[2], locale=process.argv[3];
 assert.ok(/^\d{1,3}(\.\d{1,3}){3}$/.test(ip??'')&&ip.split('.').every(n=>Number(n)<=255));
 const labels={'de-DE':'Alle Archivlücken','en-US':'All archive gaps','es-ES':'Todos los huecos del archivo'};
 assert.ok(Object.hasOwn(labels,locale));
+const gapLabels={
+ 'de-DE':{gamescreens:'Screenshots fehlen',gamefiles:'Dateiversion fehlt',gamedesc:'Beschreibung fehlt',notags:'Tags fehlen'},
+ 'en-US':{gamescreens:'Missing screenshots',gamefiles:'Missing registered version',gamedesc:'Missing description',notags:'Missing tags'},
+ 'es-ES':{gamescreens:'Faltan capturas',gamefiles:'Falta una versión registrada',gamedesc:'Falta la descripción',notags:'Faltan etiquetas'}
+};
 const paths=['/missing','/missing/gamescreens','/missing/gamefiles','/missing/gamedesc','/missing/notags'];
 let stage='setup', browser;
 (async()=>{try{
@@ -34,6 +39,17 @@ let stage='setup', browser;
    assert.equal(new URL(await nav.locator('a[aria-current=page]').getAttribute('href')).pathname,path);
    const ids=await page.locator('[data-catalog-game]').evaluateAll(es=>es.map(e=>e.dataset.catalogGame));
    assert.equal(new Set(ids).size,ids.length);
+   const rowGaps=await page.locator('[data-catalog-game]').evaluateAll(es=>es.map(e=>({
+    groups:e.querySelectorAll('[data-archive-gaps]').length,
+    labels:[...e.querySelectorAll('[data-archive-gap]')].map(g=>({kind:g.dataset.archiveGap,text:g.textContent.trim()}))
+   })));
+   const expectedKind=path===paths[0]?null:path.split('/').pop();
+   for(const row of rowGaps){
+    assert.equal(row.groups,1);assert.ok(row.labels.length>=1&&row.labels.length<=4);
+    assert.equal(new Set(row.labels.map(g=>g.kind)).size,row.labels.length);
+    for(const g of row.labels)assert.equal(g.text,gapLabels[locale][g.kind]);
+    if(expectedKind)assert.ok(row.labels.some(g=>g.kind===expectedKind));
+   }
    const status=await page.locator('main p[role=status]').innerText();
    return {ids,total:Number(status.match(/^\d+/)?.[0]??0)};
   };

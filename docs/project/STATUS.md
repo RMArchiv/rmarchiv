@@ -1,5 +1,7 @@
 # Projektstatus — operative Wahrheit
 
+**#852 (12.12.2026), P05-05:** Konkrete Archivlücken je Spiel in Gesamt- und vier Einzellisten, gemeinsame Prädikate und drei EXISTS-Projektionen ohne zusätzliche Einzelabfragen, DE/EN/ES, normaler Katalog unverändert. Isoliert 17/536 grün; erweiterte DEV-Browserabnahme 150 Layouts, zwölf Kategorieparitäten, zwölf Tastatur-/No-JS-Journeys und lokalisierte Zeilenlabels grün. Keine Migration/Inhaltsmutation, physische Integrität und Lost-Game-Register weiterhin offen. CI ausstehend. [Handoff #852](handoffs/2026-12-12-P05-05-per-game-gap-labels.md).
+
 **#851 (12.12.2026), P05-05:** Gemeinsame öffentliche Archivlücken-Übersicht `/missing`, vier Kategorien mit Zählern, deduplizierte paginierte Vereinigung, stabile Sortierung, Legacy-URLs erhalten, Soft-Delete bei registrierten Dateiversionen berücksichtigt, DE/EN/ES. Isoliert 17/524 grün; tatsächlicher DEV-HTML-Nachweis drei Sprachen, 987 unterschiedliche Spiele und vier Zähler identisch mit Legacy-Listen, sortierte zweite Seite 200. Keine physische Integritäts-/Lost-Game-Aussage, keine Migration oder Inhaltsmutation. DEV-Browserabnahme 150 Layouts, 12 Kategorienparitäten und 12 Tastatur-/No-JS-Journeys grün, keine Überläufe. Korrektur-CI für versionierten Browsernachweis offen, P05-05 IN_PROGRESS. [Handoff #851](handoffs/2026-12-12-P05-05-archive-gap-overview.md).
 
 **#845/#847 (11.12.2026):** Authentifizierter isolierter Ingress-Audit PASS durch dedizierte QA-App mit gemeinsamem RAM-Volume; 10/10 HTTP-Szenarien, 10/10 Nginx- und Traefik-Receipts, vier Quellen, null Canary-Treffer, Datenbank-Verify und exakte Bereinigung samt erneutem Audit PASS. Temporärer Stack und Volume entfernt. Node 6/6, PHP-Lint und Compose-Validierung grün. Keine Live-Flags, kein bestehender Proxy/PROD geändert. Beide Issues CLOSED nach exakter CI 48892087249 4/4 grün. [Handoff](handoffs/2026-12-11-P07-03-resource-ingress-shared-tmpfs.md).
@@ -92,7 +94,7 @@ DONE 4/54; IN_PROGRESS 17; BLOCKED 4; TODO 29; SKIPPED 0. Zähler bei jeder Stat
 | P05-02 | IN_PROGRESS | [#417](https://github.com/RMArchiv/rmarchiv/issues/417), [#609](https://github.com/RMArchiv/rmarchiv/issues/609), [Fixity-Grundlage](handoffs/2026-12-04-P05-02-fixity.md) |
 | P05-03 | TODO | [#418](https://github.com/RMArchiv/rmarchiv/issues/418) |
 | P05-04 | TODO | [#419](https://github.com/RMArchiv/rmarchiv/issues/419) |
-| P05-05 | IN_PROGRESS | [#420](https://github.com/RMArchiv/rmarchiv/issues/420), [#851](https://github.com/RMArchiv/rmarchiv/issues/851) [Archivlücken-Übersicht](handoffs/2026-12-12-P05-05-archive-gap-overview.md) |
+| P05-05 | IN_PROGRESS | [#420](https://github.com/RMArchiv/rmarchiv/issues/420), [#851](https://github.com/RMArchiv/rmarchiv/issues/851) [Archivlücken-Übersicht](handoffs/2026-12-12-P05-05-archive-gap-overview.md), [#852](https://github.com/RMArchiv/rmarchiv/issues/852) [Lücken je Spiel](handoffs/2026-12-12-P05-05-per-game-gap-labels.md) |
 | P05-06 | TODO | [#421](https://github.com/RMArchiv/rmarchiv/issues/421) |
 | P05-07 | TODO | [#422](https://github.com/RMArchiv/rmarchiv/issues/422) |
 | P06-01 | TODO | [#423](https://github.com/RMArchiv/rmarchiv/issues/423) |

@@ -36,6 +36,14 @@
                 @endforeach
             </div>
         @endif
+        @if(isset($gapKinds[$game->id]))
+            <div class="rm-catalog-meta" data-archive-gaps>
+                <span class="fw-bold">{{ __('contribute.gaps') }}:</span>
+                @foreach($gapKinds[$game->id] as $gapKind)
+                    <span data-archive-gap="{{ $gapKind }}">{{ __('contribute.gap_'.$gapKind) }}</span>
+                @endforeach
+            </div>
+        @endif
         @if(isset($libraryMarkers))
             @include('library._markers')
         @endif

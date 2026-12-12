@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 class MissingController extends Controller
 {
     private const KINDS = ['gamescreens', 'gamefiles', 'gamedesc', 'notags'];
+    private const DESCRIPTION_GAP = "(games.desc_md IS NULL OR games.desc_md = '')";
 
     public function index($orderby = 'title', $direction = 'asc')
     {
@@ -44,10 +45,14 @@ class MissingController extends Controller
             'gamescreens' => $query->whereDoesntHave('screenshots'),
             // Registered, non-withdrawn and unrestricted versions only.
             // This does not certify physical file availability or integrity.
-            'gamefiles' => $query->whereDoesntHave('gamefiles', fn ($files) =>
-                $files->where('forbidden', 0)->whereNull('games_files.deleted_at')),
-            'gamedesc' => $query->where(fn ($game) => $game->whereNull('desc_md')->orWhere('desc_md', '')),
+            'gamefiles' => $query->whereDoesntHave('gamefiles', self::registeredFiles(...)),
+            'gamedesc' => $query->whereRaw(self::DESCRIPTION_GAP),
         };
+    }
+
+    private static function registeredFiles(Builder $files): Builder
+    {
+        return $files->where('forbidden', 0)->whereNull('games_files.deleted_at');
     }
 
     private function listing(string $kind, string $orderby, string $direction)
@@ -59,7 +64,9 @@ class MissingController extends Controller
         $viewer = Auth::user();
         $rows = GameListOrder::pageSize($viewer?->settings?->rows_per_page_games, (int) config('app.rows_per_page_games'));
         $base = Game::catalogVisible(GameVisibility::allowsNsfw($viewer));
-        $query = (clone $base)->withCatalogRows();
+        $query = (clone $base)->withCatalogRows()->withExists([
+            'screenshots', 'tags', 'gamefiles as registered_file_exists' => self::registeredFiles(...),
+        ])->selectRaw(self::DESCRIPTION_GAP.' as missing_description');
         $counts = [];
 
         if ($kind === 'all') {
@@ -76,8 +83,19 @@ class MissingController extends Controller
             $this->gap($query, $kind);
         }
 
+        $games = GameListOrder::apply($query, $orderby, $direction)->paginate($rows);
+        $gapKinds = $games->getCollection()->mapWithKeys(fn (Game $game) => [
+            $game->id => array_keys(array_filter([
+                'gamescreens' => !$game->screenshots_exists,
+                'gamefiles' => !$game->registered_file_exists,
+                'gamedesc' => (bool) $game->missing_description,
+                'notags' => !$game->tags_exists,
+            ])),
+        ])->all();
+
         return view('missing.'.$kind.'.index', [
-            'games' => GameListOrder::apply($query, $orderby, $direction)->paginate($rows),
+            'games' => $games,
+            'gapKinds' => $gapKinds,
             'orderby' => $orderby,
             'direction' => $direction,
             'counts' => $counts,

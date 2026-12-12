@@ -65,13 +65,33 @@ final class ArchiveGapOverviewTest extends TestCase
         // are absent; integrity is a separate archive audit.
         $this->assertDatabaseHas('games_files', ['id' => $complete['file'], 'forbidden' => 0]);
 
-        $response = $this->get('/missing')->assertOk()
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $response = $this->get('/missing')->assertOk();
+            $queries = DB::getQueryLog();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $response
             ->assertViewHas('counts', ['gamescreens' => 1, 'gamefiles' => 2, 'gamedesc' => 1, 'notags' => 2])
             ->assertSee(__('contribute.gap_count_help'))
             ->assertDontSee('Complete fixture')->assertDontSee('Restricted fixture')
             ->assertDontSee('Banned fixture')->assertDontSee('Deleted fixture')->assertDontSee('Internal fixture');
         $this->assertSame([$overlap['game'], $missingTag['game'], $withdrawn['game']], $this->ids($response));
         $this->assertSame(3, $response->viewData('games')->total());
+        $gapKinds = [
+            $overlap['game'] => ['gamescreens', 'gamefiles', 'gamedesc', 'notags'],
+            $missingTag['game'] => ['notags'],
+            $withdrawn['game'] => ['gamefiles'],
+        ];
+        $this->assertSame($gapKinds, $response->viewData('gapKinds'));
+        $response->assertSee('data-archive-gap="gamefiles"', false)
+            ->assertSee(__('contribute.gap_gamedesc'));
+        // Three EXISTS projections ride on the game page query, not per-row loads.
+        $this->assertCount(1, array_filter($queries, fn ($q) => str_contains($q['query'], 'as `registered_file_exists`')));
+        $this->assertLessThanOrEqual(30, count($queries));
 
         $expected = [
             'gamescreens' => [$overlap['game']],
@@ -84,6 +104,7 @@ final class ArchiveGapOverviewTest extends TestCase
                 ->assertSee(route('missing.index'));
             $this->assertSame($ids, $this->ids($legacy));
             $this->assertSame(count($ids), $response->viewData('counts')[$kind]);
+            $this->assertSame(array_intersect_key($gapKinds, array_flip($ids)), $legacy->viewData('gapKinds'));
         }
 
         $this->actingAs($owner)->post('/user_settings/nsfw', ['show_nsfw' => 1])->assertRedirect();
@@ -91,6 +112,7 @@ final class ArchiveGapOverviewTest extends TestCase
             ->assertDontSee('Internal fixture')
             ->assertViewHas('counts', ['gamescreens' => 2, 'gamefiles' => 2, 'gamedesc' => 1, 'notags' => 3])
             ->assertViewHas('games', fn ($games) => $games->total() === 4);
+        $this->get('/games')->assertOk()->assertDontSee('data-archive-gaps', false);
         $other = ArchiveFixtures::account('gap-other');
         $this->actingAs($other)->get('/missing')->assertOk()->assertDontSee('Restricted fixture')
             ->assertViewHas('games', fn ($games) => $games->total() === 3);
