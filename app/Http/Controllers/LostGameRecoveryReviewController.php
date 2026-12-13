@@ -30,7 +30,8 @@ final class LostGameRecoveryReviewController extends Controller
         abort_if($validator->fails(), 422);
         $entry = $this->game($game);
         $current = DB::table('lost_game_search_events')->where('game_id', $entry->id)->orderByDesc('revision')->first(['id','revision','state']);
-        $active = $current && $current->state === 'searching';
+        $active = $current && $current->state === 'searching'
+            && app(LostGameSearchRegister::class)->searchHasActors((int)$entry->id,(int)$current->revision);
         $history = DB::table('lost_game_recovery_reviews as review')
             ->join('lost_game_search_events as event','event.id','=','review.search_event_id')
             ->join('lost_game_recovery_hints as hint','hint.id','=','review.hint_id')

@@ -68,6 +68,24 @@ final class LostGameSearchRegister
         }, 3);
     }
 
+    /** A detached historical decision is not evidence for a new public search. */
+    private static function attributedSearch(QueryBuilder $query,string $alias): QueryBuilder
+    {
+        return $query->where($alias.'.state','searching')->whereNotNull($alias.'.actor_id')
+            ->whereExists(fn (QueryBuilder $prior) => $prior->selectRaw('1')
+                ->from('lost_game_search_events as proposer')
+                ->whereColumn('proposer.game_id',$alias.'.game_id')
+                ->whereRaw('proposer.revision + 1 = '.$alias.'.revision')
+                ->where('proposer.state','pending')->whereNotNull('proposer.actor_id')
+                ->whereColumn('proposer.actor_id','<>',$alias.'.actor_id'));
+    }
+
+    public function searchHasActors(int $gameId,int $revision): bool
+    {
+        return self::attributedSearch(DB::table('lost_game_search_events as search')
+            ->where('search.game_id',$gameId)->where('search.revision',$revision),'search')->exists();
+    }
+
     /** Public projection selects only ordinary game fields, never an audit row. */
     public function searchingGames(): Builder
     {
@@ -91,6 +109,7 @@ final class LostGameSearchRegister
                     $latest->from('lost_game_search_events')->whereColumn('game_id', 'games.id')
                         ->selectRaw('MAX(revision)'))
                 ->where('event.state', $state);
+            if ($state === 'searching') self::attributedSearch($events,'event');
             if ($state === 'recovered') {
                 // Stored evidence guard only; no filesystem reads or fresh hash
                 // computation on a public listing. Revoked sources never qualify.
@@ -109,6 +128,16 @@ final class LostGameSearchRegister
                     ->join('archive_file_checks as receipt', 'receipt.gamefile_id', '=', 'file.id')
                     ->whereColumn('recovery.recovered_event_id', 'event.id')
                     ->where('recovery.state', 'approved')
+                    ->whereNotNull('recovery.proposed_by')->whereNotNull('recovery.reviewed_by')
+                    ->whereColumn('recovery.proposed_by','<>','recovery.reviewed_by')
+                    ->whereColumn('recovery.proposed_by','<>','hint.submitted_by')
+                    ->whereColumn('recovery.reviewed_by','<>','hint.submitted_by')
+                    ->whereColumn('event.actor_id','recovery.reviewed_by')
+                    ->whereExists(fn (QueryBuilder $search) => self::attributedSearch(
+                        $search->selectRaw('1')->from('lost_game_search_events as search')
+                            ->whereColumn('search.id','recovery.search_event_id')
+                            ->whereColumn('search.game_id','event.game_id')
+                            ->whereRaw('search.revision + 1 = event.revision'),'search'))
                     ->whereColumn('source.game_id', 'event.game_id')
                     ->whereColumn('source.revision', 'recovery.source_revision')
                     ->where('source.status', 'approved')->whereNull('source.withdrawn_at')

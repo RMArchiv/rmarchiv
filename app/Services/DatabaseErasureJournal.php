@@ -108,7 +108,10 @@ final class DatabaseErasureJournal
             'playtime_generations','playtime_community_consents'];
         if (in_array($scope,['p04','account'],true)) {
             array_push($tables,'user_game_states','games_savegames','revisions','content_attachments','user_list_items','user_lists');
-            if (app(LostGamePrivacy::class)->available($db)) $tables[]='lost_game_recovery_hints';
+            if (app(LostGamePrivacy::class)->available($db)) {
+                $tables[]='lost_game_recovery_hints';
+                if ($scope==='account') array_push($tables,'lost_game_search_events','lost_game_recovery_reviews');
+            }
         }
         if ($scope==='account') {
             array_push($tables,'user_settings','user_role_user','permission_user','sessions','user_online','password_resets','backup_permission_audit');
@@ -232,6 +235,7 @@ final class DatabaseErasureJournal
                     }
                 }
                 app(ResourceMetadataActorPrivacy::class)->requireNoRawActor($db,$id);
+                app(LostGamePrivacy::class)->requireNoRawActor($db,$id);
                 $missing[$id]=true;
                 continue;
             }

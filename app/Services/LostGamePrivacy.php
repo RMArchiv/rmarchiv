@@ -50,6 +50,48 @@ final class LostGamePrivacy
         return true;
     }
 
+    private const ACTORS = [
+        'lost_game_search_events'=>['actor_id'],
+        'lost_game_recovery_hints'=>['submitted_by'],
+        'lost_game_recovery_reviews'=>['proposed_by','reviewed_by'],
+    ];
+
+    /** Exact allowlist, never a generic exception for unknown dependencies. */
+    public function ownsActorColumn(string $table,string $column): bool
+    {
+        return in_array($column,self::ACTORS[$table]??[],true);
+    }
+
+    public function requireNoRawActor(Connection $db,int $actorId): void
+    {
+        if (!$this->available($db)) return;
+        foreach (self::ACTORS as $table=>$columns) {
+            foreach ($columns as $column) {
+                if ($db->table($table)->where($column,$actorId)->exists()) {
+                    throw new RuntimeException('Unresolved lost-register actor reference.');
+                }
+            }
+        }
+    }
+
+    /** Physical-account erasure only, in the existing isolated transaction. */
+    public function detachModeration(Connection $db,int $actorId): void
+    {
+        if (!$this->available($db)) return;
+        if ($db->transactionLevel()<1) throw new RuntimeException('Moderation attribution requires a transaction.');
+        // P04 must have erased the hint body before physical deletion.
+        if ($db->table('lost_game_recovery_hints')->where('submitted_by',$actorId)->exists()) {
+            throw new RuntimeException('Unresolved lost-register hint erasure.');
+        }
+        foreach (self::ACTORS as $table=>$columns) {
+            if ($table==='lost_game_recovery_hints') continue;
+            foreach ($columns as $column) {
+                $db->table($table)->where($column,$actorId)->update([$column=>null]);
+            }
+        }
+        $this->requireNoRawActor($db,$actorId);
+    }
+
     /** Caller holds the common user lock inside the journaled P04 transaction. */
     public function eraseHints(User $actor): void
     {

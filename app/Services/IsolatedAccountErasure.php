@@ -39,12 +39,18 @@ final class IsolatedAccountErasure
     private function dependencies(Connection $db,User $actor,bool $after): void
     {
         $metadata=app(ResourceMetadataActorPrivacy::class)->available($db);
+        $lost=app(LostGamePrivacy::class);
+        $hasLost=$lost->available($db);
         $columns=$db->table('information_schema.COLUMNS')->where('TABLE_SCHEMA',$db->getDatabaseName())
             ->select('TABLE_NAME','COLUMN_NAME')->get();
         foreach ($columns as $column) {
             $table=$column->TABLE_NAME;
             $name=$column->COLUMN_NAME;
             if ($table==='users') continue;
+            if ($hasLost && $lost->ownsActorColumn($table,$name)) {
+                if ($after) abort_if($db->table($table)->where($name,$actor->id)->exists(),409);
+                continue;
+            }
             // These exact audit references are anonymized before account removal.
             if (!$after && $table==='backup_permission_audit' && in_array($name,['actor_id','target_user_id'],true)) continue;
             if (!$after && $table==='resource_metadata_claims'
@@ -72,6 +78,7 @@ final class IsolatedAccountErasure
             ->where('REFERENCED_TABLE_NAME','users')->where('REFERENCED_COLUMN_NAME','id')
             ->select('TABLE_NAME','COLUMN_NAME')->get();
         foreach ($foreign as $column) {
+            if (!$after && $hasLost && $lost->ownsActorColumn($column->TABLE_NAME,$column->COLUMN_NAME)) continue;
             if ($column->COLUMN_NAME==='user_id' && in_array($column->TABLE_NAME,self::ACCOUNT,true)) continue;
             if (!$after && $column->TABLE_NAME==='backup_permission_audit'
                 && in_array($column->COLUMN_NAME,['actor_id','target_user_id'],true)) continue;
@@ -136,6 +143,7 @@ final class IsolatedAccountErasure
                 $db->table('backup_permission_audit')->where($column,$fresh->id)->update([$column=>null]);
             }
             app(ResourceMetadataActorPrivacy::class)->pseudonymize((int)$fresh->id,$db);
+            app(LostGamePrivacy::class)->detachModeration($db,(int)$fresh->id);
             $this->dependencies($db,$fresh,true);
             foreach (self::ACCOUNT as $table) {
                 $db->table($table)->where('user_id',$fresh->id)->delete();

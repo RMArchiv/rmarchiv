@@ -188,6 +188,55 @@ final class LostGameRecoveryReviewTest extends TestCase
         }
     }
 
+    public function test_detached_moderators_cannot_support_public_confirmation_or_new_approval(): void
+    {
+        extract($this->fixture());
+        $review=app(LostGameRecoveryReview::class);
+        $privacy=app(\App\Services\LostGamePrivacy::class);
+        $recoveryProposer=ArchiveFixtures::account('detached-recovery-proposer','admin');
+        $recoveryReviewer=ArchiveFixtures::account('detached-recovery-reviewer','owner');
+        $proposal=$review->propose($recoveryProposer,$id,2,$hint,$source,2);
+        $search='/missing/lost-games';
+        $recovered=$search.'?state=recovered';
+        $this->get($search)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+        foreach ([$admin,$owner] as $actor) {
+            DB::beginTransaction();
+            try {
+                $privacy->detachModeration(DB::connection(),(int)$actor->id);
+                $privacy->requireNoRawActor(DB::connection(),(int)$actor->id);
+                $this->get($search)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+                $this->actingAs($member)->get('/preservation/lost-games/'.$id.'/hint')->assertNotFound();
+                $this->denied(fn()=>$review->review($recoveryReviewer,$id,2,$proposal,true),409);
+                $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$proposal,'state'=>'pending']);
+            } finally {
+                DB::rollBack();
+            }
+        }
+        DB::beginTransaction();
+        try {
+            $privacy->detachModeration(DB::connection(),(int)$recoveryProposer->id);
+            $this->get($search)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+            $this->denied(fn()=>$review->review($recoveryReviewer,$id,2,$proposal,true),403);
+        } finally {
+            DB::rollBack();
+        }
+        $review->review($recoveryReviewer,$id,2,$proposal,true);
+        $this->get($recovered)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+        foreach ([$admin,$owner,$recoveryProposer,$recoveryReviewer] as $actor) {
+            DB::beginTransaction();
+            try {
+                $privacy->detachModeration(DB::connection(),(int)$actor->id);
+                $this->get($recovered)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+                $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$proposal,'state'=>'approved','hint_id'=>$hint,'source_id'=>$source]);
+                $this->assertDatabaseHas('lost_game_recovery_hints',['id'=>$hint,'submitted_by'=>$member->id,'hint'=>'PRIVATE-RECOVERY-HINT']);
+                $this->assertDatabaseHas('lost_game_file_guards',['game_id'=>$id,'gamefile_id'=>$file]);
+            } finally {
+                DB::rollBack();
+            }
+        }
+        $this->get($recovered)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+    }
+
     public function test_hint_erasure_suppresses_recovered_confirmation_without_erasing_history(): void
     {
         extract($this->fixture());

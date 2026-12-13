@@ -470,7 +470,40 @@ final class P04PrivacyTest extends TestCase
             'published_at'=>$stamp,'publication_verified_at'=>$stamp,'revision'=>1,'created_at'=>now(),'updated_at'=>now(),
         ]);
         $metadataPseudonym=app(\App\Services\ResourceMetadataActorPrivacy::class)->pseudonym((int)$a->id);
+        // Historical register attribution must not be silently nulled by
+        // ON DELETE SET NULL while leaving a person's hint body behind.
+        $event=DB::table('lost_game_search_events')->insertGetId([
+            'game_id'=>$game['game'],'revision'=>1,'state'=>'pending','actor_id'=>$a->id,'created_at'=>now(),
+        ]);
+        $search=DB::table('lost_game_search_events')->insertGetId([
+            'game_id'=>$game['game'],'revision'=>2,'state'=>'searching','actor_id'=>$b->id,'created_at'=>now(),
+        ]);
+        $hint=DB::table('lost_game_recovery_hints')->insertGetId([
+            'search_event_id'=>$search,'submitted_by'=>$a->id,'hint'=>'PRIVATE-DELETED-REGISTER-HINT','created_at'=>now(),
+        ]);
+        $otherHint=DB::table('lost_game_recovery_hints')->insertGetId([
+            'search_event_id'=>$search,'submitted_by'=>$b->id,'hint'=>'FOREIGN-REGISTER-HINT','created_at'=>now(),
+        ]);
+        $source=DB::table('archive_sources')->insertGetId([
+            'game_id'=>$game['game'],'kind'=>'other','source_label'=>'Synthetic source',
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $review=DB::table('lost_game_recovery_reviews')->insertGetId([
+            'search_event_id'=>$search,'hint_id'=>$hint,'source_id'=>$source,'source_revision'=>1,
+            'proposed_by'=>$a->id,'reviewed_by'=>$b->id,'state'=>'rejected','created_at'=>now(),'reviewed_at'=>now(),
+        ]);
+        $otherReview=DB::table('lost_game_recovery_reviews')->insertGetId([
+            'search_event_id'=>$search,'hint_id'=>$otherHint,'source_id'=>$source,'source_revision'=>1,
+            'proposed_by'=>$b->id,'reviewed_by'=>$a->id,'state'=>'rejected','created_at'=>now(),'reviewed_at'=>now(),
+        ]);
         app(\App\Services\IsolatedAccountErasure::class)->erase($a,0);
+        $this->assertDatabaseHas('lost_game_search_events',['id'=>$event,'actor_id'=>null,'state'=>'pending']);
+        $this->assertDatabaseHas('lost_game_search_events',['id'=>$search,'actor_id'=>$b->id,'state'=>'searching']);
+        $this->assertDatabaseHas('lost_game_recovery_hints',['id'=>$hint,'submitted_by'=>null,'hint'=>'']);
+        $this->assertDatabaseHas('lost_game_recovery_hints',['id'=>$otherHint,'submitted_by'=>$b->id,'hint'=>'FOREIGN-REGISTER-HINT']);
+        $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$review,'proposed_by'=>null,'reviewed_by'=>$b->id,'state'=>'rejected','hint_id'=>$hint]);
+        $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$otherReview,'proposed_by'=>$b->id,'reviewed_by'=>null,'state'=>'rejected','hint_id'=>$otherHint]);
+        app(\App\Services\LostGamePrivacy::class)->requireNoRawActor(DB::connection(),(int)$a->id);
         $this->assertDatabaseMissing('users',['id'=>$a->id]);
         foreach (['board_threads_tracker','board_read_states','board_read_posts','board_post_reactions','board_thread_subscriptions'] as $table) {
             $this->assertDatabaseMissing($table,['user_id'=>$a->id]);

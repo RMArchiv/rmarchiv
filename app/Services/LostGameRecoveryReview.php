@@ -30,7 +30,8 @@ final class LostGameRecoveryReview
         $event = DB::table('lost_game_search_events')->where('game_id', $gameId)
             ->orderByDesc('revision')->lockForUpdate()->first();
         abort_unless($this->visibility->held($gameId) && $event && $event->state === 'searching'
-            && (int) $event->revision === $revision && $revision < 4294967295, 409);
+            && (int) $event->revision === $revision && $revision < 4294967295
+            && app(LostGameSearchRegister::class)->searchHasActors($gameId,$revision), 409);
         return $event;
     }
 
