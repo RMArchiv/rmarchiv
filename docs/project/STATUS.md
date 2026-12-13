@@ -1,5 +1,7 @@
 # Projektstatus — operative Wahrheit
 
+**#878 (13.12.2026), P05-05/P04-04:** Gemeinsame Kapazitätsgrenze aller Journal-Append-Scopes, Genesis zählt mit; letzter gültiger Slot akzeptiert, weiterer Erasure-Append atomar verweigert. Echte isolierte MariaDB-Grenzprobe mit 100.000 synthetischen Journalzeilen, unveränderter Nutzerdatenzeile, Generation und Journalhead; erweiterte Regression 25/754 grün, Remote-CI ausstehend. Kein Pruning, keine neue Kapazitäts-/Reservepolitik, keine Live-Migration oder Retention-Aktivierung. #876/#877 Remote-CI noch laufend. [Handoff #878](handoffs/2026-12-13-P05-05-journal-capacity.md).
+
 **#877 (13.12.2026), P05-05:** Interner default-off Retention-Batch, 1–10 Ziele, exakter aktueller Journalhead und Restore-Epoch, atomare Redaktionen und Belege, Stale-Head-/Quarantäne-/Rollback-Schutz. Lokal 24/744 grün, Remote-CI ausstehend. Kein CLI/Scheduler/Live-Aufrufpfad; #876 Restore-CI, Mehrverbindungs-/Kapazitäts- und Betriebsgates offen. [Handoff #877](handoffs/2026-12-13-P05-05-register-retention-batch.md).
 
 **#876 (13.12.2026), P05-05:** Bestehendes isoliertes CI-SQL-Restore-Fixture um fünf Retention-Ereignisse aller vier Scopes ergänzt, älterer Dump vor Terminalereignis, absent-Replay, Nonce-Konflikt vor jeder Mutation, unabhängige Zeilendigest- und Inventarprüfungen. Lokal 23/721 grün, echter SQL-Restore erst in Remote-CI. #874/#875 jeweils 4/4 grün, geschlossen. Keine Live-Migration oder Aktivierung. [Handoff #876](handoffs/2026-12-13-P05-05-register-retention-restore.md).

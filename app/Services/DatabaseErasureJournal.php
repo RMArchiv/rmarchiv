@@ -127,6 +127,12 @@ final class DatabaseErasureJournal
         }
     }
 
+    /** Genesis consumes one row; no append may make a snapshot oversized. */
+    private function requireAppendCapacity(int $sequence): void
+    {
+        if ($sequence>=self::MAX_ROWS-1) throw new RuntimeException('Journal capacity exceeded.');
+    }
+
     /** Caller holds the common account lock and is performing an actual erasure. */
     public function append(User $actor,string $scope,int $generation): void
     {
@@ -138,6 +144,7 @@ final class DatabaseErasureJournal
         $account=$db->table('users')->where('id',$actor->id)->lockForUpdate()->first(['id','created_at']);
         if (!$account) throw new RuntimeException('Journal subject missing.');
         $last=$this->normalize((array)$db->table(self::TABLE)->orderByDesc('sequence')->lockForUpdate()->first(self::FIELDS));
+        $this->requireAppendCapacity($last['sequence']);
         $row=['sequence'=>$this->integer($last['sequence']+1,1),'account_ref'=>(int)$account->id,
             'identity'=>$this->identity($account),'scope'=>$scope,'generation'=>$this->integer($generation,1),
             'recorded_epoch'=>$this->integer(now()->timestamp,1),'previous_digest'=>$last['digest']];
@@ -168,7 +175,7 @@ final class DatabaseErasureJournal
             // Authenticate the full retained chain before irreversible redaction.
             $chain=$this->snapshot();
             $last=$chain[array_key_last($chain)];
-            if ($last['sequence']>=self::MAX_ROWS-1) throw new RuntimeException('Journal capacity exceeded.');
+            $this->requireAppendCapacity($last['sequence']);
             // For these four scopes account_ref is strictly a register row ID,
             // not a user ID. generation=1 is a fixed format discriminator.
             $row=['sequence'=>$this->integer($last['sequence']+1,1),'account_ref'=>$this->integer($id,1),
