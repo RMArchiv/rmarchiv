@@ -1,5 +1,7 @@
 # Projektstatus — operative Wahrheit
 
+**#877 (13.12.2026), P05-05:** Interner default-off Retention-Batch, 1–10 Ziele, exakter aktueller Journalhead und Restore-Epoch, atomare Redaktionen und Belege, Stale-Head-/Quarantäne-/Rollback-Schutz. Lokal 24/744 grün, Remote-CI ausstehend. Kein CLI/Scheduler/Live-Aufrufpfad; #876 Restore-CI, Mehrverbindungs-/Kapazitäts- und Betriebsgates offen. [Handoff #877](handoffs/2026-12-13-P05-05-register-retention-batch.md).
+
 **#876 (13.12.2026), P05-05:** Bestehendes isoliertes CI-SQL-Restore-Fixture um fünf Retention-Ereignisse aller vier Scopes ergänzt, älterer Dump vor Terminalereignis, absent-Replay, Nonce-Konflikt vor jeder Mutation, unabhängige Zeilendigest- und Inventarprüfungen. Lokal 23/721 grün, echter SQL-Restore erst in Remote-CI. #874/#875 jeweils 4/4 grün, geschlossen. Keine Live-Migration oder Aktivierung. [Handoff #876](handoffs/2026-12-13-P05-05-register-retention-restore.md).
 
 **#875 (13.12.2026), P05-05:** Eng gebundene authentifizierte Retention-Tombstones im vorhandenen DB-Journal, vier exakte Scopes, UUID-Inkarnation gegen ID-Reuse, atomarer Einzelfall und Replay-Integration. Isoliert 22/715 grün, Remote-CI ausstehend. Kein CLI-/Scheduler-/Live-Aufrufpfad; tatsächlicher SQL-Restore mit Retention, Batch-/Parallelitäts- und Betriebsgates offen. DEV fünf Registermigrationen Pending. [Handoff #875](handoffs/2026-12-13-P05-05-register-retention-evidence.md).
