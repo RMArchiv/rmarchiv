@@ -26,7 +26,7 @@ final class LostGameRecoveryHints
         return $event;
     }
 
-    public function submit(User $actor, int $gameId, int $revision, string $hint): void
+    public function submit(User $actor, int $gameId, int $revision, string $hint, int $generation): void
     {
         $actor = $this->member($actor);
         $hint = trim($hint);
@@ -34,7 +34,10 @@ final class LostGameRecoveryHints
         // Plain text, never rendered as Markdown or fetched as a URL.
         abort_if($hint === '' || mb_strlen($hint) > 1000
             || preg_match('/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f\\x{10000}-\\x{10ffff}]/u', $hint) !== 0, 422);
-        DB::transaction(function () use ($actor, $gameId, $revision, $hint) {
+        DB::transaction(function () use ($actor, $gameId, $revision, $hint, $generation) {
+            $fresh = User::query()->lockForUpdate()->findOrFail($actor->id);
+            abort_if($fresh->isBanned(),403);
+            app(PlaytimeGeneration::class)->requireCurrent($fresh,$generation);
             Game::catalogVisible(false)->lockForUpdate()->findOrFail($gameId);
             $event = $this->activeSearch($gameId);
             abort_unless((int) $event->revision === $revision, 409);

@@ -943,3 +943,4 @@ Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten.
 | P05-05 | [#865](https://github.com/RMArchiv/rmarchiv/issues/865) | #420, #864 | Dateisichtbarkeitsguard und dauerhafter Widerruf (CI grün) |
 | P05-05 | [#866](https://github.com/RMArchiv/rmarchiv/issues/866) | #420, #865 | Atomarer Dateiersatz bei aktiver Wiederfundfreigabe |
 | P05-05 | [#867](https://github.com/RMArchiv/rmarchiv/issues/867) | #420, #857–859 | Eigener Registerdatenexport unabhängig vom Featureflag |
+| P05-05 | [#868](https://github.com/RMArchiv/rmarchiv/issues/868) | #420, #867 | Eigene Hinweistextlöschung mit Generationsbarriere und Journal |

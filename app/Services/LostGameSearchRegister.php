@@ -96,6 +96,9 @@ final class LostGameSearchRegister
                 // computation on a public listing. Revoked sources never qualify.
                 $events->whereExists(fn (QueryBuilder $review) => $review->selectRaw('1')
                     ->from('lost_game_recovery_reviews as recovery')
+                    ->join('lost_game_recovery_hints as hint', 'hint.id', '=', 'recovery.hint_id')
+                    ->whereColumn('hint.search_event_id','recovery.search_event_id')
+                    ->whereNotNull('hint.submitted_by')->where('hint.hint','<>','')
                     ->join('archive_sources as source', 'source.id', '=', 'recovery.source_id')
                     ->join('games_files as file', 'file.id', '=', 'source.gamefile_id')
                     ->join('lost_game_file_guards as file_guard', 'file_guard.recovered_event_id', '=', 'recovery.recovered_event_id')

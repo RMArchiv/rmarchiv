@@ -30,22 +30,24 @@ final class LostGameRecoveryHintController extends Controller
             ->where('submitted_by', $actor->id)->exists();
         return response()->view('preservation.lost-game-hint-form', [
             'entry' => $entry, 'revision' => $event->revision, 'submitted' => $submitted,
+            'generation'=>app(\App\Services\PlaytimeGeneration::class)->current($actor),
         ]);
     }
 
     public function store(Request $request, string $game, LostGameRecoveryHints $hints)
     {
         $actor = $hints->member($request->user());
-        abort_if($request->query() !== [] || array_diff(array_keys($request->all()), ['_token','revision','hint','confirm']), 422);
+        abort_if($request->query() !== [] || array_diff(array_keys($request->all()), ['_token','revision','hint','confirm','generation']), 422);
         $validator = Validator::make($request->all(), [
             'revision' => ['required','integer','min:1','max:4294967295'],
             'hint' => ['required','string','max:1000'],
+            'generation'=>['required','integer','min:0','max:'.PHP_INT_MAX],
             'confirm' => ['required','in:1'],
         ]);
         abort_if($validator->fails(), 422);
         $entry = $this->game($game);
         $data = $validator->validated();
-        $hints->submit($actor, (int) $entry->id, (int) $data['revision'], $data['hint']);
+        $hints->submit($actor, (int) $entry->id, (int) $data['revision'], $data['hint'], (int)$data['generation']);
         return redirect()->route('preservation.lost-games.hint', $entry->id);
     }
 
@@ -59,7 +61,7 @@ final class LostGameRecoveryHintController extends Controller
         $entry = $this->game($game);
         $hints = DB::table('lost_game_recovery_hints as hint')
             ->join('lost_game_search_events as event','event.id','=','hint.search_event_id')
-            ->where('event.game_id',$entry->id)->orderByDesc('hint.id')
+            ->where('event.game_id',$entry->id)->whereNotNull('hint.submitted_by')->orderByDesc('hint.id')
             ->paginate(25, ['hint.id','hint.hint','hint.created_at','event.revision'], 'page', (int) ($validator->validated()['page'] ?? 1));
         return response()->view('preservation.lost-game-hints', compact('entry','hints'));
     }

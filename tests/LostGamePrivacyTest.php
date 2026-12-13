@@ -43,8 +43,8 @@ final class LostGamePrivacyTest extends TestCase
         $register->transition($admin,$id,0,'pending');
         $register->transition($owner,$id,1,'searching');
         $hints=app(LostGameRecoveryHints::class);
-        $hints->submit($a,$id,2,"OWN-HINT-A\nsecond line");
-        $hints->submit($b,$id,2,'FOREIGN-HINT-B');
+        $hints->submit($a,$id,2,"OWN-HINT-A\nsecond line",0);
+        $hints->submit($b,$id,2,'FOREIGN-HINT-B',0);
         // Synthetic review history. This test exercises export, not approval.
         $event=DB::table('lost_game_search_events')->where('game_id',$id)->where('revision',2)->value('id');
         $hint=DB::table('lost_game_recovery_hints')->where('submitted_by',$a->id)->value('id');
@@ -87,6 +87,42 @@ final class LostGamePrivacyTest extends TestCase
         }
         $this->assertDatabaseCount('lost_game_recovery_hints',2);
         $this->assertDatabaseCount('lost_game_recovery_reviews',1);
+    }
+
+    public function test_erase_own_hints_and_refuse_stale_submission(): void
+    {
+        config(['preservation.lost_game_register_enabled'=>true]);
+        $admin=ArchiveFixtures::account('hint-erase-admin','admin');
+        $owner=ArchiveFixtures::account('hint-erase-owner','owner');
+        $a=ArchiveFixtures::account('hint-erase-a');
+        $b=ArchiveFixtures::account('hint-erase-b');
+        $id=ArchiveFixtures::game($admin)['game'];
+        $register=app(LostGameSearchRegister::class);
+        $register->transition($admin,$id,0,'pending');
+        $register->transition($owner,$id,1,'searching');
+        $path='/preservation/lost-games/'.$id.'/hint';
+        $data=['revision'=>2,'generation'=>0,'confirm'=>'1','hint'=>'PRIVATE-ERASE-CANARY'];
+        $this->actingAs($a)->post($path,$data)->assertRedirect($path);
+        $this->actingAs($b)->post($path,array_replace($data,['hint'=>'FOREIGN-KEEP-CANARY']))->assertRedirect($path);
+        $hint=(int)DB::table('lost_game_recovery_hints')->where('submitted_by',$a->id)->value('id');
+        $other=(array)DB::table('lost_game_recovery_hints')->where('submitted_by',$b->id)->first();
+        config(['preservation.lost_game_register_enabled'=>false]);
+        $this->actingAs($a)->postJson('/library/privacy/all/erase',['confirm'=>'1','generation'=>0,'user_id'=>$b->id])->assertUnprocessable();
+        $this->post('/library/privacy/all/erase',['confirm'=>'1','generation'=>0])->assertRedirect('/library/privacy/all');
+        $this->assertDatabaseHas('lost_game_recovery_hints',['id'=>$hint,'submitted_by'=>null,'hint'=>'']);
+        $this->assertSame($other,(array)DB::table('lost_game_recovery_hints')->where('id',$other['id'])->first());
+        $this->assertDatabaseHas('playtime_generations',['user_id'=>$a->id,'generation'=>1]);
+        $this->assertSame([], $this->records());
+        config(['preservation.lost_game_register_enabled'=>true]);
+        $this->postJson($path,$data)->assertConflict();
+        $this->postJson($path,array_diff_key($data,['generation'=>true]))->assertUnprocessable();
+        $this->get($path)->assertOk()->assertSee('name="generation" value="1"',false);
+        $this->actingAs($owner)->get('/preservation/lost-games/'.$id.'/hints')->assertOk()
+            ->assertDontSee('PRIVATE-ERASE-CANARY')->assertSee('FOREIGN-KEEP-CANARY');
+        $this->actingAs($a)->post($path,array_replace($data,['generation'=>1,'hint'=>'New intentional hint']))->assertRedirect($path);
+        $this->assertSame('New intentional hint',$this->records()[0]['hint']);
+        $this->assertDatabaseCount('lost_game_recovery_hints',3);
+        $this->postJson('/library/privacy/all/erase',['confirm'=>'1','generation'=>0])->assertConflict();
     }
 
     public function test_partial_schema_refuses_export_before_streaming(): void

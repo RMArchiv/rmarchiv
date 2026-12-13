@@ -50,6 +50,18 @@ final class LostGamePrivacy
         return true;
     }
 
+    /** Caller holds the common user lock inside the journaled P04 transaction. */
+    public function eraseHints(User $actor): void
+    {
+        $db=DB::connection();
+        if (!$this->available($db)) return;
+        if ($db->transactionLevel()<1) throw new RuntimeException('Hint erasure requires a transaction.');
+        // Keep only the linked historical row, not its text or actor.
+        // A redacted row can never be used for a new recovery approval.
+        $db->table('lost_game_recovery_hints')->where('submitted_by',$actor->id)
+            ->update(['submitted_by'=>null,'hint'=>'']);
+    }
+
     /** Caller is the existing authorized P04 export path, including restricted delivery. */
     public function records(User $actor): iterable
     {

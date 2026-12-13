@@ -319,6 +319,7 @@ final class P04Privacy
     private function eraseScoped(User $actor,int $generation,?IsolatedSuspendedPrivacyGrant $grant,
         ?\App\Support\JournalRestoreContext $context): int
     {
+        $this->lostGameTablesAvailable();
         app(DatabaseErasureJournal::class)->requireTransactionalScope('p04');
         $next=DB::transaction(function () use ($actor,$generation,$grant,$context) {
             $fresh=User::query()->lockForUpdate()->findOrFail($actor->id);
@@ -350,6 +351,7 @@ final class P04Privacy
                 DB::table(ResourceCollectionSchema::ITEMS)->whereIn('collection_id',(clone $owned)->select('id'))->delete();
                 $owned->delete();
             }
+            app(LostGamePrivacy::class)->eraseHints($fresh);
             DB::table('games_savegames')->where('user_id',$fresh->id)->delete();
             $this->revisions($fresh)->delete();
             $this->media($fresh)->update(['list_id'=>null,'bound_at'=>now(),'updated_at'=>now()]);

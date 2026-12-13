@@ -24,7 +24,7 @@ final class LostGameRecoveryHintHttpTest extends TestCase
         $path = '/preservation/lost-games/'.$game.'/hint';
         $queue = '/preservation/lost-games/'.$game.'/hints';
         $hint = 'PRIVATE-HINT-CANARY <script>alert(1)</script>';
-        $data = ['revision'=>2,'hint'=>$hint,'confirm'=>'1'];
+        $data = ['generation'=>0,'revision'=>2,'hint'=>$hint,'confirm'=>'1'];
 
         $this->get($path)->assertRedirect(route('login'));
         $this->actingAs($member)->get($path)->assertNotFound();
@@ -85,7 +85,7 @@ final class LostGameRecoveryHintHttpTest extends TestCase
         $register->transition($admin,$game,0,'pending');
         $register->transition($owner,$game,1,'searching');
         $path = '/preservation/lost-games/'.$game.'/hint';
-        $data = ['revision'=>2,'hint'=>'Potential recovery source','confirm'=>'1'];
+        $data = ['generation'=>0,'revision'=>2,'hint'=>'Potential recovery source','confirm'=>'1'];
         $this->actingAs($member);
         foreach ([
             array_diff_key($data,['confirm'=>true]),

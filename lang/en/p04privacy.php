@@ -8,7 +8,7 @@ return [
     'backup' => 'Deletion affects active server data. Older backups, already downloaded copies and local browser saves may still exist. Restoration must respect deletions; immediate removal from every backup is not guaranteed.',
     'resource_favorites' => 'Where present, the export includes your private resource favorites with resource ID and saved date. P04 erasure also removes these favorites; the resources themselves remain.',
     'resource_collections' => 'Where present, the export also includes your private resource collections, names and memberships. P04 erasure removes these collections and memberships, not the resources themselves.',
-    'lost_game_export' => 'Where present, the export also includes your own recovery hints and moderation actions attributed to you. Private sources and other people\'s hints are excluded. P04 erasure does not yet cover these register records; contact the operator for deletion.',
+    'lost_game_export' => 'Where present, the export also includes your own recovery hints and moderation actions attributed to you. Private sources and other people\'s hints are excluded. P04 erasure removes your hint text and attribution. Linked historical rows remain without text or attribution. Moderation actions are not yet covered; contact the operator for those.',
     'erase' => 'Delete all P04 data',
     'warning' => 'This also removes your public collections, their contents, your stored attachments and all server saves. Stop running players and close other editing windows first. Community playtime consent is revoked.',
     'retry' => 'On failure, database records may already be deleted while individual files still need cleanup. Reload this page and retry deletion. Contact the operator if errors persist.',

@@ -61,7 +61,7 @@ final class LostGameRecoveryReviewTest extends TestCase
         $register=app(LostGameSearchRegister::class);
         $register->transition($admin,$id,0,'pending');
         $register->transition($owner,$id,1,'searching');
-        app(LostGameRecoveryHints::class)->submit($member,$id,2,'PRIVATE-RECOVERY-HINT');
+        app(LostGameRecoveryHints::class)->submit($member,$id,2,'PRIVATE-RECOVERY-HINT',0);
         $hint=(int)DB::table('lost_game_recovery_hints')->value('id');
         return compact('admin','owner','member','banned','id','file','source','hint','register','sources','receipt');
     }
@@ -183,9 +183,28 @@ final class LostGameRecoveryReviewTest extends TestCase
             $register->transition($admin,$id,$revision+2,'pending');
             $register->transition($owner,$id,$revision+3,'searching');
             $revision+=4;
-            app(LostGameRecoveryHints::class)->submit($member,$id,$revision,'Fresh hint');
+            app(LostGameRecoveryHints::class)->submit($member,$id,$revision,'Fresh hint',0);
             $hint=(int)DB::table('lost_game_recovery_hints')->orderByDesc('id')->value('id');
         }
+    }
+
+    public function test_hint_erasure_suppresses_recovered_confirmation_without_erasing_history(): void
+    {
+        extract($this->fixture());
+        $review=app(LostGameRecoveryReview::class);
+        $proposal=$review->propose($admin,$id,2,$hint,$source,2);
+        $review->review($owner,$id,2,$proposal,true);
+        $path='/missing/lost-games?state=recovered';
+        $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+        config(['preservation.lost_game_register_enabled'=>false]);
+        $this->actingAs($member)->post('/library/privacy/all/erase',['generation'=>0,'confirm'=>'1'])->assertRedirect('/library/privacy/all');
+        $this->assertDatabaseHas('lost_game_recovery_hints',['id'=>$hint,'submitted_by'=>null,'hint'=>'']);
+        $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$proposal,'hint_id'=>$hint,'state'=>'approved']);
+        $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$id,'revision'=>3,'state'=>'recovered']);
+        config(['preservation.lost_game_register_enabled'=>true]);
+        $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+        $this->actingAs($owner)->get('/preservation/lost-games/'.$id.'/hints')->assertOk()->assertDontSee('PRIVATE-RECOVERY-HINT');
+        $this->assertDatabaseHas('archive_sources',['id'=>$source,'status'=>'approved']);
     }
 
     public function test_staged_replacement_atomically_revokes_recovery_and_preserves_original(): void
@@ -288,7 +307,7 @@ final class LostGameRecoveryReviewTest extends TestCase
             $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
             $register->transition($admin,$id,$revision,'pending');
             $register->transition($owner,$id,$revision+1,'searching');
-            app(LostGameRecoveryHints::class)->submit($member,$id,$revision+2,'Fresh synthetic hint');
+            app(LostGameRecoveryHints::class)->submit($member,$id,$revision+2,'Fresh synthetic hint',0);
             $hint=(int)DB::table('lost_game_recovery_hints')->orderByDesc('id')->value('id');
             $proposal=$review->propose($admin,$id,$revision+2,$hint,$source,2);
             $review->review($owner,$id,$revision+2,$proposal,true);
