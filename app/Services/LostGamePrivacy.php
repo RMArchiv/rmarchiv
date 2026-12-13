@@ -13,9 +13,9 @@ use RuntimeException;
 final class LostGamePrivacy
 {
     private const TABLES = [
-        'lost_game_search_events'=>['id','game_id','revision','state','actor_id','created_at','restore_epoch'],
-        'lost_game_recovery_hints'=>['id','search_event_id','submitted_by','hint','created_at'],
-        'lost_game_recovery_reviews'=>['id','search_event_id','proposed_by','reviewed_by','state','created_at','reviewed_at'],
+        'lost_game_search_events'=>['id','game_id','revision','state','actor_id','created_at','restore_epoch','retention_nonce'],
+        'lost_game_recovery_hints'=>['id','search_event_id','submitted_by','hint','created_at','retention_nonce'],
+        'lost_game_recovery_reviews'=>['id','search_event_id','proposed_by','reviewed_by','state','created_at','reviewed_at','retention_nonce'],
         'lost_game_visibility_guards'=>['game_id','public_key'],
         'lost_game_file_guards'=>['game_id','gamefile_id','recovered_event_id'],
     ];

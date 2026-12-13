@@ -10,6 +10,8 @@ return new class extends Migration
     {
         Schema::create('lost_game_recovery_hints', function (Blueprint $table) {
             $table->bigIncrements('id');
+            // Stable incarnation identity survives backup, never derived from a recycled ID.
+            $table->uuid('retention_nonce')->default(new \Illuminate\Database\Query\Expression('(UUID())'))->unique();
             $table->unsignedBigInteger('search_event_id');
             $table->unsignedBigInteger('submitted_by')->nullable();
             $table->text('hint');

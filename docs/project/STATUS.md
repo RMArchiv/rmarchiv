@@ -1,5 +1,7 @@
 # Projektstatus — operative Wahrheit
 
+**#875 (13.12.2026), P05-05:** Eng gebundene authentifizierte Retention-Tombstones im vorhandenen DB-Journal, vier exakte Scopes, UUID-Inkarnation gegen ID-Reuse, atomarer Einzelfall und Replay-Integration. Isoliert 22/715 grün, Remote-CI ausstehend. Kein CLI-/Scheduler-/Live-Aufrufpfad; tatsächlicher SQL-Restore mit Retention, Batch-/Parallelitäts- und Betriebsgates offen. DEV fünf Registermigrationen Pending. [Handoff #875](handoffs/2026-12-13-P05-05-register-retention-evidence.md).
+
 **#874 (13.12.2026), P05-05:** Betreiberfreigabe 90 Tage ab Suchabschluss für Hinweise, zwölf Monate für Moderationsattribution als ADR-0019 dokumentiert. Exakte rein lesende Zyklusvorschau mit Kalendergrenzen, Neuöffnung und Revisionsschutz. Isoliert 18/648 grün, Remote-CI ausstehend. #872/#873 jeweils 4/4 grün. Retention-Write und enger Restore-Tombstone noch offen, keine automatische Löschung oder Aktivierung. [Handoff #874](handoffs/2026-12-13-P05-05-register-retention-policy.md).
 
 **#873 (13.12.2026), P05-05:** Endgültige Spiellöschung mit beliebiger Registerhistorie oder unvollständigem Schema vor Kindmutationen explizit blockiert, Spiel-Lock und erneute Autorisierung, DE/EN/ES Hinweis statt Löschformular. Isoliert 70/1842 grün, Remote-CI ausstehend. #872 Retention-Bestandsprüfung ohne Cleanup vorhanden, Freigabe der Aufbewahrungspolitik weiterhin offen. Keine Live-Migration oder Aktivierung. [Handoff #873](handoffs/2026-12-13-P05-05-register-game-delete-boundary.md).

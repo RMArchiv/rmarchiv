@@ -10,6 +10,8 @@ return new class extends Migration
     {
         Schema::create('lost_game_search_events', function (Blueprint $table) {
             $table->bigIncrements('id');
+            // Stable incarnation identity survives backup, never derived from a recycled ID.
+            $table->uuid('retention_nonce')->default(new \Illuminate\Database\Query\Expression('(UUID())'))->unique();
             $table->unsignedInteger('game_id');
             $table->unsignedInteger('revision');
             $table->enum('state', ['pending', 'searching', 'rejected', 'withdrawn']);

@@ -80,7 +80,8 @@ final class DatabaseErasureJournal
                 || $row['previous_digest']!==self::ZERO || !hash_equals($this->digest($row),$row['digest'])) {
                 throw new RuntimeException('Invalid journal genesis.');
             }
-        } elseif (!in_array($row['scope'],['playtime','p04','account'],true)
+        } elseif ((!in_array($row['scope'],['playtime','p04','account'],true) && !LostGameRetentionEvidence::handles($row['scope']))
+            || (LostGameRetentionEvidence::handles($row['scope']) && $row['generation']!==1)
             || $row['account_ref']<1 || $row['generation']<1 || $row['recorded_epoch']<1
             || !hash_equals($this->digest($row),$row['digest'])) {
             throw new RuntimeException('Invalid journal event authentication.');
@@ -142,6 +143,52 @@ final class DatabaseErasureJournal
             'recorded_epoch'=>$this->integer(now()->timestamp,1),'previous_digest'=>$last['digest']];
         $row['digest']=$this->digest($row);
         $db->table(self::TABLE)->insert($row);
+    }
+
+    private function retentionIdentity(string $scope,object $row): string
+    {
+        $id=$this->integer($row->id,1);
+        $nonce=$row->retention_nonce;
+        if (!LostGameRetentionEvidence::handles($scope) || !is_string($nonce)
+            || !preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/',$nonce)) {
+            throw new RuntimeException('Unverified retention row identity.');
+        }
+        return hash_hmac('sha256',"retention-row-v1\0".$scope."\0".$id."\0".$nonce,$this->key());
+    }
+
+    /** Internal candidate primitive. No scheduled or runtime entry point. */
+    public function redactRetention(string $scope,int $id,string $date): bool
+    {
+        $db=DB::connection('mysql');
+        $this->requireTransactionalScope('account',$db);
+        $evidence=app(LostGameRetentionEvidence::class);
+        return $db->transaction(function () use ($db,$evidence,$scope,$id,$date) {
+            $target=$evidence->row($db,$scope,$id,true);
+            if (!$target || !$evidence->eligible($db,$scope,$id,$date)) return false;
+            // Authenticate the full retained chain before irreversible redaction.
+            $chain=$this->snapshot();
+            $last=$chain[array_key_last($chain)];
+            if ($last['sequence']>=self::MAX_ROWS-1) throw new RuntimeException('Journal capacity exceeded.');
+            // For these four scopes account_ref is strictly a register row ID,
+            // not a user ID. generation=1 is a fixed format discriminator.
+            $row=['sequence'=>$this->integer($last['sequence']+1,1),'account_ref'=>$this->integer($id,1),
+                'identity'=>$this->retentionIdentity($scope,$target),'scope'=>$scope,'generation'=>1,
+                'recorded_epoch'=>$this->integer(now()->timestamp,1),'previous_digest'=>$last['digest']];
+            $row['digest']=$this->digest($row);
+            $evidence->redact($db,$scope,$target);
+            $db->table(self::TABLE)->insert($row);
+            return true;
+        },3);
+    }
+
+    /** Exact incarnation check before any offline replay writes. */
+    private function retentionTarget(Connection $db,array $event,bool $lock=false): ?object
+    {
+        $row=app(LostGameRetentionEvidence::class)->row($db,$event['scope'],$event['account_ref'],$lock);
+        if ($row && !hash_equals($this->retentionIdentity($event['scope'],$row),$event['identity'])) {
+            throw new RuntimeException('Restore retention identity mismatch or reuse.');
+        }
+        return $row;
     }
 
     /** Validate every authenticated link, including the immutable genesis. */
@@ -223,6 +270,10 @@ final class DatabaseErasureJournal
         $missing=[];
         $removed=[];
         foreach ($suffix as $event) {
+            if (LostGameRetentionEvidence::handles($event['scope'])) {
+                $this->retentionTarget($db,$event);
+                continue;
+            }
             $id=$event['account_ref'];
             $row=$db->table('users')->where('id',$id)->first(['id','created_at']);
             if (!$row) {
@@ -253,6 +304,14 @@ final class DatabaseErasureJournal
         }
         $receipt=['journal_events'=>count($suffix),'playtime'=>0,'p04'=>0,'accounts'=>0,'absent'=>0,'promotion_authorized'=>false];
         foreach ($suffix as $event) {
+            if (LostGameRetentionEvidence::handles($event['scope'])) {
+                $db->transaction(function () use ($db,$event) {
+                    $target=$this->retentionTarget($db,$event,true);
+                    if ($target) app(LostGameRetentionEvidence::class)->redact($db,$event['scope'],$target);
+                });
+                $receipt['retention']=($receipt['retention']??0)+1;
+                continue;
+            }
             $id=$event['account_ref'];
             if (isset($missing[$id])) {$receipt['absent']++;continue;}
             $actor=User::findOrFail($id);

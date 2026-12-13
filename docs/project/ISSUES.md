@@ -950,3 +950,4 @@ Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten.
 | P05-05 | [#872](https://github.com/RMArchiv/rmarchiv/issues/872) | #420, #871 | Lesende Retention-Bestandsprüfung, CI grün, ADR-0019 freigegeben |
 | P05-05 | [#873](https://github.com/RMArchiv/rmarchiv/issues/873) | #420, #861 | Endgültige Spiellöschung bei Registerhistorie explizit verweigern (CI grün, geschlossen) |
 | P05-05 | [#874](https://github.com/RMArchiv/rmarchiv/issues/874) | #420, #872 | ADR-0019 und exakte Retention-Zyklusvorschau |
+| P05-05 | [#875](https://github.com/RMArchiv/rmarchiv/issues/875) | #420, #874 | Eng gebundene authentifizierte Retention-Tombstones und Replay-Primitive |

@@ -13,7 +13,7 @@ use RuntimeException;
 /** ADR-0019: candidate selection only. No mutation or scheduler authority. */
 final class LostGameRetentionPolicy
 {
-    private function cutoffs(string $date): array
+    public function cutoffs(string $date): array
     {
         $zone=config('app.timezone');
         if (!preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/',$date)
