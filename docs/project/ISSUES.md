@@ -951,6 +951,7 @@ Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten.
 | P05-05 | [#873](https://github.com/RMArchiv/rmarchiv/issues/873) | #420, #861 | Endgültige Spiellöschung bei Registerhistorie explizit verweigern (CI grün, geschlossen) |
 | P05-05 | [#874](https://github.com/RMArchiv/rmarchiv/issues/874) | #420, #872 | ADR-0019 und exakte Retention-Zyklusvorschau |
 | P05-05 | [#875](https://github.com/RMArchiv/rmarchiv/issues/875) | #420, #874 | Eng gebundene authentifizierte Retention-Tombstones und Replay-Primitive (CI grün, geschlossen) |
-| P05-05 | [#876](https://github.com/RMArchiv/rmarchiv/issues/876) | #420, #875 | Retention-Tombstones im echten SQL-Restore-Szenario vor Suchabschluss |
+| P05-05 | [#876](https://github.com/RMArchiv/rmarchiv/issues/876) | #420, #875 | Retention-Tombstones im echten SQL-Restore-Szenario vor Suchabschluss (CI grün, geschlossen) |
 | P05-05 | [#877](https://github.com/RMArchiv/rmarchiv/issues/877) | #420, #876 | Begrenzter default-off Retention-Batch mit atomarem Rollback |
 | P05-05 | [#878](https://github.com/RMArchiv/rmarchiv/issues/878) | #420, #877, #732 | Einheitliche Journal-Kapazitätsgrenze mit Rollback |
+| P05-05 | [#879](https://github.com/RMArchiv/rmarchiv/issues/879) | #420, #877 | Retention-Batch und P04-Erasure: echte unabhängige DB-Sitzungen |
