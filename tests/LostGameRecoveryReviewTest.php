@@ -188,6 +188,77 @@ final class LostGameRecoveryReviewTest extends TestCase
         }
     }
 
+    public function test_staged_replacement_atomically_revokes_recovery_and_preserves_original(): void
+    {
+        extract($this->fixture());
+        $permission=DB::table('user_permissions')->where('name','create-games')->value('id')
+            ?: DB::table('user_permissions')->insertGetId(['name'=>'create-games']);
+        DB::table('user_permission_role')->insertOrIgnore(['role_id'=>DB::table('user_roles')->where('name','admin')->value('id'),'permission_id'=>$permission]);
+        $service=app(LostGameRecoveryReview::class);
+        $proposal=$service->propose($admin,$id,2,$hint,$source,2);
+        $service->review($owner,$id,2,$proposal,true);
+        $path='/missing/lost-games?state=recovered';
+        $base='/games/'.$id.'/gamefiles';
+        $update=$base.'/edit/'.$file.'/update';
+        $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+        $original=(array)DB::table('games_files')->where('id',$file)->first();
+        $disk=Storage::disk('local');
+        $originalBytes=$disk->get($original['filename']);
+        $hash=DB::table('player_file_hashes')->insertGetId(['filehash'=>sha1('synthetic old derivative'),'supported'=>1,'description'=>'Fixture']);
+        DB::table('player_file_gamefile_rel')->insert(['gamefile_id'=>$file,'file_hash_id'=>$hash,'orig_filename'=>'RPG_RT.ldb']);
+        DB::table('player_indexjson')->insert(['gamefile_id'=>$file,'key'=>'fixture','value'=>'old','filename'=>'old.txt']);
+        $other=ArchiveFixtures::game($admin);
+        DB::table('player_indexjson')->insert(['gamefile_id'=>$other['file'],'key'=>'fixture','value'=>'unrelated','filename'=>'other.txt']);
+        $otherBefore=(array)DB::table('games_files')->where('id',$other['file'])->first();
+        $bytes=ArchiveFixtures::zipBytes('replacement original');
+        $this->actingAs($admin);
+        $uuid=$this->post($base.'/upload',['qqfile'=>\Illuminate\Http\UploadedFile::fake()->createWithContent('replacement.zip',$bytes)],['Accept'=>'application/json'])->assertOk()->json('uuid');
+        $relative=$admin->id.'/games/'.$id.'/'.$uuid.'/file.zip';
+        $destination='games/'.$uuid.'.zip';
+        $payload=['uuid'=>$uuid,'ext'=>'zip','version'=>'2.0','releasedate_day'=>1,'releasedate_month'=>1,'releasedate_year'=>2000,'filetype'=>1,'language'=>null,'notes'=>'synthetic'];
+        config(['preservation.lost_game_register_enabled'=>false]);
+        $this->actingAs($member)->postJson($update,$payload)->assertForbidden();
+        $this->actingAs($admin);
+        // Fault after the guard and event were changed, inside the real
+        // publish transaction. The first attempt must remain retryable.
+        $fail=true;
+        GamesFile::updated(function (GamesFile $entry) use ($file,&$fail) {
+            if ($fail && (int)$entry->id===$file && $entry->wasChanged('filename')) {
+                throw new \RuntimeException('Synthetic recovery replacement persistence failure');
+            }
+        });
+        $this->postJson($update,$payload)->assertStatus(500);
+        $this->assertSame($original,(array)DB::table('games_files')->where('id',$file)->first());
+        $this->assertDatabaseHas('lost_game_file_guards',['game_id'=>$id,'gamefile_id'=>$file]);
+        $this->assertDatabaseHas('lost_game_visibility_guards',['game_id'=>$id]);
+        $this->assertDatabaseMissing('lost_game_search_events',['game_id'=>$id,'revision'=>4]);
+        $this->assertDatabaseHas('player_indexjson',['gamefile_id'=>$file,'value'=>'old']);
+        $this->assertDatabaseHas('player_file_gamefile_rel',['gamefile_id'=>$file,'file_hash_id'=>$hash]);
+        $disk->assertMissing($destination);
+        $this->assertSame($originalBytes,$disk->get($original['filename']));
+        $this->assertSame($bytes,Storage::disk('staged_uploads')->get($relative));
+        config(['preservation.lost_game_register_enabled'=>true]);
+        $this->get($path)->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+        config(['preservation.lost_game_register_enabled'=>false]);
+        $fail=false;
+        $this->post($update,$payload)->assertRedirect($base);
+        $this->assertDatabaseHas('games_files',['id'=>$file,'filename'=>$destination,'filesize'=>strlen($bytes)]);
+        $this->assertSame($bytes,$disk->get($destination));
+        $this->assertSame($originalBytes,$disk->get($original['filename']));
+        Storage::disk('staged_uploads')->assertMissing($relative);
+        $this->assertDatabaseMissing('lost_game_file_guards',['game_id'=>$id]);
+        $this->assertDatabaseMissing('lost_game_visibility_guards',['game_id'=>$id]);
+        $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$id,'revision'=>4,'state'=>'withdrawn','actor_id'=>$admin->id]);
+        $this->assertDatabaseHas('lost_game_recovery_reviews',['id'=>$proposal,'state'=>'approved']);
+        $this->assertDatabaseMissing('player_indexjson',['gamefile_id'=>$file]);
+        $this->assertDatabaseMissing('player_file_gamefile_rel',['gamefile_id'=>$file]);
+        $this->assertDatabaseHas('player_indexjson',['gamefile_id'=>$other['file'],'value'=>'unrelated']);
+        $this->assertSame($otherBefore,(array)DB::table('games_files')->where('id',$other['file'])->first());
+        config(['preservation.lost_game_register_enabled'=>true]);
+        $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+        $this->assertDatabaseCount('lost_game_search_events',4);
+    }
+
     public function test_adverse_receipt_history_requires_a_new_independent_approval(): void
     {
         extract($this->fixture());

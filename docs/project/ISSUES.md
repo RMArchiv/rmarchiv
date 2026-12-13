@@ -940,4 +940,5 @@ Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten.
 | P05-05 | [#862](https://github.com/RMArchiv/rmarchiv/issues/862) | #420, #861 | Historische QA mit validierter generierter Sichtbarkeit |
 | P05-05 | [#863](https://github.com/RMArchiv/rmarchiv/issues/863) | #420, #861, #862 | Unsichtbarer generierter Guard-Key und Legacy-Projektionen (CI grün, geschlossen) |
 | P05-05 | [#864](https://github.com/RMArchiv/rmarchiv/issues/864) | #420, #858 | Dauerhafte Ungültigkeit nach negativem Fixity-Nachweis (CI grün, geschlossen) |
-| P05-05 | [#865](https://github.com/RMArchiv/rmarchiv/issues/865) | #420, #864 | Dateisichtbarkeitsguard und dauerhafter Widerruf |
+| P05-05 | [#865](https://github.com/RMArchiv/rmarchiv/issues/865) | #420, #864 | Dateisichtbarkeitsguard und dauerhafter Widerruf (CI grün) |
+| P05-05 | [#866](https://github.com/RMArchiv/rmarchiv/issues/866) | #420, #865 | Atomarer Dateiersatz bei aktiver Wiederfundfreigabe |
