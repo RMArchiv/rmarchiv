@@ -280,6 +280,17 @@ if ($mode==='pre-collections-schema') {
         }
         Fixture::check(inventory($older)===$older);
     }
+    if (app(\App\Services\LostGamePrivacy::class)->available(DB::connection())) {
+        $migration='2026_12_12_070000_create_lost_game_file_guards';
+        $entry=DB::table('migrations')->where('migration',$migration)->sole(['id']);
+        DB::table('migrations')->where('id',$entry->id)->update(['migration'=>$migration.'-fixture-mismatch']);
+        try {
+            rejected(fn()=>$journal->reapply($context,$latest,$head['sequence'],$head['digest']));
+        } finally {
+            DB::table('migrations')->where('id',$entry->id)->update(['migration'=>$migration]);
+        }
+        Fixture::check(inventory($older)===$older);
+    }
     $receipt=$journal->reapply($context,$latest,$head['sequence'],$head['digest']);
     Fixture::check($receipt===['journal_events'=>4,'playtime'=>1,'p04'=>2,'accounts'=>1,'absent'=>0,'promotion_authorized'=>false]);
     Fixture::verify($context,$root);

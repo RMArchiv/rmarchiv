@@ -51,6 +51,40 @@ final class DatabaseErasureJournalTest extends TestCase
         $this->refused(fn()=>$journal->plan($before,$after,1,str_repeat('f',64)));
     }
 
+    public function test_lost_register_fixture_exact_erasure_and_orphan_actor_boundary(): void
+    {
+        $catalog=ArchiveFixtures::account('register-journal-catalog');
+        $erased=ArchiveFixtures::account('register-journal-erased');
+        $deleted=ArchiveFixtures::account('register-journal-deleted');
+        $preserved=ArchiveFixtures::account('register-journal-preserved','admin');
+        $ids=['catalog'=>(int)$catalog->id,'erased'=>(int)$erased->id,
+            'deleted'=>(int)$deleted->id,'preserved'=>(int)$preserved->id];
+        $game=ArchiveFixtures::game($catalog);
+        $fixture=\Tests\Support\LostRegisterJournalFixture::class;
+        $expected=$fixture::seed($ids,(int)$game['game']);
+        $this->assertNotEmpty($expected);
+        $privacy=app(\App\Services\LostGamePrivacy::class);
+        $this->refused(fn()=>$privacy->requireNoRawActor(DB::connection(),$ids['deleted']));
+        $this->refused(fn()=>$privacy->detachModeration(DB::connection(),$ids['deleted']));
+        $this->refused(fn()=>$fixture::verify($expected,$ids));
+        $journal=app(DatabaseErasureJournal::class);
+        $genesis=$journal->snapshot()[0];
+        DB::table(DatabaseErasureJournal::TABLE)->where('sequence',0)->update(['digest'=>str_repeat('f',64)]);
+        $this->refused(fn()=>app(\App\Services\P04Privacy::class)->erase($erased,0));
+        $this->assertDatabaseHas('lost_game_recovery_hints',['submitted_by'=>$erased->id,'hint'=>'Synthetic private hint erased']);
+        DB::table(DatabaseErasureJournal::TABLE)->where('sequence',0)->update(['digest'=>$genesis['digest']]);
+        $this->assertSame(1,app(\App\Services\P04Privacy::class)->erase($erased,0));
+        $this->assertSame(1,app(\App\Services\P04Privacy::class)->erase($deleted,0));
+        DB::transaction(fn()=>$privacy->detachModeration(DB::connection(),$ids['deleted']));
+        $fixture::verify($expected,$ids);
+        $this->assertSame(['p04','p04'],array_column(array_slice($journal->snapshot(),1),'scope'));
+        $this->assertDatabaseHas('lost_game_recovery_hints',['submitted_by'=>$preserved->id,'hint'=>'Synthetic private hint preserved']);
+        $this->assertDatabaseCount('lost_game_recovery_reviews',3);
+        // Exact full-row digest catches unrelated data loss.
+        DB::table('lost_game_recovery_hints')->where('submitted_by',$preserved->id)->update(['hint'=>'Unexpected mutation']);
+        $this->refused(fn()=>$fixture::verify($expected,$ids));
+    }
+
     public function test_failed_journal_authentication_rolls_back_actual_erasure(): void
     {
         config(['library.enabled'=>true,'playtime.enabled'=>true]);

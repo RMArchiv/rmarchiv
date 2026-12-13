@@ -945,3 +945,4 @@ Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten.
 | P05-05 | [#867](https://github.com/RMArchiv/rmarchiv/issues/867) | #420, #857–859 | Eigener Registerdatenexport unabhängig vom Featureflag |
 | P05-05 | [#868](https://github.com/RMArchiv/rmarchiv/issues/868) | #420, #867 | Eigene Hinweistextlöschung mit Generationsbarriere und Journal (CI grün, geschlossen) |
 | P05-05 | [#869](https://github.com/RMArchiv/rmarchiv/issues/869) | #420, #868 | Moderationszuordnung bei isolierter physischer Kontolöschung |
+| P05-05 | [#870](https://github.com/RMArchiv/rmarchiv/issues/870) | #420, #868, #869 | Registerdaten im realen SQL-/Journal-Restore-Szenario |

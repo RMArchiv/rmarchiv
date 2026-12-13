@@ -155,6 +155,7 @@ final class DatabaseJournalFixture
                 $metadata[]=['id'=>$id,'digest'=>hash('sha256',serialize($expected))];
             }
         }
+        $register=LostRegisterJournalFixture::seed($ids,(int)$game['game']);
         $files=[];
         $resourceCollections=[];
         self::check(ResourceCollectionSchema::available(DB::connection())===!$preCollections);
@@ -191,7 +192,7 @@ final class DatabaseJournalFixture
         $head=$journal->head($journal->snapshot());
         self::check($head['sequence']===1&&DB::table('play_session_credits')->count()===3);
         self::write($directory,['ids'=>$ids,'game'=>$game,'resource'=>$resource,'favorites_at_backup'=>!$preFavorites,'collections_at_backup'=>!$preCollections,'resource_collections'=>$resourceCollections,'files'=>$files,'baseline'=>$head,
-            'metadata'=>$metadata,'preserved'=>self::ownerDigest($ids['preserved'],$files['preserved']),
+            'metadata'=>$metadata,'lost_register'=>$register,'preserved'=>self::ownerDigest($ids['preserved'],$files['preserved']),
             'catalog_ban'=>(string)DB::table('users')->where('id',$ids['catalog'])->value('banned_at')]);
         return ['accounts'=>4,'baseline_sequence'=>1,'sessions'=>3,'attachments'=>3,'promotion_authorized'=>false];
     }
@@ -237,6 +238,7 @@ final class DatabaseJournalFixture
             }
             app(ResourceMetadataActorPrivacy::class)->requireNoRawActor(DB::connection(),$f['ids']['deleted']);
         }
+        LostRegisterJournalFixture::verify($f['lost_register']??[],$f['ids']);
         self::check(DB::table('users')->where('id',$f['ids']['erased'])->exists()
             &&!DB::table('users')->where('id',$f['ids']['deleted'])->exists()
             &&DB::table('play_session_credits')->count()===1
@@ -324,6 +326,20 @@ final class DatabaseJournalFixture
                 app(PlaySessions::class)->start(User::findOrFail($f['ids']['erased']),$f['game']['game'],$f['game']['file'],self::KEY,$generation);
                 throw new RuntimeException('Stale client accepted after restore.');
             } catch (HttpExceptionInterface $error) {self::check($error->getStatusCode()===409);}
+        }
+        if (!empty($f['lost_register'])) {
+            $previous=config('preservation.lost_game_register_enabled');
+            config(['preservation.lost_game_register_enabled'=>true]);
+            try {
+                foreach ([0,1,2,3] as $generation) {
+                    try {
+                        app(\App\Services\LostGameRecoveryHints::class)->submit(
+                            User::findOrFail($f['ids']['erased']),(int)$f['game']['game'],2,'Stale synthetic hint',$generation);
+                        throw new RuntimeException('Stale register client accepted after restore.');
+                    } catch (HttpExceptionInterface $error) {self::check($error->getStatusCode()===409);}
+                }
+            } finally {config(['preservation.lost_game_register_enabled'=>$previous]);}
+            LostRegisterJournalFixture::verify($f['lost_register'],$f['ids']);
         }
         return ['head'=>$journal->head($rows),'erased_accounts'=>2,'preserved_history_and_files'=>true,
             'physical_account_absent'=>true,'stale_generations_rejected'=>4,'promotion_authorized'=>false];
