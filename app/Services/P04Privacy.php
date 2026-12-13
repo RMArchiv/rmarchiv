@@ -181,18 +181,31 @@ final class P04Privacy
         }
     }
 
+    public function lostGameTablesAvailable(): bool
+    {
+        try {
+            return app(LostGamePrivacy::class)->available(DB::connection());
+        } catch (\RuntimeException $error) {
+            abort(409,'Lost-game privacy schema requires review.');
+        }
+    }
+
     /** Streaming JSON records: raw bytes encoded in base64, not interpreted as saves or images. */
     public function records(User $actor,IsolatedSuspendedPrivacyGrant|RestrictedPrivacyExport|null $grant=null): iterable
     {
         $actor=$grant?$grant->actor($actor,'export'):$this->actor($actor);
         $hasFavorites=$this->favoriteTableAvailable();
         $hasCollections=$this->resourceCollectionTablesAvailable();
+        $hasLostGames=$this->lostGameTablesAvailable();
         yield ['kind'=>'manifest','version'=>1,'scope'=>'P04','binary_encoding'=>'base64',
             'snapshot'=>false,'backup_copies_included'=>false];
         foreach ($this->ownershipConflicts($actor) as $scope) {
             yield ['kind'=>'ownership_review_required','scope'=>$scope];
         }
         foreach (app(BackupPrivacy::class)->records($actor) as $record) yield $record;
+        if ($hasLostGames) {
+            foreach (app(LostGamePrivacy::class)->records($actor) as $record) yield $record;
+        }
         foreach (\App\Support\BoardUnread::records($actor) as $record) yield $record;
         foreach (\App\Support\BoardReactions::records($actor) as $record) yield $record;
         foreach (\App\Support\BoardSubscriptions::records($actor) as $record) yield $record;
