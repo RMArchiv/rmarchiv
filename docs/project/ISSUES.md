@@ -947,4 +947,5 @@ Status ausschließlich aus `STATUS.md` und den aktuellen GitHub-Issues ableiten.
 | P05-05 | [#869](https://github.com/RMArchiv/rmarchiv/issues/869) | #420, #868 | Moderationszuordnung bei isolierter physischer Kontolöschung (CI grün, geschlossen) |
 | P05-05 | [#870](https://github.com/RMArchiv/rmarchiv/issues/870) | #420, #868, #869 | Registerdaten im realen SQL-/Journal-Restore-Szenario |
 | P05-05 | [#871](https://github.com/RMArchiv/rmarchiv/issues/871) | #420, #870 | Externe Restore-Generation für Registerentscheidungen (CI grün, geschlossen) |
+| P05-05 | [#873](https://github.com/RMArchiv/rmarchiv/issues/873) | #420, #861 | Endgültige Spiellöschung bei Registerhistorie explizit verweigern |
 | P05-05 | [#872](https://github.com/RMArchiv/rmarchiv/issues/872) | #420, #871 | Lesende Retention-Bestandsprüfung, ADR-Freigabe ausstehend |

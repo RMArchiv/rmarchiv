@@ -171,6 +171,7 @@ return [
   'date'                              => 'Fecha',
   'delete'                            => 'Borrar',
   'delete_game'                       => 'Borrar juego',
+    'delete_game_register_blocked' => 'El borrado definitivo está bloqueado por el historial del registro o porque su esquema no se ha verificado por completo. Contacta con la administración del archivo.',
   'delete_gamefile'                   => 'Borrar fichero de juego',
   'delete_gamefile_reason'            => 'Motivo por el que se borra el fichero de juego',
   'delete_savegame'                   => 'Borrar partida guardada',

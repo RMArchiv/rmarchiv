@@ -340,6 +340,8 @@ class GameController extends Controller
             'langs'    => $langs,
             'licenses' => $licenses,
             'credittypes' => $creds,
+            'registerBlocksDelete' => \Illuminate\Support\Facades\Gate::allows('delete',$game)
+                && app(\App\Services\LostGameVisibilityGuard::class)->blocksHardDelete((int)$game->id),
             //'credits'     => $credits,
             //'tags' => $tags,
         ]);
@@ -396,7 +398,10 @@ class GameController extends Controller
         if ($request->input('confirm') !== 'CONFIRM+'.$id) {
             return redirect()->action('GameController@edit', $id);
         }
-        \DB::transaction(function () use ($game, $id) {
+        \DB::transaction(function () use ($id) {
+            $game = Game::lockForUpdate()->findOrFail($id);
+            $this->authorize('delete', $game);
+            abort_if(app(\App\Services\LostGameVisibilityGuard::class)->blocksHardDelete((int)$id),409,__('app.delete_game_register_blocked'));
             GamesFile::whereGameId($id)->delete();
             Screenshot::whereGameId($id)->delete();
             GamesDeveloper::whereGameId($id)->delete();

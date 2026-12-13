@@ -156,6 +156,7 @@ return [
   'date'                              => 'Date',
   'delete'                            => 'Delete',
   'delete_game'                       => 'Delete game',
+    'delete_game_register_blocked' => 'Permanent deletion is blocked because register history exists or the register schema has not been fully verified. Contact the archive administration.',
   'delete_gamefile'                   => 'Delete gamefile',
   'delete_gamefile_reason'            => 'Reason for Gamefile deletion',
   'delete_savegame'                   => 'Delete Savegame',

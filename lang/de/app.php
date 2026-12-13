@@ -155,6 +155,7 @@ return [
     'date' => 'Datum',
     'delete' => 'Löschen',
     'delete_game' => 'Spiel löschen',
+    'delete_game_register_blocked' => 'Eine endgültige Löschung ist wegen vorhandener Registerhistorie oder eines nicht vollständig geprüften Registerschemas gesperrt. Wende dich an die Archivverwaltung.',
     'delete_gamefile' => 'Spieldatei löschen',
     'delete_gamefile_reason' => 'Spieldatei-Löschgrund',
     'delete_savegame' => 'Savegame löschen',

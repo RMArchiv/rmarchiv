@@ -150,6 +150,58 @@ final class AccessPolicyTest extends TestCase
         $this->assertDatabaseHas('games_files', ['id' => $second['file'], 'forbidden' => 0]);
     }
 
+    public function test_game_hard_delete_refuses_retained_register_history_before_mutating_children(): void
+    {
+        $admin=ArchiveFixtures::account('register-delete-admin','admin');
+        $owner=ArchiveFixtures::account('register-delete-owner','owner');
+        $editor=ArchiveFixtures::account('register-delete-editor','editor');
+        $this->grant($admin,'admin','delete-games','create-games');
+        $this->grant($editor,'editor','create-games');
+        config(['preservation.lost_game_register_enabled'=>true]);
+        $register=app(\App\Services\LostGameSearchRegister::class);
+        $active=ArchiveFixtures::game($admin);
+        $terminal=ArchiveFixtures::game($admin);
+        $ordinary=ArchiveFixtures::game($admin);
+        foreach ([$active,$terminal] as $entry) {
+            $register->transition($admin,$entry['game'],0,'pending');
+            $register->transition($owner,$entry['game'],1,'searching');
+        }
+        $register->transition($owner,$terminal['game'],2,'withdrawn');
+        config(['preservation.lost_game_register_enabled'=>false]);
+        foreach ([$active,$terminal] as $entry) {
+            $id=$entry['game'];
+            $before=(array)DB::table('games')->where('id',$id)->first();
+            $fileBefore=(array)DB::table('games_files')->where('id',$entry['file'])->first();
+            $history=DB::table('lost_game_search_events')->where('game_id',$id)->orderBy('revision')->get()->all();
+            $this->actingAs($editor)->deleteJson('/games/'.$id,['confirm'=>'CONFIRM+'.$id])->assertForbidden();
+            $this->get('/games/'.$id.'/edit')->assertOk()->assertDontSee('data-register-delete-blocked',false);
+            $this->actingAs($admin)->get('/games/'.$id.'/edit')->assertOk()
+                ->assertSee('data-register-delete-blocked',false)
+                ->assertDontSee('name="_method" value="DELETE"',false)
+                ->assertDontSee('placeholder="CONFIRM+'.$id.'"',false);
+            $this->deleteJson('/games/'.$id,['confirm'=>'CONFIRM+'.$id])->assertConflict();
+            $this->assertSame($before,(array)DB::table('games')->where('id',$id)->first());
+            $this->assertSame($fileBefore,(array)DB::table('games_files')->where('id',$entry['file'])->first());
+            $this->assertEquals($history,DB::table('lost_game_search_events')->where('game_id',$id)->orderBy('revision')->get()->all());
+        }
+        $id=$ordinary['game'];
+        $this->get('/games/'.$id.'/edit')->assertOk()->assertDontSee('data-register-delete-blocked',false)
+            ->assertSee('name="_method" value="DELETE"',false)
+            ->assertSee('placeholder="CONFIRM+'.$id.'"',false);
+        $migration='2026_12_12_070000_create_lost_game_file_guards';
+        $row=DB::table('migrations')->where('migration',$migration)->sole();
+        DB::table('migrations')->where('id',$row->id)->update(['migration'=>$migration.'-fixture-mismatch']);
+        try {
+            $this->deleteJson('/games/'.$id,['confirm'=>'CONFIRM+'.$id])->assertConflict();
+            $this->assertDatabaseHas('games_files',['id'=>$ordinary['file'],'deleted_at'=>null]);
+        } finally {
+            DB::table('migrations')->where('id',$row->id)->update(['migration'=>$migration]);
+        }
+        $this->delete('/games/'.$id,['confirm'=>'CONFIRM+'.$id])->assertRedirect();
+        $this->assertDatabaseMissing('games',['id'=>$id]);
+        $this->assertSoftDeleted('games_files',['id'=>$ordinary['file']]);
+    }
+
     public function test_game_delete_only_affects_related_records(): void
     {
         $owner = ArchiveFixtures::account('delete-owner');

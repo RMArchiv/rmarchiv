@@ -190,6 +190,9 @@
         @can('delete', $game)
         <section class="card mt-3 border-danger" aria-labelledby="edit-delete">
             <h2 class="card-header h5 mb-0" id="edit-delete">{{ __('app.delete_game') }}</h2>
+            @if($registerBlocksDelete)
+                <p class="card-body mb-0" data-register-delete-blocked>{{ __('app.delete_game_register_blocked') }}</p>
+            @else
             <form method="POST" action="{{ route('games.destroy', $game->id) }}">
                 @method('DELETE')
                 @csrf
@@ -198,6 +201,7 @@
                 </div>
                 <div class="card-footer rm-form-actions"><button type="submit" class="btn btn-danger">{{ __('app.delete_game') }}</button></div>
             </form>
+            @endif
         </section>
         @endcan
     </div>

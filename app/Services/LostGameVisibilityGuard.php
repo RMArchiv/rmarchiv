@@ -12,6 +12,22 @@ final class LostGameVisibilityGuard
 {
     public function __construct(private ArchiveProvenance $provenance) {}
 
+    /** Hard deletion cannot remove a retained register decision or its evidence.
+     * Caller locks the parent before enforcing this on a write path.
+     */
+    public function blocksHardDelete(int $gameId): bool
+    {
+        try {
+            if (!app(LostGamePrivacy::class)->available(DB::connection())) return false;
+        } catch (\RuntimeException $error) {
+            // Incomplete migration is not permission to remove history.
+            return true;
+        }
+        return DB::table('lost_game_search_events')->where('game_id',$gameId)->exists()
+            || $this->held($gameId)
+            || DB::table('lost_game_file_guards')->where('game_id',$gameId)->exists();
+    }
+
     /** Caller holds the game row lock inside the same transaction. */
     public function acquire(int $gameId): void
     {
