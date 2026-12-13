@@ -335,7 +335,14 @@ final class DatabaseJournalFixture
                     try {
                         app(\App\Services\LostGameRecoveryHints::class)->submit(
                             User::findOrFail($f['ids']['erased']),(int)$f['game']['game'],2,'Stale synthetic hint',$generation);
-                        throw new RuntimeException('Stale register client accepted after restore.');
+                        throw new RuntimeException('Register accepted a request in restore quarantine.');
+                    } catch (HttpExceptionInterface $error) {self::check($error->getStatusCode()===404);}
+                    // Both independent barriers survive restore. The register
+                    // gate takes precedence while the external epoch is unacknowledged.
+                    try {
+                        app(\App\Services\PlaytimeGeneration::class)->requireCurrent(
+                            User::findOrFail($f['ids']['erased']),$generation);
+                        throw new RuntimeException('Stale register generation accepted after restore.');
                     } catch (HttpExceptionInterface $error) {self::check($error->getStatusCode()===409);}
                 }
             } finally {config(['preservation.lost_game_register_enabled'=>$previous]);}

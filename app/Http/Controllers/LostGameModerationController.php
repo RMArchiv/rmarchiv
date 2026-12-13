@@ -59,7 +59,8 @@ final class LostGameModerationController extends Controller
         $state = $current->state ?? 'none';
         $actions = match ($state) {
             'none', 'rejected', 'withdrawn' => ['pending'],
-            'pending' => $current->actor_id !== null && (int) $current->actor_id !== (int) $actor->id
+            'pending' => $current->restore_epoch === LostGameSearchRegister::requireEnabled()
+                && $current->actor_id !== null && (int) $current->actor_id !== (int) $actor->id
                 ? ['searching', 'rejected', 'withdrawn'] : ['withdrawn'],
             'searching' => ['withdrawn'],
             'recovered' => ['pending', 'withdrawn'],

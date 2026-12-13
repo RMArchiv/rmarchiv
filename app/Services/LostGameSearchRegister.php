@@ -17,9 +17,12 @@ final class LostGameSearchRegister
     {
     }
 
-    public static function requireEnabled(): void
+    public static function requireEnabled(bool $lock=false): string
     {
         abort_unless(config('preservation.lost_game_register_enabled') === true, 404);
+        $epoch=BackupRestoreEpoch::external();
+        abort_unless($epoch!==null && app(BackupRestoreEpoch::class)->matches(DB::connection(),$lock),404);
+        return $epoch;
     }
 
     /**
@@ -34,6 +37,7 @@ final class LostGameSearchRegister
         abort_unless(in_array($next, ['pending', 'searching', 'rejected', 'withdrawn'], true), 422);
 
         return DB::transaction(function () use ($actor, $gameId, $revision, $next) {
+            $epoch=self::requireEnabled(true);
             // Search calls are intended for the ordinary public catalog only.
             // No NSFW or staff-fixture exception, even for an Owner.
             Game::catalogVisible(false)->lockForUpdate()->findOrFail($gameId);
@@ -48,6 +52,7 @@ final class LostGameSearchRegister
             };
             abort_unless($allowed, 409);
             if (in_array($next, ['searching', 'rejected'], true)) {
+                abort_unless($current->restore_epoch === $epoch,409);
                 // A deleted/unknown proposer cannot be independently reviewed.
                 abort_unless($current->actor_id !== null && (int) $current->actor_id !== (int) $actor->id, 403);
             }
@@ -60,6 +65,7 @@ final class LostGameSearchRegister
             DB::table('lost_game_search_events')->insert([
                 'game_id' => $gameId, 'revision' => $revision + 1,
                 'state' => $next, 'actor_id' => $actor->id, 'created_at' => now(),
+                'restore_epoch'=>$epoch,
             ]);
             if (in_array($next, ['rejected','withdrawn'], true)) {
                 $this->visibility->release($gameId);
@@ -72,11 +78,13 @@ final class LostGameSearchRegister
     private static function attributedSearch(QueryBuilder $query,string $alias): QueryBuilder
     {
         return $query->where($alias.'.state','searching')->whereNotNull($alias.'.actor_id')
+            ->where($alias.'.restore_epoch',self::requireEnabled())
             ->whereExists(fn (QueryBuilder $prior) => $prior->selectRaw('1')
                 ->from('lost_game_search_events as proposer')
                 ->whereColumn('proposer.game_id',$alias.'.game_id')
                 ->whereRaw('proposer.revision + 1 = '.$alias.'.revision')
                 ->where('proposer.state','pending')->whereNotNull('proposer.actor_id')
+                ->whereColumn('proposer.restore_epoch',$alias.'.restore_epoch')
                 ->whereColumn('proposer.actor_id','<>',$alias.'.actor_id'));
     }
 
@@ -99,16 +107,16 @@ final class LostGameSearchRegister
 
     private function publicGames(string $state): Builder
     {
-        self::requireEnabled();
+        $epoch=self::requireEnabled();
         return Game::catalogVisible(false)->whereExists(fn (QueryBuilder $guard) =>
             $guard->selectRaw('1')->from('lost_game_visibility_guards')->whereColumn('game_id','games.id')->where('public_key',1))
-            ->whereExists(function (QueryBuilder $events) use ($state) {
+            ->whereExists(function (QueryBuilder $events) use ($state,$epoch) {
             $events->selectRaw('1')->from('lost_game_search_events as event')
                 ->whereColumn('event.game_id', 'games.id')
                 ->where('event.revision', '=', fn (QueryBuilder $latest) =>
                     $latest->from('lost_game_search_events')->whereColumn('game_id', 'games.id')
                         ->selectRaw('MAX(revision)'))
-                ->where('event.state', $state);
+                ->where('event.state', $state)->where('event.restore_epoch',$epoch);
             if ($state === 'searching') self::attributedSearch($events,'event');
             if ($state === 'recovered') {
                 // Stored evidence guard only; no filesystem reads or fresh hash

@@ -14,6 +14,8 @@ return new class extends Migration
             $table->unsignedInteger('revision');
             $table->enum('state', ['pending', 'searching', 'rejected', 'withdrawn']);
             $table->unsignedBigInteger('actor_id')->nullable();
+            // Null for non-affirmative historical/withdrawal events.
+            $table->string('restore_epoch',64)->nullable();
             $table->timestamp('created_at');
             $table->unique(['game_id', 'revision']);
             $table->foreign('game_id')->references('id')->on('games')->restrictOnDelete();

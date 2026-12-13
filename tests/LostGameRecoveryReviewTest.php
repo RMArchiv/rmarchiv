@@ -188,6 +188,55 @@ final class LostGameRecoveryReviewTest extends TestCase
         }
     }
 
+    public function test_restore_epoch_rotation_never_reactivates_prior_register_decisions(): void
+    {
+        extract($this->fixture());
+        $review=app(LostGameRecoveryReview::class);
+        $epochs=app(\App\Services\BackupRestoreEpoch::class);
+        $proposal=$review->propose($admin,$id,2,$hint,$source,2);
+        $review->review($owner,$id,2,$proposal,true);
+        $oldEpoch=config('backup.restore_epoch');
+        $pending=ArchiveFixtures::game($admin)['game'];
+        $searching=ArchiveFixtures::game($admin)['game'];
+        $register->transition($admin,$pending,0,'pending');
+        $register->transition($admin,$searching,0,'pending');
+        $register->transition($owner,$searching,1,'searching');
+        $path='/missing/lost-games';
+        $this->get($path)->assertOk()->assertSee('data-lost-game="'.$searching.'"',false)->assertDontSee($oldEpoch);
+        $this->get($path.'?state=recovered')->assertOk()->assertSee('data-lost-game="'.$id.'"',false)->assertDontSee($oldEpoch);
+        $history=DB::table('lost_game_search_events')->orderBy('id')->get()->all();
+        config(['backup.profile_enabled'=>false,'backup.restore_epoch'=>null]);
+        $this->get($path)->assertNotFound();
+        $newEpoch=hash('sha256','synthetic fresh restore epoch');
+        config(['backup.restore_epoch'=>$newEpoch]);
+        $this->get($path)->assertNotFound();
+        $this->actingAs($owner)->get('/preservation/lost-games/'.$pending)->assertNotFound();
+        $this->denied(fn()=>$register->transition($owner,$pending,1,'searching'),404);
+        $epochs->quarantine(DB::connection());
+        $this->get($path)->assertNotFound();
+        $epochs->acknowledge(DB::connection());
+        $this->assertEquals($history,DB::table('lost_game_search_events')->orderBy('id')->get()->all());
+        $this->get($path)->assertOk()->assertDontSee('data-lost-game="'.$searching.'"',false);
+        $this->get($path.'?state=recovered')->assertOk()->assertDontSee('data-lost-game="'.$id.'"',false);
+        $this->denied(fn()=>$register->transition($owner,$pending,1,'searching'),409);
+        $this->actingAs($member)->get('/preservation/lost-games/'.$searching.'/hint')->assertNotFound();
+        $this->denied(fn()=>app(LostGameRecoveryHints::class)->submit($member,$searching,2,'Old search hint',0),404);
+        $this->actingAs($owner)->get('/preservation/lost-games/'.$pending)->assertOk()->assertDontSee('value="searching"',false)->assertSee('value="withdrawn"',false);
+        $register->transition($admin,$pending,1,'withdrawn');
+        $register->transition($admin,$pending,2,'pending');
+        $register->transition($owner,$pending,3,'searching');
+        $this->get($path)->assertOk()->assertSee('data-lost-game="'.$pending.'"',false)->assertDontSee($newEpoch);
+        $register->transition($admin,$id,3,'pending');
+        $register->transition($owner,$id,4,'searching');
+        app(LostGameRecoveryHints::class)->submit($member,$id,5,'New independently reviewed hint',0);
+        $newHint=(int)DB::table('lost_game_recovery_hints')->where('submitted_by',$member->id)->orderByDesc('id')->value('id');
+        $newReview=$review->propose($admin,$id,5,$newHint,$source,2);
+        $review->review($owner,$id,5,$newReview,true);
+        $this->get($path.'?state=recovered')->assertOk()->assertSee('data-lost-game="'.$id.'"',false);
+        $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$id,'revision'=>6,'restore_epoch'=>$newEpoch]);
+        $this->assertDatabaseHas('lost_game_search_events',['game_id'=>$id,'revision'=>3,'restore_epoch'=>$oldEpoch]);
+    }
+
     public function test_detached_moderators_cannot_support_public_confirmation_or_new_approval(): void
     {
         extract($this->fixture());

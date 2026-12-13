@@ -36,6 +36,7 @@ final class LostGameRecoveryHints
         abort_if($hint === '' || mb_strlen($hint) > 1000
             || preg_match('/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f\\x{10000}-\\x{10ffff}]/u', $hint) !== 0, 422);
         DB::transaction(function () use ($actor, $gameId, $revision, $hint, $generation) {
+            LostGameSearchRegister::requireEnabled(true);
             $fresh = User::query()->lockForUpdate()->findOrFail($actor->id);
             abort_if($fresh->isBanned(),403);
             app(PlaytimeGeneration::class)->requireCurrent($fresh,$generation);

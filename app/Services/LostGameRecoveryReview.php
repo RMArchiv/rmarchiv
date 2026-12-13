@@ -26,6 +26,7 @@ final class LostGameRecoveryReview
 
     private function active(int $gameId, int $revision): object
     {
+        LostGameSearchRegister::requireEnabled(true);
         Game::catalogVisible(false)->lockForUpdate()->findOrFail($gameId);
         $event = DB::table('lost_game_search_events')->where('game_id', $gameId)
             ->orderByDesc('revision')->lockForUpdate()->first();
@@ -102,6 +103,7 @@ final class LostGameRecoveryReview
                 $recovered = DB::table('lost_game_search_events')->insertGetId([
                     'game_id' => $gameId, 'revision' => $searchRevision + 1,
                     'state' => 'recovered', 'actor_id' => $actor->id, 'created_at' => now(),
+                    'restore_epoch'=>$event->restore_epoch,
                 ]);
                 app(LostGameFileGuard::class)->acquire($gameId,$fileId,(int)$recovered);
             }
