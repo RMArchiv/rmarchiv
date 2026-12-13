@@ -70,6 +70,7 @@ class Kernel extends ConsoleKernel
         Commands\RehearseDatabaseJournalFixture::class,
         Commands\RehearseSyntheticRestoreFixture::class,
         Commands\AssessPrivacyRetention::class,
+        Commands\AssessLostGameRetention::class,
         Commands\PlaytimeBackupPreflight::class,
         Commands\VerifyPrivacyRestoreInventory::class,
         Commands\PrivacyOfflineInventory::class,

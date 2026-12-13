@@ -1,0 +1,17 @@
+# P05-05 — #872: Bestandsprüfung vor Aufbewahrungsentscheidung
+
+13.12.2026. Parent #420 und #871. ROADMAP.md verlangt einen ausdrücklichen ADR-/Freigabepunkt für Datenretention. Keine bestehende Freigabe für Registerhinweise oder Moderationszuordnungen gefunden. ADR-0013 betrifft Spielzeit, die 90-Tage-Freigabe #751 nur Backup-Berechtigungsaudit. Beide nicht übertragen.
+
+## Technische Vorbereitung
+
+- Neuer CLI-Befehl `php artisan privacy:lost-register-retention-assess --before=2026-11-01` (Beispieldatum, keine Frist). Strikter expliziter kalendarischer Stichtag, exklusiv vor Mitternacht in Anwendungszeitzone Europe/Berlin; bewusst keine UTC-Konvertierung der vorhandenen now()-Wandzeitkonvention. Keine Zukunftsdaten, ungültigen oder impliziten Stichtage.
+- Nur aggregierte Zähler: alle/ältere Hinweise, zugeordnet, bereits redigiert, inkonsistent, mit Review verknüpft, aktuellster Such-/Wiederfundstatus, ältere Such-/Vorschlags-/Review-Actor-Referenzen. Kategorien können sich überschneiden, aktuelle Statuszeilen sind keine Aussage zur tatsächlichen öffentlichen Freigabe. Referenzzahlen sind keine Anzahl natürlicher Personen. Keine Texte, IDs, Quellen oder Prüfsummen in der Ausgabe. Kein atomarer Snapshot, Bestandsplanung statt Löschbeleg.
+- Vollständige oder ganz fehlende Kandidatenschemata über bestehende Schema-/Migrationsprüfung; partielle Schemata werden abgelehnt. Kein Scheduler, kein DELETE/UPDATE, keine neue Webroute, keine Änderung der bisherigen Erasure-/Restore-Verträge. Ausgabe immer cleanup_authorized=false.
+- Erste lokale Regression entdeckte fehlende explizite Kernel-Registrierung des neuen Commands, korrigiert. Final 22 Tests / 734 Assertions PASS, Exit 0 (19,883 s): strikte Stichtagsgrenze, vier ältere und ein exakt am Stichtag liegender synthetischer Hinweis, verknüpfte Historie, inkonsistente Zeile, fremde Daten, unveränderte vollständige Register-/Quellzeilen, ungültige Daten, partielles Schema, kein Scheduler. Remote-CI ausstehend.
+- #871 CI 49113621853 4/4 grün auf f3ce490a verifiziert. Keine DEV-Migration oder Live-Bestandsabfrage, kein Featureflag-Wechsel, keine Produktion oder Proxyänderung.
+
+## Offene Betreiberentscheidung (Vorschlag, nicht akzeptiert)
+
+- A (empfohlen als Ausgangspunkt): Hinweistext und dessen Zuordnung bei terminaler Suche nach 90 Tagen redigieren, aktive Fälle in begründeten Intervallen prüfen; strukturelle Historie erhalten. Für Moderationsattribution eigene begründete Frist (z. B. 12 Monate ab terminalem Fall) oder dokumentierte notwendige Aufbewahrung. Wirkung auf bisherige öffentliche Bestätigungen ausdrücklich prüfen: vorhandene strikte Attributions-/Hint-Gates entziehen Bestätigung, sobald entsprechende Belege entfallen. Kein automatischer Entzug ohne fachliche Entscheidung über einen alternativen datensparsamen Belegvertrag.
+- B: Bis zur ausdrücklichen Erasure oder physischen Kontolöschung keine zeitbasierte Bereinigung; regelmäßige manuelle Prüfung der Notwendigkeit und dokumentierte Aufbewahrungsentscheidung.
+- Vor automatischer Bereinigung genaue Start-/Endzeitpunkte, erneute Suche, offene/abgeschlossene Reviewfälle, Sperr-/Aufbewahrungsausnahmen, betroffene öffentliche Freigaben, Journal-/Backup-Replay und unabhängige Restore-Quarantäne entscheiden und testen. Keine Übernahme anderer Aufbewahrungsfristen ohne Freigabe. Retention-Umsetzung blockiert bis ADR, andere offene Projektaufgaben können unabhängig fortgesetzt werden.
