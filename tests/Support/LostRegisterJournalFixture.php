@@ -12,9 +12,12 @@ final class LostRegisterJournalFixture
 {
     private const TABLES=['lost_game_search_events','lost_game_recovery_hints','lost_game_recovery_reviews'];
 
-    private static function rows(string $table): array
+    private static function rows(string $table,int $game): array
     {
-        return DB::table($table)->orderBy('id')->get()->map(fn($row)=>(array)$row)->all();
+        $query=DB::table($table);
+        if ($table==='lost_game_search_events') $query->where('game_id',$game);
+        else $query->whereIn('search_event_id',DB::table('lost_game_search_events')->where('game_id',$game)->select('id'));
+        return $query->orderBy('id')->get()->map(fn($row)=>(array)$row)->all();
     }
 
     public static function seed(array $ids,int $game): array
@@ -42,9 +45,9 @@ final class LostRegisterJournalFixture
                 'state'=>'rejected','created_at'=>$stamp,'reviewed_at'=>$stamp,
             ]);
         }
-        $expected=[];
+        $expected=['game'=>$game];
         foreach (self::TABLES as $table) {
-            $rows=self::rows($table);
+            $rows=self::rows($table,$game);
             foreach ($rows as &$row) {
                 if ($table==='lost_game_recovery_hints' && in_array((int)$row['submitted_by'],[$ids['erased'],$ids['deleted']],true)) {
                     $row['submitted_by']=null;
@@ -62,7 +65,7 @@ final class LostRegisterJournalFixture
         return $expected;
     }
 
-    public static function verify(array $expected,array $ids): void
+    public static function verify(array $expected,array $ids,bool $withRetention=false): void
     {
         $privacy=app(LostGamePrivacy::class);
         if ($expected===[]) {
@@ -71,7 +74,9 @@ final class LostRegisterJournalFixture
         }
         DatabaseJournalFixture::check($privacy->available(DB::connection()));
         foreach (self::TABLES as $table) {
-            DatabaseJournalFixture::check(hash_equals($expected[$table],hash('sha256',serialize(self::rows($table)))));
+            $rows=self::rows($table,(int)$expected['game']);
+            if (!$withRetention) DatabaseJournalFixture::check(DB::table($table)->count()===count($rows));
+            DatabaseJournalFixture::check(hash_equals($expected[$table],hash('sha256',serialize($rows))));
         }
         DatabaseJournalFixture::check(hash_equals($expected['source'],hash('sha256',
             serialize((array)DB::table('archive_sources')->find($expected['source_id'])))));

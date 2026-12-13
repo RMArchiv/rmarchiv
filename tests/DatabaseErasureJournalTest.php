@@ -85,6 +85,24 @@ final class DatabaseErasureJournalTest extends TestCase
         $this->refused(fn()=>$fixture::verify($expected,$ids));
     }
 
+    public function test_preterminal_retention_fixture_and_exact_source_expectations(): void
+    {
+        $catalog=ArchiveFixtures::account('retention-restore-catalog');
+        $preserved=ArchiveFixtures::account('retention-restore-preserved','admin');
+        $ids=['catalog'=>(int)$catalog->id,'preserved'=>(int)$preserved->id];
+        $fixture=\Tests\Support\LostRetentionJournalFixture::class;
+        $f=$fixture::seed($ids);
+        $journal=app(DatabaseErasureJournal::class);
+        $this->assertFalse($journal->redactRetention('lost_hint',$f['hint'],now()->format('Y-m-d')));
+        $this->assertDatabaseMissing('lost_game_search_events',['game_id'=>$f['game'],'revision'=>3]);
+        $fixture::erase($f,$ids);
+        $fixture::verify($f,true);
+        $this->assertSame($fixture::SCOPES,array_column(array_slice($journal->snapshot(),1),'scope'));
+        $this->assertDatabaseHas('lost_game_recovery_hints',['id'=>$f['hint'],'submitted_by'=>null,'hint'=>'']);
+        $this->assertDatabaseHas('lost_game_search_events',['id'=>$f['search'],'actor_id'=>$preserved->id]);
+        $this->refused(fn()=>$fixture::verify($f,false));
+    }
+
     public function test_failed_journal_authentication_rolls_back_actual_erasure(): void
     {
         config(['library.enabled'=>true,'playtime.enabled'=>true]);

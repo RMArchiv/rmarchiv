@@ -155,7 +155,7 @@ if ($mode==='pre-collections-schema') {
 } elseif (in_array($mode,['prepare','legacy-prepare','pre-collections-prepare'],true)) {
     $ids=Fixture::createAccounts('ci-db-journal-');
     $context=JournalRestoreContext::ci($root.'/storage');
-    Fixture::prepare($context,$root,$ids,$mode==='legacy-prepare',$mode==='pre-collections-prepare');
+    Fixture::prepare($context,$root,$ids,$mode==='legacy-prepare',$mode==='pre-collections-prepare',$mode==='prepare');
     writeEvidence($root.'/older-inventory.json',inventory());
     echo match($mode) {
         'prepare'=>"Same-DB journal nonempty older backup fixture ready.\n",
@@ -250,7 +250,7 @@ if ($mode==='pre-collections-schema') {
     $context=JournalRestoreContext::ci($root.'/storage');
     Fixture::erase($context,$root);
     $pin=$snapshot->capture($root.'/current');
-    Fixture::check($pin['head']['sequence']===5);
+    Fixture::check($pin['head']['sequence']===count(Fixture::expectedScopes($root)));
     writeEvidence($root.'/independent-head.json',$pin);
     echo "Actual playtime, P04, attachment and physical-account erasure journal committed; current encrypted journal retained separately.\n";
 } elseif ($mode==='reconcile') {
@@ -291,8 +291,22 @@ if ($mode==='pre-collections-schema') {
         }
         Fixture::check(inventory($older)===$older);
     }
+    $retention=array_values(array_filter($latest,fn($row)=>\App\Services\LostGameRetentionEvidence::handles($row['scope'])));
+    if ($retention!==[]) {
+        $target=$retention[0];
+        $hint=DB::table('lost_game_recovery_hints')->where('id',$target['account_ref'])->sole(['retention_nonce']);
+        DB::table('lost_game_recovery_hints')->where('id',$target['account_ref'])->update(['retention_nonce'=>(string)\Illuminate\Support\Str::uuid()]);
+        try {
+            rejected(fn()=>$journal->reapply($context,$latest,$head['sequence'],$head['digest']));
+        } finally {
+            DB::table('lost_game_recovery_hints')->where('id',$target['account_ref'])->update(['retention_nonce'=>$hint->retention_nonce]);
+        }
+        Fixture::check(inventory($older)===$older);
+    }
     $receipt=$journal->reapply($context,$latest,$head['sequence'],$head['digest']);
-    Fixture::check($receipt===['journal_events'=>4,'playtime'=>1,'p04'=>2,'accounts'=>1,'absent'=>0,'promotion_authorized'=>false]);
+    $expected=['journal_events'=>4+count($retention),'playtime'=>1,'p04'=>2,'accounts'=>1,'absent'=>0,'promotion_authorized'=>false];
+    if ($retention!==[]) $expected['retention']=count($retention);
+    Fixture::check($receipt===$expected);
     Fixture::verify($context,$root);
     Fixture::check($journal->snapshot()===$latest);
     rejected(fn()=>$journal->reapply($context,$latest,$head['sequence'],$head['digest']));

@@ -114,7 +114,7 @@ final class DatabaseJournalFixture
         return hash('sha256',serialize($rows));
     }
 
-    public static function prepare(JournalRestoreContext $context,string $directory,array $ids,bool $preFavorites=false,bool $preCollections=false): array
+    public static function prepare(JournalRestoreContext $context,string $directory,array $ids,bool $preFavorites=false,bool $preCollections=false,bool $withRetention=false): array
     {
         self::configure($context);
         self::check(ResourceFavoriteSchema::available(DB::connection())===!$preFavorites);
@@ -156,6 +156,8 @@ final class DatabaseJournalFixture
             }
         }
         $register=LostRegisterJournalFixture::seed($ids,(int)$game['game']);
+        self::check(!$withRetention || $register!==[]);
+        $retention=$withRetention ? LostRetentionJournalFixture::seed($ids) : [];
         $files=[];
         $resourceCollections=[];
         self::check(ResourceCollectionSchema::available(DB::connection())===!$preCollections);
@@ -192,12 +194,12 @@ final class DatabaseJournalFixture
         $head=$journal->head($journal->snapshot());
         self::check($head['sequence']===1&&DB::table('play_session_credits')->count()===3);
         self::write($directory,['ids'=>$ids,'game'=>$game,'resource'=>$resource,'favorites_at_backup'=>!$preFavorites,'collections_at_backup'=>!$preCollections,'resource_collections'=>$resourceCollections,'files'=>$files,'baseline'=>$head,
-            'metadata'=>$metadata,'lost_register'=>$register,'preserved'=>self::ownerDigest($ids['preserved'],$files['preserved']),
+            'metadata'=>$metadata,'lost_register'=>$register,'lost_retention'=>$retention,'preserved'=>self::ownerDigest($ids['preserved'],$files['preserved']),
             'catalog_ban'=>(string)DB::table('users')->where('id',$ids['catalog'])->value('banned_at')]);
         return ['accounts'=>4,'baseline_sequence'=>1,'sessions'=>3,'attachments'=>3,'promotion_authorized'=>false];
     }
 
-    private static function verifyErased(array $f): void
+    private static function verifyErased(array $f,bool $source=false): void
     {
         $hasFavorites=ResourceFavoriteSchema::available(DB::connection());
         $favoritesAtBackup=$f['favorites_at_backup']??true;
@@ -238,7 +240,14 @@ final class DatabaseJournalFixture
             }
             app(ResourceMetadataActorPrivacy::class)->requireNoRawActor(DB::connection(),$f['ids']['deleted']);
         }
-        LostRegisterJournalFixture::verify($f['lost_register']??[],$f['ids']);
+        $retention=$f['lost_retention']??[];
+        LostRegisterJournalFixture::verify($f['lost_register']??[],$f['ids'],$retention!==[]);
+        if ($retention!==[]) {
+            LostRetentionJournalFixture::verify($retention,$source);
+            self::check(DB::table('lost_game_search_events')->count()===($source?5:4)
+                && DB::table('lost_game_recovery_hints')->count()===($source?5:4)
+                && DB::table('lost_game_recovery_reviews')->count()===4);
+        }
         self::check(DB::table('users')->where('id',$f['ids']['erased'])->exists()
             &&!DB::table('users')->where('id',$f['ids']['deleted'])->exists()
             &&DB::table('play_session_credits')->count()===1
@@ -302,10 +311,18 @@ final class DatabaseJournalFixture
             &&Storage::disk(ContentAttachments::DISK)->exists('images/'.$f['files']['erased']));
         self::check(app(P04Privacy::class)->erase($erased,2)===3);
         app(IsolatedAccountErasure::class)->eraseForJournalFixture(User::findOrFail($f['ids']['deleted']),0,$context);
-        self::verifyErased($f);
+        if (!empty($f['lost_retention'])) LostRetentionJournalFixture::erase($f['lost_retention'],$f['ids']);
+        self::verifyErased($f,true);
         $rows=$journal->snapshot();
-        self::check(array_column(array_slice($rows,1),'scope')===['playtime','playtime','p04','p04','account']);
+        self::check(array_column(array_slice($rows,1),'scope')===self::expectedScopes($directory));
         return ['head'=>$journal->head($rows),'erased_accounts'=>2,'promotion_authorized'=>false];
+    }
+
+    public static function expectedScopes(string $directory): array
+    {
+        $f=self::read($directory);
+        return ['playtime','playtime','p04','p04','account',
+            ...(!empty($f['lost_retention'])?LostRetentionJournalFixture::SCOPES:[])];
     }
 
     public static function verify(JournalRestoreContext $context,string $directory): array
@@ -315,7 +332,7 @@ final class DatabaseJournalFixture
         self::verifyErased($f);
         $journal=app(DatabaseErasureJournal::class);
         $rows=$journal->snapshot();
-        self::check(array_column(array_slice($rows,1),'scope')===['playtime','playtime','p04','p04','account']
+        self::check(array_column(array_slice($rows,1),'scope')===self::expectedScopes($directory)
             &&$rows[1]['digest']===$f['baseline']['digest']);
         self::check((int)DB::table('playtime_generations')->where('user_id',$f['ids']['erased'])->value('generation')===4
             &&(int)DB::table('playtime_generations')->where('user_id',$f['ids']['preserved'])->value('generation')===1
@@ -346,7 +363,7 @@ final class DatabaseJournalFixture
                     } catch (HttpExceptionInterface $error) {self::check($error->getStatusCode()===409);}
                 }
             } finally {config(['preservation.lost_game_register_enabled'=>$previous]);}
-            LostRegisterJournalFixture::verify($f['lost_register'],$f['ids']);
+            LostRegisterJournalFixture::verify($f['lost_register'],$f['ids'],!empty($f['lost_retention']));
         }
         return ['head'=>$journal->head($rows),'erased_accounts'=>2,'preserved_history_and_files'=>true,
             'physical_account_absent'=>true,'stale_generations_rejected'=>4,'promotion_authorized'=>false];
